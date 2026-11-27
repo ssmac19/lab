@@ -1,6 +1,6 @@
+<meta charset="utf-8">
 <title>Tear Wall</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=JetBrains+Mono:wght@400;500&display=swap">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 /* Layout: full-bleed GPU canvas, one compact floating control slab top-left, hint bottom-left. Single dark world by choice. */
 :root{
@@ -26,39 +26,114 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
 .stats{color:var(--muted);font-variant-numeric:tabular-nums}
+.hint[hidden]{display:none}
 .hint{position:fixed;z-index:2;left:calc(env(safe-area-inset-left,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
   font-family:var(--f-mono);font-size:11px;color:var(--muted);pointer-events:none}
-@media (max-width:520px){.panel{width:auto;right:calc(env(safe-area-inset-right,0px) + 14px);padding:10px;gap:7px}.sub,.hint{display:none}h1{font-size:18px}.lbl{width:46px}button{padding:6px 10px}}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#min{padding:2px 8px;line-height:1;color:var(--muted)}
+#fab{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);
+  padding:7px 12px;border-radius:999px;background:rgba(20,10,12,.88);border:1px solid var(--accent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  color:var(--ink);font-family:var(--f-mono);font-size:12px;line-height:1}
+.sec{border-top:1px solid var(--line);padding-top:6px}
+.sec summary{cursor:pointer;color:var(--ink);text-transform:uppercase;letter-spacing:.08em;font-size:10px;padding:3px 0;list-style:none}
+.sec summary::before{content:"\25B8  ";color:var(--muted)}.sec[open] summary::before{content:"\25BE  "}
+.sec summary::-webkit-details-marker{display:none}
+.secb{display:grid;gap:8px;margin-top:6px}
+.panel[hidden],#fab[hidden],#dot[hidden],#exp[hidden]{display:none}
+.panel{max-height:calc(100vh - 28px);overflow:auto}
+.sl{display:flex;gap:6px;align-items:center}.sl span{color:var(--muted);width:56px;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.sl output{width:34px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+#dot{position:fixed;z-index:2;right:calc(env(safe-area-inset-right,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+  width:10px;height:10px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.18)}
+#exp{position:fixed;z-index:3;inset:10%;display:grid;grid-template-rows:auto 1fr auto;gap:8px;background:var(--panel);backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:10px;padding:14px;font-family:var(--f-mono);font-size:12px}
+#ed .edh{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;padding:2px 0}
+#ed .sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+#ed label{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:10px}
+#ed input[type=color]{width:100%;height:22px}
+#exp textarea{width:100%;height:100%;resize:none;background:rgba(0,0,0,.4);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:11px var(--f-mono)}
+@media (max-width:520px){
+  .panel{max-height:62vh;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:auto;right:calc(env(safe-area-inset-right,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px);padding:10px;gap:7px}
+  .sub,.hint{display:none}h1{font-size:18px}.lbl{width:46px}button{padding:6px 10px}
+  #fab{top:auto;left:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px)}}
 #nogpu[hidden]{display:none}
 #nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-family:var(--f-mono);color:var(--muted);line-height:1.6}
 </style>
 
 <canvas id="c"></canvas>
-<div class="panel">
-  <h1>Tear Wall</h1>
+<button id="fab" aria-label="Show controls" hidden>☰ Controls</button>
+<div class="panel" id="panel">
+  <div class="head"><h1>Tear Wall</h1><button id="min" aria-label="Hide controls">–</button></div>
   <p class="sub">Grab and pull to stretch it until the fibers snap. Let go and it knits back together.</p>
   <div class="row"><span class="lbl">Stuff</span>
-    <button data-mat="1">Old foam</button>
-    <button data-mat="0">Sinew</button>
+    <button data-stuff="sinew">Sinew</button>
+    <button data-stuff="foam">Old foam</button>
+    <button data-stuff="membrane">Membrane</button>
   </div>
   <div class="row"><span class="lbl">Tool</span>
-    <button id="m-pull" aria-pressed="true">Pull</button>
+    <button id="m-pull" aria-pressed="false">Pull</button>
     <button id="m-poke" aria-pressed="false">Poke</button>
+    <button id="m-hole" aria-pressed="true">Black hole</button>
   </div>
+  <details class="sec" id="sec-col"><summary>Colors</summary><div class="secb">
+  <div class="row">
+    <button data-pal="classic">Classic</button>
+    <button data-pal="meat">Raw meat</button>
+    <button data-pal="madball">Madball</button>
+    <button data-pal="muscle">Deep muscle</button>
+    <button data-pal="ember">Purple/orange</button>
+    <button data-pal="neon">White/neon</button>
+    <button data-pal="custom">Custom</button>
+  </div>
+  <div class="sl"><span>Hue</span><input id="t-hue" type="range" min="-180" max="180" step="1" value="0"><output id="o-hue">0</output></div>
+  <div class="sl"><span>Satur.</span><input id="t-sat" type="range" min="0" max="2" step="0.01" value="1"><output id="o-sat">1.00</output></div>
+  <div class="sl"><span>Light</span><input id="t-lit" type="range" min="0.4" max="1.8" step="0.01" value="1"><output id="o-lit">1.00</output></div>
+  <div class="sl"><span>Contrast</span><input id="t-con" type="range" min="0.5" max="2" step="0.01" value="1"><output id="o-con">1.00</output></div>
+  <div class="sl"><span>Shade</span><input id="t-shade" type="range" min="0" max="1" step="0.01" value="1"><output id="o-shade">1.00</output></div>
+  <div class="row"><span class="lbl">Backgr.</span><input id="t-bg" type="color" value="#12080a"><button id="t-def">Reset colors</button></div>
+  <div id="ed"><div class="edh">Colors in this preset</div>
+    <div class="sw">
+      <label><input type="color" data-slot="deep">Deep</label>
+      <label><input type="color" data-slot="mid">Mid</label>
+      <label><input type="color" data-slot="thin">Stretched</label>
+      <label><input type="color" data-slot="inner">Inner</label>
+      <label><input type="color" data-slot="dmg">Tearing</label>
+      <label><input type="color" data-slot="heal">Healing</label>
+      <label><input type="color" data-slot="shadow">Shadow</label>
+    </div>
+  </div>
+  </div></details>
+  <details class="sec" id="sec-beh"><summary>Behavior</summary><div class="secb">
+  <div class="sl"><span>Heal</span><input id="heal" type="range" min="0" max="2" step="0.05" value="1"><output id="o-heal">1.00</output></div>
+  <div class="sl"><span>Strength</span><input id="b-strength" type="range" min="0.5" max="2" step="0.01" value="1"><output id="o-strength">1.00</output></div>
+  <div class="sl"><span>Loose</span><input id="b-loose" type="range" min="0" max="2" step="0.01" value="1"><output id="o-loose">1.00</output></div>
+  <div class="sl"><span>Sag</span><input id="b-sag" type="range" min="0" max="3" step="0.01" value="1"><output id="o-sag">1.00</output></div>
+  <div class="sl"><span>Bumps</span><input id="b-bump" type="range" min="0" max="1" step="0.01" value="1"><output id="o-bump">1.00</output></div>
+  <div class="row"><span class="lbl">Idle</span><button id="idle" aria-pressed="true">Black hole drifts when idle</button></div>
   <div class="row"><span class="lbl">Grains</span>
     <button data-n="65000">65k</button>
     <button data-n="260000">260k</button>
     <button data-n="1000000">1M</button>
   </div>
-  <div class="row"><span class="lbl">Heal</span><input id="heal" type="range" min="0" max="2" step="0.05" value="1"></div>
+  </div></details>
+  <details class="sec" id="sec-exp"><summary>Export</summary><div class="secb">
+  <div class="row"><button id="x-on">Copy embed (tool on)</button><button id="x-off">Generate code (tool off)</button></div>
+  </div></details>
   <div class="row"><button id="reset">Reset wall</button><span class="stats" id="stats">starting…</span></div>
 </div>
-<div class="hint">1 pull · 2 poke · R reset</div>
+<div class="hint">1 pull · 2 poke · 3 black hole · R reset</div>
 <div id="nogpu" hidden></div>
+<button id="dot" aria-label="Show controls" hidden></button>
+<div id="exp" hidden><div id="exp-msg"></div><textarea id="exp-txt" readonly></textarea><div class="row"><button id="exp-close">Close</button></div></div>
 
 <script>
+// Snapshot of this page's own source, used by the embed export. Taken before the DOM changes.
+{ // block scope: keeps every name private, so the embed can't clash with the host page
+const TW_HOST = document.currentScript && document.currentScript.closest('.tearwall-embed');
+const TW_SRC = TW_HOST ? TW_HOST.outerHTML : document.documentElement.outerHTML; // in Webstudio: just this embed, not the whole site
+const TW_CFG = window.TEARWALL_CONFIG || {};
 const SIM = /* wgsl */`
-struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32 };
+struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32, bhc:vec2f, bh:f32, pad:f32, strength:f32, loose:f32, sag:f32, bump:f32 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read_write> Pin: array<vec4f>;
 @group(0) @binding(2) var<storage, read_write> Pout: array<vec4f>;
@@ -73,11 +148,11 @@ struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, m
   if (col == 0u || row == 0u || col == gw - 1u || row == gh - 1u) { Pin[i] = vec4f(r.xy, r.xy); return; }
   let p = Pin[i]; let pos = p.xy;
   let b = B[i];
-  var vel = (pos - p.zw) * 0.988;
-  let vl = length(vel); if (vl > 0.012) { vel = vel * (0.012 / vl); }
+  var vel = (pos - p.zw) * clamp(0.988 + 0.007 * u.loose, 0.98, 0.998);
+  let vl = length(vel); if (vl > 0.02) { vel = vel * (0.02 / vl); }
   let hAvg = (b.x + b.y) * 0.5;
   var acc = (r.xy - pos) * (u.heal * (0.0012 + 0.009 * (1.0 - hAvg)));
-  acc.y += mix(0.00003, 0.00012, u.mat) * (1.0 - hAvg);
+  acc.y += mix(0.00003, 0.00012, u.mat) * u.sag * (1.0 - hAvg);
   var np = pos + vel + acc;
   var pv = pos;
   if (u.down > 0.5) {
@@ -89,11 +164,17 @@ struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, m
       let moved = mix(np, tgt, f * 0.35);
       pv = pv + (moved - np) * 0.85;
       np = moved;
-    } else {
+    } else if (u.mode < 1.5) {
       let d = pos - u.mouse; let dl = length(d) + 1e-5;
       let f = exp(-dl * dl / rr);
       np = np + (d / dl) * f * 0.003;
     }
+  }
+  if (u.bh > 0.001) {
+    let d = u.bhc - np; let dl = length(d) + 1e-5; let dn = d / dl;
+    let pull = u.bh * 0.00002 / (dl + 0.08);
+    let swirl = u.bh * 0.000008 / (dl + 0.1);
+    np = np + dn * pull + vec2f(-dn.y, dn.x) * swirl;
   }
   Pin[i] = vec4f(np, pv);
 }
@@ -101,7 +182,8 @@ struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, m
 fn bc(pos: vec2f, q: vec2f, L: f32, k: f32, h: f32) -> vec2f {
   let d = q - pos; let len = length(d);
   if (len < 1e-7 || h <= 0.0) { return vec2f(0.0); }
-  return d * ((len - L) / len) * 0.5 * k * h;
+  var kk = k; if (len < L) { kk = k * max(0.02, 1.0 - 0.88 * u.loose); }
+  return d * ((len - L) / len) * 0.5 * kk * h;
 }
 
 @compute @workgroup_size(256) fn solve(@builtin(global_invocation_id) id: vec3u) {
@@ -129,40 +211,45 @@ fn upd(h: f32, s: f32, thr: f32) -> f32 {
   let gw = u32(u.gw); let gh = u32(u.gh);
   let col = i % gw; let row = i / gw;
   var b = B[i]; let p = Pin[i].xy;
-  if (col + 1u < gw) { b.x = upd(b.x, length(Pin[i + 1u].xy - p) / u.sx, b.z); } else { b.x = 0.0; }
-  if (row + 1u < gh) { b.y = upd(b.y, length(Pin[i + gw].xy - p) / u.sy, b.w); } else { b.y = 0.0; }
+  if (col + 1u < gw) { b.x = upd(b.x, length(Pin[i + 1u].xy - p) / u.sx, b.z * u.strength); } else { b.x = 0.0; }
+  if (row + 1u < gh) { b.y = upd(b.y, length(Pin[i + gw].xy - p) / u.sy, b.w * u.strength); } else { b.y = 0.0; }
   B[i] = b;
 }`;
 
 const DRAW = /* wgsl */`
-struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32 };
+struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32, bhc:vec2f, bh:f32, pad:f32, strength:f32, loose:f32, sag:f32, bump:f32 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> P: array<vec4f>;
 @group(0) @binding(2) var<storage, read> R: array<vec4f>;
 @group(0) @binding(3) var<storage, read> B: array<vec4f>;
-struct VO { @builtin(position) pos: vec4f, @location(0) loc: vec2f, @location(1) la: f32, @location(2) r: f32, @location(3) amp: f32, @location(4) st: f32, @location(5) hh: f32, @location(6) rn: f32, @location(7) ra: vec2f, @location(8) rb: vec2f };
+struct VO { @builtin(position) pos: vec4f, @location(0) loc: vec2f, @location(1) la: f32, @location(2) r: f32, @location(3) amp: f32, @location(4) st: f32, @location(5) hh: f32, @location(6) rn: f32, @location(7) ra: vec2f, @location(8) rb: vec2f, @location(9) ev: vec2f };
 struct FO { @location(0) a: vec4f, @location(1) b: vec4f };
 
+fn wf(p: vec2f) -> f32 { let d = p - u.bhc; return u.bh * exp(-dot(d, d) / 0.1); }
+fn warp(p: vec2f) -> vec2f { return u.bhc + (p - u.bhc) * (1.0 - 0.8 * wf(p)); }
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {
   let gw = u32(u.gw); let gh = u32(u.gh);
   let i = ii / 2u; let dir = ii % 2u;
   let col = i % gw; let row = i / gw;
-  let a = P[i].xy; let b = B[i]; let rr = R[i];
-  var q = a; var h = 0.0; var L = u.sx; var rb = rr.xy;
+  var a = P[i].xy; let b = B[i]; let rr = R[i];
+  var q = a; var h = 0.0; var L = u.sx; var rb = rr.xy; var thr = b.z;
   if (dir == 0u) { if (col + 1u < gw && b.x > 0.02) { q = P[i + 1u].xy; h = b.x; rb = R[i + 1u].xy; } }
-  else { L = u.sy; if (row + 1u < gh && b.y > 0.02) { q = P[i + gw].xy; h = b.y; rb = R[i + gw].xy; } }
+  else { L = u.sy; thr = b.w; if (row + 1u < gh && b.y > 0.02) { q = P[i + gw].xy; h = b.y; rb = R[i + gw].xy; } }
+  let wA = wf(a); a = warp(a); q = warp(q);
   let d = q - a; let la = length(d);
   let strain = select(1.0, la / L, h > 0.0);
   var ax = vec2f(1.0, 0.0); if (la > 1e-7) { ax = d / la; }
   let pp = vec2f(-ax.y, ax.x);
-  let r = u.rad * mix(0.75, 1.0, h) * clamp(1.0 / sqrt(max(strain, 0.01)), 0.3, 1.15);
+  let r = u.rad * mix(0.75, 1.0, h) * clamp(1.0 / sqrt(max(strain, 0.01)), 0.3, 1.15) * (1.0 - 0.75 * wA);
   var corners = array<vec2f, 6>(vec2f(0.0,0.0), vec2f(1.0,0.0), vec2f(0.0,1.0), vec2f(1.0,0.0), vec2f(1.0,1.0), vec2f(0.0,1.0));
   let c = corners[vi];
   let t = mix(-r, la + r, c.x); let s = mix(-r, r, c.y);
   let w = a + ax * t + pp * s;
   var o: VO;
   o.pos = vec4f(w.x / u.aspect * 2.0 - 1.0, 1.0 - w.y * 2.0, 0.0, 1.0);
-  o.loc = vec2f(t, s); o.la = la; o.r = r; o.amp = rr.w * mix(0.7, 1.0, h); o.st = strain; o.hh = h; o.rn = rr.z; o.ra = rr.xy; o.rb = rb;
+  o.loc = vec2f(t, s); o.la = la; o.r = r; o.amp = mix(1.0, rr.w, u.bump) * mix(0.7, 1.0, h) * (1.0 - 0.2 * wA); o.st = strain; o.hh = h; o.rn = rr.z; o.ra = rr.xy; o.rb = rb;
+  // ev.x = damage: bond straining toward its snap point. ev.y = healing: bond partly regrown and relaxed.
+  o.ev = vec2f(select(0.0, smoothstep(0.7, 1.0, strain / (thr * u.strength)), h > 0.0), select(0.0, (1.0 - h) * (1.0 - smoothstep(1.0, 1.3, strain)), h > 0.0 && h < 0.9));
   return o;
 }
 
@@ -174,16 +261,20 @@ struct FO { @location(0) a: vec4f, @location(1) b: vec4f };
   let rest = mix(v.ra, v.rb, clamp(v.loc.x / max(v.la, 1e-6), 0.0, 1.0));
   var o: FO;
   o.a = vec4f(h, h * max(v.st - 1.0, 0.0), h * (1.0 - v.hh), h * v.rn);
-  o.b = vec4f(rest * h, 0.0, 0.0);
+  o.b = vec4f(rest * h, v.ev * h);
   return o;
 }`;
 
 const COMP = /* wgsl */`
 @group(0) @binding(0) var T: texture_2d<f32>;
 @group(0) @binding(1) var S: sampler;
-struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32 };
+struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32, bhc:vec2f, bh:f32, pad:f32, strength:f32, loose:f32, sag:f32, bump:f32 };
 @group(0) @binding(2) var<uniform> u: U;
 @group(0) @binding(3) var T2: texture_2d<f32>;
+// Colour palette (preset), set from JS. .w of dmg/heal = how strongly that event tints.
+struct Pal { bg: vec4f, deep: vec4f, mid: vec4f, thin: vec4f, inner: vec4f, dmg: vec4f, heal: vec4f, misc: vec4f, shadow: vec4f };
+// misc.x = contrast, misc.y = shade strength. shadow = what full shadow multiplies by.
+@group(0) @binding(4) var<uniform> P: Pal;
 fn h21(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
 fn h22(p: vec2f) -> vec2f { return fract(sin(vec2f(dot(p, vec2f(127.1, 311.7)), dot(p, vec2f(269.5, 183.3)))) * 43758.5453); }
 fn vn(p: vec2f) -> f32 {
@@ -218,6 +309,8 @@ fn detailH(p: vec2f, r: f32) -> f32 { var s = 0.0; var f = 0.0;
   return vec4f(p[i], 0.0, 1.0);
 }
 fn H(uv: vec2f) -> vec4f { return textureSampleLevel(T, S, uv, 0.0); }
+fn HB(uv: vec2f, r: vec2f) -> f32 { // 5-tap blurred height: smooth surface without grain gaps
+  return (H(uv).r * 2.0 + H(uv + vec2f(r.x, 0.0)).r + H(uv - vec2f(r.x, 0.0)).r + H(uv + vec2f(0.0, r.y)).r + H(uv - vec2f(0.0, r.y)).r) / 6.0; }
 @fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
   let dims = vec2f(textureDimensions(T));
   let px = 1.0 / dims; let uv = fc.xy * px;
@@ -227,23 +320,41 @@ fn H(uv: vec2f) -> vec4f { return textureSampleLevel(T, S, uv, 0.0); }
   let hl = H(uv - vec2f(o.x, 0.0)).r; let hr = H(uv + vec2f(o.x, 0.0)).r;
   let hu = H(uv - vec2f(0.0, o.y)).r; let hd = H(uv + vec2f(0.0, o.y)).r;
   let g = vec2f(hr - hl, hd - hu) / H0;
-  let n = normalize(vec3f(-g.x * 2.4, -g.y * 2.4, 1.0));
+  var n = normalize(vec3f(-g.x * 2.4, -g.y * 2.4, 1.0));
+  var hs = h; // height used for colour bands and coverage
+  if (u.bump < 0.999) { // Bumps below 1: blend toward a smooth, blurred surface
+    let ob = px * 5.0; let rb = px * 2.5;
+    let bl = HB(uv - vec2f(ob.x, 0.0), rb); let br = HB(uv + vec2f(ob.x, 0.0), rb);
+    let bu = HB(uv - vec2f(0.0, ob.y), rb); let bd2 = HB(uv + vec2f(0.0, ob.y), rb);
+    let nB = normalize(vec3f(-(br - bl) / H0 * 1.2, -(bd2 - bu) / H0 * 1.2, 1.0));
+    n = normalize(mix(nB, n, u.bump));
+    hs = mix(HB(uv, rb) / H0, h, u.bump);
+  }
   let L = normalize(vec3f(-0.45, -0.55, 0.75));
   let Hv = normalize(L + vec3f(0.0, 0.0, 1.0));
-  let th = clamp(h, 0.0, 1.6);
+  let th = clamp(hs, 0.0, 1.6);
   let stretch = c.g / max(c.r, 1e-4);
   let nh = max(dot(n, Hv), 0.0);
   let dif = clamp(dot(n, L), 0.0, 1.0);
   let fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
   var col: vec3f;
-  if (u.mat < 0.5) {
-    let deep = vec3f(0.30, 0.03, 0.065); let mid = vec3f(0.70, 0.12, 0.16); let thin = vec3f(1.0, 0.6, 0.44);
+  if (true) {
+    let deep = P.deep.rgb; let mid = P.mid.rgb; let thin = P.thin.rgb;
     var base = mix(thin, mid, smoothstep(0.22, 0.7, th));
     base = mix(base, deep, smoothstep(0.85, 1.45, th));
     base = mix(base, thin, clamp(stretch * 0.6, 0.0, 0.7));
+    // Inner layer: where bonds are torn or frayed, the tissue underneath shows until the skin knits back over it.
+    let tornS = c.b / max(c.r, 1e-4);
+    let reveal = clamp(smoothstep(0.03, 0.25, tornS) + smoothstep(0.6, 1.4, stretch) * 0.6, 0.0, 1.0);
+    base = mix(base, P.inner.rgb, reveal);
     let sp = pow(nh, 70.0) * 0.8 + pow(nh, 600.0) * 1.7;
-    col = base * (0.26 + 0.85 * dif) + vec3f(1.0, 0.93, 0.86) * sp + fres * 0.35 * vec3f(1.0, 0.55, 0.45);
-  } else {
+    // Shading: lit areas keep the colour, shadow multiplies toward the shadow colour (grey #424242 = original look).
+    let Ls = mix(1.0, 0.26 + 0.85 * dif, P.misc.y);
+    var mult = mix(vec3f(1.0), P.shadow.rgb, clamp((1.0 - Ls) / 0.74, 0.0, 1.0));
+    if (Ls > 1.0) { mult = vec3f(Ls); }
+    col = base * mult + vec3f(1.0, 0.93, 0.86) * sp + fres * 0.35 * mix(thin, vec3f(1.0), 0.3);
+  }
+  if (false) {
     let rs = textureSampleLevel(T2, S, uv, 0.0).rg / max(c.r, 1e-4);
     let torn = c.b / max(c.r, 1e-4);
     let pore = c.a / max(c.r, 1e-4);
@@ -265,11 +376,24 @@ fn H(uv: vec2f) -> vec4f { return textureSampleLevel(T, S, uv, 0.0); }
     let foamC = foam * (0.35 + 0.7 * difd) + vec3f(pow(nhd, 20.0) * 0.05);
     col = mix(skinC, foamC, reveal);
   }
-  col = col * mix(0.5, 1.0, smoothstep(0.42, 0.7, h));
+  col = col * mix(1.0, mix(0.5, 1.0, smoothstep(0.42, 0.7, hs)), P.misc.y);
+  // Event tint: hot glow where it is tearing right now, cool glow where it is knitting back.
+  let eo = px * 4.0; // blurred, so lone fibers flickering at rest don't speckle
+  var evs = textureSampleLevel(T2, S, uv, 0.0).ba * 2.0; var evh = c.r * 2.0;
+  for (var j = 0; j < 4; j++) { let dj = select(select(vec2f(0.0, eo.y), vec2f(0.0, -eo.y), j == 3), select(vec2f(eo.x, 0.0), vec2f(-eo.x, 0.0), j == 1), j < 2);
+    evs += textureSampleLevel(T2, S, uv + dj, 0.0).ba; evh += H(uv + dj).r; }
+  let ev = evs / max(evh, 1e-4);
+  let dmg = smoothstep(0.04, 0.3, ev.x); let hea = smoothstep(0.05, 0.25, ev.y);
+  col = mix(col, col * 0.4 + P.dmg.rgb * 1.1, dmg * P.dmg.w);
+  col = mix(col, col * 0.35 + P.heal.rgb * 0.85, hea * P.heal.w);
   let sh = smoothstep(0.2, 0.9, H(uv + px * vec2f(10.0, 14.0)).r / H0);
-  let bg = mix(vec3f(0.07, 0.03, 0.04), vec3f(0.03, 0.014, 0.02), uv.y) * (1.0 - 0.75 * sh);
-  let cov = smoothstep(0.18, 0.42, h);
-  return vec4f(mix(bg, col, cov), 1.0);
+  col = max((col - vec3f(0.22)) * P.misc.x + vec3f(0.22), vec3f(0.0));
+  let bg = mix(P.bg.rgb, P.bg.rgb * mix(1.0, 0.43, P.misc.y), uv.y) * (1.0 - 0.75 * sh * P.misc.y);
+  let cov = smoothstep(0.18, 0.42, hs);
+  var outc = mix(bg, col, cov);
+  let wp = fc.xy / dims.y; let bd = length(wp - u.bhc);
+  outc = mix(outc, bg * 0.7, u.bh * 0.75 * exp(-bd * bd / 0.012));
+  return vec4f(outc, 1.0);
 }`;
 
 (async () => {
@@ -312,7 +436,8 @@ const compLayout = device.createBindGroupLayout({ entries: [
   { binding: 0, visibility: GS.FRAGMENT, texture: { sampleType: 'float' } },
   { binding: 1, visibility: GS.FRAGMENT, sampler: { type: 'filtering' } },
   { binding: 2, visibility: GS.FRAGMENT, buffer: { type: 'uniform' } },
-  { binding: 3, visibility: GS.FRAGMENT, texture: { sampleType: 'float' } } ] });
+  { binding: 3, visibility: GS.FRAGMENT, texture: { sampleType: 'float' } },
+  { binding: 4, visibility: GS.FRAGMENT, buffer: { type: 'uniform' } } ] });
 
 const simPL = device.createPipelineLayout({ bindGroupLayouts: [simLayout] });
 const cp = (e) => device.createComputePipeline({ layout: simPL, compute: { module: simMod, entryPoint: e } });
@@ -330,9 +455,54 @@ const pComp = device.createRenderPipeline({
   primitive: { topology: 'triangle-list' } });
 const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
 
-const U = new Float32Array(16);
-const uBuf = device.createBuffer({ size: 64, usage: BU.UNIFORM | BU.COPY_DST });
-const state = { mat: 1, mode: 0, heal: 1, down: 0, mouse: [0, 0], grab: [0, 0],
+const U = new Float32Array(24);
+const uBuf = device.createBuffer({ size: 96, usage: BU.UNIFORM | BU.COPY_DST });
+
+// Colour presets. Hex = what ends up on screen. dmgAmt / healAmt = event tint strength.
+const PRESETS = {
+  classic: { bg: '#12080a', deep: '#4d0811', mid: '#b31f29', thin: '#ff9970', inner: '#f0c27a', dmg: '#ff9e2e', heal: '#4dccff', dmgAmt: 0.85, healAmt: 0.85 },
+  meat:    { bg: '#120709', deep: '#4a0a12', mid: '#a51c2a', thin: '#ffb59a', inner: '#e9cf8e', dmg: '#ffe6d6', heal: '#e0485e', dmgAmt: 0.6, healAmt: 0.6 },
+  madball: { bg: '#0f0a10', deep: '#3a1a33', mid: '#7a3f69', thin: '#e0a6cf', inner: '#d9b35a', dmg: '#f2c7e4', heal: '#f07fa8', dmgAmt: 0.6, healAmt: 0.65 },
+  muscle:  { bg: '#0a0506', deep: '#2e0509', mid: '#6e0f1c', thin: '#d8504f', inner: '#efe3cf', dmg: '#ff8a6e', heal: '#9c2b4a', dmgAmt: 0.7, healAmt: 0.6 },
+  ember:   { bg: '#0c0712', deep: '#2a0e40', mid: '#64289a', thin: '#c59af0', inner: '#ff7a1f', dmg: '#ffc27a', heal: '#ff4fa3', dmgAmt: 0.7, healAmt: 0.6 },
+  neon:    { bg: '#06050a', deep: '#cfccd8', mid: '#ffffff', thin: '#ffffff', inner: '#ff2bd6', dmg: '#00f0ff', heal: '#b6ff00', shadow: '#a99ccc', dmgAmt: 0.8, healAmt: 0.75 },
+  // Custom: your own preset. Editing any swatch copies the current colours here and switches to it.
+  custom:  null,
+};
+const palBuf = device.createBuffer({ size: 144, usage: BU.UNIFORM | BU.COPY_DST });
+const hex3 = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+// Overall tuning on top of the preset: hue shift (deg), saturation and lightness multipliers, contrast (shader), background.
+// over = per-colour overrides from "Edit colors" (hex by slot); the overall sliders still apply on top.
+const tune = { hue: 0, sat: 1, lit: 1, con: 1, shade: 1, bg: null, over: {} };
+const DEF_SHADOW = '#424242';
+function rgb2hsl([r, g, b]) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+function hsl2rgb([h, s, l]) { if (!s) return [l, l, l]; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [f(h + 1 / 3), f(h), f(h - 1 / 3)]; }
+const adj = (c) => { const [h, s, l] = rgb2hsl(c); return hsl2rgb([(h + tune.hue / 360 + 1) % 1, Math.min(1, s * tune.sat), Math.min(1, l * tune.lit)]); };
+function setPalette(name) {
+  const p = PRESETS[name]; state.pal = name;
+  const a = new Float32Array(36);
+  const col = (k) => tune.over[k] || p[k] || (k === 'shadow' ? DEF_SHADOW : '#000000');
+  a.set(adj(hex3(col('shadow'))), 8 * 4);
+  ['deep', 'mid', 'thin', 'inner', 'dmg', 'heal'].forEach((k) => a.set(adj(hex3(col(k))), ['bg', 'deep', 'mid', 'thin', 'inner', 'dmg', 'heal'].indexOf(k) * 4));
+  document.querySelectorAll('[data-slot]').forEach(i => { i.value = col(i.dataset.slot); });
+  a.set(hex3(tune.bg || p.bg), 0);
+  a[5 * 4 + 3] = p.dmgAmt; a[6 * 4 + 3] = p.healAmt; a[7 * 4] = tune.con; a[7 * 4 + 1] = tune.shade;
+  device.queue.writeBuffer(palBuf, 0, a);
+  document.querySelectorAll('[data-pal]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pal === name)));
+  const bgIn = document.getElementById('t-bg'); if (bgIn) bgIn.value = tune.bg || p.bg;
+}
+// Stuff = how it behaves (mat picks the bond pattern built into the wall) + default behaviour knobs.
+const STUFF = {
+  sinew:    { mat: 0, strength: 1, loose: 1, sag: 1, bump: 1 },
+  foam:     { mat: 1, strength: 1, loose: 1, sag: 1, bump: 1 },
+  membrane: { mat: 0, strength: 1.25, loose: 1.3, sag: 0.5, bump: 0 },
+};
+const beh = { strength: 1, loose: 1, sag: 1, bump: 1 };
+const state = { stuff: 'sinew', idle: true, bh: 0, bhc: [0.9, 0.5], lastTouch: -1e9, mat: 0, mode: 2, heal: 1, down: 0, mouse: [0, 0], grab: [0, 0],
   target: matchMedia('(pointer: coarse)').matches ? 65000 : 260000 };
 let sim = null, heightTex = null, restTex = null, compBG = null;
 
@@ -346,7 +516,7 @@ function sizeCanvas() {
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
   heightTex = mkT(); restTex = mkT();
   compBG = device.createBindGroup({ layout: compLayout, entries: [
-    { binding: 0, resource: heightTex.createView() }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: uBuf } }, { binding: 3, resource: restTex.createView() } ] });
+    { binding: 0, resource: heightTex.createView() }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: uBuf } }, { binding: 3, resource: restTex.createView() }, { binding: 4, resource: { buffer: palBuf } } ] });
 }
 
 function build(N) {
@@ -382,30 +552,115 @@ function build(N) {
     { binding: 2, resource: { buffer: RB } }, { binding: 3, resource: { buffer: BB } } ] });
   sim = { gw, gh, n, sx, sy, aspect, rad: 1.3 * Math.max(sx, sy), g0: sg(PA, PB), g1: sg(PB, PA), dg, bufs: [PA, PB, RB, BB] };
   document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === N)));
-  document.querySelectorAll('[data-mat]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.mat === state.mat)));
 }
 
 const world = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.height, (e.clientY - r.top) / r.height]; };
-canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); state.down = 1; state.mouse = state.grab = world(e); });
-canvas.addEventListener('pointermove', e => { state.mouse = world(e); });
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); state.down = 1; state.mouse = state.grab = world(e); state.lastTouch = performance.now(); });
+canvas.addEventListener('pointermove', e => { state.mouse = world(e); if (state.down) state.lastTouch = performance.now(); });
 const up = () => { state.down = 0; };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 const setMode = (m) => { state.mode = m;
   document.getElementById('m-pull').setAttribute('aria-pressed', String(m === 0));
-  document.getElementById('m-poke').setAttribute('aria-pressed', String(m === 1)); };
+  document.getElementById('m-poke').setAttribute('aria-pressed', String(m === 1));
+  document.getElementById('m-hole').setAttribute('aria-pressed', String(m === 2)); };
 document.getElementById('m-pull').onclick = () => setMode(0);
+const panelEl = document.getElementById('panel'), fabEl = document.getElementById('fab');
+const setMin = (on) => { panelEl.hidden = on; fabEl.hidden = !on; try { localStorage.setItem('tw-min', on ? '1' : '0'); } catch (e) {} };
+let minPref = null; try { minPref = localStorage.getItem('tw-min'); } catch (e) {}
+setMin(minPref === null ? matchMedia('(max-width:520px)').matches : minPref === '1');
+const dotEl = document.getElementById('dot');
+if (TW_CFG.tool === 'off') {
+  panelEl.hidden = true; fabEl.hidden = true; dotEl.hidden = false;
+  document.querySelector('.hint').hidden = true;
+  dotEl.onclick = () => { dotEl.hidden = true; panelEl.hidden = false; };
+  document.getElementById('min').onclick = () => { panelEl.hidden = true; dotEl.hidden = false; };
+}
+if (TW_CFG.tool !== 'off') document.getElementById('min').onclick = () => setMin(true);
+fabEl.onclick = () => setMin(false);
 document.getElementById('m-poke').onclick = () => setMode(1);
-document.getElementById('heal').oninput = (e) => { state.heal = +e.target.value; };
+document.getElementById('m-hole').onclick = () => setMode(2);
+document.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => {
+  if (b.dataset.pal === 'custom' && !PRESETS.custom) { const p = PRESETS[state.pal]; PRESETS.custom = { shadow: DEF_SHADOW, ...p, ...tune.over, bg: tune.bg || p.bg }; saveCustom(); }
+  tune.bg = null; tune.over = {}; setPalette(b.dataset.pal); });
+const saveCustom = () => { try { localStorage.setItem('tw-custom', JSON.stringify(PRESETS.custom)); } catch (e) {} };
+document.querySelectorAll('[data-slot]').forEach(i => i.oninput = () => {
+  if (state.pal !== 'custom') { // start Custom from whatever is showing now
+    const p = PRESETS[state.pal];
+    PRESETS.custom = { shadow: DEF_SHADOW, ...p, ...tune.over, bg: tune.bg || p.bg }; tune.over = {}; tune.bg = null;
+  }
+  PRESETS.custom[i.dataset.slot] = i.value; saveCustom(); setPalette('custom');
+});
+const sliders = { hue: [0, v => String(Math.round(v))], sat: [2, v => v.toFixed(2)], lit: [2, v => v.toFixed(2)], con: [2, v => v.toFixed(2)], shade: [2, v => v.toFixed(2)] };
+const syncTuneUI = () => { for (const k in sliders) { document.getElementById('t-' + k).value = tune[k]; document.getElementById('o-' + k).textContent = sliders[k][1](tune[k]); } };
+for (const k in sliders) document.getElementById('t-' + k).oninput = (e) => { tune[k] = +e.target.value; syncTuneUI(); setPalette(state.pal); };
+document.getElementById('t-bg').oninput = (e) => { tune.bg = e.target.value; setPalette(state.pal); };
+document.getElementById('t-def').onclick = () => { Object.assign(tune, { hue: 0, sat: 1, lit: 1, con: 1, shade: 1, bg: null, over: {} }); syncTuneUI(); setPalette(state.pal); };
+
+// --- Embed export: bake current settings into a Webstudio HTML Embed snippet (Client Only ON).
+function currentConfig(tool) {
+  return { tool, pal: state.pal, tune: { ...tune }, custom: PRESETS.custom, stuff: state.stuff, beh: { ...beh }, idle: state.idle, mat: state.mat, mode: state.mode, heal: state.heal,
+    grains: state.target, grainsPhone: 65000 };
+}
+function buildEmbed(tool) {
+  const style = TW_SRC.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const S0 = '<scr' + 'ipt>'; // split so this code never matches itself
+  const mainAt = TW_SRC.indexOf(S0 + '\n// Snapshot');
+  const body = TW_SRC.slice(TW_SRC.indexOf('<canvas id="c">'), TW_SRC.indexOf(S0));
+  const main = TW_SRC.slice(mainAt + S0.length, TW_SRC.lastIndexOf('<\/script>'));
+  const cfg = JSON.stringify(currentConfig(tool));
+  return '<div class="tearwall-embed" data-tool="' + tool + '">\n<style>' + style + '</style>\n' + body.trim() +
+    '\n' + S0 + 'window.TEARWALL_CONFIG = ' + cfg + ';<\/script>\n' + S0 + main + '<\/script>\n</div>\n';
+}
+async function showExport(tool) {
+  const code = buildEmbed(tool);
+  const expEl = document.getElementById('exp'), msg = document.getElementById('exp-msg'), ta = document.getElementById('exp-txt');
+  ta.value = code; expEl.hidden = false; ta.focus(); ta.select();
+  const head = (tool === 'on' ? 'Embed with the tool ON' : 'Final code, tool OFF') + ' · ' + Math.round(code.length / 1024) + ' KB · ';
+  msg.textContent = head + 'select all and copy, then paste into a Webstudio HTML Embed (Client Only on).';
+  try { await navigator.clipboard.writeText(code); msg.textContent = head + 'copied. Paste into a Webstudio HTML Embed (Client Only on).'; } catch (e) {}
+}
+document.getElementById('x-on').onclick = () => showExport('on');
+document.getElementById('x-off').onclick = () => showExport('off');
+document.getElementById('exp-close').onclick = () => { document.getElementById('exp').hidden = true; };
+document.getElementById('heal').oninput = (e) => { state.heal = +e.target.value; syncBehUI(); };
 document.getElementById('reset').onclick = () => build(state.target);
-document.querySelectorAll('[data-mat]').forEach(b => b.onclick = () => { state.mat = +b.dataset.mat; build(state.target); });
+const behK = ['strength', 'loose', 'sag', 'bump'];
+const syncBehUI = () => { behK.forEach(k => { document.getElementById('b-' + k).value = beh[k]; document.getElementById('o-' + k).textContent = beh[k].toFixed(2); });
+  document.getElementById('o-heal').textContent = state.heal.toFixed(2);
+  document.querySelectorAll('[data-stuff]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.stuff === state.stuff)));
+  document.getElementById('idle').setAttribute('aria-pressed', String(state.idle));
+  document.getElementById('idle').textContent = state.idle ? 'Black hole drifts when idle' : 'Off: still when idle'; };
+function setStuff(name, keepBeh) {
+  const st = STUFF[name]; state.stuff = name; if (!keepBeh) behK.forEach(k => { beh[k] = st[k]; });
+  state.mat = st.mat; syncBehUI(); }
+document.querySelectorAll('[data-stuff]').forEach(b => b.onclick = () => { setStuff(b.dataset.stuff); build(state.target); });
+behK.forEach(k => document.getElementById('b-' + k).oninput = (e) => { beh[k] = +e.target.value; syncBehUI(); });
+document.getElementById('idle').onclick = () => { state.idle = !state.idle; syncBehUI(); };
+// Sections fold; open/closed is remembered. Phones start with everything folded.
+const narrow = matchMedia('(max-width:520px)').matches || matchMedia('(pointer: coarse)').matches;
+document.querySelectorAll('details.sec').forEach(d => {
+  let pref = null; try { pref = localStorage.getItem('tw-' + d.id); } catch (e) {}
+  d.open = pref === null ? (!narrow && d.id === 'sec-col') : pref === '1';
+  d.addEventListener('toggle', () => { try { localStorage.setItem('tw-' + d.id, d.open ? '1' : '0'); } catch (e) {} });
+});
 document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { state.target = +b.dataset.n; build(state.target); });
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return;
-  if (e.key === '1') setMode(0); else if (e.key === '2') setMode(1); else if (e.key === 'r' || e.key === 'R') build(state.target); });
+  if (e.key === '1') setMode(0); else if (e.key === '2') setMode(1); else if (e.key === '3') setMode(2); else if (e.key === 'r' || e.key === 'R') build(state.target); });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); build(state.target); }, 200); });
 
-sizeCanvas(); build(state.target);
+if (TW_CFG.tune) Object.assign(tune, TW_CFG.tune);
+// Custom preset: baked into the embed wins; otherwise the one remembered in this browser.
+if (TW_CFG.custom) PRESETS.custom = TW_CFG.custom;
+else { try { const c = JSON.parse(localStorage.getItem('tw-custom') || 'null'); if (c && c.mid) PRESETS.custom = c; } catch (e) {} }
+if (TW_CFG.stuff && STUFF[TW_CFG.stuff]) setStuff(TW_CFG.stuff, false); else if (TW_CFG.mat !== undefined) state.mat = TW_CFG.mat;
+if (TW_CFG.beh) Object.assign(beh, TW_CFG.beh);
+if (TW_CFG.idle !== undefined) state.idle = TW_CFG.idle;
+if (TW_CFG.heal !== undefined) { state.heal = TW_CFG.heal; document.getElementById('heal').value = TW_CFG.heal; }
+if (TW_CFG.grains) state.target = matchMedia('(pointer: coarse)').matches ? Math.min(TW_CFG.grains, TW_CFG.grainsPhone || 65000) : TW_CFG.grains;
+if (TW_CFG.mode !== undefined) setMode(TW_CFG.mode);
+syncTuneUI(); syncBehUI(); setPalette(PRESETS[TW_CFG.pal] ? TW_CFG.pal : 'classic'); sizeCanvas(); build(state.target);
 
 const ITER = 8;
 let last = performance.now(), fps = 60, statT = 0;
@@ -414,8 +669,20 @@ function frame(now) {
   fps = fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
   const steps = Math.max(1, Math.min(4, Math.round(dt * 120)));
   const S = sim;
+  let bhT = 0, tx = S.aspect / 2, ty = 0.5;
+  if (state.mode === 2) {
+    if (state.down) { bhT = 1; tx = state.mouse[0]; ty = state.mouse[1]; }
+    else if (state.idle && now - state.lastTouch > 4000) {
+      const t = now / 1000, c = t % 12;
+      bhT = c < 5 ? c / 5 : c < 7 ? 1 : 0;
+      tx += 0.08 * Math.sin(t * 0.3); ty += 0.06 * Math.cos(t * 0.23);
+    } else { tx = state.bhc[0]; ty = state.bhc[1]; }
+  }
+  const kk = Math.min(1, dt * (bhT > state.bh ? 1.5 : 3));
+  state.bh += (bhT - state.bh) * kk;
+  state.bhc[0] += (tx - state.bhc[0]) * Math.min(1, dt * 4); state.bhc[1] += (ty - state.bhc[1]) * Math.min(1, dt * 4);
   U.set([S.gw, S.gh, S.n, state.heal, state.mouse[0], state.mouse[1], state.grab[0], state.grab[1],
-    state.down, state.mode, state.mode ? 0.05 : 0.07, S.aspect, S.sx, S.sy, S.rad, state.mat]);
+    state.down, state.mode, state.mode ? 0.05 : 0.07, S.aspect, S.sx, S.sy, S.rad, state.mat, state.bhc[0], state.bhc[1], state.bh, 0, beh.strength, beh.loose, beh.sag, beh.bump]);
   device.queue.writeBuffer(uBuf, 0, U);
   const enc = device.createCommandEncoder();
   const wg = Math.ceil(S.n / 256);
@@ -438,4 +705,5 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 })().catch(err => { console.error(err); const d = document.getElementById('nogpu'); d.textContent = 'Could not start WebGPU: ' + err.message; d.hidden = false; });
+}
 </script>

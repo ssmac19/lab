@@ -17,7 +17,8 @@ window.EXPERIMENTS = [
   { id: 'krang-drag', title: 'Krang Draggable', isNew: true,
     url: 'https://media.smacadams.com/webExpergies/krang_draggable/index.html',
     thumb: 'https://media.smacadams.com/webExpergies/krang_draggable/thumb.png' },
-  { id: 'tear-wall', title: 'Tear Wall', isNew: true,
-    url: 'tear-wall/',
-    thumb: 'tear-wall/thumb.png' },
-];
+  { id: 'tearwall', title: 'Tear Wall', isNew: true,
+    url: 'tearwall/',
+    thumb: 'tearwall/thumb.png' },
+
+  ];
