@@ -20,5 +20,8 @@ window.EXPERIMENTS = [
   { id: 'tear-wall', title: 'Tear Wall', isNew: true,
     url: 'tear-wall/',
     thumb: 'tear-wall/thumb.png' },
+  { id: 'tear-wall-screen', title: 'Tear Wall Screen', isNew: true,
+    url: 'tear-wall-screen/',
+    thumb: 'tear-wall-screen/thumb.jpg' },
 
   ];
