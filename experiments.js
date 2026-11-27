@@ -1,0 +1,20 @@
+// THE ONLY FILE YOU EDIT TO ADD AN EXPERIMENT.
+// Add a new line at the BOTTOM. Numbers are automatic (#1 = top line), newest shows first in the strip.
+// id    = short name, becomes the link: lab.smacadams.com/#id   (never change it once posted)
+// url   = the experiment's standalone page
+// thumb = .png/.jpg/.gif/.mp4 (mp4 auto-loops)
+// isNew = optional green NEW tag
+window.EXPERIMENTS = [
+  { id: 'fractal', title: 'Fractal Sheet',
+    url: 'https://media.smacadams.com/webExpergies/fractalmakerthinhoudinsi/index.html',
+    thumb: 'https://media.smacadams.com/webExpergies/fractalmakerthinhoudinsi/thumb.png' },
+  { id: 'tilt', title: 'Tilt Mech Sim',
+    url: 'https://media.smacadams.com/webExpergies/tiltMechSim/index.html',
+    thumb: 'https://media.smacadams.com/webExpergies/tiltMechSim/thumb.png' },
+  { id: 'krang', title: 'Krang Field',
+    url: 'https://media.smacadams.com/webExpergies/krang/standalone/index.html',
+    thumb: 'https://media.smacadams.com/krang_1t12m.mp4' },
+  { id: 'krang-drag', title: 'Krang Draggable', isNew: true,
+    url: 'https://media.smacadams.com/webExpergies/krang_draggable/index.html',
+    thumb: 'https://media.smacadams.com/webExpergies/krang_draggable/thumb.png' },
+];

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>web experiments — smacadams</title>
+<style>
+  html,body{margin:0;height:100%;background:#111}
+  #wx{position:fixed;inset:0;display:flex;flex-direction:column;background:#111;font-family:system-ui,sans-serif}
+  #wx-nav{flex:none;height:96px;display:flex;align-items:center;gap:14px;padding:0 12px;background:#fff;border-bottom:2px solid #111}
+  #wx-logo{flex:none;font:900 15px/.95 system-ui,sans-serif;letter-spacing:-.02em;text-decoration:none;
+    background:#111;color:#fff;border-radius:14px;padding:12px;height:72px;box-sizing:border-box;display:flex;align-items:center}
+  #wx-strip{flex:1;display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;height:100%;align-items:center;scrollbar-width:thin}
+  .wx-t{flex:none;position:relative;width:84px;height:76px;border-radius:10px;overflow:hidden;cursor:pointer;border:0;padding:0;
+    background:#ddd;outline:3px solid transparent;outline-offset:-3px;transition:transform .15s,outline-color .15s}
+  .wx-t:hover{transform:translateY(-3px)}
+  .wx-t.on{outline-color:#111}
+  .wx-t video,.wx-t img{width:100%;height:100%;object-fit:cover;display:block}
+  .wx-t span{position:absolute;inset:auto 0 0 0;font:700 10px/1.2 system-ui,sans-serif;color:#fff;padding:14px 6px 5px;
+    background:linear-gradient(transparent,rgba(0,0,0,.6));text-align:left}
+  .wx-t i{position:absolute;top:5px;right:6px;font:900 11px/1 system-ui;font-style:normal;color:#fff;text-shadow:0 1px 3px #000}
+  .wx-t b{position:absolute;top:5px;left:5px;padding:2px 5px;background:#7cff4f;color:#111;border-radius:4px;font-size:9px}
+  #wx-frame{flex:1;width:100%;border:0;display:block;background:#111}
+  #wx-menu{display:none;position:fixed;top:10px;right:10px;z-index:3;width:38px;height:38px;border-radius:50%;border:0;padding:0;
+    background:rgba(17,17,17,.78);color:#fff;font:700 20px/38px system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px)}
+  @media (max-width:600px){
+    #wx-nav{height:80px}#wx-logo{height:60px;font-size:12px}.wx-t{width:68px;height:62px}
+    #wx.min #wx-nav{display:none}#wx.min #wx-menu{display:block}
+  }
+</style>
+</head>
+<body>
+<div id="wx">
+  <nav id="wx-nav"><a id="wx-logo" href="#">web<br>experiments</a><div id="wx-strip"></div></nav>
+  <iframe id="wx-frame" title="experiment" allow="fullscreen; clipboard-write"></iframe>
+  <button id="wx-menu" aria-label="Show experiments">&#8801;</button>
+</div>
+<script src="experiments.js"></script>
+<script>
+(() => {
+  // Shell — you shouldn't need to touch this. Edit experiments.js instead.
+  const list = window.EXPERIMENTS.map((e, i) => ({ ...e, n: i + 1 }));
+  const strip = document.getElementById('wx-strip'), frame = document.getElementById('wx-frame');
+  const root = document.getElementById('wx'), phone = () => matchMedia('(max-width:600px)').matches;
+  document.getElementById('wx-menu').onclick = () => root.classList.remove('min');
+
+  const show = (id) => {
+    const e = list.find((x) => x.id === id);
+    strip.querySelectorAll('.wx-t').forEach((b) => b.classList.toggle('on', !!e && b.dataset.id === e.id));
+    const url = e ? e.url : 'home.html';
+    if (frame.getAttribute('src') !== url) frame.src = url;
+    document.title = e ? `#${e.n} ${e.title} — web experiments` : 'web experiments — smacadams';
+    if (e && phone()) root.classList.add('min');
+  };
+
+  for (const e of [...list].reverse()) {           // newest first
+    const b = document.createElement('button');
+    b.className = 'wx-t'; b.dataset.id = e.id; b.title = `#${e.n} ${e.title}`;
+    const t = e.thumb || '';
+    b.innerHTML = (/\.(mp4|webm)$/i.test(t) ? `<video src="${t}" muted loop playsinline autoplay></video>`
+      : t ? `<img src="${t}" alt="" loading="lazy">` : '') +
+      (e.isNew ? '<b>NEW</b>' : '') + `<i>${e.n}</i><span>${e.title}</span>`;
+    b.onclick = () => { location.hash = e.id; };
+    strip.appendChild(b);
+  }
+  document.getElementById('wx-logo').onclick = (ev) => { ev.preventDefault(); history.pushState(null, '', location.pathname); show(''); };
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>
