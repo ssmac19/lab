@@ -35,7 +35,8 @@
   <iframe id="wx-frame" title="experiment" allow="fullscreen; clipboard-write"></iframe>
   <button id="wx-menu" aria-label="Show experiments">&#8801;</button>
 </div>
-<script src="experiments.js"></script>
+<!-- Fresh copy of the list on every visit, so new experiments show right after a push. -->
+<script>document.write('<script src="experiments.js?t=' + Date.now() + '"><\/script>');</script>
 <script>
 (() => {
   // Shell — you shouldn't need to touch this. Edit experiments.js instead.
