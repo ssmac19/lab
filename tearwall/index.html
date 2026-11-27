@@ -1,0 +1,441 @@
+<title>Tear Wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-bleed GPU canvas, one compact floating control slab top-left, hint bottom-left. Single dark world by choice. */
+:root{
+  --bg:#0b0607; --panel:rgba(20,10,12,.74); --ink:#f4e7e3; --muted:#a88f8a;
+  --accent:#ff8463; --line:rgba(255,196,184,.16);
+  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.panel{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);
+  max-width:calc(100vw - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));width:300px;
+  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;font-family:var(--f-mono);font-size:12px}
+h1{margin:0;font-family:var(--f-display);font-size:22px;letter-spacing:-.01em;line-height:1}
+.sub{margin:0;color:var(--muted);line-height:1.45}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lbl{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;width:56px}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#1a0806}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.stats{color:var(--muted);font-variant-numeric:tabular-nums}
+.hint{position:fixed;z-index:2;left:calc(env(safe-area-inset-left,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
+  font-family:var(--f-mono);font-size:11px;color:var(--muted);pointer-events:none}
+@media (max-width:520px){.panel{width:auto;right:calc(env(safe-area-inset-right,0px) + 14px);padding:10px;gap:7px}.sub,.hint{display:none}h1{font-size:18px}.lbl{width:46px}button{padding:6px 10px}}
+#nogpu[hidden]{display:none}
+#nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-family:var(--f-mono);color:var(--muted);line-height:1.6}
+</style>
+
+<canvas id="c"></canvas>
+<div class="panel">
+  <h1>Tear Wall</h1>
+  <p class="sub">Grab and pull to stretch it until the fibers snap. Let go and it knits back together.</p>
+  <div class="row"><span class="lbl">Stuff</span>
+    <button data-mat="1">Old foam</button>
+    <button data-mat="0">Sinew</button>
+  </div>
+  <div class="row"><span class="lbl">Tool</span>
+    <button id="m-pull" aria-pressed="true">Pull</button>
+    <button id="m-poke" aria-pressed="false">Poke</button>
+  </div>
+  <div class="row"><span class="lbl">Grains</span>
+    <button data-n="65000">65k</button>
+    <button data-n="260000">260k</button>
+    <button data-n="1000000">1M</button>
+  </div>
+  <div class="row"><span class="lbl">Heal</span><input id="heal" type="range" min="0" max="2" step="0.05" value="1"></div>
+  <div class="row"><button id="reset">Reset wall</button><span class="stats" id="stats">starting…</span></div>
+</div>
+<div class="hint">1 pull · 2 poke · R reset</div>
+<div id="nogpu" hidden></div>
+
+<script>
+const SIM = /* wgsl */`
+struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32 };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> Pin: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> Pout: array<vec4f>;
+@group(0) @binding(3) var<storage, read> R: array<vec4f>;
+@group(0) @binding(4) var<storage, read_write> B: array<vec4f>;
+
+@compute @workgroup_size(256) fn integrate(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= u32(u.n)) { return; }
+  let gw = u32(u.gw); let gh = u32(u.gh);
+  let col = i % gw; let row = i / gw;
+  let r = R[i];
+  if (col == 0u || row == 0u || col == gw - 1u || row == gh - 1u) { Pin[i] = vec4f(r.xy, r.xy); return; }
+  let p = Pin[i]; let pos = p.xy;
+  let b = B[i];
+  var vel = (pos - p.zw) * 0.988;
+  let vl = length(vel); if (vl > 0.012) { vel = vel * (0.012 / vl); }
+  let hAvg = (b.x + b.y) * 0.5;
+  var acc = (r.xy - pos) * (u.heal * (0.0012 + 0.009 * (1.0 - hAvg)));
+  acc.y += mix(0.00003, 0.00012, u.mat) * (1.0 - hAvg);
+  var np = pos + vel + acc;
+  var pv = pos;
+  if (u.down > 0.5) {
+    let rr = u.radius * u.radius;
+    if (u.mode < 0.5) {
+      let dr = r.xy - u.grab;
+      let f = exp(-dot(dr, dr) / rr);
+      let tgt = r.xy + (u.mouse - u.grab);
+      let moved = mix(np, tgt, f * 0.35);
+      pv = pv + (moved - np) * 0.85;
+      np = moved;
+    } else {
+      let d = pos - u.mouse; let dl = length(d) + 1e-5;
+      let f = exp(-dl * dl / rr);
+      np = np + (d / dl) * f * 0.003;
+    }
+  }
+  Pin[i] = vec4f(np, pv);
+}
+
+fn bc(pos: vec2f, q: vec2f, L: f32, k: f32, h: f32) -> vec2f {
+  let d = q - pos; let len = length(d);
+  if (len < 1e-7 || h <= 0.0) { return vec2f(0.0); }
+  return d * ((len - L) / len) * 0.5 * k * h;
+}
+
+@compute @workgroup_size(256) fn solve(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= u32(u.n)) { return; }
+  let gw = u32(u.gw); let gh = u32(u.gh);
+  let col = i % gw; let row = i / gw;
+  let p = Pin[i]; let pos = p.xy;
+  var c = vec2f(0.0);
+  if (col + 1u < gw) { c += bc(pos, Pin[i + 1u].xy, u.sx, 1.0, B[i].x); }
+  if (col > 0u)      { c += bc(pos, Pin[i - 1u].xy, u.sx, 1.0, B[i - 1u].x); }
+  if (row + 1u < gh) { c += bc(pos, Pin[i + gw].xy, u.sy, mix(0.7, 1.0, u.mat), B[i].y); }
+  if (row > 0u)      { c += bc(pos, Pin[i - gw].xy, u.sy, mix(0.7, 1.0, u.mat), B[i - gw].y); }
+  Pout[i] = vec4f(pos + c * 0.5, p.zw);
+}
+
+fn upd(h: f32, s: f32, thr: f32) -> f32 {
+  if (s > thr) { return max(h - 0.35, 0.0); }
+  if (s > thr * 0.75) { return max(h - 0.012, 0.0); }
+  if (s < 1.3) { return min(h + u.heal * 0.004, 1.0); }
+  return h;
+}
+
+@compute @workgroup_size(256) fn bonds(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= u32(u.n)) { return; }
+  let gw = u32(u.gw); let gh = u32(u.gh);
+  let col = i % gw; let row = i / gw;
+  var b = B[i]; let p = Pin[i].xy;
+  if (col + 1u < gw) { b.x = upd(b.x, length(Pin[i + 1u].xy - p) / u.sx, b.z); } else { b.x = 0.0; }
+  if (row + 1u < gh) { b.y = upd(b.y, length(Pin[i + gw].xy - p) / u.sy, b.w); } else { b.y = 0.0; }
+  B[i] = b;
+}`;
+
+const DRAW = /* wgsl */`
+struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32 };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> P: array<vec4f>;
+@group(0) @binding(2) var<storage, read> R: array<vec4f>;
+@group(0) @binding(3) var<storage, read> B: array<vec4f>;
+struct VO { @builtin(position) pos: vec4f, @location(0) loc: vec2f, @location(1) la: f32, @location(2) r: f32, @location(3) amp: f32, @location(4) st: f32, @location(5) hh: f32, @location(6) rn: f32, @location(7) ra: vec2f, @location(8) rb: vec2f };
+struct FO { @location(0) a: vec4f, @location(1) b: vec4f };
+
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {
+  let gw = u32(u.gw); let gh = u32(u.gh);
+  let i = ii / 2u; let dir = ii % 2u;
+  let col = i % gw; let row = i / gw;
+  let a = P[i].xy; let b = B[i]; let rr = R[i];
+  var q = a; var h = 0.0; var L = u.sx; var rb = rr.xy;
+  if (dir == 0u) { if (col + 1u < gw && b.x > 0.02) { q = P[i + 1u].xy; h = b.x; rb = R[i + 1u].xy; } }
+  else { L = u.sy; if (row + 1u < gh && b.y > 0.02) { q = P[i + gw].xy; h = b.y; rb = R[i + gw].xy; } }
+  let d = q - a; let la = length(d);
+  let strain = select(1.0, la / L, h > 0.0);
+  var ax = vec2f(1.0, 0.0); if (la > 1e-7) { ax = d / la; }
+  let pp = vec2f(-ax.y, ax.x);
+  let r = u.rad * mix(0.75, 1.0, h) * clamp(1.0 / sqrt(max(strain, 0.01)), 0.3, 1.15);
+  var corners = array<vec2f, 6>(vec2f(0.0,0.0), vec2f(1.0,0.0), vec2f(0.0,1.0), vec2f(1.0,0.0), vec2f(1.0,1.0), vec2f(0.0,1.0));
+  let c = corners[vi];
+  let t = mix(-r, la + r, c.x); let s = mix(-r, r, c.y);
+  let w = a + ax * t + pp * s;
+  var o: VO;
+  o.pos = vec4f(w.x / u.aspect * 2.0 - 1.0, 1.0 - w.y * 2.0, 0.0, 1.0);
+  o.loc = vec2f(t, s); o.la = la; o.r = r; o.amp = rr.w * mix(0.7, 1.0, h); o.st = strain; o.hh = h; o.rn = rr.z; o.ra = rr.xy; o.rb = rb;
+  return o;
+}
+
+@fragment fn fs(v: VO) -> FO {
+  let tc = clamp(v.loc.x, 0.0, v.la);
+  let dd = vec2f(v.loc.x - tc, v.loc.y);
+  let g = exp(-dot(dd, dd) / (v.r * v.r) * 3.0);
+  let h = g * v.amp;
+  let rest = mix(v.ra, v.rb, clamp(v.loc.x / max(v.la, 1e-6), 0.0, 1.0));
+  var o: FO;
+  o.a = vec4f(h, h * max(v.st - 1.0, 0.0), h * (1.0 - v.hh), h * v.rn);
+  o.b = vec4f(rest * h, 0.0, 0.0);
+  return o;
+}`;
+
+const COMP = /* wgsl */`
+@group(0) @binding(0) var T: texture_2d<f32>;
+@group(0) @binding(1) var S: sampler;
+struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32 };
+@group(0) @binding(2) var<uniform> u: U;
+@group(0) @binding(3) var T2: texture_2d<f32>;
+fn h21(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
+fn h22(p: vec2f) -> vec2f { return fract(sin(vec2f(dot(p, vec2f(127.1, 311.7)), dot(p, vec2f(269.5, 183.3)))) * 43758.5453); }
+fn vn(p: vec2f) -> f32 {
+  let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2f(1.0, 0.0)), w.x), mix(h21(i + vec2f(0.0, 1.0)), h21(i + vec2f(1.0, 1.0)), w.x), w.y);
+}
+fn fbm(p: vec2f) -> f32 { var s = 0.0; var a = 0.5; var q = p;
+  for (var k = 0; k < 4; k++) { s += a * vn(q); q = q * 2.03 + vec2f(1.7, 9.2); a *= 0.5; } return s; }
+fn vor(p: vec2f) -> vec2f {
+  let i = floor(p); let f = fract(p); var d1 = 8.0; var d2 = 8.0;
+  for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
+    let g = vec2f(f32(x), f32(y)); let d = length(g + h22(i + g) - f);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; } } }
+  return vec2f(d1, d2 - d1);
+}
+fn spots(p: vec2f) -> f32 {
+  let q = p * 7.0 + (vec2f(vn(p * 40.0), vn(p * 40.0 + 5.3)) - 0.5) * 0.35;
+  let i = floor(q); let f = fract(q); var m = 0.0;
+  for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
+    let g = vec2f(f32(x), f32(y)); let c = i + g;
+    let r = 0.1 + 0.14 * h21(c + 3.1); let on = step(0.55, h21(c + 7.7));
+    m = max(m, on * (1.0 - smoothstep(r - 0.03, r, length(g + h22(c) * 0.6 + 0.2 - f)))); } }
+  return m;
+}
+fn skinH(p: vec2f) -> f32 { let v = vor(p * 140.0);
+  return fbm(p * 18.0) * 0.6 + vn(p * 400.0) * 0.08 - (1.0 - smoothstep(0.0, 0.22, v.x)) * 0.35 + spots(p) * 0.15; }
+fn foamH(p: vec2f) -> f32 { let v = vor(p * 110.0); return smoothstep(0.08, 0.42, v.x) * 0.7 + vn(p * 25.0) * 0.3; }
+fn detailH(p: vec2f, r: f32) -> f32 { var s = 0.0; var f = 0.0;
+  if (r < 0.99) { s = skinH(p); } if (r > 0.01) { f = foamH(p); } return mix(s, f, r); }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  var p = array<vec2f, 3>(vec2f(-1.0,-1.0), vec2f(3.0,-1.0), vec2f(-1.0,3.0));
+  return vec4f(p[i], 0.0, 1.0);
+}
+fn H(uv: vec2f) -> vec4f { return textureSampleLevel(T, S, uv, 0.0); }
+@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let dims = vec2f(textureDimensions(T));
+  let px = 1.0 / dims; let uv = fc.xy * px;
+  let H0 = 2.4;
+  let c = H(uv); let h = c.r / H0;
+  let o = px * 1.5;
+  let hl = H(uv - vec2f(o.x, 0.0)).r; let hr = H(uv + vec2f(o.x, 0.0)).r;
+  let hu = H(uv - vec2f(0.0, o.y)).r; let hd = H(uv + vec2f(0.0, o.y)).r;
+  let g = vec2f(hr - hl, hd - hu) / H0;
+  let n = normalize(vec3f(-g.x * 2.4, -g.y * 2.4, 1.0));
+  let L = normalize(vec3f(-0.45, -0.55, 0.75));
+  let Hv = normalize(L + vec3f(0.0, 0.0, 1.0));
+  let th = clamp(h, 0.0, 1.6);
+  let stretch = c.g / max(c.r, 1e-4);
+  let nh = max(dot(n, Hv), 0.0);
+  let dif = clamp(dot(n, L), 0.0, 1.0);
+  let fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
+  var col: vec3f;
+  if (u.mat < 0.5) {
+    let deep = vec3f(0.30, 0.03, 0.065); let mid = vec3f(0.70, 0.12, 0.16); let thin = vec3f(1.0, 0.6, 0.44);
+    var base = mix(thin, mid, smoothstep(0.22, 0.7, th));
+    base = mix(base, deep, smoothstep(0.85, 1.45, th));
+    base = mix(base, thin, clamp(stretch * 0.6, 0.0, 0.7));
+    let sp = pow(nh, 70.0) * 0.8 + pow(nh, 600.0) * 1.7;
+    col = base * (0.26 + 0.85 * dif) + vec3f(1.0, 0.93, 0.86) * sp + fres * 0.35 * vec3f(1.0, 0.55, 0.45);
+  } else {
+    let rs = textureSampleLevel(T2, S, uv, 0.0).rg / max(c.r, 1e-4);
+    let torn = c.b / max(c.r, 1e-4);
+    let pore = c.a / max(c.r, 1e-4);
+    let lap = (hl + hr + hu + hd) * 0.25 / H0 - h;
+    let taut = smoothstep(0.15, 0.9, stretch);
+    let reveal = clamp(smoothstep(0.12, 0.5, torn) + smoothstep(0.8, 1.6, stretch) * 0.7, 0.0, 1.0);
+    let e = 0.0012;
+    let d0 = detailH(rs, reveal);
+    let gd = vec2f(detailH(rs + vec2f(e, 0.0), reveal) - d0, detailH(rs + vec2f(0.0, e), reveal) - d0) / e;
+    let nd = normalize(vec3f(n.xy - gd * 0.0025, n.z));
+    let nhd = max(dot(nd, Hv), 0.0); let difd = clamp(dot(nd, L), 0.0, 1.0);
+    let grime = clamp(lap * 6.0 + (fbm(rs * 14.0) - 0.55) * 0.8, 0.0, 0.9);
+    let sp = spots(rs);
+    var skin = mix(vec3f(0.40, 0.21, 0.32), vec3f(0.64, 0.42, 0.52), taut) * (0.8 + 0.4 * fbm(rs * 5.0));
+    skin = mix(skin, vec3f(0.93, 0.78, 0.66), sp * (1.0 - taut * 0.5)) * (1.0 - grime);
+    let skinSp = (pow(nhd, mix(35.0, 140.0, taut)) * mix(0.45, 0.9, taut) + pow(nhd, 500.0) * 1.2) * (1.0 - grime * 0.7) * (1.0 - sp * 0.5);
+    let skinC = skin * (0.3 + 0.8 * difd) + vec3f(1.0, 0.95, 0.97) * skinSp + fres * 0.2 * vec3f(0.8, 0.6, 0.75);
+    let foam = vec3f(0.80, 0.70, 0.50) * mix(0.45, 1.0, smoothstep(0.3, 0.55, pore)) * mix(0.35, 1.0, d0) * (1.0 - grime * 0.5);
+    let foamC = foam * (0.35 + 0.7 * difd) + vec3f(pow(nhd, 20.0) * 0.05);
+    col = mix(skinC, foamC, reveal);
+  }
+  col = col * mix(0.5, 1.0, smoothstep(0.42, 0.7, h));
+  let sh = smoothstep(0.2, 0.9, H(uv + px * vec2f(10.0, 14.0)).r / H0);
+  let bg = mix(vec3f(0.07, 0.03, 0.04), vec3f(0.03, 0.014, 0.02), uv.y) * (1.0 - 0.75 * sh);
+  let cov = smoothstep(0.18, 0.42, h);
+  return vec4f(mix(bg, col, cov), 1.0);
+}`;
+
+(async () => {
+const canvas = document.getElementById('c');
+const statsEl = document.getElementById('stats');
+const fail = (msg) => { const d = document.getElementById('nogpu'); d.textContent = msg; d.hidden = false; };
+if (!navigator.gpu) return fail('This needs WebGPU. Try current Chrome or Edge (desktop or Android) or Safari on iOS 26 and later.');
+const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+if (!adapter) return fail('WebGPU is present but no GPU adapter was available.');
+const cap = 268435456;
+const device = await adapter.requestDevice({ requiredLimits: {
+  maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, cap),
+  maxBufferSize: Math.min(adapter.limits.maxBufferSize, cap) } });
+device.lost.then(i => fail('The GPU device was lost: ' + (i.message || 'unknown reason') + '. Reload the page.'));
+const ctx = canvas.getContext('webgpu');
+const format = navigator.gpu.getPreferredCanvasFormat();
+const GS = GPUShaderStage, BU = GPUBufferUsage;
+
+const simMod = device.createShaderModule({ code: SIM });
+const drawMod = device.createShaderModule({ code: DRAW });
+const compMod = device.createShaderModule({ code: COMP });
+for (const m of [simMod, drawMod, compMod]) {
+  const info = await m.getCompilationInfo();
+  const errs = info.messages.filter(x => x.type === 'error');
+  if (errs.length) { console.error(errs); return fail('Shader error: ' + errs[0].message); }
+}
+
+const simLayout = device.createBindGroupLayout({ entries: [
+  { binding: 0, visibility: GS.COMPUTE, buffer: { type: 'uniform' } },
+  { binding: 1, visibility: GS.COMPUTE, buffer: { type: 'storage' } },
+  { binding: 2, visibility: GS.COMPUTE, buffer: { type: 'storage' } },
+  { binding: 3, visibility: GS.COMPUTE, buffer: { type: 'read-only-storage' } },
+  { binding: 4, visibility: GS.COMPUTE, buffer: { type: 'storage' } } ] });
+const drawLayout = device.createBindGroupLayout({ entries: [
+  { binding: 0, visibility: GS.VERTEX | GS.FRAGMENT, buffer: { type: 'uniform' } },
+  { binding: 1, visibility: GS.VERTEX, buffer: { type: 'read-only-storage' } },
+  { binding: 2, visibility: GS.VERTEX, buffer: { type: 'read-only-storage' } },
+  { binding: 3, visibility: GS.VERTEX, buffer: { type: 'read-only-storage' } } ] });
+const compLayout = device.createBindGroupLayout({ entries: [
+  { binding: 0, visibility: GS.FRAGMENT, texture: { sampleType: 'float' } },
+  { binding: 1, visibility: GS.FRAGMENT, sampler: { type: 'filtering' } },
+  { binding: 2, visibility: GS.FRAGMENT, buffer: { type: 'uniform' } },
+  { binding: 3, visibility: GS.FRAGMENT, texture: { sampleType: 'float' } } ] });
+
+const simPL = device.createPipelineLayout({ bindGroupLayouts: [simLayout] });
+const cp = (e) => device.createComputePipeline({ layout: simPL, compute: { module: simMod, entryPoint: e } });
+const pInt = cp('integrate'), pSolve = cp('solve'), pBonds = cp('bonds');
+const add = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
+const pDraw = device.createRenderPipeline({
+  layout: device.createPipelineLayout({ bindGroupLayouts: [drawLayout] }),
+  vertex: { module: drawMod, entryPoint: 'vs' },
+  fragment: { module: drawMod, entryPoint: 'fs', targets: [{ format: 'rgba16float', blend: { color: add, alpha: add } }, { format: 'rgba16float', blend: { color: add, alpha: add } }] },
+  primitive: { topology: 'triangle-list' } });
+const pComp = device.createRenderPipeline({
+  layout: device.createPipelineLayout({ bindGroupLayouts: [compLayout] }),
+  vertex: { module: compMod, entryPoint: 'vs' },
+  fragment: { module: compMod, entryPoint: 'fs', targets: [{ format }] },
+  primitive: { topology: 'triangle-list' } });
+const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+
+const U = new Float32Array(16);
+const uBuf = device.createBuffer({ size: 64, usage: BU.UNIFORM | BU.COPY_DST });
+const state = { mat: 1, mode: 0, heal: 1, down: 0, mouse: [0, 0], grab: [0, 0],
+  target: matchMedia('(pointer: coarse)').matches ? 65000 : 260000 };
+let sim = null, heightTex = null, restTex = null, compBG = null;
+
+function sizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5);
+  canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  ctx.configure({ device, format, alphaMode: 'opaque' });
+  if (heightTex) { heightTex.destroy(); restTex.destroy(); }
+  const mkT = () => device.createTexture({ size: [canvas.width, canvas.height], format: 'rgba16float',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  heightTex = mkT(); restTex = mkT();
+  compBG = device.createBindGroup({ layout: compLayout, entries: [
+    { binding: 0, resource: heightTex.createView() }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: uBuf } }, { binding: 3, resource: restTex.createView() } ] });
+}
+
+function build(N) {
+  if (sim) for (const b of sim.bufs) b.destroy();
+  const aspect = canvas.clientWidth / canvas.clientHeight, m = 0.03;
+  const spanX = aspect + 2 * m, spanY = 1 + 2 * m;
+  const s = Math.sqrt(spanX * spanY / N);
+  const gw = Math.max(8, Math.round(spanX / s) + 1), gh = Math.max(8, Math.round(spanY / s) + 1);
+  const n = gw * gh, sx = spanX / (gw - 1), sy = spanY / (gh - 1);
+  const P = new Float32Array(n * 4), R = new Float32Array(n * 4), B = new Float32Array(n * 4);
+  const ph = [Math.random() * 9, Math.random() * 9, Math.random() * 9];
+  for (let r = 0; r < gh; r++) {
+    const rowG = 0.55 + 0.2 * Math.sin(r * 0.21 + ph[0]) + 0.15 * Math.sin(r * 0.83 + ph[1]) + 0.1 * Math.sin(r * 2.7 + ph[2]);
+    for (let c = 0; c < gw; c++) {
+      const i = r * gw + c, k = i * 4;
+      const x = -m + c * sx, y = -m + r * sy;
+      P[k] = P[k + 2] = x; P[k + 1] = P[k + 3] = y;
+      const g = Math.min(1, Math.max(0, rowG + 0.06 * Math.sin(c * 0.05 + r * 0.3) + (Math.random() - 0.5) * 0.12));
+      R[k] = x; R[k + 1] = y; R[k + 2] = Math.random(); R[k + 3] = state.mat ? 0.8 + 0.35 * Math.random() : 0.75 + 0.5 * g;
+      B[k] = c < gw - 1 ? 1 : 0; B[k + 1] = r < gh - 1 ? 1 : 0;
+      B[k + 2] = state.mat ? 1.35 + 0.9 * Math.random() : 1.6 + 1.0 * g + 0.8 * Math.random();
+      B[k + 3] = state.mat ? 1.35 + 0.9 * Math.random() : 1.3 + 0.6 * Math.random();
+    }
+  }
+  const mk = (arr) => { const b = device.createBuffer({ size: arr.byteLength, usage: BU.STORAGE | BU.COPY_DST });
+    device.queue.writeBuffer(b, 0, arr); return b; };
+  const PA = mk(P), PB = mk(P), RB = mk(R), BB = mk(B);
+  const sg = (a, b) => device.createBindGroup({ layout: simLayout, entries: [
+    { binding: 0, resource: { buffer: uBuf } }, { binding: 1, resource: { buffer: a } },
+    { binding: 2, resource: { buffer: b } }, { binding: 3, resource: { buffer: RB } }, { binding: 4, resource: { buffer: BB } } ] });
+  const dg = device.createBindGroup({ layout: drawLayout, entries: [
+    { binding: 0, resource: { buffer: uBuf } }, { binding: 1, resource: { buffer: PA } },
+    { binding: 2, resource: { buffer: RB } }, { binding: 3, resource: { buffer: BB } } ] });
+  sim = { gw, gh, n, sx, sy, aspect, rad: 1.3 * Math.max(sx, sy), g0: sg(PA, PB), g1: sg(PB, PA), dg, bufs: [PA, PB, RB, BB] };
+  document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === N)));
+  document.querySelectorAll('[data-mat]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.mat === state.mat)));
+}
+
+const world = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.height, (e.clientY - r.top) / r.height]; };
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); state.down = 1; state.mouse = state.grab = world(e); });
+canvas.addEventListener('pointermove', e => { state.mouse = world(e); });
+const up = () => { state.down = 0; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+const setMode = (m) => { state.mode = m;
+  document.getElementById('m-pull').setAttribute('aria-pressed', String(m === 0));
+  document.getElementById('m-poke').setAttribute('aria-pressed', String(m === 1)); };
+document.getElementById('m-pull').onclick = () => setMode(0);
+document.getElementById('m-poke').onclick = () => setMode(1);
+document.getElementById('heal').oninput = (e) => { state.heal = +e.target.value; };
+document.getElementById('reset').onclick = () => build(state.target);
+document.querySelectorAll('[data-mat]').forEach(b => b.onclick = () => { state.mat = +b.dataset.mat; build(state.target); });
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { state.target = +b.dataset.n; build(state.target); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return;
+  if (e.key === '1') setMode(0); else if (e.key === '2') setMode(1); else if (e.key === 'r' || e.key === 'R') build(state.target); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); build(state.target); }, 200); });
+
+sizeCanvas(); build(state.target);
+
+const ITER = 8;
+let last = performance.now(), fps = 60, statT = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  fps = fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
+  const steps = Math.max(1, Math.min(4, Math.round(dt * 120)));
+  const S = sim;
+  U.set([S.gw, S.gh, S.n, state.heal, state.mouse[0], state.mouse[1], state.grab[0], state.grab[1],
+    state.down, state.mode, state.mode ? 0.05 : 0.07, S.aspect, S.sx, S.sy, S.rad, state.mat]);
+  device.queue.writeBuffer(uBuf, 0, U);
+  const enc = device.createCommandEncoder();
+  const wg = Math.ceil(S.n / 256);
+  const cpass = enc.beginComputePass();
+  for (let k = 0; k < steps; k++) {
+    cpass.setPipeline(pInt); cpass.setBindGroup(0, S.g0); cpass.dispatchWorkgroups(wg);
+    cpass.setPipeline(pSolve);
+    for (let it = 0; it < ITER; it++) { cpass.setBindGroup(0, it % 2 ? S.g1 : S.g0); cpass.dispatchWorkgroups(wg); }
+    cpass.setPipeline(pBonds); cpass.setBindGroup(0, S.g0); cpass.dispatchWorkgroups(wg);
+  }
+  cpass.end();
+  const r1 = enc.beginRenderPass({ colorAttachments: [{ view: heightTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
+    { view: restTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+  r1.setPipeline(pDraw); r1.setBindGroup(0, S.dg); r1.draw(6, S.n * 2); r1.end();
+  const r2 = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
+  r2.setPipeline(pComp); r2.setBindGroup(0, compBG); r2.draw(3); r2.end();
+  device.queue.submit([enc.finish()]);
+  if (now - statT > 400) { statT = now; statsEl.textContent = (S.n / 1000).toFixed(0) + 'k grains · ' + fps.toFixed(0) + ' fps'; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})().catch(err => { console.error(err); const d = document.getElementById('nogpu'); d.textContent = 'Could not start WebGPU: ' + err.message; d.hidden = false; });
+</script>
