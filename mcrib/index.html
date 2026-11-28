@@ -108,6 +108,8 @@ struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, m
 @group(0) @binding(4) var<storage, read_write> B: array<vec4f>;
 @group(0) @binding(5) var M: texture_2d<f32>;
 @group(0) @binding(6) var<storage, read> RL: array<vec4f>; // x: rest len to +col, y: to +row, z: root weight
+@group(0) @binding(7) var<storage, read_write> T: array<f32>; // heal clock: sim steps this grain has been torn / out of place
+fn deadline() -> f32 { return select(1e9, 300.0 / u.heal, u.heal > 0.01); } // 120 steps/s: Heal 1 = 2.5 s, Heal 2 = 1.25 s
 fn maskAt(p: vec2f) -> f32 {
   let l = (p - u.st.xy) / u.st.z + 0.5;
   if (l.x < 0.0 || l.y < 0.0 || l.x >= 1.0 || l.y >= 1.0) { return 0.0; }
@@ -122,10 +124,13 @@ fn maskAt(p: vec2f) -> f32 {
   if (col == 0u || row == 0u || col == gw - 1u || row == gh - 1u) { Pin[i] = vec4f(r.xy, r.xy); return; }
   let p = Pin[i]; let pos = p.xy;
   let b = B[i];
-  var vel = (pos - p.zw) * 0.995;
-  let vl = length(vel); if (vl > 0.02) { vel = vel * (0.02 / vl); }
   let hAvg = (b.x + b.y) * 0.5;
-  var acc = (r.xy - pos) * (u.heal * (0.0016 + 0.0016 * (1.0 - hAvg)));
+  let kh = u.heal * (0.0016 + 0.0016 * (1.0 - hAvg));
+  // Heal sets the calming too: torn grains get near-critical damping, so higher Heal settles sooner instead of buzzing faster
+  let damp = 0.005 + 1.6 * sqrt(kh) * (1.0 - hAvg);
+  var vel = (pos - p.zw) * (1.0 - min(damp, 0.5));
+  let vl = length(vel); if (vl > 0.02) { vel = vel * (0.02 / vl); }
+  var acc = (r.xy - pos) * kh;
   acc.y += mix(0.00003, 0.00012, u.mat) * (1.0 - hAvg);
   var np = pos + vel + acc;
   var pv = pos;
@@ -158,6 +163,13 @@ fn maskAt(p: vec2f) -> f32 {
     let swirl = u.bh * 0.00002 / (dl + 0.1);
     np = np + dn * pull + vec2f(-dn.y, dn.x) * swirl;
   }
+  var age = T[i];
+  if (hAvg < 0.97 || length(r.xy - pos) > 2.0 * u.sx) { age += 1.0; } else { age = max(age - 4.0, 0.0); }
+  if (u.down > 0.5 && (length(r.xy - u.grab) < u.radius * 1.5 || length(pos - u.mouse) < u.radius * 1.5)) { age = 0.0; } // still being handled
+  let dead = deadline();
+  let late = smoothstep(dead, dead * 1.6, age);
+  if (late > 0.0) { let moved = mix(np, r.xy, late * 0.12); pv = pv + (moved - np) * 0.9; np = moved; } // past the deadline: eased home
+  T[i] = age;
   let rt = RL[i].z * u.so.w; // rooted to the bone: pulled back to its rest spot every step
   if (rt > 0.001) { let moved = mix(np, r.xy, rt); pv = pv + (moved - np) * 0.85; np = moved; }
   Pin[i] = vec4f(np, pv);
@@ -196,8 +208,15 @@ fn upd(h: f32, s: f32, thr: f32) -> f32 {
   let gw = u32(u.gw); let gh = u32(u.gh);
   let col = i % gw; let row = i / gw;
   var b = B[i]; let p = Pin[i].xy;
-  if (col + 1u < gw) { b.x = upd(b.x, length(Pin[i + 1u].xy - p) / max(RL[i].x, 0.6 * u.sx), b.z); } else { b.x = 0.0; }
-  if (row + 1u < gh) { b.y = upd(b.y, length(Pin[i + gw].xy - p) / max(RL[i].y, 0.6 * u.sy), b.w); } else { b.y = 0.0; }
+  let dk = deadline() * 1.3; // a little after the ease starts, bonds re-knit and can't re-tear
+  if (col + 1u < gw) {
+    if (b.z >= 0.0 && max(T[i], T[i + 1u]) > dk) { b.x = min(b.x + 0.02, 1.0); }
+    else { b.x = upd(b.x, length(Pin[i + 1u].xy - p) / max(RL[i].x, 0.6 * u.sx), b.z); }
+  } else { b.x = 0.0; }
+  if (row + 1u < gh) {
+    if (b.w >= 0.0 && max(T[i], T[i + gw]) > dk) { b.y = min(b.y + 0.02, 1.0); }
+    else { b.y = upd(b.y, length(Pin[i + gw].xy - p) / max(RL[i].y, 0.6 * u.sy), b.w); }
+  } else { b.y = 0.0; }
   B[i] = b;
 }`;
 
@@ -427,7 +446,8 @@ const simLayout = device.createBindGroupLayout({ entries: [
   { binding: 3, visibility: GS.COMPUTE, buffer: { type: 'read-only-storage' } },
   { binding: 4, visibility: GS.COMPUTE, buffer: { type: 'storage' } },
   { binding: 5, visibility: GS.COMPUTE, texture: { sampleType: 'float' } },
-  { binding: 6, visibility: GS.COMPUTE, buffer: { type: 'read-only-storage' } } ] });
+  { binding: 6, visibility: GS.COMPUTE, buffer: { type: 'read-only-storage' } },
+  { binding: 7, visibility: GS.COMPUTE, buffer: { type: 'storage' } } ] });
 const drawLayout = device.createBindGroupLayout({ entries: [
   { binding: 0, visibility: GS.VERTEX | GS.FRAGMENT, buffer: { type: 'uniform' } },
   { binding: 1, visibility: GS.VERTEX, buffer: { type: 'read-only-storage' } },
@@ -504,7 +524,7 @@ const CAS = [['Red', '#ff3b2f'], ['Tangerine', '#ff8a1f'], ['Lemon', '#ffd21f'],
   ['Cobalt', '#2f5bff'], ['Grape', '#8a3bff'], ['Pink', '#ff5fb8'], ['Cream', '#f3ead8']];
 const BGS = [['Black', '#0b0a0b'], ['Paper', '#f1ece2'], ['Blush', '#ffd9d0'], ['Sky', '#cfe3ff'], ['Clear', null]];
 const look = { blend: 0, stretchCol: null, tornCol: null, shift: 1, shadow: 0.6, tornRGB: [0.4, 0.1, 0.08], col: '#ff6a00', bg: '#ff00ff', clear: false, bone: true, boneCol: '#efe4cf', /* baked defaults: vibrant orange on Rusty's purple */ hue: 0, sat: 1, colRGB: [1, 0.23, 0.18], accRGB: [1, 0.6, 0.5] };
-try { Object.assign(look, JSON.parse(localStorage.getItem('mcrib11-look') || '{}')); } catch (e) {}
+try { Object.assign(look, JSON.parse(localStorage.getItem('mcrib12-look') || '{}')); } catch (e) {}
 const hexRgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 function deriveLook() {
   const [r, g, b] = hexRgb(look.col); look.colRGB = [r, g, b];
@@ -524,7 +544,7 @@ deriveLook();
 // ---- shape source: text or uploaded image -> 512px mask (white = casing) ----
 const SHAPE_DEFAULT = { kind: 'bone', puff: 0.11, root: 0.2, text: 'S', weight: 1000, inv: false, data: null, name: '' };
 let shape = Object.assign({}, SHAPE_DEFAULT);
-try { const j = JSON.parse(localStorage.getItem('mcrib11-shape') || 'null'); if (j) shape = Object.assign(shape, j); } catch (e) {}
+try { const j = JSON.parse(localStorage.getItem('mcrib12-shape') || 'null'); if (j) shape = Object.assign(shape, j); } catch (e) {}
 let SM = null, imgRaw = null;
 const FIT = 380, FITW = 960, TW = 1024, TH = 512;
 const tileScale = (asp) => Math.min(0.95, 0.88 * asp * TW / (2 * Math.max(SM ? SM.cw : 380, 380)));
@@ -674,16 +694,16 @@ function buildLayer(L, N, li) {
   }
   const mk = (arr) => { const b = device.createBuffer({ size: arr.byteLength, usage: BU.STORAGE | BU.COPY_DST | BU.COPY_SRC });
     device.queue.writeBuffer(b, 0, arr); return b; };
-  const PA = mk(P), PB = mk(P), RB = mk(Rr), BB = mk(B), LB = mk(RLa);
+  const PA = mk(P), PB = mk(P), RB = mk(Rr), BB = mk(B), LB = mk(RLa), TB = mk(new Float32Array(n));
   const sg = (a, b) => device.createBindGroup({ layout: simLayout, entries: [
     { binding: 0, resource: { buffer: L.uBuf } }, { binding: 1, resource: { buffer: a } },
     { binding: 2, resource: { buffer: b } }, { binding: 3, resource: { buffer: RB } }, { binding: 4, resource: { buffer: BB } },
-    { binding: 5, resource: maskTex.createView() }, { binding: 6, resource: { buffer: LB } } ] });
+    { binding: 5, resource: maskTex.createView() }, { binding: 6, resource: { buffer: LB } }, { binding: 7, resource: { buffer: TB } } ] });
   const dg = device.createBindGroup({ layout: drawLayout, entries: [
     { binding: 0, resource: { buffer: L.uBuf } }, { binding: 1, resource: { buffer: PA } },
     { binding: 2, resource: { buffer: RB } }, { binding: 3, resource: { buffer: BB } }, { binding: 4, resource: { buffer: LB } } ] });
-  if (STILL) window.__dbg = { device, P: PA, R: Rr, RL: RLa, B, gw, gh, n, sx, sy, rootW, fold };
-  L.sim = { gw, gh, n, sx, sy, aspect, peel, rad: 1.3 * Math.max(sx, sy), g0: sg(PA, PB), g1: sg(PB, PA), dg, bufs: [PA, PB, RB, BB, LB] };
+  if (STILL) window.__dbg = { device, T: TB, P: PA, R: Rr, RL: RLa, B, gw, gh, n, sx, sy, rootW, fold };
+  L.sim = { gw, gh, n, sx, sy, aspect, peel, rad: 1.3 * Math.max(sx, sy), g0: sg(PA, PB), g1: sg(PB, PA), dg, bufs: [PA, PB, RB, BB, LB, TB] };
 }
 function build(N) {
   buildLayer(layers[0], N, 0); drawBone(); growT0 = performance.now();
@@ -722,7 +742,7 @@ let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() 
 
 const shapeMsg = document.getElementById('shapeMsg'), shapeText = document.getElementById('shapeText'),
   shapeWt = document.getElementById('shapeWt'), shapeInv = document.getElementById('shapeInv'), shapeFile = document.getElementById('shapeFile');
-const saveShape = () => { try { localStorage.setItem('mcrib11-shape', JSON.stringify(shape)); } catch (e) {} };
+const saveShape = () => { try { localStorage.setItem('mcrib12-shape', JSON.stringify(shape)); } catch (e) {} };
 const syncShapeUI = () => { shapeText.value = shape.text; shapeWt.value = shape.weight; shapePuff.value = shape.puff; shapeRoot.value = shape.root; shapeBoneBtn.setAttribute('aria-pressed', String(shape.kind === 'bone')); shapeInv.setAttribute('aria-pressed', String(!!shape.inv));
   shapeMsg.textContent = shape.kind === 'bone' ? 'Bubble is the back S puffed up and rooted to it; fibres follow the curve. Type text or upload to switch.' : shape.kind === 'img' ? 'Using image' + (shape.name ? ': ' + shape.name : '') + '. Type text to switch back.'
     : 'Upload a PNG/SVG with transparency, or dark art on a light background.'; };
@@ -746,7 +766,7 @@ shapeFile.onchange = async () => {
   catch (e) { shapeMsg.textContent = e.message; }
   finally { URL.revokeObjectURL(url); } };
 
-const saveLook = () => { try { localStorage.setItem('mcrib11-look', JSON.stringify({ blend: look.blend, stretchCol: look.stretchCol, tornCol: look.tornCol, shift: look.shift, shadow: look.shadow, col: look.col, bg: look.bg, clear: look.clear, bone: look.bone, boneCol: look.boneCol })); } catch (e) {} };
+const saveLook = () => { try { localStorage.setItem('mcrib12-look', JSON.stringify({ blend: look.blend, stretchCol: look.stretchCol, tornCol: look.tornCol, shift: look.shift, shadow: look.shadow, col: look.col, bg: look.bg, clear: look.clear, bone: look.bone, boneCol: look.boneCol })); } catch (e) {} };
 const dim = (hex, k) => 'rgb(' + hexRgb(hex).map(v => Math.round(v * k * 255)).join(',') + ')';
 function makeRow(rowId, list, onPick, pickId) {
   const row = document.getElementById(rowId);
