@@ -1,0 +1,958 @@
+<meta charset="utf-8">
+<title>McRib</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Nunito:wght@200..1000&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-bleed GPU canvas, one compact floating control slab top-left, hint bottom-left. Single dark world by choice. */
+:root{
+  --bg:#0b0607; --panel:rgba(20,10,12,.74); --ink:#f4e7e3; --muted:#a88f8a;
+  --accent:#ff8463; --line:rgba(255,196,184,.16);
+  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;color:var(--ink);overflow:hidden;background:transparent}html{background:var(--bg)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.panel{position:fixed;z-index:2;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);
+  max-width:calc(100vw - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));width:300px;
+  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;font-family:var(--f-mono);font-size:12px}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.panel.min{width:auto;padding:8px 10px}.panel.min > :not(.phead){display:none}
+#minbtn{width:30px;padding:3px 0;font-size:14px;line-height:1}
+h1{margin:0;font-family:var(--f-display);font-size:22px;letter-spacing:-.01em;line-height:1}
+.sub{margin:0;color:var(--muted);line-height:1.45}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lbl{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;width:56px}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#1a0806}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.stats{color:var(--muted);font-variant-numeric:tabular-nums}
+.hint{position:fixed;z-index:2;left:calc(env(safe-area-inset-left,0px) + 14px);top:calc(env(safe-area-inset-top,0px) + 12px);
+  font-family:var(--f-mono);font-size:11px;color:var(--muted);pointer-events:none}
+@media (max-width:520px){.panel{width:auto;right:calc(env(safe-area-inset-right,0px) + 14px);padding:10px;gap:7px}.sub,.hint{display:none}h1{font-size:18px}.lbl{width:46px}button{padding:6px 10px}}
+details.fold{border-top:1px solid var(--line);padding-top:8px}
+details.fold > summary{cursor:pointer;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;list-style:none}
+details.fold > summary::before{content:"+ ";color:var(--accent)}details.fold[open] > summary::before{content:"\2013  "}
+details.fold > summary::-webkit-details-marker{display:none}
+details.fold > :not(summary){margin-top:8px}
+input[type=text]{font:inherit;color:var(--ink);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:6px;padding:5px 8px;flex:1;min-width:0}
+.sw{width:22px;height:22px;padding:0;border-radius:50%;background:var(--c)}
+.sw[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:2px;background:var(--c)}
+#bone{pointer-events:none}
+.hint{background:var(--panel);padding:3px 7px;border-radius:5px}
+input[type=color]{width:30px;height:24px;padding:0 2px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer}
+.sw.chk,.sw.chk[aria-pressed="true"]{background:repeating-conic-gradient(#777 0 25%,#ddd 0 50%) 0 0/10px 10px}
+#nogpu[hidden]{display:none}
+#nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-family:var(--f-mono);color:var(--muted);line-height:1.6}
+</style>
+
+<canvas id="bone"></canvas>
+<canvas id="c"></canvas>
+<div class="panel">
+  <div class="phead"><h1>McRib</h1><button id="minbtn" aria-expanded="true" aria-label="Minimize controls">–</button></div>
+  <p class="sub">Fat bubble flesh rooted on an S. Poke it, pull it, watch it peel and heal.</p>
+  <div class="row"><span class="lbl">Stuff</span>
+    <button data-mat="2">Graphic</button>
+    <button data-mat="1">Old foam</button>
+    <button data-mat="0">Sinew</button>
+  </div>
+  <div class="row" id="blendRow"><span class="lbl" style="width:auto">Blend with sinew</span><input id="blend" type="range" min="0" max="1" step="0.05" value="0" aria-label="Blend with sinew"></div>
+  <div class="row"><span class="lbl">Tool</span>
+    <button id="m-pull" aria-pressed="false">Pull</button>
+    <button id="m-poke" aria-pressed="true">Poke</button>
+    <button id="m-hole" aria-pressed="false">Black hole</button>
+  </div>
+  <div class="row"><span class="lbl">Grains</span>
+    <button id="q-auto" aria-pressed="true" title="Picks the most grains this device keeps smooth">Auto</button>
+    <button data-n="65000">65k</button>
+    <button data-n="260000">260k</button>
+    <button data-n="1000000">1M</button>
+  </div>
+  <div class="row" id="colors"><span class="lbl">Color</span></div>
+  <div class="row" id="bgs"><span class="lbl">Bg</span></div>
+  <details class="fold" id="lookAdv"><summary>Color +</summary>
+    <div class="row"><span class="lbl">Stretch</span><input type="color" id="stretchPick" aria-label="Colour where it stretches"><button id="stretchAuto" aria-pressed="true">Auto</button></div>
+    <div class="row"><span class="lbl">Torn</span><input type="color" id="tornPick" aria-label="Colour where it tears and heals"><button id="tornAuto" aria-pressed="true">Auto</button></div>
+    <div class="row"><span class="lbl">Shadow</span><input id="shadowAmt" type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Shadow depth"></div>
+    <div class="row"><span class="lbl">Shift</span><input id="shiftAmt" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="How strongly colours shift"></div>
+  </details>
+  <details class="fold" id="shapeFold">
+    <summary>Shape</summary>
+    <div class="row"><span class="lbl">Puff</span><input id="shapePuff" type="range" min="0.07" max="0.18" step="0.01" value="0.11" aria-label="Bubble puff"><button id="shapeBone" aria-pressed="true">From S</button></div>
+    <div class="row"><span class="lbl">Root</span><input id="shapeRoot" type="range" min="0" max="0.5" step="0.01" value="0.2" aria-label="How hard the bubble holds onto the back S"></div>
+    <div class="row"><span class="lbl">Text</span><input id="shapeText" type="text" maxlength="8" value="S" autocomplete="off" spellcheck="false" aria-label="Shape text"></div>
+    <div class="row"><span class="lbl">Weight</span><input id="shapeWt" type="range" min="300" max="1000" step="100" value="1000" aria-label="Font weight"></div>
+    <div class="row"><span class="lbl">Image</span><button id="shapeUp">Upload…</button><button id="shapeInv" aria-pressed="false">Invert</button>
+      <input id="shapeFile" type="file" accept="image/*,.svg" hidden></div>
+    <div class="row"><span class="lbl">Back S</span><button id="boneBtn" aria-pressed="true">On</button><input type="color" id="bonePick" value="#efe4cf" aria-label="Back S colour"></div>
+    <p class="sub" id="shapeMsg"></p>
+  </details>
+  <details class="fold"><summary>More</summary>
+    <div class="row"><span class="lbl">Heal</span><input id="heal" type="range" min="0" max="2" step="0.05" value="1"></div>
+  </details>
+  <div class="row"><button id="reset">Rebuild</button><span class="stats" id="stats">starting…</span></div>
+</div>
+<div class="hint">1 pull · 2 poke · 3 black hole · R rebuild</div>
+<div id="nogpu" hidden></div>
+
+<script>
+const SIM = /* wgsl */`
+struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32, bhc:vec2f, bh:f32, pad:f32, st:vec4f, so:vec4f };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> Pin: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> Pout: array<vec4f>;
+@group(0) @binding(3) var<storage, read> R: array<vec4f>;
+@group(0) @binding(4) var<storage, read_write> B: array<vec4f>;
+@group(0) @binding(5) var M: texture_2d<f32>;
+@group(0) @binding(6) var<storage, read> RL: array<vec4f>; // x: rest len to +col, y: to +row, z: root weight
+fn maskAt(p: vec2f) -> f32 {
+  let l = (p - u.st.xy) / u.st.z + 0.5;
+  if (l.x < 0.0 || l.y < 0.0 || l.x >= 1.0 || l.y >= 1.0) { return 0.0; }
+  return textureLoad(M, vec2i(i32((l.x + u.so.z) * 512.0), i32(l.y * 512.0)), 0).r;
+}
+
+@compute @workgroup_size(256) fn integrate(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= u32(u.n)) { return; }
+  let gw = u32(u.gw); let gh = u32(u.gh);
+  let col = i % gw; let row = i / gw;
+  let r = R[i];
+  if (col == 0u || row == 0u || col == gw - 1u || row == gh - 1u) { Pin[i] = vec4f(r.xy, r.xy); return; }
+  let p = Pin[i]; let pos = p.xy;
+  let b = B[i];
+  var vel = (pos - p.zw) * 0.995;
+  let vl = length(vel); if (vl > 0.02) { vel = vel * (0.02 / vl); }
+  let hAvg = (b.x + b.y) * 0.5;
+  var acc = (r.xy - pos) * (u.heal * (0.0016 + 0.0016 * (1.0 - hAvg)));
+  acc.y += mix(0.00003, 0.00012, u.mat) * (1.0 - hAvg);
+  var np = pos + vel + acc;
+  var pv = pos;
+  if (u.down > 0.5) {
+    let rr = u.radius * u.radius;
+    if (u.mode < 0.5) {
+      let dr = r.xy - u.grab;
+      let f = exp(-dot(dr, dr) / rr);
+      let tgt = r.xy + (u.mouse - u.grab);
+      let moved = mix(np, tgt, f * 0.1);
+      pv = pv + (moved - np) * 0.85;
+      np = moved;
+    } else if (u.mode < 1.5) {
+      let d = pos - u.mouse; let dl = length(d) + 1e-5;
+      let f = exp(-dl * dl / rr);
+      np = np + (d / dl) * f * 0.003;
+    }
+  }
+  if (u.st.w > 0.001) {
+    let m = maskAt(r.xy);
+    if (m > 0.01) {
+      let moved = mix(np, r.xy + u.so.xy, m * u.st.w * 0.3);
+      pv = pv + (moved - np) * 0.85;
+      np = moved;
+    }
+  }
+  if (u.bh > 0.001) {
+    let d = u.bhc - np; let dl = length(d) + 1e-5; let dn = d / dl;
+    let pull = u.bh * 0.00005 / (dl + 0.07);
+    let swirl = u.bh * 0.00002 / (dl + 0.1);
+    np = np + dn * pull + vec2f(-dn.y, dn.x) * swirl;
+  }
+  let rt = RL[i].z * u.so.w; // rooted to the bone: pulled back to its rest spot every step
+  if (rt > 0.001) { let moved = mix(np, r.xy, rt); pv = pv + (moved - np) * 0.85; np = moved; }
+  Pin[i] = vec4f(np, pv);
+}
+
+fn bc(pos: vec2f, q: vec2f, L: f32, k: f32, h: f32) -> vec2f {
+  let d = q - pos; let len = length(d);
+  if (len < 1e-7 || h <= 0.0) { return vec2f(0.0); }
+  var kk = k; if (len < L) { kk = k * 0.12; }
+  return d * ((len - L) / len) * 0.5 * kk * h;
+}
+
+@compute @workgroup_size(256) fn solve(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= u32(u.n)) { return; }
+  let gw = u32(u.gw); let gh = u32(u.gh);
+  let col = i % gw; let row = i / gw;
+  let p = Pin[i]; let pos = p.xy;
+  var c = vec2f(0.0);
+  if (col + 1u < gw) { c += bc(pos, Pin[i + 1u].xy, RL[i].x, 1.0, B[i].x); }
+  if (col > 0u)      { c += bc(pos, Pin[i - 1u].xy, RL[i - 1u].x, 1.0, B[i - 1u].x); }
+  if (row + 1u < gh) { c += bc(pos, Pin[i + gw].xy, RL[i].y, mix(0.7, 1.0, u.mat), B[i].y); }
+  if (row > 0u)      { c += bc(pos, Pin[i - gw].xy, RL[i - gw].y, mix(0.7, 1.0, u.mat), B[i - gw].y); }
+  Pout[i] = vec4f(pos + c * RL[i].w, p.zw); // w = relaxation (0.5 grid, lower on the skewed curve mesh)
+}
+
+fn upd(h: f32, s: f32, thr: f32) -> f32 {
+  if (thr < 0.0) { return 0.0; }
+  if (s > thr) { return max(h - 0.35, 0.0); }
+  if (s > 1.0 + (thr - 1.0) * 0.6) { return max(h - 0.012, 0.0); }
+  if (s < 1.3) { return min(h + u.heal * 0.004, 1.0); }
+  return h;
+}
+
+@compute @workgroup_size(256) fn bonds(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= u32(u.n)) { return; }
+  let gw = u32(u.gw); let gh = u32(u.gh);
+  let col = i % gw; let row = i / gw;
+  var b = B[i]; let p = Pin[i].xy;
+  if (col + 1u < gw) { b.x = upd(b.x, length(Pin[i + 1u].xy - p) / max(RL[i].x, 0.6 * u.sx), b.z); } else { b.x = 0.0; }
+  if (row + 1u < gh) { b.y = upd(b.y, length(Pin[i + gw].xy - p) / max(RL[i].y, 0.6 * u.sy), b.w); } else { b.y = 0.0; }
+  B[i] = b;
+}`;
+
+const DRAW = /* wgsl */`
+struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32, bhc:vec2f, bh:f32, pad:f32, st:vec4f, so:vec4f };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> P: array<vec4f>;
+@group(0) @binding(2) var<storage, read> R: array<vec4f>;
+@group(0) @binding(3) var<storage, read> B: array<vec4f>;
+@group(0) @binding(4) var<storage, read> RL: array<vec4f>;
+struct VO { @builtin(position) pos: vec4f, @location(0) loc: vec2f, @location(1) la: f32, @location(2) r: f32, @location(3) amp: f32, @location(4) st: f32, @location(5) hh: f32, @location(6) rn: f32, @location(7) ra: vec2f, @location(8) rb: vec2f };
+struct FO { @location(0) a: vec4f, @location(1) b: vec4f };
+
+fn wf(p: vec2f) -> f32 { let d = p - u.bhc; return u.bh * exp(-dot(d, d) / 0.1); }
+fn warp(p: vec2f) -> vec2f { return u.bhc + (p - u.bhc) * (1.0 - 0.8 * wf(p)); }
+@vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {
+  let gw = u32(u.gw); let gh = u32(u.gh);
+  let i = ii / 2u; let dir = ii % 2u;
+  let col = i % gw; let row = i / gw;
+  var a = P[i].xy; let b = B[i]; let rr = R[i];
+  var q = a; var h = 0.0; var L = max(RL[i].x, 0.6 * u.sx); var rb = rr.xy;
+  if (dir == 0u) { if (col + 1u < gw && b.x > 0.02) { q = P[i + 1u].xy; h = b.x; rb = R[i + 1u].xy; } }
+  else { L = max(RL[i].y, 0.6 * u.sy); if (row + 1u < gh && b.y > 0.02) { q = P[i + gw].xy; h = b.y; rb = R[i + gw].xy; } }
+  let wA = wf(a); a = warp(a); q = warp(q);
+  let jit = (vec2f(fract(rr.z * 91.7), fract(rr.z * 57.3)) - 0.5) * u.rad * 1.4 * (1.0 - h); a = a + jit; q = q + jit;
+  let d = q - a; let la = length(d);
+  let strain = select(1.0, la / L, h > 0.0);
+  var ax = vec2f(1.0, 0.0); if (la > 1e-7) { ax = d / la; }
+  let pp = vec2f(-ax.y, ax.x);
+  let r = u.rad * mix(0.55 + 0.9 * rr.z, 1.0, h) * clamp(1.0 / sqrt(max(strain, 0.01)), 0.3, 1.15) * (1.0 - 0.75 * wA) * u.pad;
+  var corners = array<vec2f, 6>(vec2f(0.0,0.0), vec2f(1.0,0.0), vec2f(0.0,1.0), vec2f(1.0,0.0), vec2f(1.0,1.0), vec2f(0.0,1.0));
+  let c = corners[vi];
+  let t = mix(-r, la + r, c.x); let s = mix(-r, r, c.y);
+  let w = a + ax * t + pp * s;
+  var o: VO;
+  o.pos = vec4f((w.x - u.aspect * 0.5) * 0.8 / (u.aspect * 0.5), -(w.y - 0.5) * 1.6, 0.0, 1.0);
+  o.loc = vec2f(t, s); o.la = la; o.r = r; o.amp = rr.w * mix(0.7, 1.0, h) * (1.0 - 0.2 * wA); o.st = strain; o.hh = h; o.rn = rr.z; o.ra = rr.xy; o.rb = rb;
+  return o;
+}
+
+@fragment fn fs(v: VO) -> FO {
+  let tc = clamp(v.loc.x, 0.0, v.la);
+  let dd = vec2f(v.loc.x - tc, v.loc.y);
+  let g = exp(-dot(dd, dd) / (v.r * v.r) * 3.0);
+  let h = g * v.amp;
+  let rest = mix(v.ra, v.rb, clamp(v.loc.x / max(v.la, 1e-6), 0.0, 1.0));
+  var o: FO;
+  o.a = vec4f(h, h * max(v.st - 1.0, 0.0), h * (1.0 - v.hh), h * v.rn);
+  o.b = vec4f(rest * h, 0.0, 0.0);
+  return o;
+}`;
+
+const COMP = /* wgsl */`
+struct C { s1:f32, s2:f32, b1:f32, b2:f32, cx:f32, cy:f32, aspect:f32, mat:f32, bhx:f32, bhy:f32, bh:f32, p0:f32, p1:f32, p2:f32, p3:f32, p4:f32, col:vec4f, acc:vec4f, e2:vec4f, e3:vec4f };
+@group(0) @binding(0) var Ta: texture_2d<f32>;
+@group(0) @binding(1) var S: sampler;
+@group(0) @binding(2) var<uniform> cu: C;
+@group(0) @binding(3) var Ra: texture_2d<f32>;
+const VK = 0.8;
+fn h21(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
+fn h22(p: vec2f) -> vec2f { return fract(sin(vec2f(dot(p, vec2f(127.1, 311.7)), dot(p, vec2f(269.5, 183.3)))) * 43758.5453); }
+fn vn(p: vec2f) -> f32 {
+  let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2f(1.0, 0.0)), w.x), mix(h21(i + vec2f(0.0, 1.0)), h21(i + vec2f(1.0, 1.0)), w.x), w.y);
+}
+fn fbm(p: vec2f) -> f32 { var s = 0.0; var a = 0.5; var q = p;
+  for (var k = 0; k < 4; k++) { s += a * vn(q); q = q * 2.03 + vec2f(1.7, 9.2); a *= 0.5; } return s; }
+fn vor(p: vec2f) -> vec2f {
+  let i = floor(p); let f = fract(p); var d1 = 8.0; var d2 = 8.0;
+  for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
+    let g = vec2f(f32(x), f32(y)); let d = length(g + h22(i + g) - f);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; } } }
+  return vec2f(d1, d2 - d1);
+}
+fn spots(p: vec2f) -> f32 {
+  let q = p * 7.0 + (vec2f(vn(p * 40.0), vn(p * 40.0 + 5.3)) - 0.5) * 0.35;
+  let i = floor(q); let f = fract(q); var m = 0.0;
+  for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
+    let g = vec2f(f32(x), f32(y)); let c = i + g;
+    let r = 0.1 + 0.14 * h21(c + 3.1); let on = step(0.55, h21(c + 7.7));
+    m = max(m, on * (1.0 - smoothstep(r - 0.03, r, length(g + h22(c) * 0.6 + 0.2 - f)))); } }
+  return m;
+}
+fn skinH(p: vec2f) -> f32 { let v = vor(p * 90.0);
+  return fbm(p * 10.0) * 0.8 + vn(p * 400.0) * 0.05 - (1.0 - smoothstep(0.0, 0.13, v.x)) * 0.3 * smoothstep(0.45, 0.7, vn(p * 30.0)) + spots(p) * 0.15; }
+fn foamH(p: vec2f) -> f32 { let v = vor(p * 110.0); return smoothstep(0.08, 0.42, v.x) * 0.7 + vn(p * 25.0) * 0.3; }
+fn detailH(p: vec2f, r: f32) -> f32 { var s = 0.0; var f = 0.0;
+  if (r < 0.99) { s = skinH(p); } if (r > 0.01) { f = foamH(p); } return mix(s, f, r); }
+
+fn hs(T: texture_2d<f32>, uv: vec2f, r: vec2f) -> vec4f {
+  let c = textureSampleLevel(T, S, uv, 0.0);
+  if (r.x < 1e-6) { return c; }
+  return (c + textureSampleLevel(T, S, uv + r, 0.0) + textureSampleLevel(T, S, uv - r, 0.0)
+    + textureSampleLevel(T, S, uv + vec2f(r.x, -r.y), 0.0) + textureSampleLevel(T, S, uv + vec2f(-r.x, r.y), 0.0)) * 0.2;
+}
+fn shade(T: texture_2d<f32>, Rt: texture_2d<f32>, uv: vec2f, blur: f32, mat: f32) -> vec4f {
+  let px = 1.0 / vec2f(textureDimensions(T));
+  let r = px * blur;
+  let H0 = 2.4;
+  let c = hs(T, uv, r); let h = c.r / H0;
+  let o = px * 1.5 + r * 0.5;
+  let hl = hs(T, uv - vec2f(o.x, 0.0), r).r; let hr = hs(T, uv + vec2f(o.x, 0.0), r).r;
+  let hu = hs(T, uv - vec2f(0.0, o.y), r).r; let hd = hs(T, uv + vec2f(0.0, o.y), r).r;
+  let g = vec2f(hr - hl, hd - hu) / H0;
+  let n = normalize(vec3f(-g.x * 2.4, -g.y * 2.4, 1.0));
+  let L = normalize(vec3f(-0.45, -0.55, 0.75));
+  let Hv = normalize(L + vec3f(0.0, 0.0, 1.0));
+  let th = clamp(h, 0.0, 1.6);
+  let stretch = c.g / max(c.r, 1e-4);
+  let nh = max(dot(n, Hv), 0.0);
+  let dif = clamp(dot(n, L), 0.0, 1.0);
+  let fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
+  if (mat > 1.5) {
+    // Graphic: clean glossy bubble vinyl; stretch shifts to the accent, tears/heal go deep
+    let torn = c.b / max(c.r, 1e-4);
+    let base = cu.col.rgb;
+    var b2 = mix(base, cu.acc.rgb, clamp(smoothstep(0.15, 0.9, stretch) * cu.e2.y, 0.0, 1.0));
+    b2 = mix(b2, cu.e3.rgb, clamp(smoothstep(0.1, 0.55, torn) * 0.9 * cu.e2.y, 0.0, 1.0));
+    let sp = pow(nh, 30.0) * 0.28 + pow(nh, 220.0) * 1.0;
+    let lit = clamp(dif * 1.15, 0.0, 1.0);
+    let shc = pow(b2, vec3f(1.7)) * 0.85; // shadows keep the hue and get richer instead of going grey
+    let body = mix(b2, mix(shc, b2, lit), cu.e2.z); // e2.z = shadow depth
+    let gc = body + vec3f(1.0) * sp + fres * 0.18 * mix(b2, vec3f(1.0), 0.5);
+    let ga = smoothstep(0.27, 0.36, h);
+    let bl = cu.e2.x; // 0 = glossy graphic, 1 = sinew
+    if (bl > 0.001) {
+      var sb = mix(vec3f(1.0, 0.6, 0.44), vec3f(0.70, 0.12, 0.16), smoothstep(0.22, 0.7, th));
+      sb = mix(sb, vec3f(0.30, 0.03, 0.065), smoothstep(0.85, 1.45, th));
+      sb = mix(sb, vec3f(1.0, 0.6, 0.44), clamp(stretch * 0.6, 0.0, 0.7));
+      let sp2 = pow(nh, 70.0) * 0.8 + pow(nh, 600.0) * 0.7;
+      var sc = sb * (0.26 + 0.85 * dif) + vec3f(1.0, 0.93, 0.86) * sp2 + fres * 0.35 * vec3f(1.0, 0.55, 0.45);
+      sc = tint(sc * mix(0.5, 1.0, smoothstep(0.42, 0.7, h)));
+      return vec4f(mix(gc, sc, bl), mix(ga, smoothstep(0.18, 0.42, h), bl));
+    }
+    return vec4f(gc, ga);
+  }
+  var col: vec3f;
+  if (mat < 0.5) {
+    let deep = vec3f(0.30, 0.03, 0.065); let mid = vec3f(0.70, 0.12, 0.16); let thin = vec3f(1.0, 0.6, 0.44);
+    var base = mix(thin, mid, smoothstep(0.22, 0.7, th));
+    base = mix(base, deep, smoothstep(0.85, 1.45, th));
+    base = mix(base, thin, clamp(stretch * 0.6, 0.0, 0.7));
+    let sp = pow(nh, 70.0) * 0.8 + pow(nh, 600.0) * 0.7;
+    col = base * (0.26 + 0.85 * dif) + vec3f(1.0, 0.93, 0.86) * sp + fres * 0.35 * vec3f(1.0, 0.55, 0.45);
+  } else {
+    let sharp = 1.0 - smoothstep(1.0, 5.0, blur);
+    let rs = hs(Rt, uv, r).rg / max(c.r, 1e-4);
+    let torn = c.b / max(c.r, 1e-4);
+    let pore = c.a / max(c.r, 1e-4);
+    let lap = (hl + hr + hu + hd) * 0.25 / H0 - h;
+    let taut = smoothstep(0.15, 0.9, stretch);
+    let reveal = clamp(smoothstep(0.12, 0.5, torn) + smoothstep(0.8, 1.6, stretch) * 0.7, 0.0, 1.0);
+    var d0 = 0.5; var gd = vec2f(0.0);
+    if (sharp > 0.02) {
+      let e = 0.0012;
+      d0 = detailH(rs, reveal);
+      gd = vec2f(detailH(rs + vec2f(e, 0.0), reveal) - d0, detailH(rs + vec2f(0.0, e), reveal) - d0) / e * sharp;
+    }
+    let nd = normalize(vec3f(n.xy - gd * 0.0016, n.z));
+    let nhd = max(dot(nd, Hv), 0.0); let difd = clamp(dot(nd, L), 0.0, 1.0);
+    let grime = clamp(lap * 6.0 + (fbm(rs * 14.0) - 0.55) * 0.8, 0.0, 0.9);
+    let spt = spots(rs);
+    var skin = mix(vec3f(0.56, 0.15, 0.12), vec3f(0.95, 0.58, 0.48), taut) * (0.8 + 0.4 * fbm(rs * 5.0));
+    skin = mix(skin, vec3f(0.97, 0.86, 0.8), spt * 0.35) * (1.0 - grime * 0.35);
+    let skinSp = (pow(nhd, mix(35.0, 140.0, taut)) * mix(0.45, 0.9, taut) + pow(nhd, 500.0) * 1.2) * 1.5 * (1.0 - grime * 0.3);
+    let skinC = skin * (0.3 + 0.8 * difd) + vec3f(1.0, 0.95, 0.97) * skinSp + fres * 0.2 * vec3f(0.8, 0.6, 0.75);
+    let foam = mix(vec3f(0.62, 0.17, 0.16), vec3f(0.97, 0.88, 0.82), smoothstep(0.62, 0.72, pore)) * mix(0.35, 1.0, d0) * (1.0 - grime * 0.5);
+    let foamC = foam * (0.35 + 0.7 * difd) + vec3f(pow(nhd, 20.0) * 0.05);
+    col = mix(skinC, foamC, reveal);
+  }
+  col = col * mix(0.5, 1.0, smoothstep(0.42, 0.7, h));
+  let soft = blur * 0.015;
+  return vec4f(col, smoothstep(0.18 - soft, 0.42 + soft, h));
+}
+fn tint(c: vec3f) -> vec3f {
+  let y = dot(c, vec3f(0.299, 0.587, 0.114));
+  let i = dot(c, vec3f(0.596, -0.274, -0.322)); let q = dot(c, vec3f(0.211, -0.523, 0.312));
+  let ca = cos(cu.p2); let sa = sin(cu.p2);
+  let i2 = (i * ca - q * sa) * cu.p4; let q2 = (i * sa + q * ca) * cu.p4;
+  return max(vec3f(y + 0.956 * i2 + 0.621 * q2, y - 0.272 * i2 - 0.647 * q2, y - 1.106 * i2 + 1.703 * q2), vec3f(0.0));
+}
+fn tuv(w: vec2f) -> vec2f { return vec2f((w.x - cu.aspect * 0.5) * VK / cu.aspect + 0.5, (w.y - 0.5) * VK + 0.5); }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  var p = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+  return vec4f(p[i], 0.0, 1.0);
+}
+@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let dims = vec2f(textureDimensions(Ta));
+  let wp = fc.xy / dims.y;
+  let A = shade(Ta, Ra, tuv(wp), select(0.0, mix(cu.e2.w, 0.8, cu.e2.x), cu.mat > 1.5), cu.mat);
+  var tc = A.rgb; if (cu.mat < 1.5) { tc = tint(A.rgb); }
+  let a = clamp(A.a, 0.0, 1.0);
+  let bd = length(wp - vec2f(cu.bhx, cu.bhy));
+  let halo = cu.bh * 0.45 * exp(-bd * bd / 0.012);
+  return vec4f(tc * a, a);
+}`;
+
+(async () => {
+const canvas = document.getElementById('c');
+const statsEl = document.getElementById('stats');
+const fail = (msg) => { const d = document.getElementById('nogpu'); d.textContent = msg; d.hidden = false; };
+if (!navigator.gpu) return fail('This needs WebGPU. Try current Chrome or Edge (desktop or Android) or Safari on iOS 26 and later.');
+const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+if (!adapter) return fail('WebGPU is present but no GPU adapter was available.');
+const cap = 268435456;
+const device = await adapter.requestDevice({ requiredLimits: {
+  maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, cap),
+  maxBufferSize: Math.min(adapter.limits.maxBufferSize, cap) } });
+device.lost.then(i => fail('The GPU device was lost: ' + (i.message || 'unknown reason') + '. Reload the page.'));
+const ctx = canvas.getContext('webgpu');
+const format = navigator.gpu.getPreferredCanvasFormat();
+const GS = GPUShaderStage, BU = GPUBufferUsage;
+
+const simMod = device.createShaderModule({ code: SIM });
+const drawMod = device.createShaderModule({ code: DRAW });
+const compMod = device.createShaderModule({ code: COMP });
+for (const m of [simMod, drawMod, compMod]) {
+  const info = await m.getCompilationInfo();
+  const errs = info.messages.filter(x => x.type === 'error');
+  if (errs.length) { console.error(errs); return fail('Shader error: ' + errs[0].message + ' (line ' + errs[0].lineNum + ')'); }
+}
+
+const simLayout = device.createBindGroupLayout({ entries: [
+  { binding: 0, visibility: GS.COMPUTE, buffer: { type: 'uniform' } },
+  { binding: 1, visibility: GS.COMPUTE, buffer: { type: 'storage' } },
+  { binding: 2, visibility: GS.COMPUTE, buffer: { type: 'storage' } },
+  { binding: 3, visibility: GS.COMPUTE, buffer: { type: 'read-only-storage' } },
+  { binding: 4, visibility: GS.COMPUTE, buffer: { type: 'storage' } },
+  { binding: 5, visibility: GS.COMPUTE, texture: { sampleType: 'float' } },
+  { binding: 6, visibility: GS.COMPUTE, buffer: { type: 'read-only-storage' } } ] });
+const drawLayout = device.createBindGroupLayout({ entries: [
+  { binding: 0, visibility: GS.VERTEX | GS.FRAGMENT, buffer: { type: 'uniform' } },
+  { binding: 1, visibility: GS.VERTEX, buffer: { type: 'read-only-storage' } },
+  { binding: 2, visibility: GS.VERTEX, buffer: { type: 'read-only-storage' } },
+  { binding: 3, visibility: GS.VERTEX, buffer: { type: 'read-only-storage' } },
+  { binding: 4, visibility: GS.VERTEX, buffer: { type: 'read-only-storage' } } ] });
+const tex = (b) => ({ binding: b, visibility: GS.FRAGMENT, texture: { sampleType: 'float' } });
+const compLayout = device.createBindGroupLayout({ entries: [ tex(0),
+  { binding: 1, visibility: GS.FRAGMENT, sampler: { type: 'filtering' } },
+  { binding: 2, visibility: GS.FRAGMENT, buffer: { type: 'uniform' } }, tex(3) ] });
+
+const simPL = device.createPipelineLayout({ bindGroupLayouts: [simLayout] });
+const cp = (e) => device.createComputePipeline({ layout: simPL, compute: { module: simMod, entryPoint: e } });
+const pInt = cp('integrate'), pSolve = cp('solve'), pBonds = cp('bonds');
+const add = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
+const tgt16 = { format: 'rgba16float', blend: { color: add, alpha: add } };
+const pDraw = device.createRenderPipeline({
+  layout: device.createPipelineLayout({ bindGroupLayouts: [drawLayout] }),
+  vertex: { module: drawMod, entryPoint: 'vs' },
+  fragment: { module: drawMod, entryPoint: 'fs', targets: [tgt16, tgt16] },
+  primitive: { topology: 'triangle-list' } });
+const pComp = device.createRenderPipeline({
+  layout: device.createPipelineLayout({ bindGroupLayouts: [compLayout] }),
+  vertex: { module: compMod, entryPoint: 'vs' },
+  fragment: { module: compMod, entryPoint: 'fs', targets: [{ format }] },
+  primitive: { topology: 'triangle-list' } });
+const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
+
+const coarse = matchMedia('(pointer: coarse)').matches;
+let fps = 60;
+const STILL = /[?&]still(&|$)/.test(location.search); // test switch: no idle motion, debug hook
+// tear-source masks, three 512px tiles: SS letters, two tall candy corns, noise blobs
+const maskTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = 1536; cv.height = 512;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 1536, 512); g.fillStyle = '#fff';
+  g.font = '900 380px system-ui, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('SS', 256, 280);
+  const corn = (cx) => { g.beginPath(); g.moveTo(cx, 30); g.bezierCurveTo(cx + 45, 120, cx + 108, 330, cx + 100, 425);
+    g.quadraticCurveTo(cx, 495, cx - 100, 425); g.bezierCurveTo(cx - 108, 330, cx - 45, 120, cx, 30); g.fill(); };
+  corn(512 + 148); corn(512 + 364);
+  for (let k = 0; k < 28; k++) { g.beginPath(); g.arc(1024 + 70 + Math.random() * 372, 70 + Math.random() * 372, 18 + Math.random() * 66, 0, 7); g.fill(); }
+  const t = device.createTexture({ size: [1536, 512], format: 'rgba8unorm',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+  device.queue.copyExternalImageToTexture({ source: cv }, { texture: t }, [1536, 512]);
+  return t;
+})();
+const CU = new Float32Array(32);
+const cBuf = device.createBuffer({ size: 128, usage: BU.UNIFORM | BU.COPY_DST });
+const state = { bh: 0, bhc: [0.9, 0.5], lastTouch: -1e9, mat: 2, mode: 1, heal: 1, down: 0,
+  ms: [0, 0], layer: 0, grabW: [0, 0], target: coarse ? 260000 : 1000000, autoQ: true };
+const cam = { cx: 0.9, cy: 0.5 }; // fixed camera, centred on the S
+const auto = { kind: 'pluck', mask: 0, size: 0.3, amt: 0, off: [0, 0], on: false, t0: 0, dur: 1.5, dir: [0, 0], startS: [0, 0], ms: [0, 0], grabW: [0, 0], r: 0.08, layer: 0, next: 1.5 };
+const layerMat = () => state.mat;
+const layers = [0].map(() => ({ U: new Float32Array(28),
+  uBuf: device.createBuffer({ size: 112, usage: BU.UNIFORM | BU.COPY_DST }), sim: null, hT: null, rT: null, s: 1, z: 1, blur: 0 }));
+let compBG = null, growT0 = 0, qCheckAt = 0, ITER = 8;
+
+function sizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.25 : 1.5);
+  canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  ctx.configure({ device, format, alphaMode: 'premultiplied' });
+  const mkT = () => device.createTexture({ size: [canvas.width, canvas.height], format: 'rgba16float',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+  for (const L of layers) { if (L.hT) { L.hT.destroy(); L.rT.destroy(); } L.hT = mkT(); L.rT = mkT(); }
+  compBG = device.createBindGroup({ layout: compLayout, entries: [
+    { binding: 0, resource: layers[0].hT.createView() }, { binding: 1, resource: sampler },
+    { binding: 2, resource: { buffer: cBuf } }, { binding: 3, resource: layers[0].rT.createView() } ] });
+}
+
+// ---- look: casing + background colour (presets, then full-spectrum picker), bone layer ----
+const CAS = [['Red', '#ff3b2f'], ['Tangerine', '#ff8a1f'], ['Lemon', '#ffd21f'], ['Mint', '#2fd39a'],
+  ['Cobalt', '#2f5bff'], ['Grape', '#8a3bff'], ['Pink', '#ff5fb8'], ['Cream', '#f3ead8']];
+const BGS = [['Black', '#0b0a0b'], ['Paper', '#f1ece2'], ['Blush', '#ffd9d0'], ['Sky', '#cfe3ff'], ['Clear', null]];
+const look = { blend: 0, stretchCol: null, tornCol: null, shift: 1, shadow: 0.6, tornRGB: [0.4, 0.1, 0.08], col: '#ff6a00', bg: '#ff00ff', clear: false, bone: true, boneCol: '#efe4cf', /* baked defaults: vibrant orange on Rusty's purple */ hue: 0, sat: 1, colRGB: [1, 0.23, 0.18], accRGB: [1, 0.6, 0.5] };
+try { Object.assign(look, JSON.parse(localStorage.getItem('mcrib11-look') || '{}')); } catch (e) {}
+const hexRgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+function deriveLook() {
+  const [r, g, b] = hexRgb(look.col); look.colRGB = [r, g, b];
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  const sv = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
+  const hsl = (H, S, L) => { const C = (1 - Math.abs(2 * L - 1)) * S, X = C * (1 - Math.abs((H / 60) % 2 - 1)), m = L - C / 2;
+    const q = H < 60 ? [C, X, 0] : H < 120 ? [X, C, 0] : H < 180 ? [0, C, X] : H < 240 ? [0, X, C] : H < 300 ? [X, 0, C] : [C, 0, X];
+    return q.map(v => v + m); };
+  look.accRGB = look.stretchCol ? hexRgb(look.stretchCol) : hsl((h + 28) % 360, Math.min(1, sv * 1.05), Math.min(0.88, l + 0.2));
+  look.tornRGB = look.tornCol ? hexRgb(look.tornCol) : [r * 0.42, g * 0.42, b * 0.42];
+  const I = 0.596 * r - 0.274 * g - 0.322 * b, Q = 0.211 * r - 0.523 * g + 0.312 * b;
+  look.hue = Math.atan2(Q, I) - 0.385; look.sat = Math.min(1.6, Math.hypot(I, Q) / 0.36);
+}
+deriveLook();
+
+// ---- shape source: text or uploaded image -> 512px mask (white = casing) ----
+const SHAPE_DEFAULT = { kind: 'bone', puff: 0.11, root: 0.2, text: 'S', weight: 1000, inv: false, data: null, name: '' };
+let shape = Object.assign({}, SHAPE_DEFAULT);
+try { const j = JSON.parse(localStorage.getItem('mcrib11-shape') || 'null'); if (j) shape = Object.assign(shape, j); } catch (e) {}
+let SM = null, imgRaw = null;
+const FIT = 380, FITW = 960, TW = 1024, TH = 512;
+const tileScale = (asp) => Math.min(0.95, 0.88 * asp * TW / (2 * Math.max(SM ? SM.cw : 380, 380)));
+const mk512 = () => { const c = document.createElement('canvas'); c.width = TW; c.height = TH; return c; };
+const loadImg = (url) => new Promise((res, rej) => { const im = new Image();
+  im.onload = () => res(im); im.onerror = () => rej(new Error('Could not read that image.')); im.src = url; });
+function drawText(g, text, wt) {
+  const fam = 'Nunito, system-ui, sans-serif';
+  g.font = wt + ' 500px ' + fam; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  let m = g.measureText(text);
+  const k = Math.min(FITW / Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
+    FIT / Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
+  g.font = wt + ' ' + (500 * k).toFixed(1) + 'px ' + fam; m = g.measureText(text);
+  g.fillStyle = '#fff';
+  g.fillText(text, 512 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2,
+    256 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+}
+function maskFromImage(im) {
+  const cv = mk512(), g = cv.getContext('2d', { willReadFrequently: true });
+  let w = im.naturalWidth || 512, h = im.naturalHeight || 512;
+  const k = Math.min(FITW / w, FIT / h); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+  const x0 = 512 - (w >> 1), y0 = 256 - (h >> 1);
+  g.drawImage(im, x0, y0, w, h);
+  const d = g.getImageData(0, 0, TW, TH), p = d.data;
+  let transp = 0, tot = 0, edge = 0, ne = 0;
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    const i = (y * TW + x) * 4; tot++; if (p[i + 3] < 250) transp++;
+    if (y === y0 || x === x0 || y === y0 + h - 1 || x === x0 + w - 1) { edge += (p[i] + p[i + 1] + p[i + 2]) / 765; ne++; } }
+  const useAlpha = transp > tot * 0.02, flip = !useAlpha && edge / Math.max(1, ne) > 0.5;
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+    const i = (y * TW + x) * 4;
+    const inBox = x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
+    let v = 0;
+    if (inBox) { v = useAlpha ? p[i + 3] : 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; if (flip) v = 255 - v; }
+    p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; }
+  g.putImageData(d, 0, 0);
+  return cv;
+}
+function makeSM() {
+  const raw = mk512(), g = raw.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
+  if (shape.kind === 'img' && imgRaw) g.drawImage(imgRaw, 0, 0);
+  else if (shape.kind === 'bone') drawBoneMask(g);
+  else drawText(g, shape.text || 'S', shape.weight);
+  if (shape.inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, TW, TH); g.globalCompositeOperation = 'source-over'; }
+  const out = mk512(), o = out.getContext('2d', { willReadFrequently: true });
+  const read = (blur) => { o.filter = 'none'; o.fillStyle = '#000'; o.fillRect(0, 0, TW, TH);
+    o.filter = blur ? 'blur(' + blur + 'px)' : 'none'; o.drawImage(raw, 0, 0); o.filter = 'none';
+    return o.getImageData(0, 0, TW, TH).data; };
+  SM = { sharp: read(0), soft: read(26), cw: 380 };
+  let xa = TW, xb = 0;
+  for (let y = 0; y < TH; y += 2) for (let x = 0; x < TW; x++) if (SM.sharp[(y * TW + x) * 4] > 128) { if (x < xa) xa = x; if (x > xb) xb = x; }
+  if (xb > xa) SM.cw = xb - xa + 1;
+  SM.bone = null;
+  if (shape.kind === 'bone') { // back S raster for rooting
+    const bc = mk512(), b2 = bc.getContext('2d', { willReadFrequently: true });
+    b2.fillStyle = '#000'; b2.fillRect(0, 0, TW, TH); b2.filter = 'blur(1.5px)';
+    const hb = TH * BONE_K; boneShape(b2, (x, y) => [TW / 2 + x * hb, TH / 2 + y * hb], hb, 0, '#fff');
+    SM.bone = b2.getImageData(0, 0, TW, TH).data;
+  }
+}
+async function restoreShape() {
+  if (shape.kind === 'img' && shape.data) {
+    try { const im = await loadImg(shape.data); imgRaw = mk512(); imgRaw.getContext('2d').drawImage(im, 0, 0); }
+    catch (e) { shape.kind = 'text'; }
+  } else if (shape.kind === 'img') shape.kind = 'text';
+}
+const sAt = (arr, x, y) => { const ix = Math.floor(x * TW), iy = Math.floor(y * TH);
+  return ix < 0 || iy < 0 || ix >= TW || iy >= TH ? 0 : arr[(iy * TW + ix) * 4] / 255; };
+function buildLayer(L, N, li) {
+  const m = layerMat(li);
+  if (L.sim) for (const b of L.sim.bufs) b.destroy();
+  const aspect = canvas.clientWidth / canvas.clientHeight;
+  const mx = aspect * 0.16, my = 0.16;
+  const spanX = aspect + 2 * mx, spanY = 1 + 2 * my;
+  const s = Math.sqrt(spanX * spanY / N);
+  const sc2 = tileScale(aspect);
+  const toUV = (x, y) => [(x - aspect * 0.5) / (sc2 * 2) + 0.5, (y - 0.5) / sc2 + 0.5];
+  let gw, gh, sx, sy, RX, RY, fold = null, rootW = null, peel = null;
+  if (shape.kind === 'bone') {
+    // columns run along the spine (arc length), rows run across it (along the normal): fibres follow the curve
+    const hbW = sc2 * BONE_K, sp = boneSamples();
+    const E = 0.17 + shape.puff, Wb = 0.17 + shape.puff, Lb = sp.Ltot + 2 * E;
+    gw = Math.max(8, Math.round(Lb * hbW / s) + 1); gh = Math.max(8, Math.round(2 * Wb * hbW / s) + 1);
+    const du = Lb / (gw - 1), dv = 2 * Wb / (gh - 1);
+    sx = du * hbW; sy = dv * hbW;
+    // coarse distance field to the (extended) spine: a mesh point whose nearest spine point is elsewhere is a fold/overlap -> hole
+    const poly = []; for (let k = 0; k < sp.p.length; k += 2) poly.push([sp.p[k][0], sp.p[k][1], sp.len[k]]); // x, y, arc length
+    for (let e = 0.01; e <= E; e += 0.01) { const a = spineAt(sp, -e), b = spineAt(sp, sp.Ltot + e); poly.push([a[0], a[1], -e], [b[0], b[1], sp.Ltot + e]); }
+    const DR = 0.01, D0 = -0.9, DN = 181, DF = new Float32Array(DN * DN), DU = new Float32Array(DN * DN);
+    for (let j = 0; j < DN; j++) for (let i2 = 0; i2 < DN; i2++) { const x = D0 + i2 * DR, y = D0 + j * DR; let d = 1e9, du0 = 0;
+      for (const q of poly) { const dx = x - q[0], dy = y - q[1], dd = dx * dx + dy * dy; if (dd < d) { d = dd; du0 = q[2]; } } DF[j * DN + i2] = Math.sqrt(d); DU[j * DN + i2] = du0; }
+    const nearU = (x, y) => DU[Math.round(Math.min(DN - 1, Math.max(0, (y - D0) / DR))) * DN + Math.round(Math.min(DN - 1, Math.max(0, (x - D0) / DR)))];
+    const dist = (x, y) => { const fx = Math.min(DN - 1.001, Math.max(0, (x - D0) / DR)), fy = Math.min(DN - 1.001, Math.max(0, (y - D0) / DR));
+      const ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy, k = iy * DN + ix;
+      return (DF[k] * (1 - ax) + DF[k + 1] * ax) * (1 - ay) + (DF[k + DN] * (1 - ax) + DF[k + DN + 1] * ax) * ay; };
+    const margin = Math.max(0.6 * dv, 0.014);
+    const n0 = gw * gh; RX = new Float32Array(n0); RY = new Float32Array(n0); fold = new Uint8Array(n0); rootW = new Float32Array(n0);
+    for (let c = 0; c < gw; c++) {
+      const u = -E + c * du, f = spineAt(sp, u), on = u >= 0 && u <= sp.Ltot;
+      for (let r = 0; r < gh; r++) {
+        const v = -Wb + r * dv, bx = f[0] - f[3] * v, by = f[1] + f[2] * v, i = r * gw + c;
+        RX[i] = aspect * 0.5 + bx * hbW; RY[i] = 0.5 + by * hbW;
+        // a grain must belong to its own stretch of the S: its nearest spine point has to be near its own column
+        if (dist(bx, by) < 0.72 * Math.abs(v) - margin || Math.abs(nearU(bx, by) - u) > 0.12 + 0.6 * Math.abs(v)) fold[i] = 1;
+        { const [uu, vv] = toUV(RX[i], RY[i]); rootW[i] = SM.bone ? sAt(SM.bone, uu, vv) : 0; } // rooted where it sits over the back S
+      }
+    }
+    // idle peel spots: along the spine, with normal and the distance out to the flesh edge
+    peel = []; const edge = (0.043 + shape.puff * 0.75) * hbW;
+    for (let u = sp.Ltot * 0.06; u < sp.Ltot * 0.94; u += sp.Ltot / 40) { const f = spineAt(sp, u);
+      peel.push([aspect * 0.5 + f[0] * hbW, 0.5 + f[1] * hbW, -f[3], f[2], edge]); }
+  } else {
+    gw = Math.max(8, Math.round(spanX / s) + 1); gh = Math.max(8, Math.round(spanY / s) + 1);
+    sx = spanX / (gw - 1); sy = spanY / (gh - 1);
+    RX = new Float32Array(gw * gh); RY = new Float32Array(gw * gh);
+    for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) { RX[r * gw + c] = -mx + c * sx; RY[r * gw + c] = -my + r * sy; }
+  }
+  const n = gw * gh;
+  const P = new Float32Array(n * 4), Rr = new Float32Array(n * 4), B = new Float32Array(n * 4), RLa = new Float32Array(n * 4);
+  const ph = [Math.random() * 9, Math.random() * 9, Math.random() * 9];
+  const holes = new Uint8Array(n);
+  for (let r = 0; r < gh; r++) {
+    const rowG = 0.55 + 0.2 * Math.sin(r * 0.21 + ph[0]) + 0.15 * Math.sin(r * 0.83 + ph[1]) + 0.1 * Math.sin(r * 2.7 + ph[2]);
+    for (let c = 0; c < gw; c++) {
+      const i = r * gw + c, k = i * 4, x = RX[i], y = RY[i];
+      P[k] = P[k + 2] = x; P[k + 1] = P[k + 3] = y;
+      const g = Math.min(1, Math.max(0, rowG + 0.06 * Math.sin(c * 0.05 + r * 0.3) + (Math.random() - 0.5) * 0.12));
+      Rr[k] = x; Rr[k + 1] = y; Rr[k + 2] = Math.random();
+      B[k] = c < gw - 1 ? 1 : 0; B[k + 1] = r < gh - 1 ? 1 : 0;
+      const bl = m === 2 ? look.blend : 0, q1 = Math.random(), q2 = Math.random(); // blend graphic (elastic) -> sinew (stringy) tear limits
+      B[k + 2] = m === 2 ? (2.4 + 0.8 * q1) * (1 - bl) + (1.6 + 1.0 * g + 0.8 * q1) * bl : m ? 1.3 + 0.6 * q1 : 1.6 + 1.0 * g + 0.8 * q1;
+      B[k + 3] = m === 2 ? (2.4 + 0.8 * q2) * (1 - bl) + (1.3 + 0.6 * q2) * bl : 1.3 + 0.6 * q2;
+      const [u0, v0] = toUV(x, y);
+      holes[i] = (fold && fold[i]) || sAt(SM.sharp, u0, v0) <= 0.5 ? 1 : 0;
+      Rr[k + 3] = 0.3 + 1.05 * Math.pow(sAt(SM.soft, u0, v0), 0.7);
+      RLa[k] = c < gw - 1 ? Math.hypot(RX[i + 1] - x, RY[i + 1] - y) : sx;
+      RLa[k + 1] = r < gh - 1 ? Math.hypot(RX[i + gw] - x, RY[i + gw] - y) : sy;
+      RLa[k + 2] = rootW ? rootW[i] : 0; RLa[k + 3] = rootW ? 0.3 : 0.5;
+    }
+  }
+  for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) {
+    const i = r * gw + c, k = i * 4;
+    if (holes[i]) { Rr[k + 3] = 0; B[k] = B[k + 1] = 0; B[k + 2] = B[k + 3] = -1; }
+    if (c < gw - 1 && holes[i + 1]) { B[k] = 0; B[k + 2] = -1; }
+    if (r < gh - 1 && holes[i + gw]) { B[k + 1] = 0; B[k + 3] = -1; }
+  }
+  const mk = (arr) => { const b = device.createBuffer({ size: arr.byteLength, usage: BU.STORAGE | BU.COPY_DST | BU.COPY_SRC });
+    device.queue.writeBuffer(b, 0, arr); return b; };
+  const PA = mk(P), PB = mk(P), RB = mk(Rr), BB = mk(B), LB = mk(RLa);
+  const sg = (a, b) => device.createBindGroup({ layout: simLayout, entries: [
+    { binding: 0, resource: { buffer: L.uBuf } }, { binding: 1, resource: { buffer: a } },
+    { binding: 2, resource: { buffer: b } }, { binding: 3, resource: { buffer: RB } }, { binding: 4, resource: { buffer: BB } },
+    { binding: 5, resource: maskTex.createView() }, { binding: 6, resource: { buffer: LB } } ] });
+  const dg = device.createBindGroup({ layout: drawLayout, entries: [
+    { binding: 0, resource: { buffer: L.uBuf } }, { binding: 1, resource: { buffer: PA } },
+    { binding: 2, resource: { buffer: RB } }, { binding: 3, resource: { buffer: BB } }, { binding: 4, resource: { buffer: LB } } ] });
+  if (STILL) window.__dbg = { device, P: PA, R: Rr, RL: RLa, B, gw, gh, n, sx, sy, rootW, fold };
+  L.sim = { gw, gh, n, sx, sy, aspect, peel, rad: 1.3 * Math.max(sx, sy), g0: sg(PA, PB), g1: sg(PB, PA), dg, bufs: [PA, PB, RB, BB, LB] };
+}
+function build(N) {
+  buildLayer(layers[0], N, 0); drawBone(); growT0 = performance.now();
+  document.getElementById('blendRow').style.display = state.mat === 2 ? '' : 'none';
+  document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', String(!state.autoQ && +b.dataset.n === N)));
+  document.getElementById('q-auto').setAttribute('aria-pressed', String(state.autoQ));
+  qCheckAt = state.autoQ ? performance.now() + 2600 : 0; fps = 60;
+  ITER = Math.round(8 * Math.min(2, Math.max(1, Math.sqrt(N / 260000)))); // finer grain = more solver passes, so it stays as stiff
+  document.querySelectorAll('[data-mat]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.mat === state.mat)));
+}
+
+const scr = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.height, (e.clientY - r.top) / r.height]; };
+const toW = (L, p) => [cam.cx + (p[0] - cam.cx) / L.s, cam.cy + (p[1] - cam.cy) / L.s];
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); state.down = 1; state.ms = scr(e);
+  state.layer = 0; state.grabW = toW(layers[state.layer], state.ms); state.lastTouch = performance.now(); });
+canvas.addEventListener('pointermove', e => { state.ms = scr(e); if (state.down) state.lastTouch = performance.now(); });
+const up = () => { state.down = 0; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+const setMode = (m) => { state.mode = m;
+  ['m-pull', 'm-poke', 'm-hole'].forEach((id, k) => document.getElementById(id).setAttribute('aria-pressed', String(m === k))); };
+document.getElementById('m-pull').onclick = () => setMode(0);
+document.getElementById('m-poke').onclick = () => setMode(1);
+document.getElementById('m-hole').onclick = () => setMode(2);
+document.getElementById('heal').oninput = (e) => { state.heal = +e.target.value; };
+document.getElementById('reset').onclick = () => build(state.target);
+document.querySelectorAll('[data-mat]').forEach(b => b.onclick = () => { state.mat = +b.dataset.mat; build(state.target); });
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { state.autoQ = false; state.target = +b.dataset.n; build(state.target); });
+const TIERS = [65000, 260000, 1000000];
+document.getElementById('q-auto').onclick = () => { state.autoQ = true; state.target = coarse ? 260000 : 1000000; build(state.target); };
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return;
+  if (e.key === '1') setMode(0); else if (e.key === '2') setMode(1); else if (e.key === '3') setMode(2);
+  else if (e.key === 'r' || e.key === 'R') build(state.target); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); build(state.target); }, 200); });
+
+const shapeMsg = document.getElementById('shapeMsg'), shapeText = document.getElementById('shapeText'),
+  shapeWt = document.getElementById('shapeWt'), shapeInv = document.getElementById('shapeInv'), shapeFile = document.getElementById('shapeFile');
+const saveShape = () => { try { localStorage.setItem('mcrib11-shape', JSON.stringify(shape)); } catch (e) {} };
+const syncShapeUI = () => { shapeText.value = shape.text; shapeWt.value = shape.weight; shapePuff.value = shape.puff; shapeRoot.value = shape.root; shapeBoneBtn.setAttribute('aria-pressed', String(shape.kind === 'bone')); shapeInv.setAttribute('aria-pressed', String(!!shape.inv));
+  shapeMsg.textContent = shape.kind === 'bone' ? 'Bubble is the back S puffed up and rooted to it; fibres follow the curve. Type text or upload to switch.' : shape.kind === 'img' ? 'Using image' + (shape.name ? ': ' + shape.name : '') + '. Type text to switch back.'
+    : 'Upload a PNG/SVG with transparency, or dark art on a light background.'; };
+const applyShape = async () => { try { await document.fonts.load(shape.weight + ' 100px Nunito'); } catch (e) {} makeSM(); build(state.target); saveShape(); syncShapeUI(); };
+let shT; const later = (f) => { clearTimeout(shT); shT = setTimeout(f, 350); };
+shapeText.oninput = () => later(() => { const v = shapeText.value.trim(); if (!v) return;
+  shape.kind = 'text'; shape.text = v; shape.data = null; shape.name = ''; imgRaw = null; applyShape(); });
+shapeWt.oninput = () => later(() => { shape.weight = +shapeWt.value; if (shape.kind === 'text') applyShape(); else saveShape(); });
+shapeInv.onclick = () => { shape.inv = !shape.inv; applyShape(); };
+const shapeRoot = document.getElementById('shapeRoot');
+shapeRoot.oninput = () => { shape.root = +shapeRoot.value; saveShape(); };
+const shapePuff = document.getElementById('shapePuff'), shapeBoneBtn = document.getElementById('shapeBone');
+shapePuff.oninput = () => later(() => { shape.puff = +shapePuff.value; if (shape.kind === 'bone') applyShape(); else saveShape(); });
+shapeBoneBtn.onclick = () => { shape.kind = 'bone'; shape.data = null; shape.name = ''; imgRaw = null; applyShape(); };
+document.getElementById('shapeUp').onclick = () => shapeFile.click();
+shapeFile.onchange = async () => {
+  const f = shapeFile.files && shapeFile.files[0]; shapeFile.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f);
+  try { const im = await loadImg(url); imgRaw = maskFromImage(im);
+    shape.kind = 'img'; shape.name = f.name.slice(0, 40); shape.data = imgRaw.toDataURL('image/png'); applyShape(); }
+  catch (e) { shapeMsg.textContent = e.message; }
+  finally { URL.revokeObjectURL(url); } };
+
+const saveLook = () => { try { localStorage.setItem('mcrib11-look', JSON.stringify({ blend: look.blend, stretchCol: look.stretchCol, tornCol: look.tornCol, shift: look.shift, shadow: look.shadow, col: look.col, bg: look.bg, clear: look.clear, bone: look.bone, boneCol: look.boneCol })); } catch (e) {} };
+const dim = (hex, k) => 'rgb(' + hexRgb(hex).map(v => Math.round(v * k * 255)).join(',') + ')';
+function makeRow(rowId, list, onPick, pickId) {
+  const row = document.getElementById(rowId);
+  list.forEach(([name, hex]) => { const b = document.createElement('button'); b.className = 'sw' + (hex ? '' : ' chk');
+    if (hex) b.style.setProperty('--c', hex); b.title = name; b.setAttribute('aria-label', name);
+    b.dataset.hex = hex || 'clear'; b.onclick = () => onPick(hex); row.appendChild(b); });
+  const p = document.createElement('input'); p.type = 'color'; p.id = pickId; p.title = 'Any colour';
+  p.setAttribute('aria-label', 'Custom colour'); p.oninput = () => onPick(p.value); row.appendChild(p);
+  return row;
+}
+const colRow = makeRow('colors', CAS, (hex) => { look.col = hex; syncLook(); }, 'colPick');
+const bgRow = makeRow('bgs', BGS, (hex) => { if (hex) { look.bg = hex; look.clear = false; } else look.clear = true; syncLook(); }, 'bgPick');
+const boneBtn = document.getElementById('boneBtn'), bonePick = document.getElementById('bonePick');
+boneBtn.onclick = () => { look.bone = !look.bone; syncLook(); };
+bonePick.oninput = () => { look.boneCol = bonePick.value; syncLook(); };
+const blendEl = document.getElementById('blend'); blendEl.value = look.blend;
+blendEl.oninput = () => { look.blend = +blendEl.value; saveLook(); later(() => build(state.target)); };
+// advanced colour: stretch / torn colours (Auto = derived from the main colour), shift strength, smoothing
+const toHex = (c) => '#' + c.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
+const stretchPick = document.getElementById('stretchPick'), tornPick = document.getElementById('tornPick');
+const stretchAuto = document.getElementById('stretchAuto'), tornAuto = document.getElementById('tornAuto');
+const shiftEl = document.getElementById('shiftAmt'), shadowEl = document.getElementById('shadowAmt');
+function syncAdv() {
+  stretchPick.value = toHex(look.accRGB); tornPick.value = toHex(look.tornRGB);
+  stretchAuto.setAttribute('aria-pressed', String(!look.stretchCol)); tornAuto.setAttribute('aria-pressed', String(!look.tornCol));
+  shiftEl.value = look.shift; shadowEl.value = look.shadow;
+}
+stretchPick.oninput = () => { look.stretchCol = stretchPick.value; syncLook(); };
+tornPick.oninput = () => { look.tornCol = tornPick.value; syncLook(); };
+stretchAuto.onclick = () => { look.stretchCol = null; syncLook(); };
+tornAuto.onclick = () => { look.tornCol = null; syncLook(); };
+shiftEl.oninput = () => { look.shift = +shiftEl.value; saveLook(); };
+shadowEl.oninput = () => { look.shadow = +shadowEl.value; saveLook(); };
+function syncLook() {
+  deriveLook();
+  colRow.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hex === look.col)));
+  bgRow.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(look.clear ? b.dataset.hex === 'clear' : b.dataset.hex === look.bg)));
+  document.getElementById('colPick').value = look.col; document.getElementById('bgPick').value = look.bg; bonePick.value = look.boneCol;
+  boneBtn.setAttribute('aria-pressed', String(look.bone)); boneBtn.textContent = look.bone ? 'On' : 'Off';
+  document.documentElement.style.background = look.clear ? 'transparent'
+    : 'radial-gradient(120% 90% at 50% 42%, ' + look.bg + ', ' + dim(look.bg, 0.8) + ')';
+  drawBone(); saveLook(); if (typeof syncAdv === 'function') syncAdv();
+}
+// bone S: separate 2D layer behind the sim, never interacts.
+// The bubble mask is built from the same spine (stroked fatter), in the same tile space, so the two always line up.
+const BONE_K = 0.7; // bone height as a fraction of the mask tile height
+// Rusty's S, straight from Svector.svg (1544x2048 units, centred at 772,1024; bone units = /2048)
+const S_PATH = new Path2D('M691.5 2047.5L576.5 2044.5L466.5 2024.5L347.5 1980.5L283.5 1946.5L216.5 1900.5L83.5 1908.5H54.5L32.5 1902.5L17 1889L3 1857L0 1789L10 1758L25.5 1741.5L48.5 1734.5L139.5 1729.5L145 1717V1677L152 1649L173.5 1626.5L201.5 1619.5L270.5 1620.5L300.5 1632.5L311 1643L320 1668L322 1745L330 1766L393.5 1807.5L474.5 1843.5L554.5 1864.5L638.5 1872.5L729.5 1868.5L818.5 1850.5L870.5 1831.5L926.5 1802.5L973.5 1769.5L1019 1726L1052 1684L1078 1641L1102 1588L1121 1527L1135 1436L1131 1337L1120 1295L1107 1267L1086 1236L1058.5 1207.5L1003.5 1167.5L927.5 1127.5L686.5 1034.5L557.5 971.5L469.5 907.5L431 867L402 827L379 785L359 731L345 667L340 617V555L349 479L363 419L387 351L419 287L460 226L500 180L551.5 133.5L603.5 96.5L675.5 57.5L756.5 26.5L812.5 12.5L921.5 0L1046.5 4.5L1130.5 21.5L1188.5 40.5L1244.5 64.5L1333.5 112.5L1473.5 99.5L1516.5 110.5L1529 121L1540 149L1544 224L1537 247L1522.5 262.5L1501.5 272.5L1407.5 283.5L1411 331L1406 355L1395.5 369.5L1372.5 382.5L1290.5 392.5L1269.5 389.5L1253.5 377.5L1246 371L1236 345L1225 259L1210.5 245.5L1166.5 221.5L1100.5 195.5L1043.5 181.5L992.5 175.5H917.5L857.5 182.5L800.5 196.5L751.5 215.5L686.5 251.5L639.5 288.5L605 325L574 369L547 423L520 520L516 618L533 699L548 730L569 759L603.5 791.5L662.5 829.5L753.5 872.5L1005.5 970.5L1080.5 1009.5L1153.5 1058.5L1213 1115L1262 1185L1295 1267L1310 1357L1307 1481L1297 1544L1278 1616L1255 1677L1223 1741L1188 1795L1151 1841L1113.5 1879.5L1060.5 1923.5L1010.5 1956.5L944.5 1990.5L827.5 2029.5L760.5 2041.5L691.5 2047.5Z');
+// centre line of that S (computed offline from the outline), bone units
+const SPINE = [[-0.2232,0.4086],[-0.2122,0.4148],[-0.2009,0.4205],[-0.1896,0.4262],[-0.1781,0.4315],[-0.1664,0.4361],[-0.1544,0.4403],[-0.1424,0.444],[-0.1301,0.4472],[-0.1178,0.4499],[-0.1053,0.4521],[-0.0928,0.4538],[-0.0803,0.4549],[-0.0676,0.4556],[-0.055,0.4559],[-0.0424,0.4556],[-0.0298,0.4548],[-0.0172,0.4535],[-0.0047,0.4517],[0.0078,0.4495],[0.0201,0.4468],[0.0323,0.4435],[0.0443,0.4397],[0.0562,0.4353],[0.0678,0.4304],[0.0792,0.4249],[0.0903,0.4189],[0.1012,0.4124],[0.1116,0.4054],[0.1217,0.3977],[0.1314,0.3896],[0.1406,0.381],[0.1494,0.3719],[0.1577,0.3624],[0.1655,0.3524],[0.1728,0.3421],[0.1796,0.3315],[0.1858,0.3205],[0.1915,0.3092],[0.1966,0.2977],[0.2013,0.2859],[0.2053,0.2739],[0.2089,0.2618],[0.2118,0.2495],[0.2142,0.2371],[0.2161,0.2246],[0.2175,0.2121],[0.2183,0.1995],[0.2185,0.1868],[0.2182,0.1742],[0.2169,0.1617],[0.215,0.1492],[0.2121,0.1369],[0.2086,0.1247],[0.204,0.113],[0.1985,0.1016],[0.1922,0.0907],[0.1849,0.0803],[0.1768,0.0706],[0.1682,0.0614],[0.1588,0.0529],[0.149,0.045],[0.1387,0.0377],[0.128,0.031],[0.117,0.0246],[0.1058,0.0188],[0.0945,0.0133],[0.0829,0.0082],[0.0713,0.0032],[0.0596,-0.0015],[0.0478,-0.0061],[0.036,-0.0106],[0.0242,-0.0152],[0.0125,-0.0198],[0.0007,-0.0244],[-0.011,-0.0291],[-0.0227,-0.034],[-0.0342,-0.0391],[-0.0457,-0.0443],[-0.0571,-0.0498],[-0.0683,-0.0557],[-0.0793,-0.0618],[-0.0902,-0.0684],[-0.1006,-0.0755],[-0.1106,-0.0832],[-0.1201,-0.0915],[-0.1289,-0.1005],[-0.137,-0.1103],[-0.1441,-0.1207],[-0.1503,-0.1317],[-0.1552,-0.1433],[-0.1592,-0.1553],[-0.1623,-0.1676],[-0.1647,-0.18],[-0.1663,-0.1925],[-0.1671,-0.2051],[-0.1672,-0.2177],[-0.1666,-0.2304],[-0.1655,-0.243],[-0.1637,-0.2555],[-0.1613,-0.2679],[-0.1582,-0.2801],[-0.1546,-0.2922],[-0.1504,-0.3041],[-0.1457,-0.3159],[-0.1403,-0.3273],[-0.1341,-0.3383],[-0.1275,-0.3491],[-0.1203,-0.3594],[-0.1124,-0.3693],[-0.1041,-0.3788],[-0.0952,-0.3877],[-0.0858,-0.3962],[-0.0759,-0.4041],[-0.0656,-0.4114],[-0.055,-0.4182],[-0.044,-0.4245],[-0.0327,-0.4302],[-0.0213,-0.4355],[-0.0095,-0.4402],[0.0024,-0.4442],[0.0146,-0.4477],[0.0269,-0.4506],[0.0393,-0.4528],[0.0518,-0.4546],[0.0644,-0.4556],[0.077,-0.4563],[0.0897,-0.4566],[0.1023,-0.4563],[0.1149,-0.4556],[0.1275,-0.4543],[0.14,-0.4525],[0.1524,-0.4501],[0.1646,-0.4469],[0.1767,-0.4432],[0.1886,-0.4391],[0.2003,-0.4343],[0.2118,-0.4291],[0.2232,-0.4237],[0.2344,-0.4178]];
+function boneShape(ctx, P, hb, grow, col) { // the S, flat; grown outward by `grow` bone-heights (fill + round-joined stroke = exact offset)
+  const [ox, oy] = P(0, 0), k = hb / 2048;
+  ctx.save(); ctx.translate(ox, oy); ctx.scale(k, k); ctx.translate(-772, -1024);
+  ctx.fillStyle = ctx.strokeStyle = col; ctx.fill(S_PATH);
+  if (grow > 0) { ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 2 * grow * 2048; ctx.stroke(S_PATH); }
+  ctx.restore();
+}
+const BONE_SEGS = [[[0.30, -0.36], [0.12, -0.52], [-0.36, -0.50], [-0.34, -0.20]],
+  [[-0.34, -0.20], [-0.32, 0.04], [0.34, -0.04], [0.34, 0.22]], [[0.34, 0.22], [0.34, 0.52], [-0.16, 0.54], [-0.32, 0.36]]];
+function boneSamples() { // dense polyline along SPINE, with arc length
+  const p = [];
+  for (let k = 0; k < SPINE.length - 1; k++) for (let m = 0; m < 5; m++) { const a = SPINE[k], b = SPINE[k + 1], f = m / 5;
+    p.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
+  p.push(SPINE[SPINE.length - 1]);
+  const len = [0]; for (let k = 1; k < p.length; k++) len.push(len[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]));
+  return { p, len, Ltot: len[len.length - 1] };
+}
+const SMW = 40; // tangent smoothing window, in spine samples (~0.18 bone heights)
+function spineAt(sp, u) { // point + unit tangent at arc length u; straight extensions past both ends
+  const p = sp.p, n = p.length;
+  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  if (u <= 0) { const t = unit(p[0], p[SMW]); return [p[0][0] + t[0] * u, p[0][1] + t[1] * u, t[0], t[1]]; }
+  if (u >= sp.Ltot) { const t = unit(p[n - 1 - SMW], p[n - 1]), e = u - sp.Ltot; return [p[n - 1][0] + t[0] * e, p[n - 1][1] + t[1] * e, t[0], t[1]]; }
+  let lo = 0, hi = n - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (sp.len[mid] <= u) lo = mid; else hi = mid; }
+  const f = (u - sp.len[lo]) / Math.max(1e-9, sp.len[hi] - sp.len[lo]);
+  const t = unit(p[Math.max(0, lo - SMW)], p[Math.min(n - 1, hi + SMW)]); // wide window: cross-lines turn gently, no pinching on tight bends
+  return [p[lo][0] + (p[hi][0] - p[lo][0]) * f, p[lo][1] + (p[hi][1] - p[lo][1]) * f, t[0], t[1]];
+}
+function drawBoneMask(g) { const hb = TH * BONE_K; boneShape(g, (x, y) => [TW / 2 + x * hb, TH / 2 + y * hb], hb, shape.puff, '#fff'); }
+const boneCv = document.getElementById('bone'), bctx = boneCv.getContext('2d');
+function drawBone() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(boneCv.clientWidth * dpr)), H = Math.max(1, Math.round(boneCv.clientHeight * dpr));
+  if (boneCv.width !== W || boneCv.height !== H) { boneCv.width = W; boneCv.height = H; }
+  bctx.clearRect(0, 0, W, H);
+  if (!look.bone || !SM) return;
+  // tile px -> screen: tile height TH spans tileScale world units; after the composite's 1/VK zoom, 1 world unit = 1 screen height
+  const hb = H * tileScale(boneCv.clientWidth / boneCv.clientHeight) * BONE_K, cx = W / 2, cy = H / 2;
+  const P = (x, y) => [cx + x * hb, cy + y * hb];
+  boneShape(bctx, P, hb, 0, look.boneCol); // flat graphic: no emboss, no shadow
+}
+
+await restoreShape();
+try { await Promise.race([document.fonts.load(shape.weight + ' 100px Nunito'), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+makeSM(); syncShapeUI(); syncLook();
+sizeCanvas(); build(state.target);
+
+const growEase = (k) => k >= 1 ? 1 : 1 - Math.pow(2, -9 * k) * Math.cos(k * 9.5);
+let last = performance.now(), statT = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  fps = fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
+  const t = now / 1000;
+  const aspect = layers[0].sim.aspect;
+  const steps = Math.max(1, Math.min(4, Math.round(dt * 120)));
+  const grow = Math.max(0.02, growEase((now - growT0) / 1300));
+
+  cam.cx = aspect / 2; cam.cy = 0.5;
+  layers[0].s = 1; layers[0].z = 1; layers[0].blur = 0;
+  const near = 0;
+  if (!STILL && now - state.lastTouch > 6000 && state.mode !== 2 && !state.down) {
+    if (!auto.on && t > auto.next) {
+      auto.on = true; auto.t0 = t; auto.dur = 0.9 + Math.random() * 1.1; auto.layer = near;
+      const pe = layers[near].sim.peel;
+      if (pe && pe.length) { // grab the flesh edge and peel it outward, away from the bone
+        const q = pe[Math.floor(Math.random() * pe.length)], sd = Math.random() < 0.5 ? -1 : 1;
+        auto.startS = [q[0] + q[2] * sd * q[4], q[1] + q[3] * sd * q[4]];
+        const pk = Math.min(1, Math.max(0.6, Math.sqrt(260000 / state.target))), len = (0.036 + Math.random() * 0.056) * pk, sl = (Math.random() - 0.5) * 0.04;
+        auto.dir = [q[2] * sd * len - q[3] * sl, q[3] * sd * len + q[2] * sl];
+        auto.r = 0.035 + Math.random() * 0.03; auto.dur = 1.4 + Math.random() * 1.2;
+      } else {
+        auto.startS = [aspect * (0.22 + 0.56 * Math.random()), 0.22 + 0.56 * Math.random()];
+        const ang = Math.random() * 6.283, len = state.mat === 2 ? 0.05 + Math.random() * 0.1 : 0.1 + Math.random() * 0.22;
+        auto.dir = [Math.cos(ang) * len, Math.sin(ang) * len];
+        auto.r = 0.04 + Math.random() * 0.08;
+      }
+      auto.grabW = toW(layers[near], auto.startS);
+      auto.kind = state.mat !== 2 && Math.random() < 0.5 ? 'stamp' : 'pluck';
+      if (auto.kind === 'stamp') {
+        auto.mask = Math.floor(Math.random() * 3); auto.size = 0.26 + Math.random() * 0.22;
+        auto.dur = 1.2 + Math.random() * 1.0;
+        const a2 = Math.random() * 6.283, l2 = 0.05 + Math.random() * 0.09; auto.dir = [Math.cos(a2) * l2, Math.sin(a2) * l2];
+      }
+    }
+    if (auto.on) {
+      const k = (t - auto.t0) / auto.dur;
+      if (k >= 1) { auto.on = false; auto.next = t + 1.4 + Math.random() * 2.4;  }
+      else { const e = k * k * (2.2 - 1.2 * k); auto.ms = [auto.startS[0] + auto.dir[0] * e, auto.startS[1] + auto.dir[1] * e];
+        auto.amt = Math.min(1, k * 4); auto.off = [auto.dir[0] * e, auto.dir[1] * e]; }
+    }
+  } else auto.on = false;
+
+  // black hole, screen space
+  let bhT = 0, tx = aspect / 2, ty = 0.5;
+  if (state.mode === 2) {
+    if (state.down) { bhT = 1; tx = state.ms[0]; ty = state.ms[1]; }
+    else if (now - state.lastTouch > 4000) {
+      const c = t % 12;
+      bhT = c < 5 ? c / 5 : c < 7 ? 1 : 0;
+      const side = Math.floor(t / 12) % 2 ? 1 : -1;
+      tx += side * 0.14 + 0.03 * Math.sin(t * 0.3); ty += -side * 0.17 + 0.03 * Math.cos(t * 0.23);
+    } else { tx = state.bhc[0]; ty = state.bhc[1]; }
+  }
+  state.bh += (bhT - state.bh) * Math.min(1, dt * (bhT > state.bh ? 1.5 : 3));
+  state.bhc[0] += (tx - state.bhc[0]) * Math.min(1, dt * 4); state.bhc[1] += (ty - state.bhc[1]) * Math.min(1, dt * 4);
+
+  const enc = device.createCommandEncoder();
+  layers.forEach((L, li) => {
+    const S = L.sim, bw = toW(L, state.bhc);
+    const useAuto = !state.down && auto.on;
+    const mw = toW(L, useAuto ? auto.ms : state.ms), gW = useAuto ? auto.grabW : state.grabW;
+    const stamp = useAuto && auto.kind === 'stamp' && li === auto.layer;
+    const active = (state.down && li === state.layer) || (useAuto && auto.kind === 'pluck' && li === auto.layer);
+    const mode = useAuto ? 0 : state.mode, rad = useAuto ? auto.r : (state.mode ? 0.05 : 0.07) / L.s;
+    L.U.set([S.gw, S.gh, S.n, state.heal, mw[0], mw[1], gW[0], gW[1],
+      active ? 1 : 0, mode, rad, S.aspect, S.sx, S.sy, S.rad, (layerMat(li) === 2 ? 1 - look.blend : Math.min(1, layerMat(li))), bw[0], bw[1], state.bh, grow,
+      auto.grabW[0], auto.grabW[1], auto.size, stamp ? auto.amt : 0, auto.off[0], auto.off[1], auto.mask, shape.root]);
+    device.queue.writeBuffer(L.uBuf, 0, L.U);
+    const wg = Math.ceil(S.n / 256);
+    const cpass = enc.beginComputePass();
+    for (let k = 0; k < steps; k++) {
+      cpass.setPipeline(pInt); cpass.setBindGroup(0, S.g0); cpass.dispatchWorkgroups(wg);
+      cpass.setPipeline(pSolve);
+      for (let it = 0; it < ITER; it++) { cpass.setBindGroup(0, it % 2 ? S.g1 : S.g0); cpass.dispatchWorkgroups(wg); }
+      cpass.setPipeline(pBonds); cpass.setBindGroup(0, S.g0); cpass.dispatchWorkgroups(wg);
+    }
+    cpass.end();
+    const r1 = enc.beginRenderPass({ colorAttachments: [
+      { view: L.hT.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
+      { view: L.rT.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+    r1.setPipeline(pDraw); r1.setBindGroup(0, S.dg); r1.draw(6, S.n * 2); r1.end();
+  });
+  CU.set([1, 1, 0, 0, cam.cx, cam.cy, aspect, layerMat(0),
+    state.bhc[0], state.bhc[1], state.bh, 0, t, look.hue, 0, look.sat,
+    look.colRGB[0], look.colRGB[1], look.colRGB[2], 0, look.accRGB[0], look.accRGB[1], look.accRGB[2], 0, look.blend, look.shift, look.shadow, 4.5, look.tornRGB[0], look.tornRGB[1], look.tornRGB[2], 0]);
+  device.queue.writeBuffer(cBuf, 0, CU);
+  const r2 = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
+  r2.setPipeline(pComp); r2.setBindGroup(0, compBG); r2.draw(3); r2.end();
+  device.queue.submit([enc.finish()]);
+  if (qCheckAt && now > qCheckAt) { // Auto grains: step down until it runs smoothly
+    qCheckAt = 0; const ti = TIERS.indexOf(state.target);
+    if (fps < 50 && ti > 0) { state.target = TIERS[ti - 1]; build(state.target); }
+  }
+  if (now - statT > 400) { statT = now; statsEl.textContent = (state.autoQ ? 'auto · ' : '') + (layers[0].sim.n / 1000).toFixed(0) + 'k grains · ' + fps.toFixed(0) + ' fps'; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})().catch(err => { console.error(err); const d = document.getElementById('nogpu'); d.textContent = 'Could not start WebGPU: ' + err.message; d.hidden = false; });
+</script>
+<script>(() => {
+  const p = document.querySelector('.panel'), b = document.getElementById('minbtn');
+  const set = (m) => { p.classList.toggle('min', m); b.textContent = m ? '+' : '–';
+    b.setAttribute('aria-expanded', String(!m)); b.setAttribute('aria-label', m ? 'Show controls' : 'Minimize controls');
+    try { localStorage.setItem('panelMin', m ? '1' : '0'); } catch (e) {} };
+  let m = false; try { m = localStorage.getItem('panelMin') === '1'; } catch (e) {}
+  set(m);
+  b.onclick = () => set(!p.classList.contains('min'));
+  addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && (e.key === 'h' || e.key === 'H')) set(!p.classList.contains('min')); });
+})();</script>
