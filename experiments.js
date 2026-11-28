@@ -13,7 +13,7 @@ window.EXPERIMENTS = [
     thumb: 'https://media.smacadams.com/webExpergies/tiltMechSim/thumb.png' },
   { id: 'krang', title: 'Krang Field',
     url: 'https://media.smacadams.com/webExpergies/krang/standalone/index.html',
-    thumb: 'https://media.smacadams.com/krang_1t12m.mp4' },
+    thumb: 'thumbs/krang.png' },
   { id: 'krang-drag', title: 'Krang Draggable', isNew: true,
     url: 'https://media.smacadams.com/webExpergies/krang_draggable/index.html',
     thumb: 'https://media.smacadams.com/webExpergies/krang_draggable/thumb.png' },
@@ -25,6 +25,6 @@ window.EXPERIMENTS = [
     thumb: 'tear-wall-screen/thumb.jpg' },
   { id: 'mcrib', title: 'McRib', isNew: true,
     url: 'mcrib/',
-    thumb: 'mcrib/thumb.jpg' },
+    thumb: 'mcrib/thumb.png' },
 
   ];
