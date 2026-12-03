@@ -14,7 +14,10 @@
     parent.postMessage({ stackscroll:'height', h:Math.ceil(root.getBoundingClientRect().height) }, '*');
   }
   addEventListener('message', function (e) {
-    if (e.data && e.data.stackscroll === 'screen') root.style.setProperty('--screen', e.data.h + 'px');
+    if (e.data && e.data.stackscroll === 'screen') {
+      root.style.setProperty('--screen', e.data.h + 'px');
+      root.style.setProperty('--ss-vh', (e.data.h / 100) + 'px');   // used by pages served through frame-pass
+    }
   });
   if (window.ResizeObserver) new ResizeObserver(send).observe(root);
   addEventListener('load', send);

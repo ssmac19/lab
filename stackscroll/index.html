@@ -158,8 +158,18 @@ $('#home').onclick = () => goLanding();
 /* ---------- page heights ----------
    Same-site pages: measured directly.
    Other sites: the page's stackscroll-page.js reports its height by message. */
+/* safety stop: a page sized in vh (100vh = "the frame's height" inside a frame) grows every
+   time its frame grows. If a page grows 12 times in a row within 4 s, stop growing it. */
+const growth = [];
 function setHeight(i, h) {
   if (!h || Math.abs(h - (heights[i] || 0)) < 1) return;
+  const g = growth[i] || (growth[i] = { n: 0, t: 0, stuck: false });
+  if (h > (heights[i] || 0)) {
+    const now = performance.now();
+    g.n = now - g.t < 4000 ? g.n + 1 : 1; g.t = now;
+    if (g.n > 12) g.stuck = true;
+    if (g.stuck) return;
+  } else g.n = 0;
   heights[i] = h;
   frames[i].style.height = h + 'px';
 }
