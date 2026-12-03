@@ -83,7 +83,10 @@
 
   @media (max-width:700px) { :root { --panel:0px; } #strip { display:none; } }
 </style>
-<script src="pages.js"></script>
+<!-- the page list: managed in busket catalog → Stack (media.smacadams.com/stackscroll/pages.js).
+     If that file isn't there yet (or can't load), this folder's own pages.js is used. -->
+<script>document.write('<script src="https://media.smacadams.com/stackscroll/pages.js?t=' + Date.now() + '"><\/script>');</script>
+<script>if (!window.STACK) document.write('<script src="pages.js"><\/script>');</script>
 </head>
 <body>
 
@@ -95,7 +98,9 @@
 </nav>
 
 <script>
-const { pages: PAGES, seams: SEAMS = [], landing: LANDING } = window.STACK;
+const PAGES = window.STACK.pages.filter(p => !p.hidden);   // hidden pages stay in the list but aren't shown
+const SEAMS = (window.STACK.seams || []).filter(sm => PAGES.some(p => p.id === sm.after));
+const LANDING = PAGES.some(p => p.id === window.STACK.landing) ? window.STACK.landing : PAGES[0]?.id;
 const REMEMBER = true;                    // returning visitors resume where they left off
 const STORE = 'stackscroll:' + location.pathname;
 

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>card</title>
+<!-- shows one busket card as a stackscroll page: card.html?c=<card name> -->
+<script src="stackscroll-page.js"></script>
+<style> body { margin:0; background:#111; } </style>
+</head>
+<body>
+<div id="card"></div>
+<script>document.getElementById('card').setAttribute('data-card', new URLSearchParams(location.search).get('c') || '');</script>
+<script src="https://media.smacadams.com/basiccard/basiccard.js" defer></script>
+</body>
+</html>
