@@ -26,5 +26,8 @@ window.EXPERIMENTS = [
   { id: 'mcrib', title: 'McRib', isNew: true,
     url: 'mcrib/',
     thumb: 'mcrib/thumb.png' },
+  { id: 'stackscroll', title: 'Stackscroll', isNew: true,
+    url: 'stackscroll/',
+    thumb: 'stackscroll/thumb.png' },
 
   ];
