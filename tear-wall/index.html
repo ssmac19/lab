@@ -53,7 +53,7 @@ input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);
 #ed input[type=color]{width:100%;height:22px}
 #exp textarea{width:100%;height:100%;resize:none;background:rgba(0,0,0,.4);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:11px var(--f-mono)}
 @media (max-width:520px){
-  .panel{max-height:62vh;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:auto;right:calc(env(safe-area-inset-right,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px);padding:10px;gap:7px}
+  .panel{max-height:45vh;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:auto;right:calc(env(safe-area-inset-right,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px);padding:10px;gap:7px}
   .sub,.hint{display:none}h1{font-size:18px}.lbl{width:46px}button{padding:6px 10px}
   #fab{top:auto;left:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px)}}
 #nogpu[hidden]{display:none}
@@ -460,7 +460,7 @@ const uBuf = device.createBuffer({ size: 96, usage: BU.UNIFORM | BU.COPY_DST });
 
 // Colour presets. Hex = what ends up on screen. dmgAmt / healAmt = event tint strength.
 const PRESETS = {
-  classic: { bg: '#12080a', deep: '#4d0811', mid: '#b31f29', thin: '#ff9970', inner: '#f0c27a', dmg: '#ff9e2e', heal: '#4dccff', dmgAmt: 0.85, healAmt: 0.85 },
+  classic: { bg: '#12080a', deep: '#6fd3b0', mid: '#b31f29', thin: '#ff9970', inner: '#f0c27a', dmg: '#ff9e2e', heal: '#4dccff', dmgAmt: 0.85, healAmt: 0.85 },
   meat:    { bg: '#120709', deep: '#4a0a12', mid: '#a51c2a', thin: '#ffb59a', inner: '#e9cf8e', dmg: '#ffe6d6', heal: '#e0485e', dmgAmt: 0.6, healAmt: 0.6 },
   madball: { bg: '#0f0a10', deep: '#3a1a33', mid: '#7a3f69', thin: '#e0a6cf', inner: '#d9b35a', dmg: '#f2c7e4', heal: '#f07fa8', dmgAmt: 0.6, healAmt: 0.65 },
   muscle:  { bg: '#0a0506', deep: '#2e0509', mid: '#6e0f1c', thin: '#d8504f', inner: '#efe3cf', dmg: '#ff8a6e', heal: '#9c2b4a', dmgAmt: 0.7, healAmt: 0.6 },
@@ -705,5 +705,14 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 })().catch(err => { console.error(err); const d = document.getElementById('nogpu'); d.textContent = 'Could not start WebGPU: ' + err.message; d.hidden = false; });
+// Fold-out sections: only one open at a time, and on phones they all fold shut when you touch the picture,
+// so the controls cover as little of it as possible.
+(() => {
+  const secs = [...document.querySelectorAll('.panel details')];
+  secs.forEach(d => { d.setAttribute('name', 'panel-sec');
+    d.addEventListener('toggle', () => { if (d.open) for (const o of secs) if (o !== d && o.open) o.open = false; }); });
+  const phone = matchMedia('(max-width:520px)');
+  addEventListener('pointerdown', (e) => { if (phone.matches && e.target.tagName === 'CANVAS') for (const d of secs) d.open = false; }, true);
+})();
 }
 </script>
