@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>htop 2D: grow a structure</title>
+<meta name="description" content="Hold it, push on it, and watch the lightest structure that carries the load grow, live in your browser.">
+<meta property="og:title" content="htop 2D: grow a structure">
+<meta property="og:description" content="Hold it, push on it, and watch a structure grow to carry the load. Live topology optimization in the browser.">
+<meta property="og:image" content="https://webexperiments.smacadams.com/htop2d/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://webexperiments.smacadams.com/htop2d/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d0f12'/%3E%3Cpath d='M4 26 C9 10 23 10 28 26 M16 12 V26 M9 18 L16 26 L23 18' stroke='%23efe8da' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#0d0f12; --glass:rgba(17,19,23,.92); --card:#14171c; --ink:#efe8da; --muted:#9aa1ab; --line:rgba(239,232,218,.13);
+  --push:#ffb547; --hold:#45d0c1; --solid:#a98bff; --open:#ff6b6b; --erase:#efe8da;
+  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Nunito",ui-sans-serif,system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--push);outline-offset:2px}
+.glass{background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+[hidden]{display:none!important}
+
+/* page layout: top bar, tools on the left, the design area in the middle, tuning on the right.
+   Nothing sits on top of the design area. */
+body{height:100vh;overflow:hidden;display:grid;gap:12px;padding:12px 14px 14px;
+  grid-template-columns:252px minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr);
+  grid-template-areas:"top top top" "left stage right"}
+#topbar{grid-area:top;display:flex;gap:10px;align-items:center;min-width:0}
+#left{grid-area:left;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+#stage{grid-area:stage;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+#cv{position:relative;flex:1;min-height:0}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#tune{grid-area:right;min-height:0;overflow:auto;padding:4px 16px 12px}
+
+/* top bar */
+.brand{font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:-.01em;padding:0 4px}
+#startbtn{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 8px}
+#startbtn svg{width:46px;height:30px;flex:none}
+#startbtn small{display:block;color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase;line-height:1.1}
+#startbtn b{font-size:16px;font-weight:800;line-height:1.2}
+#startbtn .chev{color:var(--muted);margin-left:2px}
+.spacer{flex:1}
+#btn3d{color:var(--push);border-color:rgba(255,181,71,.55);padding:0 14px 0 11px}#btn3d:hover{background:rgba(255,181,71,.12)}
+.iconbtn{height:40px;min-width:40px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700}
+
+/* status pill */
+#status{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;white-space:nowrap}
+#status .dot{width:9px;height:9px;border-radius:50%;background:var(--push);box-shadow:0 0 0 0 rgba(255,181,71,.6)}
+#status.growing .dot{animation:pulse 1.2s infinite}
+#status.done .dot{background:var(--hold)}
+#status.stuck .dot,#status.waiting .dot{background:var(--open)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,181,71,.55)}100%{box-shadow:0 0 0 9px rgba(255,181,71,0)}}
+#stxt{font-weight:700}#stxt small{color:var(--muted);font-weight:600;font-family:var(--f-mono);font-size:12px;margin-left:6px}
+.pillbtn{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-weight:700;font-size:14px}
+.pillbtn:hover{border-color:rgba(239,232,218,.35)}
+#msg{padding:7px 14px;color:var(--push);font-weight:700;text-align:center;align-self:center;max-width:100%}
+#msg:empty{display:none}
+
+/* tools + the explanation for the chosen one */
+#rail{display:flex;flex-direction:column;gap:3px;padding:6px}
+.tool{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;border-radius:10px;font-weight:800;font-size:16px;color:var(--muted);text-align:left}
+.tool svg{width:24px;height:24px;flex:none}
+.tool b{flex:1;font-weight:800}
+.tool kbd{font-family:var(--f-mono);font-size:11px;opacity:.6;border:1px solid currentColor;border-radius:5px;padding:0 5px}
+.tool:hover{color:var(--ink);background:rgba(239,232,218,.06)}
+.tool[aria-pressed="true"]{color:#15171b;background:var(--c)}
+#tipbox{padding:13px 15px;line-height:1.42;border-left:3px solid var(--c)}
+#tipbox h3{margin:0 0 4px;font-family:var(--f-display);font-size:19px;color:var(--c)}
+#tipbox p{margin:0 0 8px}
+#tipbox .sub{color:var(--muted);font-size:13.5px;margin:8px 0 0}
+.seg{display:flex;gap:4px;margin:6px 0 4px}
+.seg button{flex:1;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-weight:700;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#15171b;border-color:var(--ink)}
+.ctlrow{display:flex;align-items:center;gap:10px;margin-top:6px}
+.ctlrow span{font-weight:700;font-size:14px;min-width:42px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:22px}
+
+/* the card that explains whatever you tapped on the design area */
+#chip{position:fixed;z-index:6;width:250px;padding:12px 14px;line-height:1.45}
+#chip h4{margin:0 0 4px;font-family:var(--f-display);font-size:17px;color:var(--c)}
+#chip p{margin:0 0 10px;font-size:14px}
+#chip .acts{display:flex;gap:6px;flex-wrap:wrap}
+#chip .acts button{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:700;font-size:14px}
+#chip .acts button.danger:hover{color:var(--open);border-color:rgba(255,107,107,.5)}
+#chip .acts button[aria-pressed="true"]{background:var(--ink);color:#15171b}
+#chip .x{position:absolute;top:6px;right:8px;color:var(--muted);font-size:18px;width:28px;height:28px}
+
+/* coach mark */
+#coach{position:fixed;z-index:4;pointer-events:none;display:flex;align-items:center;gap:8px}
+#coach .ring{width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid var(--push);border-radius:50%;animation:ring 1.4s infinite}
+#coach .lbl{background:var(--push);color:#1b1206;font-weight:800;padding:6px 11px;border-radius:999px;margin-top:-17px;white-space:nowrap}
+#coach.flip{flex-direction:row-reverse;transform:translateX(-100%)}#coach.flip .ring{margin:-17px -17px 0 0}
+@keyframes ring{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.5);opacity:0}}
+
+/* tune card */
+#tunehead{margin:0;padding:12px 0 8px;font-family:var(--f-display);font-size:18px;font-weight:700}
+.ctl{display:block;padding:9px 0;border-top:1px solid var(--line)}
+.ctl .nm{display:flex;justify-content:space-between;font-weight:800}
+.ctl .nm em{font-style:normal;font-family:var(--f-mono);font-size:12.5px;color:var(--muted);font-weight:500}
+.ctl small{display:block;color:var(--muted);font-size:13px;line-height:1.4}
+.ctl input[type=range]{width:100%;margin:4px 0 2px}
+.sw{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:9px 0;border-top:1px solid var(--line)}
+.sw .knob{flex:none;width:38px;height:22px;border-radius:999px;background:rgba(239,232,218,.15);position:relative;margin-top:2px;transition:background .2s}
+.sw .knob::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--ink);transition:left .2s}
+.sw[aria-pressed="true"] .knob{background:var(--hold)}.sw[aria-pressed="true"] .knob::after{left:19px}
+.sw b{display:block;font-weight:800}.sw small{display:block;color:var(--muted);font-size:13px;line-height:1.4}
+#params:empty{display:none}
+#params h5{margin:8px 0 2px;font-family:var(--f-display);font-size:15px;color:var(--push);font-weight:700}
+
+/* more menu */
+#more{position:fixed;z-index:7;top:60px;right:14px;width:320px;max-height:calc(100vh - 76px);overflow:auto;padding:12px 16px 16px;line-height:1.45}
+#more .big{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+#more .big button{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-weight:800;text-align:left}
+#more .big button small{color:var(--muted);font-weight:600;font-size:12.5px}
+#more h6{margin:12px 0 2px;color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+#more p{margin:0 0 8px;font-size:14px;color:#cfc8bb}
+#more a{color:var(--ink)}
+
+/* gallery */
+#gallery{position:fixed;z-index:8;inset:0;background:rgba(8,9,11,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px}
+#gallery .sheet{width:min(860px,100%);max-height:100%;overflow:auto;padding:18px 20px 20px}
+#gallery header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+#gallery h2{margin:0;font-family:var(--f-display);font-size:26px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.pcard{display:flex;flex-direction:column;gap:6px;text-align:left;border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(239,232,218,.03)}
+.pcard:hover{border-color:rgba(239,232,218,.4);background:rgba(239,232,218,.07)}
+.pcard[aria-current="true"]{border-color:var(--push)}
+.pcard svg{width:100%;height:74px}
+.pcard b{font-size:16px;font-weight:800}
+.pcard span{color:var(--muted);font-size:13.5px;line-height:1.35}
+
+/* 3D preview (a full-screen view you open and close) */
+#v3d{position:fixed;inset:0;z-index:9;background:#0d0f12}
+#c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.v3top{position:absolute;top:12px;left:14px;right:auto;display:flex;gap:16px;align-items:center;padding:8px 8px 8px 16px}
+.v3top b{font-family:var(--f-display);font-size:18px;margin-right:10px}.v3top span{color:var(--muted);font-size:14px}
+.v3ctl{position:absolute;right:14px;bottom:14px;width:280px;padding:4px 16px 12px}
+.v3ctl .big{margin-top:8px}.v3ctl .big button{width:100%;display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-weight:800}
+.v3ctl .big button small{color:var(--muted);font-weight:600;font-size:12.5px}
+#v3stat{display:block;color:var(--muted);margin-top:8px;font-size:13px}
+
+/* narrower screens: the page scrolls; the design area keeps its shape */
+@media (max-width:1099px){
+  body{height:auto;min-height:100vh;overflow:auto;align-content:start;grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto auto auto;
+    grid-template-areas:"top top" "left stage" "right right"}
+  #cv{flex:none;width:100%;aspect-ratio:var(--ar,4/3);max-height:calc(100vh - 120px)}
+  #tune .body{column-count:2;column-gap:28px}
+  #tune .body > *{break-inside:avoid}
+  #more{position:fixed}
+}
+@media (max-width:640px){
+  html,body{font-size:14px}
+  body{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "stage" "left" "right";padding:8px;gap:8px}
+  #topbar{flex-wrap:wrap;gap:8px}
+  .brand,#startbtn small{display:none}
+  #startbtn svg{width:38px;height:24px}
+  #status{order:5;width:100%;padding:4px 4px 4px 12px}
+  #status #stxt{flex:1}#stxt small{display:none}
+  #cv{max-height:none}
+  #rail{flex-direction:row;justify-content:space-around}
+  .tool{flex-direction:column;gap:4px;padding:8px 0 6px;font-size:12px;text-align:center}
+  .tool kbd{display:none}
+  #tipbox{padding:10px 12px}
+  #tipbox h3{font-size:16px}
+  #tune .body{column-count:1}
+  #more{left:8px;right:8px;width:auto}
+  #chip{width:min(260px,calc(100vw - 16px))}
+  .v3top{left:8px;right:8px}.v3top span{display:none}
+  .v3ctl{left:8px;right:8px;bottom:8px;width:auto}
+}
+</style>
+</head>
+<body>
+<header id="topbar">
+  <span class="brand">htop</span>
+  <button id="startbtn" class="glass" aria-haspopup="dialog"><span id="starticon"></span><span><small>Start from</small><b id="startname">Bridge</b></span><span class="chev">&#9662;</span></button>
+  <span class="spacer"></span>
+  <div id="status" class="glass growing" role="status">
+    <span class="dot"></span><span id="stxt">Starting</span>
+    <button id="run" class="pillbtn" title="Pause or keep growing (Space)">Pause</button>
+    <button id="restart" class="pillbtn" title="Grow again from scratch">Start over</button>
+  </div>
+  <span class="spacer"></span>
+  <button id="btn3d" class="glass iconbtn" title="See it as a 3D object you can turn, and save as STL"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7Z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></svg><span>3D view</span></button>
+  <button id="morebtn" class="glass iconbtn" aria-haspopup="dialog" aria-label="More: save, share, settings, about">&middot;&middot;&middot;</button>
+</header>
+
+<aside id="left" aria-label="Tools">
+  <nav id="rail" class="card"></nav>
+  <div id="tipbox" class="card"></div>
+</aside>
+
+<main id="stage">
+  <div id="msg" class="card" role="status"></div>
+  <div id="cv"><canvas id="view" aria-label="Design area"></canvas></div>
+</main>
+
+<div id="chip" class="glass" hidden></div>
+<div id="coach" hidden><span class="ring"></span><span class="lbl">Drag the tip &mdash; it regrows</span></div>
+
+<section id="tune" class="card">
+  <h2 id="tunehead">Tune the shape</h2>
+  <div class="body">
+    <div id="params"></div>
+    <label class="ctl"><span class="nm">Material <em id="volv"></em></span><input type="range" id="vol" min="0.08" max="0.6" step="0.01">
+      <small>How much it's allowed to use. Less makes it lighter and thinner.</small></label>
+    <label class="ctl"><span class="nm">Smoothness <em id="smoothv"></em></span><input type="range" id="smooth" min="1" max="4" step="0.25">
+      <small>Higher gives chunkier, simpler shapes. Lower lets fine detail in.</small></label>
+    <label class="ctl"><span class="nm">Thickness <em id="isov"></em></span><input type="range" id="iso" min="0.15" max="0.85" step="0.01">
+      <small>Only changes the drawing: fatten or slim the outline. It doesn't regrow.</small></label>
+    <button class="sw" id="sym"><span class="knob"></span><span><b>Mirror</b><small>Keep the left and right sides the same.</small></span></button>
+    <button class="sw" id="sep"><span class="knob"></span><span><b>Each push alone</b><small>It must hold up to every push on its own. Grows more branches.</small></span></button>
+    <button class="sw" id="crisp"><span class="knob"></span><span><b>Crisp edges</b><small>Sharpen to solid or empty as it settles.</small></span></button>
+  </div>
+</section>
+
+<section id="more" class="glass" hidden role="dialog" aria-label="Save, share and settings">
+  <div class="big">
+    <button id="png">Save picture <small>PNG, see-through background</small></button>
+    <button id="svg">Save outline <small>SVG, for vector or cutting</small></button>
+    <button id="link">Copy link <small>reopens this exact setup</small></button>
+  </div>
+  <h6>Look</h6>
+  <div class="seg" id="viewseg"><button data-view="smooth">Smooth</button><button data-view="voxels">Blocky</button><button data-view="ghost">X-ray</button></div>
+  <h6>Area shape</h6>
+  <div class="seg" id="shapeseg"><button data-aspect="1.3333333">4:3</button><button data-aspect="1">1:1</button><button data-aspect="2">2:1</button><button data-aspect="3">3:1</button></div>
+  <h6>Detail</h6>
+  <div class="seg" id="resseg"><button data-res="72">Fast</button><button data-res="96">Medium</button><button data-res="144">Fine</button></div>
+  <h6>About</h6>
+  <p>This is topology optimization. The area is cut into a grid; each step works out how the pushes travel to the places it's held, then thins out material that isn't doing much. Keep going and a structure appears.</p>
+  <p>A web version of <b>htop</b>, a Houdini tool by rusty with Claude. Built on the 88-line code by Andreassen, Sigmund et al. (2011), with multigrid solving after Wu, Dick &amp; Westermann (2016). Inspired by Mattias Malmer's experiments (each push alone came from him) and by nTop.</p>
+  <p>It makes shapes that look engineered. They haven't been checked for real loads, so don't build anything safety-critical from one.</p>
+  <h6>Keys</h6>
+  <p>1&ndash;5 tools &middot; Space pause &middot; Esc close &middot; right-click removes &middot; right-drag erases</p>
+</section>
+
+<section id="v3d" hidden role="dialog" aria-label="3D preview">
+  <canvas id="c3d"></canvas>
+  <div class="v3top glass"><div><b>3D preview</b><span>Drag to turn &middot; scroll or pinch to zoom</span></div><button id="close3d" class="pillbtn">Back to 2D</button></div>
+  <div class="v3ctl glass">
+    <label class="ctl"><span class="nm">Depth <em id="depthv"></em></span><input type="range" id="depth" min="0.02" max="0.6" step="0.01" value="0.18">
+      <small>How thick to make it, as a share of its height.</small></label>
+    <label class="ctl"><span class="nm">Rounded edges <em id="roundv"></em></span><input type="range" id="round" min="0" max="1" step="0.05" value="0.6">
+      <small>Softens the front and back edges.</small></label>
+    <div class="big"><button id="stl">Save STL <small>for 3D printing or Blender</small></button></div>
+    <small id="v3stat"></small>
+  </div>
+</section>
+
+<div id="gallery" hidden role="dialog" aria-label="Start from">
+  <div class="sheet glass">
+    <header><h2>Start from</h2><button class="iconbtn" id="galclose" aria-label="Close">&times;</button></header>
+    <div class="cards" id="cards"></div>
+  </div>
+</div>
+
+<script id="solver-src" type="text/plain">
+'use strict';
+// htop 2D solver: SIMP compliance minimization on a grid of square Q4 elements.
+// Matrix-free PCG with a geometric multigrid V-cycle; density filter; OC update;
+// optional Heaviside projection; several load cases; passive masks; mirror symmetry.
+// Grid: nx x ny elements, y DOWN (row 0 at top). Node n = i + (nx+1)*j, dofs 2n, 2n+1.
+var NU = 0.3, EMIN = 1e-9, PENAL = 3, MOVE = 0.2, OMEGA = 0.6, NSMOOTH = 2;
+var CG_TOL = 1e-4, CG_MAXIT = 30;   // capped: warm starts carry accuracy across design steps
+
+var KE = (function () {
+  var D = [[1, NU, 0], [NU, 1, 0], [0, 0, (1 - NU) / 2]].map(function (r) { return r.map(function (v) { return v / (1 - NU * NU); }); });
+  var nd = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  var g = [0.5 - 0.5 / Math.sqrt(3), 0.5 + 0.5 / Math.sqrt(3)];
+  var K = new Float64Array(64);
+  g.forEach(function (x) { g.forEach(function (y) {
+    var B = [new Float64Array(8), new Float64Array(8), new Float64Array(8)];
+    for (var a = 0; a < 4; a++) {
+      var px = nd[a][0] ? x : 1 - x, py = nd[a][1] ? y : 1 - y;
+      var bx = (nd[a][0] ? 1 : -1) * py, by = (nd[a][1] ? 1 : -1) * px;
+      B[0][2 * a] = bx; B[1][2 * a + 1] = by; B[2][2 * a] = by; B[2][2 * a + 1] = bx;
+    }
+    for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) {
+      var s = 0;
+      for (var p = 0; p < 3; p++) for (var q = 0; q < 3; q++) s += B[p][i] * D[p][q] * B[q][j];
+      K[i * 8 + j] += s / 4;
+    }
+  }); });
+  return K;
+})();
+
+var S = null, running = true, timer = 0;
+
+// ---------------- multigrid transfer (bilinear prolongation, restriction = transpose)
+function prolong(uc, nxc, nyc, out) {
+  var nx = 2 * nxc, ny = 2 * nyc, wc = nxc + 1, wf = nx + 1;
+  for (var j = 0; j <= ny; j++) {
+    var jc = j >> 1, jo = j & 1;
+    for (var i = 0; i <= nx; i++) {
+      var ic = i >> 1, io = i & 1, f = 2 * (i + wf * j), c = 2 * (ic + wc * jc);
+      var a, b;
+      if (!io && !jo) { a = uc[c]; b = uc[c + 1]; }
+      else if (io && !jo) { a = 0.5 * (uc[c] + uc[c + 2]); b = 0.5 * (uc[c + 1] + uc[c + 3]); }
+      else if (!io && jo) { var d = c + 2 * wc; a = 0.5 * (uc[c] + uc[d]); b = 0.5 * (uc[c + 1] + uc[d + 1]); }
+      else { var d2 = c + 2 * wc; a = 0.25 * (uc[c] + uc[c + 2] + uc[d2] + uc[d2 + 2]); b = 0.25 * (uc[c + 1] + uc[c + 3] + uc[d2 + 1] + uc[d2 + 3]); }
+      out[f] = a; out[f + 1] = b;
+    }
+  }
+}
+function restrict(rf, nx, ny, out) {
+  var nxc = nx >> 1, wc = nxc + 1, wf = nx + 1;
+  out.fill(0);
+  for (var j = 0; j <= ny; j++) {
+    var jc = j >> 1, jo = j & 1;
+    for (var i = 0; i <= nx; i++) {
+      var f = 2 * (i + wf * j), a = rf[f], b = rf[f + 1];
+      if (a === 0 && b === 0) continue;
+      var ic = i >> 1, io = i & 1, c = 2 * (ic + wc * jc);
+      if (!io && !jo) { out[c] += a; out[c + 1] += b; }
+      else if (io && !jo) { a *= 0.5; b *= 0.5; out[c] += a; out[c + 1] += b; out[c + 2] += a; out[c + 3] += b; }
+      else if (!io && jo) { a *= 0.5; b *= 0.5; var d = c + 2 * wc; out[c] += a; out[c + 1] += b; out[d] += a; out[d + 1] += b; }
+      else { a *= 0.25; b *= 0.25; var d2 = c + 2 * wc;
+        out[c] += a; out[c + 1] += b; out[c + 2] += a; out[c + 3] += b;
+        out[d2] += a; out[d2 + 1] += b; out[d2 + 2] += a; out[d2 + 3] += b; }
+    }
+  }
+}
+
+// Every level stores its operator as a 9-point block stencil: for node n, neighbour k
+// (dx = k%3-1, dy = (k/3|0)-1) and components a,b: St[36n + 4k + 2a + b] = A[(n,a),(m,b)].
+// Level 0 is assembled from the elements (with fixed dofs masked out: Df A Df); coarser
+// levels are Galerkin products P^T A P, which keep thin members stiff on every grid
+// (averaging the element stiffness loses them and the solver stalls).
+function buildLevels(nx, ny, fixed) {
+  var levels = [];
+  for (;;) {
+    var nn = (nx + 1) * (ny + 1);
+    var L = { nx: nx, ny: ny, nel: nx * ny, ndof: 2 * nn };
+    L.free = new Float64Array(L.ndof).fill(1);
+    L.St = new Float64Array(36 * nn); L.Dinv = new Float64Array(L.ndof);
+    L.ax = new Float64Array(L.ndof); L.res = new Float64Array(L.ndof);
+    L.rhs = new Float64Array(L.ndof); L.sol = new Float64Array(L.ndof);
+    levels.push(L);
+    if (L.ndof <= 700 || nx % 2 || ny % 2 || Math.min(nx, ny) < 4) break;
+    nx /= 2; ny /= 2;
+  }
+  for (var k = 0; k < fixed.length; k++) if (fixed[k]) levels[0].free[k] = 0;
+  return levels;
+}
+
+// out = A u on level L (u is already zero on fixed dofs), fixed rows zeroed
+function applyA(L, u, out) {
+  var nx = L.nx, ny = L.ny, w = nx + 1, St = L.St, fr = L.free;
+  var o0 = -w - 1, o1 = -w, o2 = -w + 1, o3 = -1, o5 = 1, o6 = w - 1, o7 = w, o8 = w + 1;
+  for (var j = 0; j <= ny; j++) {
+    var edgeRow = j === 0 || j === ny;
+    for (var i = 0; i <= nx; i++) {
+      var n = i + w * j, s0 = 0, s1 = 0, o = 36 * n, m, u0, u1;
+      if (edgeRow || i === 0 || i === nx) {
+        for (var k = 0; k < 9; k++) {
+          var dx = k % 3 - 1, dy = (k / 3 | 0) - 1;
+          if (i + dx < 0 || i + dx > nx || j + dy < 0 || j + dy > ny) continue;
+          m = 2 * (n + dx + w * dy); u0 = u[m]; u1 = u[m + 1];
+          s0 += St[o + 4 * k] * u0 + St[o + 4 * k + 1] * u1;
+          s1 += St[o + 4 * k + 2] * u0 + St[o + 4 * k + 3] * u1;
+        }
+      } else {
+        m = 2 * (n + o0); u0 = u[m]; u1 = u[m + 1]; s0 += St[o] * u0 + St[o + 1] * u1; s1 += St[o + 2] * u0 + St[o + 3] * u1;
+        m = 2 * (n + o1); u0 = u[m]; u1 = u[m + 1]; s0 += St[o + 4] * u0 + St[o + 5] * u1; s1 += St[o + 6] * u0 + St[o + 7] * u1;
+        m = 2 * (n + o2); u0 = u[m]; u1 = u[m + 1]; s0 += St[o + 8] * u0 + St[o + 9] * u1; s1 += St[o + 10] * u0 + St[o + 11] * u1;
+        m = 2 * (n + o3); u0 = u[m]; u1 = u[m + 1]; s0 += St[o + 12] * u0 + St[o + 13] * u1; s1 += St[o + 14] * u0 + St[o + 15] * u1;
+        m = 2 * n;        u0 = u[m]; u1 = u[m + 1]; s0 += St[o + 16] * u0 + St[o + 17] * u1; s1 += St[o + 18] * u0 + St[o + 19] * u1;
+        m = 2 * (n + o5); u0 = u[m]; u1 = u[m + 1]; s0 += St[o + 20] * u0 + St[o + 21] * u1; s1 += St[o + 22] * u0 + St[o + 23] * u1;
+        m = 2 * (n + o6); u0 = u[m]; u1 = u[m + 1]; s0 += St[o + 24] * u0 + St[o + 25] * u1; s1 += St[o + 26] * u0 + St[o + 27] * u1;
+        m = 2 * (n + o7); u0 = u[m]; u1 = u[m + 1]; s0 += St[o + 28] * u0 + St[o + 29] * u1; s1 += St[o + 30] * u0 + St[o + 31] * u1;
+        m = 2 * (n + o8); u0 = u[m]; u1 = u[m + 1]; s0 += St[o + 32] * u0 + St[o + 33] * u1; s1 += St[o + 34] * u0 + St[o + 35] * u1;
+      }
+      out[2 * n] = s0 * fr[2 * n]; out[2 * n + 1] = s1 * fr[2 * n + 1];
+    }
+  }
+}
+
+// element local node a -> (dx,dy): 0:(0,0) 1:(1,0) 2:(1,1) 3:(0,1)
+var LDX = [0, 1, 1, 0], LDY = [0, 0, 1, 1];
+function assembleFine(L, E) {
+  var nx = L.nx, ny = L.ny, w = nx + 1, St = L.St, fr = L.free;
+  St.fill(0);
+  for (var ey = 0; ey < ny; ey++) for (var ex = 0; ex < nx; ex++) {
+    var Ev = E[ex + nx * ey];
+    for (var a = 0; a < 4; a++) {
+      var n = ex + LDX[a] + w * (ey + LDY[a]);
+      for (var b = 0; b < 4; b++) {
+        var k = (LDX[b] - LDX[a] + 1) + 3 * (LDY[b] - LDY[a] + 1), m = ex + LDX[b] + w * (ey + LDY[b]);
+        var o = 36 * n + 4 * k;
+        for (var c = 0; c < 2; c++) for (var d = 0; d < 2; d++)
+          St[o + 2 * c + d] += Ev * KE[(2 * a + c) * 8 + 2 * b + d] * fr[2 * n + c] * fr[2 * m + d];
+      }
+    }
+  }
+}
+
+// coarse stencil = P^T A P for bilinear P (coarse node C sits on fine node 2C)
+var PW = [0.5, 1, 0.5];
+function galerkin(F, C) {
+  var fw = F.nx + 1, cw = C.nx + 1, Sf = F.St, Sc = C.St;
+  Sc.fill(0);
+  var v = new Float64Array(9), wv = new Float64Array(50);   // 5x5 fine nodes x 2 comps
+  for (var cj = 0; cj <= C.ny; cj++) for (var ci = 0; ci <= C.nx; ci++) {
+    var fi0 = 2 * ci, fj0 = 2 * cj;
+    for (var b = 0; b < 2; b++) {
+      // w = A (P e_{C,b}) on the 5x5 fine patch around 2C
+      wv.fill(0);
+      for (var gy = -2; gy <= 2; gy++) {
+        var gj = fj0 + gy; if (gj < 0 || gj > F.ny) continue;
+        for (var gx = -2; gx <= 2; gx++) {
+          var gi = fi0 + gx; if (gi < 0 || gi > F.nx) continue;
+          var g = gi + fw * gj, s0 = 0, s1 = 0;
+          for (var k = 0; k < 9; k++) {
+            var fx = gx + k % 3 - 1, fy = gy + (k / 3 | 0) - 1;      // neighbour of g, relative to 2C
+            if (fx < -1 || fx > 1 || fy < -1 || fy > 1) continue;
+            var fi = fi0 + fx, fj = fj0 + fy;
+            if (fi < 0 || fi > F.nx || fj < 0 || fj > F.ny) continue;
+            var pv = PW[fx + 1] * PW[fy + 1], o = 36 * g + 4 * k;
+            s0 += Sf[o + b] * pv; s1 += Sf[o + 2 + b] * pv;
+          }
+          wv[2 * ((gx + 2) + 5 * (gy + 2))] = s0; wv[2 * ((gx + 2) + 5 * (gy + 2)) + 1] = s1;
+        }
+      }
+      // restrict onto coarse neighbours D of C: Ac[(D,a),(C,b)] = sum_g P(g,D) w[g,a]
+      for (var dy = -1; dy <= 1; dy++) {
+        var dj = cj + dy; if (dj < 0 || dj > C.ny) continue;
+        for (var dx = -1; dx <= 1; dx++) {
+          var di = ci + dx; if (di < 0 || di > C.nx) continue;
+          var r0 = 0, r1 = 0;
+          for (var qy = -1; qy <= 1; qy++) for (var qx = -1; qx <= 1; qx++) {
+            var lx = 2 * dx + qx, ly = 2 * dy + qy;                    // fine node relative to 2C
+            if (lx < -2 || lx > 2 || ly < -2 || ly > 2) continue;
+            var pw = PW[qx + 1] * PW[qy + 1], idx = 2 * ((lx + 2) + 5 * (ly + 2));
+            r0 += pw * wv[idx]; r1 += pw * wv[idx + 1];
+          }
+          var D = di + cw * dj, kk = (-dx + 1) + 3 * (-dy + 1), o2 = 36 * D + 4 * kk;   // C relative to D
+          Sc[o2 + b] = r0; Sc[o2 + 2 + b] = r1;
+        }
+      }
+    }
+  }
+}
+
+function setModuli(E) {
+  var lv = S.levels;
+  assembleFine(lv[0], E);
+  for (var li = 1; li < lv.length; li++) galerkin(lv[li - 1], lv[li]);
+  for (var l2 = 0; l2 < lv.length; l2++) {
+    var L = lv[l2], nn = L.ndof / 2, mx = 0, n;
+    for (n = 0; n < nn; n++) mx = Math.max(mx, L.St[36 * n + 16], L.St[36 * n + 19]);
+    for (n = 0; n < nn; n++) for (var c = 0; c < 2; c++) {
+      var dg = L.St[36 * n + 16 + 3 * c];                         // centre block (k = 4), entry (c,c)
+      if (l2 > 0) L.free[2 * n + c] = dg > 1e-12 * mx ? 1 : 0;    // coarse dofs with nothing free below
+      L.Dinv[2 * n + c] = L.free[2 * n + c] / Math.max(dg, 1e-30);
+    }
+  }
+  factorCoarse(lv[lv.length - 1]);
+}
+
+// banded Cholesky of the coarsest operator (node numbering is row by row)
+function factorCoarse(C) {
+  var n = C.ndof, K = C.chol || (C.chol = new Float64Array(n * n)), w = C.nx + 1, fr = C.free;
+  K.fill(0);
+  for (var j = 0; j <= C.ny; j++) for (var i = 0; i <= C.nx; i++) {
+    var nd = i + w * j;
+    for (var k = 0; k < 9; k++) {
+      var ii = i + k % 3 - 1, jj = j + (k / 3 | 0) - 1;
+      if (ii < 0 || ii > C.nx || jj < 0 || jj > C.ny) continue;
+      var m = ii + w * jj, o = 36 * nd + 4 * k;
+      for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++)
+        K[(2 * nd + a) * n + 2 * m + b] = C.St[o + 2 * a + b] * fr[2 * nd + a] * fr[2 * m + b];
+    }
+  }
+  var mx = 0;
+  for (var r = 0; r < n; r++) { if (!fr[r]) K[r * n + r] = 1; else mx = Math.max(mx, K[r * n + r]); }
+  var eps = 1e-14 * (mx || 1), bw = C.bw = 2 * (C.nx + 2) + 1;   // banded: node numbering is row by row
+  for (var j2 = 0; j2 < n; j2++) {
+    var s = K[j2 * n + j2], k0 = Math.max(0, j2 - bw);
+    for (var k = k0; k < j2; k++) s -= K[j2 * n + k] * K[j2 * n + k];
+    var d = Math.sqrt(Math.max(s, eps));
+    K[j2 * n + j2] = d;
+    for (var i2 = j2 + 1; i2 < Math.min(n, j2 + bw + 1); i2++) {
+      var t = K[i2 * n + j2];
+      for (var k2 = Math.max(k0, i2 - bw); k2 < j2; k2++) t -= K[i2 * n + k2] * K[j2 * n + k2];
+      K[i2 * n + j2] = t / d;
+    }
+  }
+}
+function solveCoarse(C, b, x) {
+  var n = C.ndof, K = C.chol, fr = C.free, bw = C.bw;
+  for (var i = 0; i < n; i++) {
+    var s = b[i] * fr[i];
+    for (var k = Math.max(0, i - bw); k < i; k++) s -= K[i * n + k] * x[k];
+    x[i] = s / K[i * n + i];
+  }
+  for (var i2 = n - 1; i2 >= 0; i2--) {
+    var t = x[i2];
+    for (var k2 = i2 + 1; k2 < Math.min(n, i2 + bw + 1); k2++) t -= K[k2 * n + i2] * x[k2];
+    x[i2] = t / K[i2 * n + i2];
+  }
+  for (var q = 0; q < n; q++) x[q] *= fr[q];
+}
+
+function vcycle(li, r, x) {
+  var lv = S.levels, L = lv[li], n = L.ndof, k, s;
+  if (li === lv.length - 1) { solveCoarse(L, r, x); return; }
+  for (k = 0; k < n; k++) x[k] = OMEGA * L.Dinv[k] * r[k];
+  for (s = 1; s < NSMOOTH; s++) { applyA(L, x, L.ax); for (k = 0; k < n; k++) x[k] += OMEGA * L.Dinv[k] * (r[k] - L.ax[k]); }
+  applyA(L, x, L.ax);
+  for (k = 0; k < n; k++) L.res[k] = r[k] - L.ax[k];
+  var Lc = lv[li + 1];
+  restrict(L.res, L.nx, L.ny, Lc.rhs);
+  for (k = 0; k < Lc.ndof; k++) Lc.rhs[k] *= Lc.free[k];
+  vcycle(li + 1, Lc.rhs, Lc.sol);
+  prolong(Lc.sol, Lc.nx, Lc.ny, L.ax);
+  for (k = 0; k < n; k++) x[k] += L.ax[k] * L.free[k];
+  for (s = 0; s < NSMOOTH; s++) { applyA(L, x, L.ax); for (k = 0; k < n; k++) x[k] += OMEGA * L.Dinv[k] * (r[k] - L.ax[k]); }
+}
+
+function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+
+function pcg(b, x) {
+  var L = S.levels[0], n = L.ndof, fr = L.free, B = S.cg, r = B.r, z = B.z, p = B.p, Ap = B.Ap, i;
+  for (i = 0; i < n; i++) x[i] *= fr[i];
+  applyA(L, x, Ap);
+  for (i = 0; i < n; i++) r[i] = b[i] * fr[i] - Ap[i];
+  var bn = Math.sqrt(dot(b, b)) + 1e-30;
+  if (Math.sqrt(dot(r, r)) / bn < CG_TOL) return 0;
+  vcycle(0, r, z); p.set(z);
+  var rz = dot(r, z);
+  for (var it = 1; it <= CG_MAXIT; it++) {
+    applyA(L, p, Ap);
+    var a = rz / dot(p, Ap);
+    for (i = 0; i < n; i++) { x[i] += a * p[i]; r[i] -= a * Ap[i]; }
+    if (Math.sqrt(dot(r, r)) / bn < CG_TOL) return it;
+    vcycle(0, r, z);
+    var rz2 = dot(r, z), bt = rz2 / rz;
+    for (i = 0; i < n; i++) p[i] = z[i] + bt * p[i];
+    rz = rz2;
+  }
+  return CG_MAXIT;
+}
+
+// ---------------- density filter (cone weights, normalized at the borders)
+function buildFilter(rmin) {
+  var r = Math.ceil(rmin) - 1, offs = [];
+  for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
+    var w = rmin - Math.sqrt(dx * dx + dy * dy);
+    if (w > 0) offs.push([dx, dy, w]);
+  }
+  S.foffs = offs; S.frmin = rmin;
+  var one = new Float64Array(S.nel).fill(1);
+  S.Hs = new Float64Array(S.nel); conv(one, S.Hs);
+  S.dvf = new Float64Array(S.nel); filtT(one, S.dvf);
+}
+function conv(a, out) {
+  var nx = S.nx, ny = S.ny, offs = S.foffs, no = offs.length;
+  for (var y = 0; y < ny; y++) for (var x = 0; x < nx; x++) {
+    var s = 0;
+    for (var o = 0; o < no; o++) {
+      var xx = x + offs[o][0], yy = y + offs[o][1];
+      if (xx < 0 || yy < 0 || xx >= nx || yy >= ny) continue;
+      s += offs[o][2] * a[xx + nx * yy];
+    }
+    out[x + nx * y] = s;
+  }
+}
+function filt(a, out) { conv(a, out); for (var i = 0; i < out.length; i++) out[i] /= S.Hs[i]; }
+function filtT(g, out) { var t = S.tmp; for (var i = 0; i < g.length; i++) t[i] = g[i] / S.Hs[i]; conv(t, out); }
+function symm(a) {
+  var nx = S.nx, ny = S.ny;
+  for (var y = 0; y < ny; y++) for (var x = 0; x < nx >> 1; x++) {
+    var i = x + nx * y, j = nx - 1 - x + nx * y, m = 0.5 * (a[i] + a[j]);
+    a[i] = m; a[j] = m;
+  }
+}
+
+var ETA = 0.5;
+function project(xt, out, dH) {
+  var beta = S.beta;
+  if (!S.crisp) { out.set(xt); if (dH) dH.fill(1); }
+  else {
+    var t1 = Math.tanh(beta * ETA), den = t1 + Math.tanh(beta * (1 - ETA));
+    for (var i = 0; i < xt.length; i++) {
+      var th = Math.tanh(beta * (xt[i] - ETA));
+      out[i] = (t1 + th) / den;
+      if (dH) dH[i] = beta * (1 - th * th) / den;
+    }
+  }
+  var so = S.solid, vo = S.voidm;
+  for (var k = 0; k < out.length; k++) { if (so[k]) out[k] = 1; else if (vo[k]) out[k] = 0; }
+}
+
+// ---------------- setup
+function init(d) {
+  var nx = d.nx, ny = d.ny, nel = nx * ny;
+  S = { nx: nx, ny: ny, nel: nel, beta: 1, it: 0, since: 0, settled: false };
+  S.x = new Float64Array(nel); S.xT = new Float64Array(nel); S.xP = new Float64Array(nel);
+  S.xn = new Float64Array(nel); S.xnT = new Float64Array(nel); S.xnP = new Float64Array(nel);
+  S.E = new Float64Array(nel); S.ce = new Float64Array(nel); S.dc = new Float64Array(nel);
+  S.dv = new Float64Array(nel); S.dH = new Float64Array(nel); S.tmp = new Float64Array(nel); S.g = new Float64Array(nel);
+  S.U = [];
+  configure(d, true);
+}
+
+function configure(d, fresh) {
+  var nel = S.nel;
+  S.volfrac = d.volfrac; S.crisp = d.crisp; S.sym = d.sym;
+  S.solid = d.solid; S.voidm = d.voidm; S.ok = d.ok; S.why = d.why;
+  if (!S.foffs || Math.abs(S.frmin - d.rmin) > 1e-9) buildFilter(d.rmin);
+  S.levels = buildLevels(S.nx, S.ny, d.fixed);
+  var nd = S.levels[0].ndof;
+  S.cg = { r: new Float64Array(nd), z: new Float64Array(nd), p: new Float64Array(nd), Ap: new Float64Array(nd) };
+  // loads: flat [dof, value, case, ...]
+  var nc = 1;
+  for (var i = 2; i < d.loads.length; i += 3) nc = Math.max(nc, d.loads[i] + 1);
+  S.F = [];
+  for (var c = 0; c < nc; c++) S.F.push(new Float64Array(nd));
+  for (var j = 0; j < d.loads.length; j += 3) S.F[d.loads[j + 2]][d.loads[j]] += d.loads[j + 1];
+  for (var c2 = 0; c2 < nc; c2++) if (!S.U[c2] || S.U[c2].length !== nd) S.U[c2] = new Float64Array(nd);
+  S.U.length = nc;
+  var nact = 0, nsol = 0;
+  for (var e = 0; e < nel; e++) { if (S.solid[e]) nsol++; else if (!S.voidm[e]) nact++; }
+  S.target = S.volfrac * nact + nsol;
+  if (fresh) {
+    S.x.fill(S.volfrac); S.beta = 1; S.it = 0;
+    for (var u = 0; u < S.U.length; u++) S.U[u].fill(0);
+  } else if (S.crisp) S.beta = Math.min(S.beta, 4);
+  else S.beta = 1;
+  for (var k = 0; k < nel; k++) { if (S.solid[k]) S.x[k] = 1; else if (S.voidm[k]) S.x[k] = 0; }
+  filt(S.x, S.xT); project(S.xT, S.xP, null);
+  S.since = 0; S.settled = false; S.err = '';
+}
+
+// ---------------- one optimization step
+function iterate() {
+  var nel = S.nel, xP = S.xP, E = S.E, ce = S.ce, dc = S.dc, i, t0 = Date.now();
+  for (i = 0; i < nel; i++) E[i] = EMIN + Math.pow(xP[i], PENAL) * (1 - EMIN);
+  setModuli(E);
+  ce.fill(0);
+  var L = S.levels[0], w = S.nx + 1, cgits = [];
+  for (var c = 0; c < S.F.length; c++) {
+    var U = S.U[c];
+    cgits.push(pcg(S.F[c], U));
+    for (var ey = 0; ey < S.ny; ey++) for (var ex = 0; ex < S.nx; ex++) {
+      var n0 = ex + w * ey, n1 = n0 + 1, n3 = n0 + w, n2 = n3 + 1;
+      var ue = [U[2 * n0], U[2 * n0 + 1], U[2 * n1], U[2 * n1 + 1], U[2 * n2], U[2 * n2 + 1], U[2 * n3], U[2 * n3 + 1]];
+      var s = 0;
+      for (var a = 0; a < 8; a++) { var t = 0; for (var b = 0; b < 8; b++) t += KE[a * 8 + b] * ue[b]; s += t * ue[a]; }
+      ce[ex + S.nx * ey] += s;
+    }
+  }
+  var comp = 0;
+  for (i = 0; i < nel; i++) { comp += E[i] * ce[i]; dc[i] = -PENAL * (1 - EMIN) * Math.pow(xP[i], PENAL - 1) * ce[i]; }
+  if (!isFinite(comp)) { S.err = 'The solver blew up. The structure may be free to slide or spin: add a Pin.'; S.settled = true; for (var u = 0; u < S.U.length; u++) S.U[u].fill(0); return { comp: comp, ms: Date.now() - t0, cg: cgits }; }
+  if (S.crisp) {
+    project(S.xT, S.g, S.dH);
+    var g = S.g; for (i = 0; i < nel; i++) g[i] = dc[i] * S.dH[i];
+    filtT(g, dc); filtT(S.dH, S.dv);
+    for (i = 0; i < nel; i++) S.dv[i] = Math.max(S.dv[i], 1e-12);
+  } else {
+    S.g.set(dc); filtT(S.g, dc); S.dv.set(S.dvf);
+  }
+  if (S.sym) { symm(dc); symm(S.dv); }
+  // OC update, bisection on log(lambda)
+  var x = S.x, xn = S.xn, dv = S.dv, lo = Math.log(1e-30), hi = Math.log(1e30), so = S.solid, vo = S.voidm;
+  for (var bis = 0; bis < 40 && hi - lo > 1e-4; bis++) {
+    var lm = Math.exp(0.5 * (lo + hi));
+    for (i = 0; i < nel; i++) {
+      if (so[i]) { xn[i] = 1; continue; } if (vo[i]) { xn[i] = 0; continue; }
+      var Be = Math.sqrt(Math.max(-dc[i] / (dv[i] * lm), 0));
+      var v = x[i] * Be, l = Math.max(0, x[i] - MOVE), h = Math.min(1, x[i] + MOVE);
+      xn[i] = v < l ? l : v > h ? h : v;
+    }
+    var vol = 0;
+    if (S.crisp) { filt(xn, S.xnT); project(S.xnT, S.xnP, null); for (i = 0; i < nel; i++) vol += S.xnP[i]; }
+    else { vol = dot(xn, S.dvf); }
+    if (vol > S.target) lo = 0.5 * (lo + hi); else hi = 0.5 * (lo + hi);
+  }
+  if (S.sym) symm(xn);
+  var change = 0;
+  for (i = 0; i < nel; i++) change = Math.max(change, Math.abs(xn[i] - x[i]));
+  x.set(xn);
+  filt(x, S.xT); project(S.xT, S.xP, null);
+  S.it++; S.since++;
+  if (S.crisp && S.beta < 16 && (S.since % 20 === 0 || change < 0.01)) {
+    S.beta = Math.min(2 * S.beta, 16); project(S.xT, S.xP, null); change = 1;
+  }
+  if ((change < 0.01 && (!S.crisp || S.beta >= 16)) || S.since >= 400) S.settled = true;
+  return { comp: comp, change: change, ms: Date.now() - t0, cg: cgits };
+}
+
+function post(info) {
+  // display field: the filtered density (smooth, its 0.5 contour is where Crisp cuts), passive cells forced
+  var out = new Float32Array(S.nel), v = 0, na = 0;
+  for (var i = 0; i < S.nel; i++) {
+    out[i] = S.solid[i] ? 1 : S.voidm[i] ? 0 : S.xT[i];
+    if (!S.solid[i] && !S.voidm[i]) { v += S.xP[i]; na++; }
+  }
+  postMessage({ type: 'frame', x: out, nx: S.nx, ny: S.ny, it: S.it, vol: v / Math.max(1, na), beta: S.beta,
+    state: S.err ? 'error' : !S.ok ? 'idle' : S.settled ? 'settled' : running ? 'growing' : 'paused',
+    msg: S.err || (!S.ok ? S.why : ''), info: info || null }, [out.buffer]);
+}
+
+function loop() {
+  timer = 0;
+  if (!S || !running || S.settled || !S.ok) return;
+  var info = iterate();
+  post(info);
+  kick();
+}
+function kick() { if (!timer && S && running && S.ok && !S.settled) timer = setTimeout(loop, 0); }
+
+onmessage = function (ev) {
+  var d = ev.data;
+  if (d.type === 'setup') {
+    if (!S || S.nx !== d.nx || S.ny !== d.ny || d.reset) init(d); else configure(d, false);
+    post(null); kick();
+  } else if (d.type === 'run') { running = true; if (S) S.settled = false, S.since = Math.min(S.since, 300); kick(); if (S) post(null); }
+  else if (d.type === 'pause') { running = false; if (S) post(null); }
+};
+</script>
+
+<script>
+{
+'use strict';
+const $ = (id) => document.getElementById(id);
+const canvas = $('view'), ctx = canvas.getContext('2d');
+const COL = { bg: [13, 15, 18], field: [24, 27, 32], mat: [239, 232, 218], ghost: [120, 128, 140] };
+const isPhone = () => innerWidth <= 640;
+
+// ---------------- state (positions normalized to the design area: x,y in 0..1, y down;
+// radii and force vectors in units of the area's height). Every item has a group id g:
+// one painted stroke or one preset part is one group, so it can be tapped and changed as a whole.
+const DEF = { fit: false, aspect: 4 / 3, res: isPhone() ? 72 : 96, vol: 0.3, smooth: 2, iso: 0.5, crisp: true, sym: false, sep: false, view: 'smooth',
+  name: 'blank', supports: [], forces: [], solid: [], empty: [] };
+let st = JSON.parse(JSON.stringify(DEF));
+let tool = 'force', supKind = 'pin', brush = 0.035, running = true;
+let grid = null, frame = null, lastInfo = { it: 0, vol: 0, state: 'starting', ms: 0 };
+let sel = null;                                  // { type: 'force', f } | { type: 'group', list, g }
+let G = 1;
+const newG = () => G++;
+const LISTS = ['supports', 'forces', 'solid', 'empty'];
+function giveGroups() {
+  for (const L of LISTS) for (const o of st[L]) { if (!o.g) o.g = newG(); else G = Math.max(G, o.g + 1); }
+}
+
+// ---------------- presets: a picture, a sentence, and a setup
+const ICON = {
+  bridge: '<path d="M4 12H76" stroke-width="3"/><path d="M8 44Q40 0 72 44" /><path d="M20 12V27M32 12V17M48 12V17M60 12V27" stroke-width="1.5"/>' +
+    '<path class="h" d="M8 44l-5 6h10zM72 44l-5 6h10z"/><path class="p" d="M26 2v7M40 2v7M54 2v7"/>',
+  cantilever: '<path class="h" d="M6 4V48M2 8l4 4M2 18l4 4M2 28l4 4M2 38l4 4"/><path d="M6 8L72 26L6 44M6 26H40L72 26M24 13L40 26L24 39"/><path class="p" d="M72 30v14"/>',
+  beam: '<path d="M6 16H74V30H6Z"/><path d="M14 30L40 16L66 30" stroke-width="1.5"/><path class="h" d="M10 30l-5 7h10zM70 30l-5 7h10z"/><path class="p" d="M40 2v11"/>',
+  table: '<path d="M4 12H76" stroke-width="4"/><path d="M14 12Q20 30 12 46M66 12Q60 30 68 46M20 12Q40 32 60 12" /><path class="h" d="M12 46l-5 5h10zM68 46l-5 5h10z"/><path class="p" d="M24 1v8M40 1v8M56 1v8"/>',
+  bracket: '<path class="h" d="M6 4V48M2 8l4 4M2 38l4 4"/><path d="M6 8L66 30L6 44"/><circle cx="34" cy="27" r="6" stroke-dasharray="2 2" class="o"/><circle cx="68" cy="30" r="4"/><path class="p" d="M68 34v14"/>',
+  tree: '<path d="M40 50V30M40 30L18 10M40 30L62 10M40 30V8M29 20L22 26M51 20L58 26"/><path class="h" d="M34 50h12"/><path class="p" d="M14 2l4 6M66 2l-4 6M40 0v6"/>',
+  bike: '<circle cx="18" cy="36" r="13"/><circle cx="62" cy="36" r="13"/><path d="M18 36L32 38L28 14L58 18L62 36M32 38L58 18M28 14L18 36"/><path class="p" d="M28 2v9M32 40v8"/>',
+  cylinder: '<circle cx="40" cy="26" r="23"/><circle cx="40" cy="26" r="5" class="h"/><path d="M40 21Q46 10 40 3M45 27Q57 26 61 33M38 31Q34 42 24 44M35 24Q24 20 20 12"/><path class="p" d="M52 6l-6 4M28 46l6-4"/>',
+  blank: '<rect x="6" y="6" width="68" height="40" rx="4" stroke-dasharray="4 4"/><path d="M40 18V34M32 26H48"/>',
+};
+const ABOUT = {
+  bridge: ['Bridge', 'A deck carried over a gap, held at both ends.'],
+  cantilever: ['Cantilever', 'Sticks out from a wall and holds weight at the tip.'],
+  beam: ['Beam', 'Rests on two supports and gets pushed in the middle.'],
+  table: ['Table', 'A tabletop on two legs, with a space kept open underneath.'],
+  bracket: ['Bracket', 'Bolted to a wall at two points, holding a hook.'],
+  tree: ['Tree', 'One trunk, pushed from many directions at once.'],
+  bike: ['Bike frame', 'A frame between two wheels: saddle, pedals and bars. Has its own sliders.'],
+  cylinder: ['Wheel / cylinder', 'A cylinder seen end-on: hub, rim and pushes around the edge. Has its own sliders.'],
+  blank: ['Blank', 'Nothing yet. Draw your own supports and pushes.'],
+};
+const iconSVG = (k) => `<svg viewBox="0 0 80 52" fill="none" stroke="#efe8da" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+  `<style>.h{stroke:#45d0c1}.p{stroke:#ffb547}.o{stroke:#ff6b6b}</style>${ICON[k]}</svg>`;
+
+function line(x0, y0, x1, y1, step, r, extra) {
+  const out = [], g = newG(), n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / step));
+  for (let k = 0; k <= n; k++) out.push(Object.assign({ x: x0 + (x1 - x0) * k / n, y: y0 + (y1 - y0) * k / n, r, g }, extra || {}));
+  return out;
+}
+const PRESETS = {
+  bridge: () => ({ aspect: 3, vol: 0.22, sym: true, sep: false,
+    supports: [{ x: 0.02, y: 0.97, r: 0.05, kind: 'pin' }, { x: 0.98, y: 0.97, r: 0.05, kind: 'pin' }],
+    forces: [0.08, 0.2, 0.32, 0.44, 0.56, 0.68, 0.8, 0.92].map(x => ({ x, y: 0.05, fx: 0, fy: 0.07 })),
+    solid: line(0, 0.04, 1, 0.04, 0.008, 0.045), empty: [] }),
+  cantilever: () => ({ aspect: 2, vol: 0.3, sym: false, sep: false,
+    supports: line(0, 0.03, 0, 0.97, 0.04, 0.03, { kind: 'pin' }),
+    forces: [{ x: 0.99, y: 0.5, fx: 0, fy: 0.18 }], solid: [], empty: [] }),
+  beam: () => ({ aspect: 3, vol: 0.3, sym: true, sep: false,
+    supports: [{ x: 0.01, y: 0.98, r: 0.035, kind: 'pin' }, { x: 0.99, y: 0.98, r: 0.035, kind: 'slide' }],
+    forces: [{ x: 0.5, y: 0.01, fx: 0, fy: 0.2 }], solid: [], empty: [] }),
+  table: () => ({ aspect: 1, vol: 0.2, sym: true, sep: false,
+    supports: [{ x: 0.1, y: 0.98, r: 0.04, kind: 'pin' }, { x: 0.9, y: 0.98, r: 0.04, kind: 'pin' }],
+    forces: [0.1, 0.3, 0.5, 0.7, 0.9].map(x => ({ x, y: 0.04, fx: 0, fy: 0.08 })),
+    solid: line(0, 0.04, 1, 0.04, 0.02, 0.05), empty: [{ x: 0.5, y: 0.75, r: 0.18 }] }),
+  bracket: () => ({ aspect: 1, vol: 0.3, sym: false, sep: false,
+    supports: [{ x: 0.01, y: 0.12, r: 0.07, kind: 'pin' }, { x: 0.01, y: 0.88, r: 0.07, kind: 'pin' }],
+    forces: [{ x: 0.95, y: 0.6, fx: 0, fy: 0.16 }],
+    solid: [{ x: 0.93, y: 0.6, r: 0.07 }], empty: [{ x: 0.45, y: 0.5, r: 0.16 }] }),
+  tree: () => ({ aspect: 0.5, vol: 0.14, sym: false, sep: true,
+    supports: line(0.4, 0.995, 0.6, 0.995, 0.03, 0.025, { kind: 'pin' }),
+    forces: [{ x: 0.1, y: 0.08, fx: -0.05, fy: 0.07 }, { x: 0.35, y: 0.03, fx: 0.03, fy: 0.09 },
+      { x: 0.65, y: 0.05, fx: -0.03, fy: 0.09 }, { x: 0.9, y: 0.1, fx: 0.05, fy: 0.07 }, { x: 0.5, y: 0.3, fx: 0.08, fy: 0 }],
+    solid: [], empty: [] }),
+  blank: () => ({ aspect: 2, supports: [], forces: [], solid: [], empty: [] }),
+};
+
+// Presets with their own sliders. build(P, A, V) works in units of the free screen area's height
+// (Y 0..1 top to bottom of the free area, X from its centre line); V describes that free area.
+// Slider changes rebuild only these generated items (your own edits stay) and the shape morphs live.
+const PARAMS = {
+  bike: {
+    params: [
+      { k: 'wheel', label: 'Wheel size', min: 0.16, max: 0.32, step: 0.01, v: 0.24 },
+      { k: 'base', label: 'Wheelbase', min: 0.7, max: 1.4, step: 0.02, v: 1.0, help: 'Distance between the axles.' },
+      { k: 'seat', label: 'Seat height', min: 0.3, max: 0.7, step: 0.01, v: 0.52 },
+      { k: 'rider', label: 'Rider weight', min: 0.2, max: 2, step: 0.05, v: 1, help: 'Pushes down on the saddle and the bars.' },
+      { k: 'pedal', label: 'Pedal push', min: 0, max: 2, step: 0.05, v: 1 },
+    ],
+    once: { vol: 0.12, sym: false, sep: true },
+    build(P, A, V, N) {
+      const k = Math.min(1, V.w * 0.94 / (P.base + 2 * P.wheel + 0.1)), R = P.wheel * k, wb = P.base * k;
+      const ya = 0.97 - R, xr = -wb / 2, xf = wb / 2;
+      const bb = [xr + 0.42 * wb, ya + 0.04 * k];
+      const seat = [xr + 0.3 * wb, Math.max(0.05, ya - P.seat * k)];
+      const head = [xr + 0.88 * wb, Math.max(0.07, ya - 0.86 * P.seat * k)];
+      const tire = (cx, toward) => {                       // a ring of keep-out with an opening toward the frame
+        const out = [], g = newG(), gap = Math.atan2(toward[1] - ya, toward[0] - cx), n = Math.ceil(2 * Math.PI * R / 0.02);
+        for (let i = 0; i < n; i++) {
+          const t = i / n * 2 * Math.PI, d = Math.atan2(Math.sin(t - gap), Math.cos(t - gap));
+          if (Math.abs(d) < 0.75) continue;
+          out.push(N(cx + R * Math.cos(t), ya + R * Math.sin(t), { r: 0.03 * k + 0.012, g }));
+        }
+        return out;
+      };
+      return {
+        supports: [N(xr, ya, { r: 0.02, kind: 'pin' }), N(xf, ya, { r: 0.02, kind: 'slide' })],
+        solid: [N(xr, ya, { r: 0.035 }), N(xf, ya, { r: 0.035 }), N(bb[0], bb[1], { r: 0.045 }),
+          N(seat[0], seat[1], { r: 0.03 }), N(head[0], head[1], { r: 0.035 })],
+        empty: tire(xr, [(bb[0] + seat[0]) / 2, (bb[1] + seat[1]) / 2]).concat(tire(xf, head)),
+        forces: [N(seat[0], seat[1], { fx: 0, fy: 0.12 * P.rider }), N(bb[0], bb[1], { fx: 0.03 * P.pedal, fy: 0.12 * P.pedal }),
+          N(head[0], head[1], { fx: 0.04 * P.rider, fy: 0.06 * P.rider })].filter(f => f.fx || f.fy),
+      };
+    },
+  },
+  cylinder: {
+    params: [
+      { k: 'n', label: 'Pushes', min: 1, max: 12, step: 1, v: 6, help: 'How many pushes around the rim.' },
+      { k: 'angle', label: 'Push angle', min: -90, max: 90, step: 1, v: 30, unit: '°', help: '0° squeezes inward; ±90° twists it like a wheel being driven.' },
+      { k: 'hub', label: 'Hub size', min: 0.05, max: 0.25, step: 0.005, v: 0.1 },
+      { k: 'rim', label: 'Rim thickness', min: 0, max: 0.1, step: 0.005, v: 0.03, help: '0 means no solid rim.' },
+    ],
+    once: { vol: 0.25, sym: false, sep: true },
+    build(P, A, V, N) {
+      const Rc = Math.min(0.47, 0.47 * V.w), a = P.angle * Math.PI / 180, forces = [];
+      for (let i = 0; i < P.n; i++) {
+        const t = -Math.PI / 2 + i * 2 * Math.PI / P.n, c = Math.cos(t), s = Math.sin(t), rp = Rc - Math.max(P.rim, 0.01) / 2;
+        const dx = Math.cos(a) * -c + Math.sin(a) * -s, dy = Math.cos(a) * -s + Math.sin(a) * c;   // inward, turned by the angle
+        forces.push(N(rp * c, 0.5 + rp * s, { fx: 0.1 * dx, fy: 0.1 * dy }));
+      }
+      const solid = [N(0, 0.5, { r: P.hub + 0.035, ri: P.hub - 0.01 })];
+      if (P.rim > 0) solid.push(N(0, 0.5, { r: Rc, ri: Rc - P.rim }));
+      return {
+        supports: [N(0, 0.5, { r: P.hub + 0.005, ri: P.hub - 0.012, kind: 'pin' })],
+        solid, forces,
+        empty: [N(0, 0.5, { r: Rc, out: true }), N(0, 0.5, { r: P.hub - 0.012 })],
+      };
+    },
+  },
+};
+function gridAspect() { const d = dims(); return d.nx / d.ny; }
+function freeArea() { return { xc: 0.5, y0: 0, h: 1, w: gridAspect() }; }   // param presets build in the area's own units
+function regen() {                    // replace the generated items, keep the user's own
+  const def = st.preset && PARAMS[st.preset];
+  if (!def) return;
+  const A = gridAspect(), V = freeArea();
+  const N = (X, Y, o) => {
+    o = Object.assign({}, o || {});
+    if (o.r) o.r *= V.h; if (o.ri) o.ri *= V.h;
+    if (o.fx !== undefined) { o.fx *= V.h; o.fy *= V.h; }
+    return Object.assign({ x: V.xc + X * V.h / A, y: V.y0 + Y * V.h }, o);
+  };
+  const built = def.build(st.pv, A, V, N);
+  for (const L of LISTS) st[L] = st[L].filter(o => !o.gen).concat((built[L] || []).map(o => Object.assign(o, { gen: 1, g: o.g || newG() })));
+  if (sel && sel.type === 'force' && !st.forces.includes(sel.f)) sel = null;
+}
+function buildParamsUI() {
+  const box = $('params'), def = st.preset && PARAMS[st.preset];
+  box.innerHTML = '';
+  if (!def) return;
+  const h = document.createElement('h5'); h.textContent = ABOUT[st.preset][0]; box.appendChild(h);
+  for (const q of def.params) {
+    const row = document.createElement('label'); row.className = 'ctl';
+    row.innerHTML = `<span class="nm">${q.label} <em></em></span><input type="range" min="${q.min}" max="${q.max}" step="${q.step}" value="${st.pv[q.k]}">` + (q.help ? `<small>${q.help}</small>` : '');
+    const inp = row.querySelector('input'), val = row.querySelector('em');
+    const show = () => val.textContent = q.unit ? st.pv[q.k] + q.unit : q.step >= 1 ? st.pv[q.k] : (+st.pv[q.k]).toFixed(2);
+    inp.oninput = () => { st.pv[q.k] = +inp.value; show(); regen(); sync(); };
+    show(); box.appendChild(row);
+  }
+}
+function loadPreset(name) {
+  sel = null;
+  const keep = { res: st.res, view: st.view, smooth: st.smooth, iso: st.iso, crisp: st.crisp, aspect: st.aspect || 4 / 3 };
+  if (PARAMS[name]) {
+    const def = PARAMS[name], pv = {};
+    def.params.forEach(q => pv[q.k] = q.v);
+    tool = 'force';
+    st = Object.assign(JSON.parse(JSON.stringify(DEF)), keep, def.once, { preset: name, pv, name });
+    buildParamsUI(); syncUI();
+    layout();
+    regen();
+  } else {
+    st = Object.assign(JSON.parse(JSON.stringify(DEF)), keep, PRESETS[name](), { fit: false, aspect: keep.aspect, name, preset: null });   // every preset uses the chosen area shape (4:3 unless changed)
+    tool = name === 'blank' ? 'support' : 'force';
+    giveGroups(); buildParamsUI(); syncUI();
+  }
+  layout(); sync(true);
+}
+
+// circles in normalized coords; optional ri = inner radius (a ring), out = everything OUTSIDE the circle
+function paintCircles(list, arr, nx, ny) {
+  for (const c of list) {
+    const cx = c.x * nx, cy = c.y * ny, rr = c.r * ny, ri = (c.ri || 0) * ny;
+    if (c.out) {
+      for (let ey = 0; ey < ny; ey++) for (let ex = 0; ex < nx; ex++)
+        if ((ex + 0.5 - cx) ** 2 + (ey + 0.5 - cy) ** 2 > rr * rr) arr[ex + nx * ey] = 1;
+      continue;
+    }
+    for (let ey = Math.max(0, Math.floor(cy - rr - 1)); ey < Math.min(ny, Math.ceil(cy + rr + 1)); ey++)
+      for (let ex = Math.max(0, Math.floor(cx - rr - 1)); ex < Math.min(nx, Math.ceil(cx + rr + 1)); ex++) {
+        const d2 = (ex + 0.5 - cx) ** 2 + (ey + 0.5 - cy) ** 2;
+        if (d2 <= rr * rr && d2 >= ri * ri) arr[ex + nx * ey] = 1;
+      }
+  }
+}
+
+// ---------------- grid sizing and rasterizing the setup
+const r16 = (v) => Math.max(16, Math.round(v / 16) * 16);
+function dims() {
+  const s = st.res, a = st.aspect || 4 / 3;
+  return a >= 1 ? { nx: r16(s * a), ny: s } : { nx: s, ny: r16(s / a) };
+}
+function rasterize() {
+  const { nx, ny } = dims(), w = nx + 1, ndof = 2 * w * (ny + 1);
+  const fixed = new Uint8Array(ndof), kindAt = new Uint8Array(w * (ny + 1));
+  for (const s of st.supports) {
+    const cx = s.x * nx, cy = s.y * ny, rr = Math.max(s.r * ny, 1.05);
+    for (let j = Math.max(0, Math.floor(cy - rr)); j <= Math.min(ny, Math.ceil(cy + rr)); j++)
+      for (let i = Math.max(0, Math.floor(cx - rr)); i <= Math.min(nx, Math.ceil(cx + rr)); i++) {
+        const d2 = (i - cx) ** 2 + (j - cy) ** 2;
+        if (d2 > rr * rr || (s.ri && d2 < (s.ri * ny) ** 2)) continue;
+        const n = i + w * j;
+        fixed[2 * n + 1] = 1;
+        if (s.kind === 'pin') { fixed[2 * n] = 1; kindAt[n] = 2; } else if (!kindAt[n]) kindAt[n] = 1;
+      }
+  }
+  const fixedNodes = [];
+  let nx_fixed = 0;
+  for (let n = 0; n < kindAt.length; n++) if (kindAt[n]) { fixedNodes.push(n); if (kindAt[n] === 2) nx_fixed++; }
+  const loads = [];
+  st.forces.forEach((f, k) => {
+    const cx = f.x * nx, cy = f.y * ny, rr = 1.3, nodes = [];
+    for (let j = Math.max(0, Math.floor(cy - rr)); j <= Math.min(ny, Math.ceil(cy + rr)); j++)
+      for (let i = Math.max(0, Math.floor(cx - rr)); i <= Math.min(nx, Math.ceil(cx + rr)); i++)
+        if ((i - cx) ** 2 + (j - cy) ** 2 <= rr * rr) nodes.push(i + w * j);
+    if (!nodes.length) nodes.push(Math.min(nx, Math.max(0, Math.round(cx))) + w * Math.min(ny, Math.max(0, Math.round(cy))));
+    const c = st.sep ? k : 0;
+    for (const n of nodes) { loads.push(2 * n, f.fx / nodes.length, c, 2 * n + 1, f.fy / nodes.length, c); }
+  });
+  const nel = nx * ny, solid = new Uint8Array(nel), voidm = new Uint8Array(nel);
+  const paint = (list, arr) => paintCircles(list, arr, nx, ny);
+  paint(st.empty, voidm); paint(st.solid, solid);
+  for (let e = 0; e < nel; e++) if (solid[e]) voidm[e] = 0;
+  let why = '';
+  const hasForce = st.forces.some(f => f.fx || f.fy);
+  if (!fixedNodes.length && !hasForce) why = 'Paint a Support where it is held, then drag out a Force.';
+  else if (!fixedNodes.length) why = 'Add a Support: something has to hold it.';
+  else if (!hasForce) why = 'Now drag out a Force with the Force tool.';
+  else if (nx_fixed === 0) why = 'Slides alone let it drift sideways. Add at least one Pin.';
+  else if (fixedNodes.length < 2) why = 'One pinned point lets it spin. Make the support bigger or add another.';
+  grid = { nx, ny, fixedNodes, kindAt, solid, voidm };
+  return { type: 'setup', nx, ny, fixed, loads, solid, voidm, volfrac: st.vol,
+    rmin: Math.max(1.2, st.smooth * Math.min(nx, ny) / 64), crisp: st.crisp, sym: st.sym, ok: !why, why };
+}
+
+// ---------------- worker
+const worker = new Worker(URL.createObjectURL(new Blob([$('solver-src').textContent], { type: 'text/javascript' })));
+worker.onmessage = (ev) => {
+  const d = ev.data;
+  if (d.type !== 'frame') return;
+  if (grid && (d.nx !== grid.nx || d.ny !== grid.ny)) return;   // stale frame from an older grid
+  frame = d.x;
+  lastInfo = { it: d.it, vol: d.vol, state: d.state, ms: d.info ? d.info.ms : lastInfo.ms, msg: d.msg };
+  imgDirty = true; requestDraw(); showStats();
+  if (!$('v3d').hidden && Date.now() - last3d > 700) build3D(false);
+};
+let syncQueued = false, resetQueued = false;
+function sync(reset) {
+  if (reset) resetQueued = true;
+  if (syncQueued) return;
+  syncQueued = true;
+  requestAnimationFrame(() => {
+    syncQueued = false;
+    const m = rasterize(); m.reset = resetQueued; resetQueued = false;
+    worker.postMessage(m, [m.fixed.buffer, m.solid.buffer, m.voidm.buffer]);
+    rebuildMask();
+    requestDraw();
+  });
+}
+
+
+// ---------------- layout
+let dom = { x: 0, y: 0, w: 100, h: 50 }, dpr = 1;
+function layout() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  const { nx, ny } = dims();
+  $('cv').style.setProperty('--ar', nx + ' / ' + ny);     // on narrow screens the canvas box takes the area's shape
+  const r = canvas.getBoundingClientRect(), W = Math.max(40, r.width), H = Math.max(40, r.height);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  const m = 1, k = Math.min((W - 2 * m) / nx, (H - 2 * m) / ny);
+  dom = { w: nx * k, h: ny * k }; dom.x = (W - dom.w) / 2; dom.y = (H - dom.h) / 2;
+  imgDirty = true; requestDraw();
+}
+new ResizeObserver(() => layout()).observe($('cv'));
+const follow = () => { placeChip(); placeCoach(); };     // fixed-position popups track the canvas when the page scrolls
+addEventListener('scroll', follow, { passive: true });
+addEventListener('resize', follow);
+
+// ---------------- drawing
+const small = document.createElement('canvas'), sctx = small.getContext('2d');
+const big = document.createElement('canvas'), bctx = big.getContext('2d', { willReadFrequently: true });
+const maskC = document.createElement('canvas'), mctx = maskC.getContext('2d');
+let imgDirty = true, drawQueued = false, hover = null;
+function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(draw); } }
+const TOOLCOL = { support: '#45d0c1', force: '#ffb547', solid: '#a98bff', empty: '#ff6b6b', erase: '#efe8da' };
+
+function toPx(x, y) { return [dom.x + x * dom.w, dom.y + y * dom.h]; }
+function groupItems(s) { return s && s.type === 'group' ? st[s.list].filter(o => o.g === s.g) : []; }
+function draw() {
+  drawQueued = false;
+  if (!grid) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = 'rgb(13,15,18)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sc = Math.min(dpr, 1600 / dom.w);
+  const W = Math.max(1, Math.round(dom.w * sc)), H = Math.max(1, Math.round(dom.h * sc));
+  if (imgDirty || big.width !== W || big.height !== H) { renderDensity(W, H, st.view, false); imgDirty = false; }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(big, dom.x, dom.y, dom.w, dom.h);
+  ctx.imageSmoothingEnabled = st.view !== 'voxels';
+  ctx.drawImage(maskC, dom.x, dom.y, dom.w, dom.h);
+  { ctx.strokeStyle = 'rgba(239,232,218,.18)'; ctx.lineWidth = 1; ctx.strokeRect(dom.x - 0.5, dom.y - 0.5, dom.w + 1, dom.h + 1); }
+  // supports: one mark per held node
+  const cell = dom.w / grid.nx, w = grid.nx + 1, sz = Math.max(2.5, Math.min(6, cell * 0.7));
+  for (const n of grid.fixedNodes) {
+    const i = n % w, j = (n / w) | 0, x = dom.x + i * cell, y = dom.y + j * (dom.h / grid.ny);
+    if (grid.kindAt[n] === 2) { ctx.fillStyle = '#45d0c1'; ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz); }
+    else { ctx.strokeStyle = '#45d0c1'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, sz / 2, 0, 7); ctx.stroke(); }
+  }
+  // selected group: dashed outline round each of its parts
+  const gi = groupItems(sel);
+  if (gi.length) {
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#efe8da'; ctx.lineWidth = 1.5;
+    for (const o of gi) {
+      const [cx, cy] = toPx(o.x, o.y);
+      ctx.beginPath(); ctx.arc(cx, cy, Math.max(6, o.r * dom.h + 3), 0, 7); ctx.stroke();
+      if (o.ri) { ctx.beginPath(); ctx.arc(cx, cy, Math.max(3, o.ri * dom.h - 3), 0, 7); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  // pushes
+  st.forces.forEach((f, k) => {
+    const [bx, by] = toPx(f.x, f.y), tx = bx + f.fx * dom.h, ty = by + f.fy * dom.h;
+    const on = (sel && sel.f === f) || (hover && hover.f === f);
+    ctx.strokeStyle = ctx.fillStyle = on ? '#ffd28a' : '#ffb547';
+    ctx.lineWidth = on ? 3.5 : 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
+    const ang = Math.atan2(ty - by, tx - bx), hl = 12;
+    if (Math.hypot(tx - bx, ty - by) > 4) {
+      ctx.beginPath(); ctx.moveTo(tx + Math.cos(ang) * 3, ty + Math.sin(ang) * 3);
+      ctx.lineTo(tx - Math.cos(ang - 0.45) * hl, ty - Math.sin(ang - 0.45) * hl);
+      ctx.lineTo(tx - Math.cos(ang + 0.45) * hl, ty - Math.sin(ang + 0.45) * hl); ctx.closePath(); ctx.fill();
+    }
+    if (on) { ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(tx, ty, 11, 0, 7); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(bx, by, on ? 6 : 5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#15171b'; ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, 7); ctx.fill();
+    if (st.sep && st.forces.length > 1) {
+      ctx.fillStyle = '#ffb547'; ctx.font = '700 11px Nunito, sans-serif';
+      ctx.fillText(String(k + 1), bx + 8, by - 8);
+    }
+  });
+  // brush ring
+  if (hover && hover.p && tool !== 'force' && !hover.f && !hover.g) {
+    const [hx, hy] = toPx(hover.p.x, hover.p.y);
+    ctx.strokeStyle = TOOLCOL[tool]; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(hx, hy, Math.max(5, brush * dom.h), 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  placeChip(); placeCoach();
+}
+
+// ---------------- picking things on the canvas
+let lastPT = 'mouse';
+const hitR = () => lastPT === 'touch' ? 26 : 15;
+function hitForce(p) {
+  let best = null, bd = 1e9; const R = hitR();
+  for (const f of st.forces) {
+    const [bx, by] = toPx(f.x, f.y), tx = bx + f.fx * dom.h, ty = by + f.fy * dom.h;
+    const dt = Math.hypot(p.px - tx, p.py - ty), db = Math.hypot(p.px - bx, p.py - by);
+    if (dt < R && dt < bd) { bd = dt; best = { f, part: 'tip' }; }
+    if (db < R * 0.85 && db < bd) { bd = db; best = { f, part: 'base' }; }
+    const L2 = (tx - bx) ** 2 + (ty - by) ** 2;
+    if (L2 > 1) {
+      const t = Math.max(0, Math.min(1, ((p.px - bx) * (tx - bx) + (p.py - by) * (ty - by)) / L2));
+      const d = Math.hypot(p.px - (bx + t * (tx - bx)), p.py - (by + t * (ty - by)));
+      if (d < R * 0.6 && d + 5 < bd) { bd = d + 5; best = { f, part: 'base' }; }
+    }
+  }
+  return best;
+}
+function hitGroup(p) {
+  const asp = dom.w / dom.h, tol = hitR() / dom.h;
+  const test = (o) => {
+    const d = Math.hypot((o.x - p.x) * asp, o.y - p.y);
+    if (o.out) return d > o.r;
+    if (o.ri) return d <= o.r + tol && d >= o.ri - tol;
+    return d <= Math.max(o.r, tol);
+  };
+  for (const list of ['supports', 'solid', 'empty']) {
+    const items = st[list];
+    for (let i = items.length - 1; i >= 0; i--) if (!items[i].out && test(items[i])) return { type: 'group', list, g: items[i].g };
+  }
+  const out = st.empty.find(o => o.out && test(o));
+  return out ? { type: 'group', list: 'empty', g: out.g } : null;
+}
+
+// ---------------- editing with the pointer
+function toNorm(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left - dom.x) / dom.w, y: (e.clientY - r.top - dom.y) / dom.h, px: e.clientX - r.left, py: e.clientY - r.top };
+}
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+let drag = null;
+function paintAt(p, g) {
+  if (p.x < -0.05 || p.x > 1.05 || p.y < -0.05 || p.y > 1.05) return false;
+  const q = { x: clamp01(p.x), y: clamp01(p.y), r: brush, g };
+  const list = tool === 'support' ? st.supports : tool === 'solid' ? st.solid : st.empty;
+  let last = null;
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].g === g) { last = list[i]; break; }
+  if (last && Math.hypot((last.x - q.x) * dom.w / dom.h, last.y - q.y) < brush * 0.45) return false;
+  if (tool === 'support') q.kind = supKind;
+  list.push(q);
+  return true;
+}
+function eraseAt(p) {
+  const rr = Math.max(brush, 12 / dom.h), asp = dom.w / dom.h;
+  const near = (o) => !o.out && Math.hypot((o.x - p.x) * asp, o.y - p.y) < rr + (o.r || 0) * 0.5;
+  const before = st.supports.length + st.solid.length + st.empty.length + st.forces.length;
+  for (const L of LISTS) st[L] = st[L].filter(o => !near(o));
+  const hf = hitForce(p); if (hf) st.forces = st.forces.filter(f => f !== hf.f);
+  return before !== st.supports.length + st.solid.length + st.empty.length + st.forces.length;
+}
+function beginDrag() { document.body.classList.add('dragging'); }
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  lastPT = e.pointerType || 'mouse';
+  const p = toNorm(e);
+  canvas.setPointerCapture(e.pointerId);
+  coachDone(); closeMenus();
+  if (e.button === 2) {                                         // right-click on something removes all of it
+    const hf = hitForce(p), hg = hf ? null : hitGroup(p);
+    if (hf) st.forces = st.forces.filter(f => f !== hf.f);
+    else if (hg) st[hg.list] = st[hg.list].filter(o => o.g !== hg.g);
+    if (hf || hg) { sel = null; drag = null; sync(); updateChip(); requestDraw(); return; }
+  }
+  if (e.button === 2 || tool === 'erase') { sel = null; drag = { type: 'erase' }; beginDrag(); if (eraseAt(p)) sync(); updateChip(); return; }
+  const h = hitForce(p);
+  if (h) { drag = { type: h.part === 'tip' ? 'aim' : 'move', f: h.f, ox: p.x - h.f.x, oy: p.y - h.f.y, sx: p.px, sy: p.py, moved: false }; return; }
+  drag = { type: 'pending', start: p, hit: hitGroup(p) };
+});
+canvas.addEventListener('pointermove', (e) => {
+  const p = toNorm(e);
+  const hf = drag && drag.f ? { f: drag.f } : hitForce(p);
+  hover = { p, f: hf && hf.f, g: !hf && tool !== 'erase' && !drag ? hitGroup(p) : null };
+  canvas.style.cursor = hover.f ? 'grab' : hover.g ? 'pointer' : tool === 'force' ? 'crosshair' : 'crosshair';
+  if (drag) {
+    if (drag.type === 'pending' && Math.hypot(p.px - drag.start.px, p.py - drag.start.py) > 6) {
+      sel = null; beginDrag();
+      if (tool === 'force') {
+        const s = drag.start, f = { x: clamp01(s.x), y: clamp01(s.y), fx: 0, fy: 0, g: newG() };
+        st.forces.push(f); sel = { type: 'force', f }; drag = { type: 'aim', f, moved: true };
+      } else { const s0 = drag.start; drag = { type: 'paint', g: newG() }; paintAt(s0, drag.g); }
+    }
+    if (drag.type === 'erase') { if (eraseAt(p)) sync(); }
+    else if (drag.type === 'paint') { if (paintAt(p, drag.g)) sync(); }
+    else if (drag.type === 'move' || drag.type === 'aim') {
+      if (!drag.moved && Math.hypot(p.px - drag.sx, p.py - drag.sy) < 4) return;
+      if (!drag.moved) { drag.moved = true; beginDrag(); sel = { type: 'force', f: drag.f }; }
+      if (drag.type === 'move') { drag.f.x = clamp01(p.x - drag.ox); drag.f.y = clamp01(p.y - drag.oy); }
+      else { const [bx, by] = toPx(drag.f.x, drag.f.y); drag.f.fx = (p.px - bx) / dom.h; drag.f.fy = (p.py - by) / dom.h; }
+      sync();
+    }
+    updateChip();
+  }
+  requestDraw();
+});
+const endDrag = (e) => {
+  document.body.classList.remove('dragging');
+  if (drag) {
+    if (drag.type === 'pending') {
+      const p = drag.start;
+      const touch = lastPT === 'touch';
+      if (touch && drag.hit) sel = drag.hit;                        // phones: tap something to see what it is (no right-click there)
+      else if (sel) sel = null;                                     // tap on nothing: close the card first
+      else if (drag.hit && drag.hit.list === 'supports' && tool === 'support') {   // mouse: click a hold to switch Pin / Slide
+        const items = groupItems(drag.hit), k = items.every(o => o.kind === 'pin') ? 'slide' : 'pin';
+        for (const o of items) o.kind = k; supKind = k; renderTip(); sync();
+      } else if (tool === 'force' && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) {
+        const f = { x: p.x, y: p.y, fx: 0, fy: 0.12, g: newG() }; st.forces.push(f); sync();
+      } else if (tool !== 'force' && tool !== 'erase') { if (paintAt(p, newG())) sync(); }
+    } else if ((drag.type === 'move' || drag.type === 'aim') && !drag.moved && lastPT === 'touch') sel = { type: 'force', f: drag.f };
+    if (drag.f && Math.hypot(drag.f.fx, drag.f.fy) < 0.03) { drag.f.fx = 0; drag.f.fy = 0.12; sync(); }
+    if (drag.moved) sel = null;                                   // the card only opens on a plain tap, never after a drag
+  }
+  drag = null; updateChip(); requestDraw();
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointerleave', () => { if (!drag) { hover = null; requestDraw(); } });
+
+// ---------------- the card that explains whatever you tapped
+const CHIP = {
+  force: { c: '#ffb547', t: 'Push', p: 'Something presses here. Drag the <b>tip</b> to aim it and the <b>dot</b> to move it. A longer arrow pushes harder.' },
+  supports: { c: '#45d0c1', t: 'Hold', p: '<b>Pin</b>: held firmly in place. <b>Slide</b>: held up, but free to slide sideways, like a roller.' },
+  solid: { c: '#a98bff', t: 'Keep solid', p: 'Always filled in, like a deck or a mounting pad.' },
+  empty: { c: '#ff6b6b', t: 'Keep open', p: 'Never filled in: a hole, a doorway, room for a wheel.' },
+  out: { c: '#9aa1ab', t: 'Outside the part', p: 'The shape can\'t grow out here.' },
+};
+function selValid() {
+  if (!sel) return false;
+  if (sel.type === 'force') return st.forces.includes(sel.f);
+  return groupItems(sel).length > 0;
+}
+function updateChip() {
+  const c = $('chip');
+  if (!selValid()) sel = null;
+  if (!sel || (drag && drag.type !== 'pending')) { c.hidden = true; return; }
+  const items = groupItems(sel), out = items.length && items[0].out;
+  const key = sel.type === 'force' ? 'force' : out ? 'out' : sel.list, d = CHIP[key];
+  let acts = '';
+  if (key === 'supports') {
+    const pin = items.every(o => o.kind === 'pin');
+    acts += `<button data-act="pin" aria-pressed="${pin}">Pin</button><button data-act="slide" aria-pressed="${!pin}">Slide</button>`;
+  }
+  acts += `<button data-act="remove" class="danger">Remove</button>`;
+  c.style.setProperty('--c', d.c);
+  c.innerHTML = `<button class="x" data-act="close" aria-label="Close">&times;</button><h4>${d.t}</h4><p>${d.p}</p><div class="acts">${acts}</div>`;
+  c.hidden = false; placeChip();
+}
+function chipAnchor() {
+  if (sel.type === 'force') { const f = sel.f, [bx, by] = toPx(f.x, f.y); return [Math.max(bx, bx + f.fx * dom.h), Math.min(by, by + f.fy * dom.h)]; }
+  const items = groupItems(sel);
+  if (items[0].out) { const [cx, cy] = toPx(items[0].x, items[0].y); return [cx + items[0].r * dom.h, cy - items[0].r * dom.h * 0.6]; }
+  let x = -1e9, y = 1e9;
+  for (const o of items) { const [cx, cy] = toPx(o.x, o.y), r = o.r * dom.h; x = Math.max(x, cx + r); y = Math.min(y, cy - r); }
+  return [x, y];
+}
+function placeChip() {
+  const c = $('chip');
+  if (c.hidden || !sel || !selValid()) return;
+  let [x, y] = chipAnchor();
+  const cr = canvas.getBoundingClientRect(); x += cr.left; y += cr.top;
+  const cw = c.offsetWidth, ch = c.offsetHeight;
+  x += 14; y -= 10;
+  if (x + cw > innerWidth - 8) x = Math.max(8, x - cw - 40);
+  y = Math.max(8, Math.min(innerHeight - ch - 8, y));
+  c.style.left = Math.max(8, x) + 'px'; c.style.top = y + 'px';
+}
+$('chip').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'close') sel = null;
+  else if (a === 'remove') {
+    if (sel.type === 'force') st.forces = st.forces.filter(f => f !== sel.f);
+    else st[sel.list] = st[sel.list].filter(o => o.g !== sel.g);
+    sel = null; sync();
+  } else if (a === 'pin' || a === 'slide') { for (const o of groupItems(sel)) o.kind = a; supKind = a; sync(); }
+  updateChip(); requestDraw();
+});
+
+// ---------------- first-visit hint: drag an arrow
+let coachOn = false;
+try { coachOn = !localStorage.getItem('htop2d.coached'); } catch (e) {}
+function coachDone() { if (coachOn) { coachOn = false; $('coach').hidden = true; try { localStorage.setItem('htop2d.coached', '1'); } catch (e) {} } }
+function placeCoach() {
+  const c = $('coach');
+  if (!coachOn || !st.forces.length || lastInfo.it < 12) { c.hidden = true; return; }
+  const f = st.forces[Math.floor(st.forces.length / 2)], [bx, by] = toPx(f.x, f.y);
+  const cr = canvas.getBoundingClientRect();
+  const cx = cr.left + bx + f.fx * dom.h;
+  c.classList.toggle('flip', cx > innerWidth - 240);           // keep the label on screen
+  c.hidden = false; c.style.left = cx + 'px'; c.style.top = (cr.top + by + f.fy * dom.h) + 'px';
+}
+
+// ---------------- tool rail and its explanation
+const TOOLS = [
+  { id: 'support', name: 'Hold', key: '1', icon: '<path d="M12 4L5 15H19Z"/><path d="M3 19H21M6 22l2-3M11 22l2-3M16 22l2-3"/>',
+    title: 'Hold', text: 'Paint where it\'s held: the ground, a wall, a bolt.' },
+  { id: 'force', name: 'Push', key: '2', icon: '<path d="M12 3V17M6 11l6 6 6-6"/><path d="M8 21h8"/>',
+    title: 'Push', text: 'Drag out an arrow where something presses on it. The longer the arrow, the harder the push.' },
+  { id: 'solid', name: 'Solid', key: '3', icon: '<rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/>',
+    title: 'Keep solid', text: 'Paint areas that must stay filled in, like a deck or a pad.' },
+  { id: 'empty', name: 'Open', key: '4', icon: '<circle cx="12" cy="12" r="7.5" stroke-dasharray="3 3"/>',
+    title: 'Keep open', text: 'Paint areas that must stay empty, like a hole or room for a wheel.' },
+  { id: 'erase', name: 'Erase', key: '5', icon: '<path d="M4 15l8-8 7 7-6 6H8z"/><path d="M9 10l7 7M14 21h7"/>',
+    title: 'Erase', text: 'Drag over anything to remove it. With a mouse, right-click or right-drag erases with any tool.' },
+];
+function buildRail() {
+  $('rail').innerHTML = TOOLS.map(t => `<button class="tool" data-tool="${t.id}" style="--c:${TOOLCOL[t.id]}" title="${t.title} (${t.key})">` +
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t.icon}</svg><b>${t.name}</b><kbd>${t.key}</kbd></button>`).join('');
+  $('rail').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tool]');
+    if (b) { tool = b.dataset.tool; sel = null; updateChip(); syncUI(); requestDraw(); }
+  });
+}
+const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;   // a mouse: right-click removes, no tap cards
+function renderTip() {
+  const t = TOOLS.find(x => x.id === tool), box = $('tipbox');
+  box.style.setProperty('--c', TOOLCOL[tool]);
+  let extra = '';
+  if (tool === 'support') extra += `<div class="seg" id="kindseg"><button data-kind="pin" aria-pressed="${supKind === 'pin'}">Pin</button><button data-kind="slide" aria-pressed="${supKind === 'slide'}">Slide</button></div>` +
+    `<p class="sub" style="margin-top:2px">${supKind === 'pin' ? 'Pin holds it firmly in place.' : 'Slide holds it up but lets it slide sideways.'}</p>`;
+  if (tool !== 'force') extra += `<div class="ctlrow"><span>Brush</span><input type="range" id="brush" min="0.01" max="0.15" step="0.005" value="${brush}"></div>`;
+  box.innerHTML = `<h3>${t.title}</h3><p>${t.text}</p>${extra}` +
+    `<p class="sub">${HOVER ? 'Right-click anything you\'ve placed to remove it.' + (tool === 'support' ? ' Click a hold to switch Pin / Slide.' : '') : 'Tap anything you\'ve placed to change or remove it.'}</p>`;
+}
+$('tipbox').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-kind]'); if (k) { supKind = k.dataset.kind; renderTip(); }
+});
+$('tipbox').addEventListener('input', (e) => { if (e.target.id === 'brush') { brush = +e.target.value; requestDraw(); } });
+
+// ---------------- tune card, menus, gallery
+function syncUI() {
+  document.querySelectorAll('#rail [data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool));
+  document.querySelectorAll('[data-aspect]').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.aspect - st.aspect) < 0.01));
+  document.querySelectorAll('[data-res]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.res === st.res));
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === st.view));
+  $('vol').value = st.vol; $('smooth').value = st.smooth; $('iso').value = st.iso;
+  $('volv').textContent = Math.round(st.vol * 100) + '%'; $('smoothv').textContent = (+st.smooth).toFixed(1); $('isov').textContent = (+st.iso).toFixed(2);
+  $('crisp').setAttribute('aria-pressed', st.crisp); $('sym').setAttribute('aria-pressed', st.sym); $('sep').setAttribute('aria-pressed', st.sep);
+  $('run').textContent = running ? 'Pause' : 'Grow';
+  $('startname').textContent = (ABOUT[st.name] || ABOUT.blank)[0];
+  $('starticon').innerHTML = iconSVG(ABOUT[st.name] ? st.name : 'blank');
+  renderTip();
+}
+function showStats() {
+  const s = lastInfo, el = $('status');
+  const words = { growing: ['Growing', 'growing'], settled: ['Done', 'done'], paused: ['Paused', 'paused'], idle: ['Waiting', 'waiting'], error: ['Stuck', 'stuck'], starting: ['Starting', 'growing'] }[s.state] || [s.state, ''];
+  el.className = 'glass ui ' + words[1];
+  $('stxt').innerHTML = `${words[0]}<small>step ${s.it} &middot; uses ${Math.round(s.vol * 100)}%</small>`;
+  $('msg').textContent = s.msg || '';
+  if (coachOn) placeCoach();
+}
+$('vol').oninput = e => { st.vol = +e.target.value; syncUI(); sync(); };
+$('smooth').oninput = e => { st.smooth = +e.target.value; syncUI(); sync(); };
+$('iso').oninput = e => { st.iso = +e.target.value; syncUI(); imgDirty = true; requestDraw(); };
+$('crisp').onclick = () => { st.crisp = !st.crisp; syncUI(); sync(); };
+$('sym').onclick = () => { st.sym = !st.sym; syncUI(); sync(); };
+$('sep').onclick = () => { st.sep = !st.sep; syncUI(); sync(); };
+$('run').onclick = () => { running = !running; worker.postMessage({ type: running ? 'run' : 'pause' }); syncUI(); };
+$('restart').onclick = () => { if (!running) { running = true; worker.postMessage({ type: 'run' }); } syncUI(); sync(true); };
+function closeMenus() { $('more').hidden = true; }
+$('morebtn').onclick = (e) => { e.stopPropagation(); const m = $('more'); const show = m.hidden; closeMenus(); m.hidden = !show; };
+document.addEventListener('pointerdown', (e) => { if (!$('more').hidden && !e.target.closest('#more,#morebtn')) $('more').hidden = true; });
+document.querySelectorAll('[data-aspect]').forEach(b => b.onclick = () => { st.aspect = +b.dataset.aspect; syncUI(); layout(); regen(); sync(true); });
+document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => { st.res = +b.dataset.res; syncUI(); layout(); sync(true); });
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { st.view = b.dataset.view; syncUI(); imgDirty = true; requestDraw(); });
+function openGallery() {
+  $('cards').innerHTML = Object.keys(ABOUT).map(k => `<button class="pcard" data-preset="${k}" aria-current="${k === st.name}">${iconSVG(k)}<b>${ABOUT[k][0]}</b><span>${ABOUT[k][1]}</span></button>`).join('');
+  $('gallery').hidden = false;
+}
+$('startbtn').onclick = () => { closeMenus(); openGallery(); };
+$('galclose').onclick = () => $('gallery').hidden = true;
+$('gallery').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-preset]');
+  if (b) { $('gallery').hidden = true; loadPreset(b.dataset.preset); }
+  else if (e.target.id === 'gallery') $('gallery').hidden = true;
+});
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = ['support', 'force', 'solid', 'empty', 'erase'][+e.key - 1];
+  if (t) { tool = t; sel = null; updateChip(); syncUI(); requestDraw(); }
+  if (e.key === ' ') { e.preventDefault(); $('run').click(); }
+  if (e.key === 'Escape' && !$('v3d').hidden) { close3D(); return; }
+  if (e.key === 'Escape') { sel = null; updateChip(); $('more').hidden = true; $('gallery').hidden = true; requestDraw(); }
+});
+
+function rebuildMask() {
+  if (!grid) return;
+  const m = rasterMasks();
+  maskC.width = grid.nx; maskC.height = grid.ny;
+  const id = mctx.createImageData(grid.nx, grid.ny), p = id.data;
+  for (let e = 0; e < m.solid.length; e++) {
+    if (m.solid[e]) { p[4 * e] = 169; p[4 * e + 1] = 139; p[4 * e + 2] = 255; p[4 * e + 3] = 48; }
+    else if (m.outside[e]) { p[4 * e] = 9; p[4 * e + 1] = 10; p[4 * e + 2] = 12; p[4 * e + 3] = 235; }
+    else if (m.voidm[e]) { p[4 * e] = 255; p[4 * e + 1] = 107; p[4 * e + 2] = 107; p[4 * e + 3] = 46; }
+  }
+  mctx.putImageData(id, 0, 0);
+}
+function rasterMasks() {          // masks for display (rasterize() handed its buffers to the worker)
+  const { nx, ny } = dims(), nel = nx * ny, solid = new Uint8Array(nel), voidm = new Uint8Array(nel);
+  const paint = (list, arr) => paintCircles(list, arr, nx, ny);
+  paint(st.empty, voidm); paint(st.solid, solid);
+  const outside = new Uint8Array(nel); paint(st.empty.filter(c => c.out), outside);
+  return { solid, voidm, outside };
+}
+
+function smoothstep(a, b, v) { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+// renders the density into `big` at (W,H) device pixels; mode: smooth | voxels | ghost; transparent: shape only
+function renderDensity(W, H, mode, transparent) {
+  const nx = grid.nx, ny = grid.ny;
+  small.width = nx; small.height = ny;
+  const id = sctx.createImageData(nx, ny), p = id.data;
+  for (let e = 0; e < nx * ny; e++) { const v = Math.round((frame ? frame[e] : 0) * 255); p[4 * e] = p[4 * e + 1] = p[4 * e + 2] = v; p[4 * e + 3] = 255; }
+  sctx.putImageData(id, 0, 0);
+  big.width = W; big.height = H;
+  bctx.imageSmoothingEnabled = mode !== 'voxels';
+  bctx.imageSmoothingQuality = 'high';
+  bctx.drawImage(small, 0, 0, W, H);
+  const img = bctx.getImageData(0, 0, W, H), q = img.data, iso = st.iso;
+  const band = Math.max(0.02, Math.min(0.12, 0.9 * nx / W));
+  for (let i = 0; i < q.length; i += 4) {
+    const v = q[i] / 255;
+    let m, g;
+    if (mode === 'voxels') { m = v >= iso ? 1 : 0; g = 0; }
+    else if (mode === 'ghost') { m = 0; g = v; }
+    else { m = smoothstep(iso - band, iso + band, v); g = 0.22 * v; }
+    if (transparent) { q[i] = COL.mat[0]; q[i + 1] = COL.mat[1]; q[i + 2] = COL.mat[2]; q[i + 3] = Math.round(255 * m); continue; }
+    let r = COL.field[0] + (COL.ghost[0] - COL.field[0]) * g, gg = COL.field[1] + (COL.ghost[1] - COL.field[1]) * g, b = COL.field[2] + (COL.ghost[2] - COL.field[2]) * g;
+    if (mode === 'ghost') { r = COL.field[0] + (COL.mat[0] - COL.field[0]) * v; gg = COL.field[1] + (COL.mat[1] - COL.field[1]) * v; b = COL.field[2] + (COL.mat[2] - COL.field[2]) * v; }
+    q[i] = r + (COL.mat[0] - r) * m; q[i + 1] = gg + (COL.mat[1] - gg) * m; q[i + 2] = b + (COL.mat[2] - b) * m; q[i + 3] = 255;
+  }
+  bctx.putImageData(img, 0, 0);
+}
+
+// ---------------- export
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('png').onclick = () => {
+  if (!frame) return;
+  const W = 2400, H = Math.round(W * grid.ny / grid.nx);
+  renderDensity(W, H, 'smooth', true);
+  big.toBlob(b => { download('htop2d.png', b); imgDirty = true; requestDraw(); }, 'image/png');
+};
+$('svg').onclick = () => { if (frame) download('htop2d.svg', new Blob([contourSVG()], { type: 'image/svg+xml' })); };
+
+// marching squares on the density (upsampled 2x), joined into closed loops, even-odd fill
+function contourLoops(up) {      // closed outlines in element units (x right, y down)
+  const nx = grid.nx, ny = grid.ny, iso = st.iso;
+  // a light 3x3 blur first: the keep-in / keep-out areas are blocky at grid size and would show as steps
+  const fb = new Float32Array(nx * ny), at0 = (x, y) => frame[Math.min(nx - 1, Math.max(0, x)) + nx * Math.min(ny - 1, Math.max(0, y))];
+  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+    let v = 4 * at0(x, y) + 2 * (at0(x - 1, y) + at0(x + 1, y) + at0(x, y - 1) + at0(x, y + 1));
+    v += at0(x - 1, y - 1) + at0(x + 1, y - 1) + at0(x - 1, y + 1) + at0(x + 1, y + 1);
+    fb[x + nx * y] = v / 16;
+  }
+  const W = nx * up + 2, H = ny * up + 2, g = new Float32Array(W * H);   // 1-sample zero border closes every loop
+  const at = (x, y) => fb[Math.min(nx - 1, Math.max(0, x)) + nx * Math.min(ny - 1, Math.max(0, y))];
+  for (let j = 0; j < ny * up; j++) for (let i = 0; i < nx * up; i++) {
+    const fx = (i + 0.5) / up - 0.5, fy = (j + 0.5) / up - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    g[(i + 1) + W * (j + 1)] = (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+  }
+  const pts = new Map(), adj = new Map();
+  const ekey = (i, j, v) => 2 * (i + W * j) + v;               // v=0: edge (i,j)-(i+1,j); v=1: edge (i,j)-(i,j+1)
+  const pt = (k) => { if (!pts.has(k)) { const v = k & 1, n = k >> 1, i = n % W, j = (n / W) | 0;
+    const a = g[i + W * j], b = v ? g[i + W * (j + 1)] : g[i + 1 + W * j], t = (iso - a) / (b - a);
+    pts.set(k, v ? [i, j + t] : [i + t, j]); } return k; };
+  const link = (a, b) => { (adj.get(a) || adj.set(a, []).get(a)).push(b); (adj.get(b) || adj.set(b, []).get(b)).push(a); };
+  for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
+    const c = (g[i + W * j] > iso ? 1 : 0) | (g[i + 1 + W * j] > iso ? 2 : 0) | (g[i + 1 + W * (j + 1)] > iso ? 4 : 0) | (g[i + W * (j + 1)] > iso ? 8 : 0);
+    if (c === 0 || c === 15) continue;
+    const T = pt(ekey(i, j, 0)), B = pt(ekey(i, j + 1, 0)), Lf = pt(ekey(i, j, 1)), R = pt(ekey(i + 1, j, 1));
+    const segs = { 1: [[Lf, T]], 2: [[T, R]], 3: [[Lf, R]], 4: [[R, B]], 5: [[Lf, T], [R, B]], 6: [[T, B]], 7: [[Lf, B]],
+      8: [[B, Lf]], 9: [[B, T]], 10: [[T, R], [B, Lf]], 11: [[B, R]], 12: [[R, Lf]], 13: [[R, T]], 14: [[T, Lf]] }[c];
+    for (const [a, b] of segs) link(a, b);
+  }
+  const seen = new Set(), loops = [];
+  for (const start of adj.keys()) {
+    if (seen.has(start)) continue;
+    let prev = -1, cur = start, loop = [];
+    while (cur !== undefined && !seen.has(cur)) {
+      seen.add(cur); loop.push(pts.get(cur));
+      const nb = adj.get(cur), nxt = nb[0] !== prev ? nb[0] : nb[1];
+      prev = cur; cur = nxt;
+    }
+    if (loop.length >= 3) loops.push(loop.map(([x, y]) => [(x - 1) / up, (y - 1) / up]));
+  }
+  return loops;
+}
+function contourSVG() {
+  const nx = grid.nx, ny = grid.ny, s = 1000 / Math.max(nx, ny);
+  const d = contourLoops(2).map(l => 'M' + l.map(([x, y]) => (x * s).toFixed(1) + ' ' + (y * s).toFixed(1)).join('L') + 'Z').join('');
+  const vw = (nx * s).toFixed(0), vh = (ny * s).toFixed(0);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}"><path fill="#111" fill-rule="evenodd" d="${d}"/></svg>`;
+}
+
+// ---------------- share link (setup in the URL hash)
+function encodeState() {
+  const r = (v) => Math.round(v * 1000) / 1000, pt = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? r(v) : v]));
+  const o = Object.assign({}, st, { supports: st.supports.map(pt), forces: st.forces.map(pt), solid: st.solid.map(pt), empty: st.empty.map(pt) });
+  return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeState(s) {
+  try { const o = JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); const out = Object.assign(JSON.parse(JSON.stringify(DEF)), o); if (o.fit || !out.aspect) out.aspect = 4 / 3; out.fit = false; return out; }
+  catch (e) { return null; }
+}
+
+// ---------------- 3D preview: the 2D outline extruded into a solid (three.js, loaded on first use)
+let T = null, last3d = 0;
+async function open3D() {
+  sel = null; updateChip(); closeMenus();
+  $('v3d').hidden = false; $('v3stat').textContent = 'Loading 3D...';
+  if (!T) {
+    try {
+      const THREE = await import('three');
+      const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+      const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+      const { STLExporter } = await import('three/addons/exporters/STLExporter.js');
+      const renderer = new THREE.WebGLRenderer({ canvas: $('c3d'), antialias: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0d0f12);
+      scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 500);
+      const controls = new OrbitControls(cam, renderer.domElement);
+      controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 0.9;
+      controls.addEventListener('start', () => controls.autoRotate = false);
+      const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(4, 9, 6); scene.add(key);
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xefe8da, roughness: 0.5, metalness: 0 }));
+      scene.add(mesh);
+      const floor = new THREE.GridHelper(60, 60, 0x2c3038, 0x1b1e23); scene.add(floor);
+      T = { THREE, renderer, scene, cam, controls, mesh, floor, STLExporter };
+      const tick = () => {
+        requestAnimationFrame(tick);
+        if ($('v3d').hidden) return;
+        const c = $('c3d'), w = c.clientWidth, h = c.clientHeight;
+        if (c.width !== Math.round(w * renderer.getPixelRatio()) || c.height !== Math.round(h * renderer.getPixelRatio())) {
+          renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+        }
+        controls.update(); renderer.render(scene, cam);
+      };
+      tick();
+    } catch (e) { $('v3stat').textContent = 'Couldn\'t load the 3D viewer (no internet?).'; return; }
+  }
+  build3D(true);
+}
+function close3D() { $('v3d').hidden = true; }
+const polyArea = (l) => { let a = 0; for (let i = 0, j = l.length - 1; i < l.length; j = i++) a += (l[j][0] + l[i][0]) * (l[j][1] - l[i][1]); return a / 2; };
+function insidePoly([x, y], l) {
+  let c = false;
+  for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+    const [xi, yi] = l[i], [xj, yj] = l[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function smoothLoop(l) {               // two Chaikin passes, then drop points closer than ~half an element
+  let c = l;
+  for (let pass = 0; pass < 2; pass++) {
+    const n = [];
+    for (let i = 0; i < c.length; i++) {
+      const p = c[i], q = c[(i + 1) % c.length];
+      n.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
+    }
+    c = n;
+  }
+  const out = [c[0]];
+  for (const p of c) { const q = out[out.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.5) out.push(p); }
+  return out;
+}
+function build3D(refit) {
+  if (!T || !frame || !grid) return;
+  last3d = Date.now();
+  const { THREE } = T, nx = grid.nx, ny = grid.ny, S = 10 / Math.max(nx, ny);
+  const info = contourLoops(2).map(smoothLoop).filter(l => l.length >= 4).map(l => ({ l, a: Math.abs(polyArea(l)), depth: 0, parent: null }))
+    .filter(I => I.a > 1.5);
+  // even nesting depth = a solid piece, odd = a hole in its smallest container
+  for (const A of info) for (const B of info) if (A !== B && B.a > A.a && insidePoly(A.l[0], B.l)) { A.depth++; if (!A.parent || B.a < A.parent.a) A.parent = B; }
+  const toV = ([x, y]) => new THREE.Vector2((x - nx / 2) * S, (ny / 2 - y) * S);
+  const shapes = new Map();
+  for (const I of info) if (I.depth % 2 === 0) shapes.set(I, new THREE.Shape(I.l.map(toV)));
+  for (const I of info) if (I.depth % 2 === 1 && shapes.has(I.parent)) shapes.get(I.parent).holes.push(new THREE.Path(I.l.map(toV)));
+  const depth = Math.max(0.05, +$('depth').value * ny * S), bev = +$('round').value * Math.min(depth * 0.3, 1.1 * S);
+  $('depthv').textContent = Math.round($('depth').value * 100) + '%'; $('roundv').textContent = Math.round($('round').value * 100) + '%';
+  if (!shapes.size) { $('v3stat').textContent = 'Nothing solid yet: let it grow a little.'; return; }
+  const geo = new THREE.ExtrudeGeometry([...shapes.values()], { depth, curveSegments: 1, steps: 1,
+    bevelEnabled: bev > 0.001, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 3 });
+  geo.translate(0, 0, -depth / 2);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  T.mesh.geometry.dispose(); T.mesh.geometry = geo;
+  T.floor.position.y = bb.min.y - 0.02;
+  if (refit) {
+    const c = new THREE.Vector3(); bb.getCenter(c);
+    const r = bb.getSize(new THREE.Vector3()).length() / 2;
+    const cv = $('c3d'), asp = Math.max(0.2, cv.clientWidth / Math.max(1, cv.clientHeight));
+    const half = Math.min(T.cam.fov * Math.PI / 360, Math.atan(Math.tan(T.cam.fov * Math.PI / 360) * asp));   // tighter of vertical and horizontal view
+    const dist = r / Math.sin(half) * (asp < 1 ? 1.15 : 1.05);   // a bit more room on tall screens, where the sliders sit below
+    T.controls.target.copy(c);
+    T.cam.position.copy(c).add(new THREE.Vector3(0.55, 0.35, 1).normalize().multiplyScalar(dist));
+    T.controls.autoRotate = true;
+  }
+  const pieces = shapes.size;
+  $('v3stat').textContent = pieces === 1 ? 'One solid piece.' : `${pieces} separate pieces.`;
+}
+$('btn3d').onclick = open3D;
+$('close3d').onclick = close3D;
+$('depth').oninput = () => build3D(false);
+$('round').oninput = () => build3D(false);
+$('stl').onclick = () => {
+  if (!T) return;
+  const m = T.mesh.clone(); m.scale.setScalar(10); m.updateMatrixWorld(true);     // 10 scene units -> 100 mm on the long side
+  const data = new T.STLExporter().parse(m, { binary: true });
+  download('htop2d.stl', new Blob([data], { type: 'model/stl' }));
+};
+
+$('link').onclick = async () => {
+  const url = location.href.split('#')[0] + '#s=' + encodeState(), sm = $('link').querySelector('small'), was = sm.textContent;
+  history.replaceState(null, '', url);
+  try { await navigator.clipboard.writeText(url); sm.textContent = 'copied!'; }
+  catch (e) { sm.textContent = 'it\'s in the address bar'; }
+  setTimeout(() => sm.textContent = was, 1600);
+};
+
+// ---------------- start
+window.htop2d = { contourSVG: () => contourSVG(), encodeState: () => encodeState(), state: () => st, toPx: (x, y) => toPx(x, y) };   // handy from the console
+buildRail();
+const fromHash = location.hash.startsWith('#s=') ? decodeState(location.hash.slice(3)) : null;
+if (fromHash) { st = fromHash; giveGroups(); buildParamsUI(); syncUI(); layout(); sync(true); }
+else { syncUI(); loadPreset('bridge'); }
+}
+</script>
+</body>
+</html>
