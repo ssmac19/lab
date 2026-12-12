@@ -164,6 +164,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:22px}
   html,body{font-size:14px}
   body{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "stage" "left" "right";padding:8px;gap:8px}
   #topbar{flex-wrap:wrap;gap:8px}
+  html.framed #topbar{padding-right:48px}
   .brand,#startbtn small{display:none}
   #startbtn svg{width:38px;height:24px}
   #status{order:5;width:100%;padding:4px 4px 4px 12px}
@@ -737,6 +738,7 @@ onmessage = function (ev) {
 {
 'use strict';
 const $ = (id) => document.getElementById(id);
+try { if (window.self !== window.top) document.documentElement.classList.add('framed'); } catch (e) { document.documentElement.classList.add('framed'); }
 const canvas = $('view'), ctx = canvas.getContext('2d');
 const COL = { bg: [13, 15, 18], field: [24, 27, 32], mat: [239, 232, 218], ghost: [120, 128, 140] };
 const isPhone = () => innerWidth <= 640;
@@ -1333,7 +1335,8 @@ function buildRail() {
     if (b) { tool = b.dataset.tool; sel = null; updateChip(); syncUI(); requestDraw(); }
   });
 }
-const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;   // a mouse: right-click removes, no tap cards
+let HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+addEventListener('pointerdown', (e) => { const h = e.pointerType !== 'touch'; if (h !== HOVER) { HOVER = h; renderTip(); } }, true);   // a mouse: right-click removes, no tap cards
 function renderTip() {
   const t = TOOLS.find(x => x.id === tool), box = $('tipbox');
   box.style.setProperty('--c', TOOLCOL[tool]);
