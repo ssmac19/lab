@@ -29,5 +29,8 @@ window.EXPERIMENTS = [
   { id: 'htop2d', title: 'Grow a Structure', isNew: true,
     url: 'htop2d/',
     thumb: 'htop2d/thumb.png' },
+  { id: 'makerlines', title: 'Maker Lines', isNew: true,
+    url: 'makerlines/',
+    thumb: 'makerlines/thumb.png' },
 
   ];

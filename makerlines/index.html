@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>makerlines — sculpt cloth, slice to plotter lines</title>
+<meta name="description" content="Pull and sculpt a sheet of cloth, slice it into contour lines, and save SVG or G-code for a pen plotter.">
+<meta property="og:title" content="makerlines: sculpt cloth, slice to plotter lines">
+<meta property="og:description" content="Pull and sculpt a sheet of cloth, slice it into contour lines, and save SVG or G-code for a pen plotter.">
+<meta property="og:image" content="https://webexperiments.smacadams.com/makerlines/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://webexperiments.smacadams.com/makerlines/og.png">
+<link rel="icon" href="https://media.smacadams.com/brand/favicon.svg" type="image/svg+xml">
+<script>try{if(window.top!==window.self)document.documentElement.classList.add('framed')}catch(e){document.documentElement.classList.add('framed')}</script>
+<style>
+:root{--bg:#0f1012;--pn:#16171a;--pn2:#1e2024;--bd:#2a2c31;--tx:#dcdad4;--mu:#8b8a86;--ac:#ff7a45;--ac2:#3db3ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#app{display:grid;grid-template-columns:60px 1fr 304px;height:100vh}
+#app.nopanel{grid-template-columns:60px 1fr 0}
+#rail{background:var(--pn);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:3px;overflow-y:auto}
+.tool{position:relative;width:48px;height:46px;border-radius:9px;border:1px solid transparent;background:none;color:var(--tx);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:9.5px system-ui,sans-serif;opacity:.72;padding:0}
+.tool svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tool:hover{background:var(--pn2);opacity:1}
+.tool.on{background:#2c211b;border-color:var(--ac);color:var(--ac);opacity:1}
+.tool i{position:absolute;top:2px;right:4px;font-style:normal;font-size:8px;color:var(--mu)}
+.rsep{width:34px;height:1px;background:var(--bd);margin:5px 0}
+#stage{position:relative;overflow:hidden;min-width:0}
+#gl,#plot{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#plot{display:none;cursor:grab}
+#frame{position:absolute;pointer-events:none;border:1px dashed rgba(255,255,255,.5);box-shadow:0 0 0 9999px rgba(0,0,0,.30)}
+#frame span{position:absolute;top:-18px;left:0;color:rgba(255,255,255,.55);font-size:10px;white-space:nowrap}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none;flex-wrap:wrap}
+#top>*{pointer-events:auto}
+.seg{display:flex;background:var(--pn);border:1px solid var(--bd);border-radius:9px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--mu);padding:7px 13px;cursor:pointer;font:inherit}
+.seg button.on{background:#2c211b;color:var(--ac)}
+.btn{background:var(--pn);border:1px solid var(--bd);color:var(--tx);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;white-space:nowrap}
+.btn:hover{border-color:#44474f}
+.btn.ac{background:var(--ac);border-color:var(--ac);color:#1d0e05;font-weight:600}
+.btn.run{border-color:#3a8f5d;color:#7fe0a5}
+.btn.frz{border-color:#556;color:#aab}
+#status{margin-left:auto;color:var(--mu);background:rgba(16,17,19,.78);padding:5px 9px;border-radius:7px;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tip{position:absolute;left:10px;bottom:10px;max-width:380px;background:rgba(22,23,26,.93);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;pointer-events:none}
+#tip b{color:var(--ac)} #tip .mu{color:var(--mu);display:block;margin-top:4px;font-size:11px}
+#pstats{position:absolute;right:10px;bottom:10px;background:rgba(22,23,26,.93);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;display:none;font-variant-numeric:tabular-nums;line-height:1.55;min-width:210px}
+#pstats b{color:var(--ac)}
+#busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.5);font-size:14px;z-index:5}
+#busy div{background:var(--pn);border:1px solid var(--bd);padding:14px 20px;border-radius:12px}
+#panel{background:var(--pn);border-left:1px solid var(--bd);overflow-y:auto;overflow-x:hidden}
+#panel::-webkit-scrollbar{width:8px}#panel::-webkit-scrollbar-thumb{background:#2c2e33;border-radius:4px}
+.sec{border-bottom:1px solid var(--bd)}
+.sec>h3{margin:0;padding:10px 12px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);cursor:pointer;display:flex;justify-content:space-between;user-select:none;font-weight:600}
+.sec>h3:hover{color:var(--tx)}
+.sec>h3 em{font-style:normal;color:var(--ac);text-transform:none;letter-spacing:0;font-weight:400}
+.sec.closed>.bd{display:none}
+.sec>.bd{padding:0 12px 12px}
+.row{margin:8px 0}
+.row .lb{display:flex;justify-content:space-between;color:var(--mu);margin-bottom:2px;gap:6px}
+.row .lb span:last-child{color:var(--tx);font-variant-numeric:tabular-nums;cursor:text}
+.row .lb input{width:70px;padding:1px 4px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--ac);height:14px;margin:0}
+select,input[type=text],input[type=number]{width:100%;background:var(--pn2);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:5px 6px;font:inherit}
+input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;cursor:pointer}
+.chk{display:flex;align-items:center;gap:7px;margin:8px 0;color:var(--tx);cursor:pointer;user-select:none}
+.chk input{accent-color:var(--ac);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.btns .btn{flex:1}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
+.preset{background:var(--pn2);border:1px solid var(--bd);border-radius:9px;padding:7px 8px;cursor:pointer;color:var(--tx);text-align:left;font:inherit}
+.preset:hover{border-color:var(--ac)}
+.preset b{display:block;font-size:12px}
+.preset span{color:var(--mu);font-size:10.5px}
+.note{color:var(--mu);font-size:11px;margin:6px 0}
+.sub{color:var(--mu);font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin:12px 0 2px}
+.inl{display:flex;gap:6px;align-items:center}
+#panelBtn{font-size:14px;padding:4px 10px}
+@media (max-width:900px){
+  #app,#app.nopanel{grid-template-columns:52px 1fr}
+  .tool{width:44px}
+  #panel{position:fixed;right:0;top:0;bottom:0;width:min(320px,88vw);transform:translateX(102%);transition:transform .18s;z-index:20;box-shadow:-8px 0 30px rgba(0,0,0,.5)}
+  #app.showpanel #panel{transform:none}
+  #tip{display:none!important}
+  #status{display:none}
+  #panelBtn{margin-left:auto}
+}
+@media (max-width:600px){html.framed #top{right:56px}}
+kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;font:10px ui-monospace,monospace;color:var(--tx)}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app">
+  <div id="rail"></div>
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="plot"></canvas>
+    <div id="frame"><span></span></div>
+    <div id="top">
+      <div class="seg" id="modeSeg"><button data-m="sculpt" class="on">Sculpt</button><button data-m="plot">Plot</button></div>
+      <button class="btn run" id="simBtn">❚❚ Sim running</button>
+      <button class="btn" id="fitBtn" title="Fit cloth to the plot frame (F)">⤢ Fit</button><button class="btn" id="undoBtn" title="Ctrl+Z">↶</button><button class="btn" id="redoBtn" title="Ctrl+Y">↷</button>
+      <button class="btn ac" id="svgBtn" style="display:none">Download SVG</button>
+      <div id="status">ready</div>
+      <button class="btn" id="panelBtn" title="Settings panel (H)">☰</button>
+    </div>
+    <div id="tip"></div>
+    <div id="pstats"></div>
+    <div id="busy"><div>working…</div></div>
+  </div>
+  <div id="panel"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================
+   makerlines v01
+   cloth sheet (PBD sim + sculpt brushes) -> painted-mask noise
+   displacement -> level-set slicing (planar / rings / depth / topo)
+   -> hidden-line removal from the camera -> plotter SVG / G-code
+   ============================================================ */
+
+const $ = s => document.querySelector(s);
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const SIZE = 2;          // sheet is SIZE x SIZE world units, centred, lying in XZ
+const MR = 256;          // mask resolution
+const DEG = Math.PI / 180;
+// yields to the browser; falls back to a timer when the tab is hidden (rAF paused)
+const nextFrame = () => new Promise(r => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
+
+/* ---------------- parameters ---------------- */
+const famDefaults = (o) => Object.assign({
+  on: true, field: 'planar', az: 0, el: 0, glue: 0, count: 160, offset: 0.5, trimLo: 0, trimHi: 1,
+  cx: 0, cy: 0.4, cz: 0, wobble: 0, wobbleScale: 3, maskClip: 'off', ink: '#151515'
+}, o);
+const DEF = {
+  // sim
+  running: true, gravity: 0, stretch: 1, compress: 0.35, shear: 0.6, bend: 0.04, damping: 0.985, iters: 10,
+  substeps: 1, simRes: 72, pins: 'none', floor: false, floorY: -0.6, sphere: false, sphereR: 0.5,
+  sphereX: 0, sphereY: -0.15, sphereZ: 0, turb: 0, turbScale: 1.4, friction: 0.5, anchor: 0.06, plastic: 0.04,
+  // brush
+  tool: 'grab', radius: 0.12, strength: 0.5, hardness: 0.35, crumpleScale: 9,
+  // displacement
+  dispType: 'fbm', amp: 0.07, scale: 2.6, octaves: 4, rough: 0.5, warp: 0.6, seed: 3, dispDir: 'normal',
+  edgeFade: 0, useMask: false, maskInvert: false,
+  // lines
+  fam: [famDefaults({}), famDefaults({ on: false, az: 90, count: 120, ink: '#1d45b8' })],
+  outline: true, silhouette: false, edgeInk: '#151515',
+  // view
+  previewRes: 160, liveLines: true, previewCap: 500, showFrame: true, ortho: false, fov: 30,
+  // paper / plot
+  paper: 'A4', landscape: true, paperW: 297, paperH: 210, margin: 15, pen: 0.3,
+  plotRes: 448, depthRes: 2048, hlr: true, simplify: 0.02, minLen: 0.3, joinTol: 0.1, thin: true, thinGap: 0.25,
+  showTravel: false, svgColors: false, drawSpeed: 30, travelSpeed: 80, liftTime: 0.25,
+  // g-code
+  gPreset: 'z', gUp: 'G0 Z3', gDown: 'G1 Z0 F1500', gFeed: 2500, gTravel: 6000, gFlipY: true, gDwell: 0, gOffX: 0, gOffY: 0,
+};
+const P = structuredClone(DEF);
+
+const PAPERS = {
+  A5: [148, 210], A4: [210, 297], A3: [297, 420], A2: [420, 594], Letter: [215.9, 279.4], Legal: [215.9, 355.6],
+  Tabloid: [279.4, 431.8], '9x12in': [228.6, 304.8], '11x14in': [279.4, 355.6], '12x16in': [304.8, 406.4], '18x24in': [457.2, 609.6], Custom: null
+};
+function paperDims() {
+  let w, h;
+  if (P.paper === 'Custom') { w = P.paperW; h = P.paperH; }
+  else { [w, h] = PAPERS[P.paper]; if (P.landscape) [w, h] = [h, w]; }
+  return { w, h, m: P.margin, W: w - 2 * P.margin, H: h - 2 * P.margin };
+}
+
+/* ---------------- noise ---------------- */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const GRAD3 = new Float32Array([1,1,0,-1,1,0,1,-1,0,-1,-1,0,1,0,1,-1,0,1,1,0,-1,-1,0,-1,0,1,1,0,-1,1,0,1,-1,0,-1,-1]);
+function makeSimplex(seed) {
+  const rnd = mulberry32((seed * 7919 + 13) | 0);
+  const p = new Uint8Array(256); for (let i = 0; i < 256; i++) p[i] = i;
+  for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = p[i]; p[i] = p[j]; p[j] = t; }
+  const perm = new Uint8Array(512), pm = new Uint8Array(512);
+  for (let i = 0; i < 512; i++) { perm[i] = p[i & 255]; pm[i] = (perm[i] % 12) * 3; }
+  const F3 = 1 / 3, G3 = 1 / 6;
+  return function (x, y, z) {
+    const s = (x + y + z) * F3;
+    const i = Math.floor(x + s), j = Math.floor(y + s), k = Math.floor(z + s);
+    const t = (i + j + k) * G3;
+    const x0 = x - (i - t), y0 = y - (j - t), z0 = z - (k - t);
+    let i1, j1, k1, i2, j2, k2;
+    if (x0 >= y0) {
+      if (y0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 1; k2 = 0; }
+      else if (x0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 0; k2 = 1; }
+      else { i1 = 0; j1 = 0; k1 = 1; i2 = 1; j2 = 0; k2 = 1; }
+    } else {
+      if (y0 < z0) { i1 = 0; j1 = 0; k1 = 1; i2 = 0; j2 = 1; k2 = 1; }
+      else if (x0 < z0) { i1 = 0; j1 = 1; k1 = 0; i2 = 0; j2 = 1; k2 = 1; }
+      else { i1 = 0; j1 = 1; k1 = 0; i2 = 1; j2 = 1; k2 = 0; }
+    }
+    const x1 = x0 - i1 + G3, y1 = y0 - j1 + G3, z1 = z0 - k1 + G3;
+    const x2 = x0 - i2 + 2 * G3, y2 = y0 - j2 + 2 * G3, z2 = z0 - k2 + 2 * G3;
+    const x3 = x0 - 1 + 3 * G3, y3 = y0 - 1 + 3 * G3, z3 = z0 - 1 + 3 * G3;
+    const ii = i & 255, jj = j & 255, kk = k & 255;
+    let n = 0, t0, g;
+    t0 = 0.6 - x0 * x0 - y0 * y0 - z0 * z0;
+    if (t0 > 0) { g = pm[ii + perm[jj + perm[kk]]]; t0 *= t0; n += t0 * t0 * (GRAD3[g] * x0 + GRAD3[g + 1] * y0 + GRAD3[g + 2] * z0); }
+    t0 = 0.6 - x1 * x1 - y1 * y1 - z1 * z1;
+    if (t0 > 0) { g = pm[ii + i1 + perm[jj + j1 + perm[kk + k1]]]; t0 *= t0; n += t0 * t0 * (GRAD3[g] * x1 + GRAD3[g + 1] * y1 + GRAD3[g + 2] * z1); }
+    t0 = 0.6 - x2 * x2 - y2 * y2 - z2 * z2;
+    if (t0 > 0) { g = pm[ii + i2 + perm[jj + j2 + perm[kk + k2]]]; t0 *= t0; n += t0 * t0 * (GRAD3[g] * x2 + GRAD3[g + 1] * y2 + GRAD3[g + 2] * z2); }
+    t0 = 0.6 - x3 * x3 - y3 * y3 - z3 * z3;
+    if (t0 > 0) { g = pm[ii + 1 + perm[jj + 1 + perm[kk + 1]]]; t0 *= t0; n += t0 * t0 * (GRAD3[g] * x3 + GRAD3[g + 1] * y3 + GRAD3[g + 2] * z3); }
+    return 32 * n;
+  };
+}
+function hash2(ix, iy, s) {
+  let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(s, 1274126177) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+const snT = makeSimplex(999);   // turbulence
+const snC = makeSimplex(4242);  // crumple brush
+const snW = [makeSimplex(71), makeSimplex(72)]; // family wobble
+
+// generate a noise field (values ~ -1..1) on an R x R grid over sheet UV
+function genNoiseField(R, prm) {
+  const sn = makeSimplex(prm.seed);
+  const out = new Float32Array(R * R);
+  const oct = Math.max(1, Math.round(prm.octaves)), rough = prm.rough, sc = prm.scale, warp = prm.warp;
+  const fbm = (x, y, z) => { let a = 1, f = 1, s = 0, nn = 0; for (let o = 0; o < oct; o++) { s += a * sn(x * f, y * f, z + o * 17.31); nn += a; a *= rough; f *= 2.03; } return s / nn; };
+  const ridged = (x, y) => { let a = 1, f = 1, s = 0, nn = 0; for (let o = 0; o < oct; o++) { let r = 1 - Math.abs(sn(x * f, y * f, o * 9.7)); r *= r; s += a * r; nn += a; a *= rough; f *= 2.03; } return s / nn * 2 - 1; };
+  const billow = (x, y) => { let a = 1, f = 1, s = 0, nn = 0; for (let o = 0; o < oct; o++) { s += a * Math.abs(sn(x * f, y * f, o * 5.3)); nn += a; a *= rough; f *= 2.03; } return 1 - s / nn * 2.2; };
+  const steps = 3 + Math.round(warp * 9);
+  for (let j = 0; j < R; j++) {
+    const v = j / (R - 1);
+    for (let i = 0; i < R; i++) {
+      const u = i / (R - 1);
+      const x = (u - 0.5) * sc, y = (v - 0.5) * sc;
+      let val = 0;
+      switch (prm.dispType) {
+        case 'fbm': val = fbm(x, y, 0); break;
+        case 'ridged': val = ridged(x, y); break;
+        case 'billow': val = billow(x, y); break;
+        case 'warp': { const qx = fbm(x + 1.7, y + 9.2, 3.1), qy = fbm(x + 8.3, y + 2.8, 5.7); val = fbm(x + warp * 3 * qx, y + warp * 3 * qy, 0) * 1.4; break; }
+        case 'terrace': { const f0 = fbm(x, y, 0) * 0.5 + 0.5; const t = f0 * steps; const fl = Math.floor(t); let fr = t - fl; fr = fr < 0.5 ? 0.5 * Math.pow(2 * fr, 5) : 1 - 0.5 * Math.pow(2 * (1 - fr), 5); val = ((fl + fr) / steps) * 2 - 1; break; }
+        case 'ripples': { const r = Math.hypot(u - 0.5, v - 0.5) * sc * 4; val = Math.sin(r * Math.PI * 2 + warp * 4 * fbm(x * 0.7, y * 0.7, 2)) * (1 - 0.3 * Math.min(1, r / (sc * 3))); break; }
+        case 'waves': { val = Math.sin((x * 3 + warp * 2.5 * fbm(x * 0.6, y * 0.6, 4)) * Math.PI); val = Math.sign(val) * Math.pow(Math.abs(val), 0.8); break; }
+        case 'cells': {
+          const cx = Math.floor(x * 1.5), cy = Math.floor(y * 1.5); const px = x * 1.5, py = y * 1.5;
+          let f1 = 9, f2 = 9;
+          for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+            const gx = cx + ox, gy = cy + oy;
+            const dx = gx + hash2(gx, gy, prm.seed) - px, dy = gy + hash2(gx, gy, prm.seed + 1) - py;
+            const d = Math.sqrt(dx * dx + dy * dy);
+            if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+          }
+          val = warp > 0.5 ? clamp((f2 - f1) * 3, 0, 1) * 2 - 1 : 1 - clamp(f1 * 1.6, 0, 1) * 2;
+          break;
+        }
+      }
+      out[j * R + i] = val;
+    }
+  }
+  return out;
+}
+function bilinear(F, R, u, v) {
+  const x = clamp(u, 0, 1) * (R - 1), y = clamp(v, 0, 1) * (R - 1);
+  let i = Math.floor(x), j = Math.floor(y); if (i > R - 2) i = R - 2; if (j > R - 2) j = R - 2;
+  const fx = x - i, fy = y - j, k = j * R + i;
+  const a = F[k], b = F[k + 1], c = F[k + R], d = F[k + R + 1];
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+
+const NOISE = { R: 0, key: '', field: null, version: 0 };
+let noiseUpgradeAt = 0;
+const noiseKey = () => [P.dispType, P.scale, P.octaves, P.rough, P.warp, P.seed].join('|');
+function ensureNoise(R) {
+  const k = noiseKey();
+  if (NOISE.key === k && NOISE.R >= R) return false;
+  NOISE.field = genNoiseField(R, P); NOISE.R = R; NOISE.key = k; NOISE.version++;
+  return true;
+}
+
+/* ---------------- mask ---------------- */
+let mask = new Float32Array(MR * MR);
+let maskVersion = 0;
+const maskAt = (u, v) => bilinear(mask, MR, u, v);
+
+/* displacement per surface vertex (cached by grid size) */
+const dispCache = new Map();
+function dispGrid(M) {
+  const key = `${NOISE.version}|${maskVersion}|${P.amp}|${P.useMask}|${P.maskInvert}|${P.edgeFade}`;
+  const c = dispCache.get(M);
+  if (c && c.key === key) return c.arr;
+  const arr = c && c.arr.length === M * M ? c.arr : new Float32Array(M * M);
+  if (P.amp === 0 || !NOISE.field) arr.fill(0);
+  else {
+    for (let j = 0; j < M; j++) {
+      const v = j / (M - 1);
+      for (let i = 0; i < M; i++) {
+        const u = i / (M - 1);
+        let d = P.amp * bilinear(NOISE.field, NOISE.R, u, v);
+        if (P.useMask) { let m = maskAt(u, v); if (P.maskInvert) m = 1 - m; d *= m; }
+        if (P.edgeFade > 0) { const e = Math.min(u, 1 - u, v, 1 - v) / P.edgeFade; d *= e >= 1 ? 1 : e * e * (3 - 2 * e); }
+        arr[j * M + i] = d;
+      }
+    }
+  }
+  dispCache.set(M, { key, arr });
+  return arr;
+}
+
+/* ---------------- cloth (position based dynamics on a grid) ---------------- */
+class Cloth {
+  constructor(S) { this.setRes(S); }
+  setRes(S) {
+    this.S = S; this.n = S * S;
+    this.pos = new Float32Array(this.n * 3); this.prev = new Float32Array(this.n * 3);
+    this.pinned = new Uint8Array(this.n); this.coll = new Uint8Array(this.n);
+    this.nrm = new Float32Array(this.n * 3); this.home = new Float32Array(this.n * 3);
+    this.grab = null; this.t = 0;
+    this.flat(0); this.buildConstraints();
+  }
+  flat(y = 0) {
+    const S = this.S, p = this.pos;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const k = (j * S + i) * 3; p[k] = (i / (S - 1) - 0.5) * SIZE; p[k + 1] = y; p[k + 2] = (j / (S - 1) - 0.5) * SIZE;
+    }
+    this.prev.set(p); this.home.set(p);
+  }
+  setHome() { this.home.set(this.pos); }
+  buildConstraints() {
+    const S = this.S, A = [], B = [], K = [];
+    const add = (i1, j1, i2, j2, k) => { if (i1 < 0 || i2 < 0 || j1 < 0 || j2 < 0 || i1 >= S || i2 >= S || j1 >= S || j2 >= S) return; A.push(j1 * S + i1); B.push(j2 * S + i2); K.push(k); };
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      add(i, j, i + 1, j, 0); add(i, j, i, j + 1, 0);
+      add(i, j, i + 1, j + 1, 1); add(i + 1, j, i, j + 1, 1);
+      add(i, j, i + 2, j, 2); add(i, j, i, j + 2, 2);
+    }
+    this.ca = Int32Array.from(A); this.cb = Int32Array.from(B); this.ck = Uint8Array.from(K);
+    this.cl = new Float32Array(A.length);
+    this.restFromFlat();
+  }
+  restFromFlat() {
+    const h = SIZE / (this.S - 1);
+    for (let c = 0; c < this.cl.length; c++) this.cl[c] = this.ck[c] === 0 ? h : this.ck[c] === 1 ? h * Math.SQRT2 : 2 * h;
+  }
+  restFromCurrent() {
+    const p = this.pos;
+    for (let c = 0; c < this.cl.length; c++) {
+      const a = this.ca[c] * 3, b = this.cb[c] * 3;
+      this.cl[c] = Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]);
+    }
+  }
+  applyPins(mode) {
+    const S = this.S; this.pinned.fill(0);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const e = i === 0 || j === 0 || i === S - 1 || j === S - 1;
+      const corner = (i === 0 || i === S - 1) && (j === 0 || j === S - 1);
+      let pin = false;
+      if (mode === 'edges') pin = e;
+      else if (mode === 'corners') pin = corner;
+      else if (mode === 'top') pin = j === 0;
+      else if (mode === 'sides') pin = i === 0 || i === S - 1;
+      else if (mode === 'left') pin = i === 0;
+      else if (mode === 'center') pin = Math.abs(i - (S - 1) / 2) <= 1 && Math.abs(j - (S - 1) / 2) <= 1;
+      if (pin) this.pinned[j * S + i] = 1;
+    }
+  }
+  step(dt) {
+    const n = this.n, p = this.pos, q = this.prev, pin = this.pinned, coll = this.coll;
+    const damp = P.damping, gy = -P.gravity * dt * dt;
+    this.t += dt;
+    const turb = P.turb, ts = P.turbScale, tt = this.t * 0.35, tf = turb * dt * dt * 6;
+    for (let i = 0; i < n; i++) {
+      if (pin[i]) continue;
+      const k = i * 3;
+      const vx = (p[k] - q[k]) * damp, vy = (p[k + 1] - q[k + 1]) * damp, vz = (p[k + 2] - q[k + 2]) * damp;
+      q[k] = p[k]; q[k + 1] = p[k + 1]; q[k + 2] = p[k + 2];
+      p[k] += vx; p[k + 1] += vy + gy; p[k + 2] += vz;
+      if (turb > 0) {
+        const x = q[k] * ts, y = q[k + 1] * ts, z = q[k + 2] * ts;
+        p[k] += tf * snT(x, y + tt, z);
+        p[k + 1] += tf * snT(x + 31.4, y, z + tt);
+        p[k + 2] += tf * snT(x - tt, y + 17.7, z + 5.1);
+      }
+    }
+    if (P.anchor > 0) {
+      // soft-body memory: pulled toward a home shape, and the home shape slowly
+      // yields to where the cloth is (plasticity), so pulls leave a lasting dent
+      const h = this.home, a = P.anchor * 0.25, pl = P.plastic * 0.25;
+      for (let i = 0; i < n; i++) {
+        if (pin[i]) continue;
+        const k = i * 3;
+        p[k] += (h[k] - p[k]) * a; p[k + 1] += (h[k + 1] - p[k + 1]) * a; p[k + 2] += (h[k + 2] - p[k + 2]) * a;
+        h[k] += (p[k] - h[k]) * pl; h[k + 1] += (p[k + 1] - h[k + 1]) * pl; h[k + 2] += (p[k + 2] - h[k + 2]) * pl;
+      }
+    }
+    coll.fill(0);
+    const it = Math.max(1, P.iters | 0);
+    const conv = s => 1 - Math.pow(1 - clamp(s, 0, 1), 1 / it);
+    const kS = conv(P.stretch), kC = conv(P.compress), kSh = conv(P.shear), kB = conv(P.bend);
+    const ca = this.ca, cb = this.cb, ck = this.ck, cl = this.cl, m = ca.length;
+    const g = this.grab;
+    for (let r = 0; r < it; r++) {
+      for (let c = 0; c < m; c++) {
+        const ia = ca[c], ib = cb[c];
+        const wa = pin[ia] ? 0 : 1, wb = pin[ib] ? 0 : 1, ws = wa + wb;
+        if (ws === 0) continue;
+        const a = ia * 3, b = ib * 3;
+        const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2];
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d < 1e-9) continue;
+        const L = cl[c], kind = ck[c];
+        const s = kind === 0 ? (d > L ? kS : kC) : kind === 1 ? kSh : kB;
+        if (s === 0) continue;
+        const f = (d - L) / d * s / ws;
+        p[a] += dx * f * wa; p[a + 1] += dy * f * wa; p[a + 2] += dz * f * wa;
+        p[b] -= dx * f * wb; p[b + 1] -= dy * f * wb; p[b + 2] -= dz * f * wb;
+      }
+      if (g) {
+        for (let t = 0; t < g.idx.length; t++) {
+          const i = g.idx[t]; if (pin[i]) continue;
+          const w = g.wi[t], k = i * 3;
+          p[k] += (g.tx[t * 3] - p[k]) * w; p[k + 1] += (g.tx[t * 3 + 1] - p[k + 1]) * w; p[k + 2] += (g.tx[t * 3 + 2] - p[k + 2]) * w;
+        }
+      }
+      this.collide();
+    }
+    if (P.sphere || P.floor) {
+      const fr = P.friction;
+      for (let i = 0; i < n; i++) if (coll[i]) {
+        const k = i * 3;
+        q[k] += (p[k] - q[k]) * fr; q[k + 1] += (p[k + 1] - q[k + 1]) * fr; q[k + 2] += (p[k + 2] - q[k + 2]) * fr;
+      }
+    }
+  }
+  collide() {
+    const n = this.n, p = this.pos, pin = this.pinned, coll = this.coll;
+    if (P.sphere) {
+      const cx = P.sphereX, cy = P.sphereY, cz = P.sphereZ, r = P.sphereR + 0.012, r2 = r * r;
+      for (let i = 0; i < n; i++) {
+        if (pin[i]) continue;
+        const k = i * 3, dx = p[k] - cx, dy = p[k + 1] - cy, dz = p[k + 2] - cz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < r2 && d2 > 1e-12) { const s = r / Math.sqrt(d2); p[k] = cx + dx * s; p[k + 1] = cy + dy * s; p[k + 2] = cz + dz * s; coll[i] = 1; }
+      }
+    }
+    if (P.floor) {
+      const fy = P.floorY + 0.006;
+      for (let i = 0; i < n; i++) { const k = i * 3 + 1; if (!pin[i] && p[k] < fy) { p[k] = fy; coll[i] = 1; } }
+    }
+  }
+  computeNormals() { gridNormals(this.S, this.pos, this.nrm); }
+}
+
+/* ---------------- surface: Catmull-Rom upsample + displacement ---------------- */
+const crCache = new Map();
+function crWeights(S, M) {
+  const key = S + 'x' + M; if (crCache.has(key)) return crCache.get(key);
+  const I = new Int32Array(M * 4), W = new Float32Array(M * 4);
+  for (let a = 0; a < M; a++) {
+    const t = a / (M - 1) * (S - 1);
+    let i = Math.min(Math.floor(t), S - 2); if (i < 0) i = 0;
+    const f = t - i, f2 = f * f, f3 = f2 * f;
+    const ii = [i - 1, i, i + 1, i + 2];
+    const w = [(-f3 + 2 * f2 - f) / 2, (3 * f3 - 5 * f2 + 2) / 2, (-3 * f3 + 4 * f2 + f) / 2, (f3 - f2) / 2];
+    if (ii[0] < 0) { w[1] += 2 * w[0]; w[2] -= w[0]; w[0] = 0; ii[0] = 0; }
+    if (ii[3] > S - 1) { w[2] += 2 * w[3]; w[1] -= w[3]; w[3] = 0; ii[3] = S - 1; }
+    for (let q = 0; q < 4; q++) { I[a * 4 + q] = ii[q]; W[a * 4 + q] = w[q]; }
+  }
+  const r = { I, W }; crCache.set(key, r); return r;
+}
+function interpGrid(S, src, M, out) {
+  const { I, W } = crWeights(S, M);
+  const T = new Float32Array(S * M * 3);
+  for (let j = 0; j < S; j++) {
+    const row = j * S;
+    for (let a = 0; a < M; a++) {
+      let x = 0, y = 0, z = 0;
+      for (let q = 0; q < 4; q++) { const w = W[a * 4 + q]; if (w === 0) continue; const k = (row + I[a * 4 + q]) * 3; x += src[k] * w; y += src[k + 1] * w; z += src[k + 2] * w; }
+      const o = (j * M + a) * 3; T[o] = x; T[o + 1] = y; T[o + 2] = z;
+    }
+  }
+  out = out && out.length === M * M * 3 ? out : new Float32Array(M * M * 3);
+  for (let b = 0; b < M; b++) {
+    for (let a = 0; a < M; a++) {
+      let x = 0, y = 0, z = 0;
+      for (let q = 0; q < 4; q++) { const w = W[b * 4 + q]; if (w === 0) continue; const k = (I[b * 4 + q] * M + a) * 3; x += T[k] * w; y += T[k + 1] * w; z += T[k + 2] * w; }
+      const o = (b * M + a) * 3; out[o] = x; out[o + 1] = y; out[o + 2] = z;
+    }
+  }
+  return out;
+}
+function gridNormals(M, Pp, N) {
+  for (let j = 0; j < M; j++) {
+    const jd = j > 0 ? j - 1 : 0, ju = j < M - 1 ? j + 1 : M - 1;
+    for (let i = 0; i < M; i++) {
+      const il = i > 0 ? i - 1 : 0, ir = i < M - 1 ? i + 1 : M - 1;
+      const L = (j * M + il) * 3, R = (j * M + ir) * 3, D = (jd * M + i) * 3, U = (ju * M + i) * 3;
+      const ux = Pp[R] - Pp[L], uy = Pp[R + 1] - Pp[L + 1], uz = Pp[R + 2] - Pp[L + 2];
+      const vx = Pp[U] - Pp[D], vy = Pp[U + 1] - Pp[D + 1], vz = Pp[U + 2] - Pp[D + 2];
+      let nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      const o = (j * M + i) * 3; N[o] = nx / l; N[o + 1] = ny / l; N[o + 2] = nz / l;
+    }
+  }
+}
+function buildSurface(M, surf) {
+  surf = surf && surf.M === M ? surf : { M, base: null, pos: new Float32Array(M * M * 3), nrm: new Float32Array(M * M * 3), disp: null };
+  surf.base = interpGrid(cloth.S, cloth.pos, M, surf.base);
+  const B = surf.base, Pp = surf.pos, N = surf.nrm;
+  const D = dispGrid(M); surf.disp = D;
+  let anyDisp = false; for (let i = 0; i < D.length; i += 97) if (D[i] !== 0) { anyDisp = true; break; }
+  if (!anyDisp && P.amp !== 0) for (let i = 0; i < D.length; i++) if (D[i] !== 0) { anyDisp = true; break; }
+  if (anyDisp) {
+    if (P.dispDir === 'normal') {
+      gridNormals(M, B, N);
+      for (let v = 0, k = 0; v < M * M; v++, k += 3) { const d = D[v]; Pp[k] = B[k] + N[k] * d; Pp[k + 1] = B[k + 1] + N[k + 1] * d; Pp[k + 2] = B[k + 2] + N[k + 2] * d; }
+    } else {
+      for (let v = 0, k = 0; v < M * M; v++, k += 3) { Pp[k] = B[k]; Pp[k + 1] = B[k + 1] + D[v]; Pp[k + 2] = B[k + 2]; }
+    }
+  } else Pp.set(B);
+  gridNormals(M, Pp, N);
+  return surf;
+}
+const indexCache = new Map();
+function gridIndex(M) {
+  if (indexCache.has(M)) return indexCache.get(M);
+  const C = M - 1, idx = new Uint32Array(C * C * 6); let o = 0;
+  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) {
+    const a = j * M + i, b = a + 1, c = a + M, d = c + 1;
+    idx[o++] = a; idx[o++] = c; idx[o++] = b; idx[o++] = b; idx[o++] = c; idx[o++] = d;
+  }
+  indexCache.set(M, idx); return idx;
+}
+
+/* ---------------- scalar fields for slicing ---------------- */
+const dirFrom = (az, el) => [Math.sin(az * DEG) * Math.cos(el * DEG), Math.sin(el * DEG), Math.cos(az * DEG) * Math.cos(el * DEG)];
+function computeField(f, fi, surf, camInfo) {
+  const M = surf.M, Pp = surf.pos, F = new Float32Array(M * M);
+  const [nx, ny, nz] = dirFrom(f.az, f.el);
+  switch (f.field) {
+    case 'planar': {
+      const g = f.glue;
+      for (let j = 0, v = 0; j < M; j++) {
+        const rz = (j / (M - 1) - 0.5) * SIZE;
+        for (let i = 0; i < M; i++, v++) {
+          const rx = (i / (M - 1) - 0.5) * SIZE, k = v * 3;
+          const live = Pp[k] * nx + Pp[k + 1] * ny + Pp[k + 2] * nz;
+          const rest = rx * nx + rz * nz;
+          F[v] = live + (rest - live) * g;
+        }
+      }
+      break;
+    }
+    case 'sphere':
+      for (let v = 0, k = 0; v < M * M; v++, k += 3) F[v] = Math.hypot(Pp[k] - f.cx, Pp[k + 1] - f.cy, Pp[k + 2] - f.cz);
+      break;
+    case 'cylinder':
+      for (let v = 0, k = 0; v < M * M; v++, k += 3) {
+        const x = Pp[k] - f.cx, y = Pp[k + 1] - f.cy, z = Pp[k + 2] - f.cz, d = x * nx + y * ny + z * nz;
+        F[v] = Math.hypot(x - nx * d, y - ny * d, z - nz * d);
+      }
+      break;
+    case 'depth': {
+      const [cx, cy, cz] = camInfo.pos, [dx, dy, dz] = camInfo.dir;
+      for (let v = 0, k = 0; v < M * M; v++, k += 3) F[v] = (Pp[k] - cx) * dx + (Pp[k + 1] - cy) * dy + (Pp[k + 2] - cz) * dz;
+      break;
+    }
+    case 'height': {
+      const D = surf.disp; for (let v = 0; v < M * M; v++) F[v] = D[v];
+      break;
+    }
+    case 'uvring': // rings in the cloth's own UV space (concentric, glued)
+      for (let j = 0, v = 0; j < M; j++) for (let i = 0; i < M; i++, v++) F[v] = Math.hypot(i / (M - 1) - 0.5 - f.cx * 0.5, j / (M - 1) - 0.5 - f.cz * 0.5) * SIZE;
+      break;
+  }
+  if (f.wobble > 0) {
+    const sn = snW[fi % 2], a = f.wobble * 0.08 * SIZE, s = f.wobbleScale;
+    for (let j = 0, v = 0; j < M; j++) for (let i = 0; i < M; i++, v++) F[v] += a * sn(i / (M - 1) * s, j / (M - 1) * s, fi * 7.7);
+  }
+  return F;
+}
+function levelsFor(f, F) {
+  let mn = Infinity, mx = -Infinity;
+  for (let i = 0; i < F.length; i++) { const x = F[i]; if (x < mn) mn = x; if (x > mx) mx = x; }
+  if (!(mx > mn)) return null;
+  const lo = mn + (mx - mn) * Math.min(f.trimLo, f.trimHi), hi = mn + (mx - mn) * Math.max(f.trimLo, f.trimHi);
+  const n = Math.max(1, Math.round(f.count)), dl = (hi - lo) / n;
+  if (!(dl > 0)) return null;
+  return { l0: lo + dl * f.offset, dl, n };
+}
+
+/* ---------------- level-set extraction (marching triangles, chained) ----------------
+   grid mesh M x M, each cell split along the b-c diagonal.
+   edge ids: 3*v+0 = (v, v+1)   3*v+1 = (v, v+M)   3*v+2 = (v+1, v+M)
+   sweeps levels in order, so memory stays small even for thousands of lines */
+function levelSets(M, Pp, F, l0, dl, n, emit) {
+  const C = M - 1, T = 2 * C * C;
+  const kmin = new Int32Array(T), kmax = new Int32Array(T), cnt = new Int32Array(n + 1);
+  let valid = 0;
+  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) {
+    const a = j * M + i, fa = F[a], fb = F[a + 1], fc = F[a + M], fd = F[a + M + 1];
+    let t = (j * C + i) * 2;
+    for (let s = 0; s < 2; s++, t++) {
+      let mn, mx;
+      if (s === 0) { mn = fa < fb ? fa : fb; if (fc < mn) mn = fc; mx = fa > fb ? fa : fb; if (fc > mx) mx = fc; }
+      else { mn = fb < fd ? fb : fd; if (fc < mn) mn = fc; mx = fb > fd ? fb : fd; if (fc > mx) mx = fc; }
+      let lo = Math.ceil((mn - l0) / dl), hi = Math.floor((mx - l0) / dl);
+      if (lo < 0) lo = 0; if (hi > n - 1) hi = n - 1;
+      if (lo <= hi && mx > mn) { kmin[t] = lo; kmax[t] = hi; cnt[lo]++; valid++; } else kmin[t] = -1;
+    }
+  }
+  const fillp = new Int32Array(n + 1); let acc = 0;
+  for (let k = 0; k < n; k++) { fillp[k] = acc; acc += cnt[k]; }
+  const order = new Int32Array(valid);
+  for (let t = 0; t < T; t++) if (kmin[t] >= 0) order[fillp[kmin[t]]++] = t;
+  const active = new Int32Array(valid);
+  const eA = new Int32Array(3 * M * M).fill(-1), eB = new Int32Array(3 * M * M).fill(-1);
+  let se1 = new Int32Array(4096), se2 = new Int32Array(4096), used = new Uint8Array(4096);
+  let na = 0, ptr = 0;
+  const fwd = [], bwd = [];
+  for (let k = 0; k < n; k++) {
+    const L = l0 + k * dl;
+    while (ptr < valid && kmin[order[ptr]] === k) active[na++] = order[ptr++];
+    let ns = 0, w = 0;
+    for (let q = 0; q < na; q++) {
+      const t = active[q];
+      if (kmax[t] > k) active[w++] = t;
+      const cell = t >> 1, ci = cell % C, cj = (cell / C) | 0, a = cj * M + ci;
+      let v0, v1, v2, e01, e12, e20;
+      if ((t & 1) === 0) { v0 = a; v1 = a + 1; v2 = a + M; e01 = 3 * a; e12 = 3 * a + 2; e20 = 3 * a + 1; }
+      else { v0 = a + 1; v1 = a + M + 1; v2 = a + M; e01 = 3 * (a + 1) + 1; e12 = 3 * (a + M); e20 = 3 * a + 2; }
+      const s0 = F[v0] > L, s1 = F[v1] > L, s2 = F[v2] > L;
+      let ea = -1, eb = -1;
+      if (s0 !== s1) ea = e01;
+      if (s1 !== s2) { if (ea < 0) ea = e12; else eb = e12; }
+      if (s2 !== s0) { if (ea < 0) ea = e20; else eb = e20; }
+      if (eb < 0) continue;
+      if (ns >= se1.length) {
+        const n1 = new Int32Array(se1.length * 2); n1.set(se1); se1 = n1;
+        const n2 = new Int32Array(se2.length * 2); n2.set(se2); se2 = n2;
+        used = new Uint8Array(se1.length);
+      }
+      se1[ns] = ea; se2[ns] = eb;
+      if (eA[ea] < 0) eA[ea] = ns; else eB[ea] = ns;
+      if (eA[eb] < 0) eA[eb] = ns; else eB[eb] = ns;
+      ns++;
+    }
+    na = w;
+    used.fill(0, 0, ns);
+    for (let s = 0; s < ns; s++) {
+      if (used[s]) continue; used[s] = 1;
+      fwd.length = 0; fwd.push(se1[s], se2[s]);
+      let e = se2[s], ps = s;
+      for (;;) {
+        const nx = eA[e] === ps ? eB[e] : eA[e];
+        if (nx < 0 || used[nx]) break;
+        used[nx] = 1; const ne = se1[nx] === e ? se2[nx] : se1[nx];
+        fwd.push(ne); e = ne; ps = nx;
+      }
+      let chain = fwd;
+      if (fwd[fwd.length - 1] !== fwd[0]) {
+        bwd.length = 0; e = se1[s]; ps = s;
+        for (;;) {
+          const nx = eA[e] === ps ? eB[e] : eA[e];
+          if (nx < 0 || used[nx]) break;
+          used[nx] = 1; const ne = se1[nx] === e ? se2[nx] : se1[nx];
+          bwd.push(ne); e = ne; ps = nx;
+        }
+        if (bwd.length) { bwd.reverse(); chain = bwd.concat(fwd); }
+      }
+      const len = chain.length, pts = new Float32Array(len * 3), uvs = new Float32Array(len * 2);
+      for (let c = 0; c < len; c++) {
+        const ed = chain[c], v = (ed / 3) | 0, ty = ed - 3 * v;
+        let x, y;
+        if (ty === 0) { x = v; y = v + 1; } else if (ty === 1) { x = v; y = v + M; } else { x = v + 1; y = v + M; }
+        const fx = F[x], tt = (L - fx) / (F[y] - fx);
+        const xk = x * 3, yk = y * 3;
+        pts[c * 3] = Pp[xk] + (Pp[yk] - Pp[xk]) * tt;
+        pts[c * 3 + 1] = Pp[xk + 1] + (Pp[yk + 1] - Pp[xk + 1]) * tt;
+        pts[c * 3 + 2] = Pp[xk + 2] + (Pp[yk + 2] - Pp[xk + 2]) * tt;
+        const xu = (x % M) / C, xv = ((x / M) | 0) / C, yu = (y % M) / C, yv = ((y / M) | 0) / C;
+        uvs[c * 2] = xu + (yu - xu) * tt; uvs[c * 2 + 1] = xv + (yv - xv) * tt;
+      }
+      emit(pts, uvs, k);
+    }
+    for (let s = 0; s < ns; s++) { eA[se1[s]] = -1; eB[se1[s]] = -1; eA[se2[s]] = -1; eB[se2[s]] = -1; }
+  }
+}
+function outlinePolyline(surf) {
+  const M = surf.M, Pp = surf.pos, idx = [];
+  for (let i = 0; i < M; i++) idx.push(i);
+  for (let j = 1; j < M; j++) idx.push(j * M + M - 1);
+  for (let i = M - 2; i >= 0; i--) idx.push((M - 1) * M + i);
+  for (let j = M - 2; j >= 0; j--) idx.push(j * M);
+  const pts = new Float32Array(idx.length * 3), uvs = new Float32Array(idx.length * 2);
+  idx.forEach((v, c) => { pts.set(Pp.subarray(v * 3, v * 3 + 3), c * 3); uvs[c * 2] = (v % M) / (M - 1); uvs[c * 2 + 1] = ((v / M) | 0) / (M - 1); });
+  return { pts, uvs };
+}
+function silhouetteField(surf, camInfo) {
+  const M = surf.M, Pp = surf.pos, N = surf.nrm, F = new Float32Array(M * M);
+  const [cx, cy, cz] = camInfo.pos, [dx, dy, dz] = camInfo.dir;
+  for (let v = 0, k = 0; v < M * M; v++, k += 3) {
+    F[v] = camInfo.ortho ? N[k] * dx + N[k + 1] * dy + N[k + 2] * dz
+      : N[k] * (Pp[k] - cx) + N[k + 1] * (Pp[k + 1] - cy) + N[k + 2] * (Pp[k + 2] - cz);
+  }
+  return F;
+}
+
+/* ============================================================
+   three.js scene
+   ============================================================ */
+const stage = $('#stage'), glCanvas = $('#gl'), plotCanvas = $('#plot');
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x17181b);
+const persp = new THREE.PerspectiveCamera(P.fov, 1, 0.02, 100);
+const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
+let cam = persp;
+persp.position.set(0, 2.15, 3.1);
+const controls = new OrbitControls(cam, glCanvas);
+controls.target.set(0, -0.1, 0);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x2a2420, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(2.5, 4, 2); scene.add(sun);
+const rim = new THREE.DirectionalLight(0xffb48a, 0.6); rim.position.set(-3, 1, -3); scene.add(rim);
+
+const sheetGeo = new THREE.BufferGeometry();
+const sheetMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+const sheet = new THREE.Mesh(sheetGeo, sheetMat); scene.add(sheet);
+let dispSurf = null, sheetM = 0;
+
+const lineCols = [0xff7a45, 0x3db3ff, 0xf2f2f2];
+const lineObjs = lineCols.map(c => {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.95 }));
+  l.frustumCulled = false; scene.add(l); return l;
+});
+
+const sphereVis = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.MeshBasicMaterial({ color: 0x6a7080, wireframe: true, transparent: true, opacity: 0.25 }));
+scene.add(sphereVis);
+const floorVis = new THREE.GridHelper(4, 20, 0x3a3d44, 0x2a2c31); scene.add(floorVis);
+
+const pinGeo = new THREE.BufferGeometry(); pinGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
+const pinPts = new THREE.Points(pinGeo, new THREE.PointsMaterial({ color: 0xff3355, size: 5, sizeAttenuation: false, depthTest: false }));
+pinPts.renderOrder = 10; pinPts.frustumCulled = false; scene.add(pinPts);
+
+const ringGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 65 }, (_, i) => new THREE.Vector3(Math.cos(i / 64 * Math.PI * 2), Math.sin(i / 64 * Math.PI * 2), 0)));
+const ring = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.85 }));
+ring.renderOrder = 11; ring.visible = false; scene.add(ring);
+
+/* ---------------- state ---------------- */
+const cloth = new Cloth(P.simRes);
+let surfDirty = true, linesDirty = true, sceneVersion = 1, plotVersion = 0, colorKey = '';
+let mode = 'sculpt';
+function markSurf() { surfDirty = true; linesDirty = true; sceneVersion++; }
+function markLines() { linesDirty = true; sceneVersion++; }
+function setStatus(t) { $('#status').textContent = t; }
+
+/* ---------------- display surface ---------------- */
+function updateSheet() {
+  const M = P.previewRes;
+  dispSurf = buildSurface(M, dispSurf);
+  if (sheetM !== M) {
+    sheetM = M;
+    sheetGeo.setIndex(new THREE.BufferAttribute(gridIndex(M), 1));
+    sheetGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(M * M * 3), 3));
+    sheetGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(M * M * 3), 3));
+    sheetGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(M * M * 3), 3));
+    const uv = new Float32Array(M * M * 2);
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { uv[(j * M + i) * 2] = i / (M - 1); uv[(j * M + i) * 2 + 1] = j / (M - 1); }
+    sheetGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    colorKey = '';
+  }
+  sheetGeo.attributes.position.array.set(dispSurf.pos); sheetGeo.attributes.position.needsUpdate = true;
+  sheetGeo.attributes.normal.array.set(dispSurf.nrm); sheetGeo.attributes.normal.needsUpdate = true;
+  const showMask = P.useMask || P.tool === 'mask';
+  const ck = `${M}|${maskVersion}|${showMask}|${P.maskInvert}`;
+  if (ck !== colorKey) {
+    colorKey = ck;
+    const col = sheetGeo.attributes.color.array;
+    const base = [0.36, 0.37, 0.41], mc = [0.25, 0.85, 0.6];
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+      let m = showMask ? maskAt(i / (M - 1), j / (M - 1)) : 0;
+      if (showMask && P.maskInvert && P.useMask) m = 1 - m;
+      m *= 0.65; const o = (j * M + i) * 3;
+      col[o] = base[0] + (mc[0] - base[0]) * m; col[o + 1] = base[1] + (mc[1] - base[1]) * m; col[o + 2] = base[2] + (mc[2] - base[2]) * m;
+    }
+    sheetGeo.attributes.color.needsUpdate = true;
+  }
+  sheetGeo.computeBoundingSphere(); sheetGeo.computeBoundingBox();
+  // pins
+  let np = 0; for (let i = 0; i < cloth.n; i++) if (cloth.pinned[i]) np++;
+  let pa = pinGeo.attributes.position.array;
+  if (pa.length < Math.max(3, np * 3)) { pa = new Float32Array(Math.max(3, np * 3)); pinGeo.setAttribute('position', new THREE.BufferAttribute(pa, 3)); }
+  for (let i = 0, o = 0; i < cloth.n; i++) if (cloth.pinned[i]) { pa[o++] = cloth.pos[i * 3]; pa[o++] = cloth.pos[i * 3 + 1]; pa[o++] = cloth.pos[i * 3 + 2]; }
+  pinGeo.setDrawRange(0, np); pinGeo.attributes.position.needsUpdate = true;
+}
+function camInfoFor(c) {
+  const d = new THREE.Vector3(); c.getWorldDirection(d);
+  return { pos: c.position.toArray(), dir: d.toArray(), ortho: !!c.isOrthographicCamera };
+}
+let lineBuf = [new Float32Array(30000), new Float32Array(30000), new Float32Array(30000)];
+let lastLinesMs = 0, lastLinesAt = 0, previewNote = '';
+function updateLiveLines() {
+  const t0 = performance.now();
+  previewNote = '';
+  const surf = dispSurf, M = surf.M, ci = camInfoFor(cam);
+  const fill = (li, polyFn) => {
+    let buf = lineBuf[li], n = 0;
+    const push = (pts) => {
+      const cnt = pts.length / 3 - 1; if (cnt < 1) return;
+      if (n + cnt * 6 > buf.length) { const nb = new Float32Array(Math.max(buf.length * 2, n + cnt * 6 + 1024)); nb.set(buf.subarray(0, n)); buf = nb; }
+      for (let c = 0; c < cnt; c++) { buf[n++] = pts[c * 3]; buf[n++] = pts[c * 3 + 1]; buf[n++] = pts[c * 3 + 2]; buf[n++] = pts[c * 3 + 3]; buf[n++] = pts[c * 3 + 4]; buf[n++] = pts[c * 3 + 5]; }
+    };
+    polyFn(push);
+    lineBuf[li] = buf;
+    const g = lineObjs[li].geometry;
+    if (g.attributes.position.array !== buf) g.setAttribute('position', new THREE.BufferAttribute(buf, 3));
+    g.attributes.position.needsUpdate = true; g.setDrawRange(0, n / 3);
+  };
+  for (let fi = 0; fi < 2; fi++) {
+    const f = P.fam[fi];
+    lineObjs[fi].visible = P.liveLines && f.on;
+    lineObjs[fi].material.opacity = clamp(frameRect().h / (Math.min(f.count, P.previewCap) * 2.6), 0.15, 0.95);
+    if (!lineObjs[fi].visible) continue;
+    fill(fi, push => {
+      const F = computeField(f, fi, surf, ci);
+      const lv = levelsFor(f, F); if (!lv) return;
+      let { l0, dl, n } = lv;
+      if (n > P.previewCap) { const s = Math.ceil(n / P.previewCap); dl *= s; n = Math.ceil(n / s); previewNote = `preview shows every ${s}th line`; }
+      const clip = f.maskClip;
+      levelSets(M, surf.pos, F, l0, dl, n, (pts, uvs) => {
+        if (clip === 'off') return push(pts);
+        // split by mask
+        let start = -1; const cnt = pts.length / 3;
+        for (let c = 0; c <= cnt; c++) {
+          const ok = c < cnt && ((maskAt(uvs[c * 2], uvs[c * 2 + 1]) >= 0.5) === (clip === 'inside'));
+          if (ok && start < 0) start = c;
+          if (!ok && start >= 0) { if (c - start > 1) push(pts.subarray(start * 3, c * 3)); start = -1; }
+        }
+      });
+    });
+  }
+  lineObjs[2].visible = P.liveLines && (P.outline || P.silhouette);
+  if (lineObjs[2].visible) fill(2, push => {
+    if (P.outline) push(outlinePolyline(surf).pts);
+    if (P.silhouette) { const F = silhouetteField(surf, ci); levelSets(M, surf.pos, F, 0, 1, 1, pts => push(pts)); }
+  });
+  lastLinesMs = performance.now() - t0;
+}
+
+/* ---------------- cameras / frame ---------------- */
+let vw = 1, vh = 1;
+function frameRect() {
+  const { W, H } = paperDims(), asp = W / H;
+  let fw, fh;
+  if (vw / vh > asp) { fh = vh * 0.86; fw = fh * asp; } else { fw = vw * 0.86; fh = fw / asp; }
+  return { x: (vw - fw) / 2, y: (vh - fh) / 2 + 8, w: fw, h: fh };
+}
+function updateFrame() {
+  const fr = $('#frame'), r = frameRect();
+  fr.style.display = P.showFrame && mode === 'sculpt' ? 'block' : 'none';
+  Object.assign(fr.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+  const d = paperDims();
+  fr.querySelector('span').textContent = `plot frame · ${P.paper === 'Custom' ? 'custom' : P.paper} ${P.landscape && P.paper !== 'Custom' ? 'landscape' : P.paper !== 'Custom' ? 'portrait' : ''} · drawing area ${d.W.toFixed(0)}×${d.H.toFixed(0)} mm`;
+}
+function updateOrthoFrustum() {
+  const asp = vw / vh, h = orthoCam.userData.h || 1;
+  orthoCam.left = -h * asp; orthoCam.right = h * asp; orthoCam.top = h; orthoCam.bottom = -h; orthoCam.updateProjectionMatrix();
+}
+function resize() {
+  const r = stage.getBoundingClientRect(); vw = Math.max(1, r.width); vh = Math.max(1, r.height);
+  renderer.setSize(vw, vh, false);
+  persp.aspect = vw / vh; persp.updateProjectionMatrix();
+  updateOrthoFrustum(); updateFrame();
+  if (mode === 'plot') drawPlot();
+}
+new ResizeObserver(resize).observe(stage);
+function setOrtho(on) {
+  const tgt = controls.target;
+  if (on && cam !== orthoCam) {
+    const dist = persp.position.distanceTo(tgt);
+    orthoCam.userData.h = dist * Math.tan(persp.fov * DEG / 2);
+    orthoCam.position.copy(persp.position); orthoCam.quaternion.copy(persp.quaternion); orthoCam.zoom = 1;
+    updateOrthoFrustum(); cam = orthoCam;
+  } else if (!on && cam !== persp) {
+    const h = (orthoCam.userData.h || 1) / orthoCam.zoom;
+    const dist = h / Math.tan(persp.fov * DEG / 2);
+    const dir = orthoCam.position.clone().sub(tgt).normalize();
+    persp.position.copy(tgt).addScaledVector(dir, dist); cam = persp;
+  }
+  controls.object = cam; controls.update(); markLines();
+}
+
+/* ============================================================
+   tools / brushes
+   ============================================================ */
+const TOOLS = [
+  { id: 'grab', name: 'Grab', key: '1', icon: '<path d="M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v6.5c0 4-2.4 7-6 7-3 0-4.4-1.6-6-4.4L3.5 11.6a1.5 1.5 0 012.6-1.5L8 13"/>',
+    tip: '<b>Grab</b> — pull the cloth. With the sim running it drags like fabric (let go to fling it). Frozen, it moves a soft region like a sculpt grab.' },
+  { id: 'draw', name: 'Push', key: '2', icon: '<path d="M4 17c3-1 5-6 8-6s5 5 8 6"/><path d="M12 9V3m-3 3l3-3 3 3"/>',
+    tip: '<b>Push / pull</b> — raise the cloth toward you. <kbd>Shift</kbd> pushes it away.' },
+  { id: 'inflate', name: 'Inflate', key: '3', icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+    tip: '<b>Inflate</b> — puff out along the surface’s own normals (folds swell). <kbd>Shift</kbd> deflates.' },
+  { id: 'smooth', name: 'Smooth', key: '4', icon: '<path d="M3 9c2-3 4 3 6 0s4 3 6 0 4 3 6 0"/><path d="M3 16h18"/>',
+    tip: '<b>Smooth</b> — relax bumps and creases.' },
+  { id: 'twist', name: 'Twist', key: '5', icon: '<path d="M12 12a2 2 0 112 2 4 4 0 11-4-4 6 6 0 116 6 8 8 0 11-8-8"/>',
+    tip: '<b>Twist</b> — swirl the cloth around the brush centre. Great for spiral folds. <kbd>Shift</kbd> twists the other way.' },
+  { id: 'pinch', name: 'Pinch', key: '6', icon: '<path d="M3 12h6m-2-3l2 3-2 3M21 12h-6m2-3l-2 3 2 3"/>',
+    tip: '<b>Pinch</b> — gather cloth toward the centre so it bunches into ridges. <kbd>Shift</kbd> spreads.' },
+  { id: 'crumple', name: 'Crumple', key: '7', icon: '<path d="M3 14l3-5 3 6 3-8 3 7 3-4 3 5"/>',
+    tip: '<b>Crumple</b> — rough the cloth up with folded noise. Brush scale sets crease size.' },
+  { id: 'flatten', name: 'Flatten', key: '8', icon: '<path d="M3 15h18M6 11l2-3 3 2 3-3 4 4"/>',
+    tip: '<b>Flatten</b> — press the cloth toward the plane under the brush.' },
+  { sep: true },
+  { id: 'mask', name: 'Mask', key: '9', icon: '<path d="M14 4l6 6-9 9H5v-6z"/><path d="M12 6l6 6"/>',
+    tip: '<b>Mask paint</b> — paint where the surface noise acts (turns “Use mask” on). <kbd>Shift</kbd> erases. Masks can also clip which lines get drawn.' },
+  { id: 'pin', name: 'Pin', key: '0', icon: '<circle cx="12" cy="8" r="4"/><path d="M12 12v9"/>',
+    tip: '<b>Pin</b> — paint pins: pinned points hold still in the sim. <kbd>Shift</kbd> unpins.' },
+];
+const tipFoot = '<span class="mu">Left-drag on the cloth = tool · left-drag empty space or <kbd>Alt</kbd> = orbit · right-drag = pan · wheel = zoom · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Space</kbd> sim · <kbd>Tab</kbd> plot</span>';
+function buildRail() {
+  const rail = $('#rail'); rail.innerHTML = '';
+  for (const t of TOOLS) {
+    if (t.sep) { rail.append(Object.assign(document.createElement('div'), { className: 'rsep' })); continue; }
+    const b = document.createElement('button'); b.className = 'tool'; b.dataset.t = t.id; b.title = `${t.name} (${t.key})`;
+    b.innerHTML = `<i>${t.key}</i><svg viewBox="0 0 24 24">${t.icon}</svg>${t.name}`;
+    b.onclick = () => setTool(t.id); rail.append(b);
+  }
+}
+function setTool(id) {
+  P.tool = id;
+  document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.t === id));
+  const t = TOOLS.find(t => t.id === id);
+  $('#tip').innerHTML = (t ? t.tip : '') + tipFoot;
+  colorKey = ''; surfDirty = true;
+}
+
+/* pointer + stroke */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let pointer = { x: 0, y: 0, inside: false, moved: true, pressure: 1, shift: false };
+let stroke = null;
+let undoStack = [], redoStack = [];
+function snapshot() { return { S: cloth.S, pos: cloth.pos.slice(), pinned: cloth.pinned.slice(), cl: cloth.cl.slice(), mask: mask.slice() }; }
+function restore(s) {
+  if (s.S !== cloth.S) cloth.setRes(s.S);
+  cloth.pos.set(s.pos); cloth.prev.set(s.pos); cloth.pinned.set(s.pinned); cloth.cl.set(s.cl); mask.set(s.mask); maskVersion++;
+  cloth.grab = null; cloth.setHome(); markSurf();
+}
+function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 40) undoStack.shift(); redoStack.length = 0; }
+function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); setStatus('undo'); }
+function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); setStatus('redo'); }
+
+function setNdc(e) {
+  const r = glCanvas.getBoundingClientRect();
+  pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top;
+  ndc.set(pointer.x / r.width * 2 - 1, -(pointer.y / r.height) * 2 + 1);
+}
+function raycast() {
+  raycaster.setFromCamera(ndc, cam);
+  const h = raycaster.intersectObject(sheet, false)[0];
+  if (!h) return null;
+  const n = h.face.normal.clone();
+  if (n.dot(raycaster.ray.direction) > 0) n.negate();
+  return { point: h.point.clone(), uv: h.uv.clone(), normal: n };
+}
+const falloff = (d) => { if (d >= 1) return 0; const h = P.hardness; const x = clamp((d - h) / (1 - h + 1e-6), 0, 1); return 1 - x * x * (3 - 2 * x); };
+
+stage.addEventListener('pointerdown', e => {
+  if (mode !== 'sculpt' || e.target !== glCanvas) return;
+  if (e.button !== 0 || e.altKey) return;
+  setNdc(e); updateSheetIfDirty();
+  const hit = raycast();
+  if (!hit) return;   // empty space: let OrbitControls orbit
+  e.stopPropagation(); e.preventDefault();
+  try { glCanvas.setPointerCapture(e.pointerId); } catch (_) { }
+  pointer.pressure = e.pointerType === 'pen' ? (e.pressure || 0.5) * 1.6 : 1;
+  pointer.shift = e.shiftKey;
+  pushUndo();
+  stroke = { id: e.pointerId, tool: P.tool, hit, last: performance.now() };
+  if (P.tool === 'grab') startGrab(hit);
+  if (P.tool === 'mask' && !P.useMask) { P.useMask = true; refreshUI(); }
+}, true);
+glCanvas.addEventListener('pointermove', e => {
+  setNdc(e); pointer.inside = true; pointer.moved = true; pointer.shift = e.shiftKey;
+  if (stroke && e.pointerType === 'pen') pointer.pressure = (e.pressure || 0.5) * 1.6;
+});
+glCanvas.addEventListener('pointerleave', () => { pointer.inside = false; ring.visible = false; });
+const endStroke = e => {
+  if (!stroke || (e && e.pointerId !== stroke.id)) return;
+  if (stroke.tool === 'grab') cloth.grab = null;
+  stroke = null; markSurf();
+};
+glCanvas.addEventListener('pointerup', endStroke);
+glCanvas.addEventListener('pointercancel', endStroke);
+
+function particlesInBrush(uv, r) {
+  const S = cloth.S, C = S - 1, out = [];
+  const i0 = Math.max(0, Math.floor((uv.x - r) * C)), i1 = Math.min(C, Math.ceil((uv.x + r) * C));
+  const j0 = Math.max(0, Math.floor((uv.y - r) * C)), j1 = Math.min(C, Math.ceil((uv.y + r) * C));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const d = Math.hypot(i / C - uv.x, j / C - uv.y) / r;
+    const w = falloff(d); if (w > 0.001) out.push(j * S + i, w);
+  }
+  return out;
+}
+function startGrab(hit) {
+  const list = particlesInBrush(hit.uv, P.radius);
+  const n = list.length / 2;
+  const idx = new Int32Array(n), w = new Float32Array(n), wi = new Float32Array(n), p0 = new Float32Array(n * 3);
+  const it = Math.max(1, P.iters | 0);
+  for (let t = 0; t < n; t++) {
+    idx[t] = list[t * 2]; w[t] = list[t * 2 + 1];
+    wi[t] = 1 - Math.pow(1 - Math.min(0.999999, w[t]), 1 / it);
+    p0.set(cloth.pos.subarray(idx[t] * 3, idx[t] * 3 + 3), t * 3);
+  }
+  const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
+  stroke.grab = { idx, w, wi, p0, tx: p0.slice(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(camDir, hit.point), H: hit.point.clone() };
+  if (P.running) cloth.grab = stroke.grab;
+}
+function updateGrab() {
+  const g = stroke.grab; if (!g) return;
+  raycaster.setFromCamera(ndc, cam);
+  const T = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(g.plane, T)) return;
+  const dx = T.x - g.H.x, dy = T.y - g.H.y, dz = T.z - g.H.z;
+  const p = cloth.pos, q = cloth.prev;
+  for (let t = 0; t < g.idx.length; t++) {
+    g.tx[t * 3] = g.p0[t * 3] + dx; g.tx[t * 3 + 1] = g.p0[t * 3 + 1] + dy; g.tx[t * 3 + 2] = g.p0[t * 3 + 2] + dz;
+    if (!P.running) {
+      const i = g.idx[t], k = i * 3, w = g.w[t];
+      p[k] = q[k] = g.p0[t * 3] + dx * w; p[k + 1] = q[k + 1] = g.p0[t * 3 + 1] + dy * w; p[k + 2] = q[k + 2] = g.p0[t * 3 + 2] + dz * w;
+    }
+  }
+  cloth.grab = P.running ? g : null;
+  markSurf();
+}
+function applyBrush(hit, dt) {
+  const tool = stroke.tool, sgn = pointer.shift ? -1 : 1, s = P.strength * pointer.pressure;
+  const r = P.radius, S = cloth.S, p = cloth.pos, q = cloth.prev;
+  if (tool === 'mask') {
+    const C = MR - 1, amt = s * dt * 5 * sgn;
+    const i0 = Math.max(0, Math.floor((hit.uv.x - r) * C)), i1 = Math.min(C, Math.ceil((hit.uv.x + r) * C));
+    const j0 = Math.max(0, Math.floor((hit.uv.y - r) * C)), j1 = Math.min(C, Math.ceil((hit.uv.y + r) * C));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const w = falloff(Math.hypot(i / C - hit.uv.x, j / C - hit.uv.y) / r);
+      if (w > 0) { const k = j * MR + i; mask[k] = clamp(mask[k] + amt * w, 0, 1); }
+    }
+    maskVersion++; markSurf(); return;
+  }
+  const list = particlesInBrush(hit.uv, r);
+  if (tool === 'pin') {
+    for (let t = 0; t < list.length; t += 2) if (list[t + 1] > 0.25) cloth.pinned[list[t]] = sgn > 0 ? 1 : 0;
+    markSurf(); return;
+  }
+  const n = hit.normal, H = hit.point, wr = r * SIZE;
+  const hm = cloth.home;
+  const move = (i, dx, dy, dz) => { const k = i * 3; p[k] += dx; p[k + 1] += dy; p[k + 2] += dz; q[k] += dx; q[k + 1] += dy; q[k + 2] += dz; hm[k] += dx; hm[k + 1] += dy; hm[k + 2] += dz; };
+  if (tool === 'inflate' || tool === 'crumple') cloth.computeNormals();
+  let snap = null;
+  if (tool === 'smooth') snap = p.slice();
+  for (let t = 0; t < list.length; t += 2) {
+    const i = list[t], w = list[t + 1], k = i * 3;
+    switch (tool) {
+      case 'draw': { const a = sgn * s * wr * 0.9 * dt * w; move(i, n.x * a, n.y * a, n.z * a); break; }
+      case 'inflate': { const a = sgn * s * wr * 0.7 * dt * w, N = cloth.nrm; move(i, N[k] * a, N[k + 1] * a, N[k + 2] * a); break; }
+      case 'smooth': {
+        const ii = i % S, jj = (i / S) | 0; let ax = 0, ay = 0, az = 0, c = 0;
+        if (ii > 0) { ax += snap[k - 3]; ay += snap[k - 2]; az += snap[k - 1]; c++; }
+        if (ii < S - 1) { ax += snap[k + 3]; ay += snap[k + 4]; az += snap[k + 5]; c++; }
+        if (jj > 0) { const o = k - S * 3; ax += snap[o]; ay += snap[o + 1]; az += snap[o + 2]; c++; }
+        if (jj < S - 1) { const o = k + S * 3; ax += snap[o]; ay += snap[o + 1]; az += snap[o + 2]; c++; }
+        const a = Math.min(1, s * 10 * dt * w);
+        move(i, (ax / c - snap[k]) * a, (ay / c - snap[k + 1]) * a, (az / c - snap[k + 2]) * a); break;
+      }
+      case 'twist': {
+        const ang = sgn * s * 2.5 * dt * w, co = Math.cos(ang), si = Math.sin(ang);
+        const vx = p[k] - H.x, vy = p[k + 1] - H.y, vz = p[k + 2] - H.z;
+        const cx = n.y * vz - n.z * vy, cy = n.z * vx - n.x * vz, cz = n.x * vy - n.y * vx, d = n.x * vx + n.y * vy + n.z * vz;
+        const rx = vx * co + cx * si + n.x * d * (1 - co), ry = vy * co + cy * si + n.y * d * (1 - co), rz = vz * co + cz * si + n.z * d * (1 - co);
+        move(i, rx - vx, ry - vy, rz - vz); break;
+      }
+      case 'pinch': {
+        let vx = H.x - p[k], vy = H.y - p[k + 1], vz = H.z - p[k + 2]; const d = vx * n.x + vy * n.y + vz * n.z;
+        vx -= n.x * d; vy -= n.y * d; vz -= n.z * d; const a = sgn * Math.min(0.5, s * 2.2 * dt * w);
+        move(i, vx * a, vy * a, vz * a); break;
+      }
+      case 'flatten': {
+        const d = (p[k] - H.x) * n.x + (p[k + 1] - H.y) * n.y + (p[k + 2] - H.z) * n.z, a = -d * Math.min(1, s * 6 * dt * w);
+        move(i, n.x * a, n.y * a, n.z * a); break;
+      }
+      case 'crumple': {
+        const N = cloth.nrm, sc = P.crumpleScale, ii = (i % S) / (S - 1), jj = ((i / S) | 0) / (S - 1);
+        const v = Math.abs(snC(ii * sc, jj * sc, 0.5)) * 2 - 0.6 + 0.5 * snC(ii * sc * 2.1, jj * sc * 2.1, 3.3);
+        const a = sgn * s * wr * 0.5 * dt * w * v;
+        move(i, N[k] * a, N[k + 1] * a, N[k + 2] * a); break;
+      }
+    }
+  }
+  markSurf();
+}
+function updateSheetIfDirty() { if (surfDirty) { updateSheet(); surfDirty = false; } }
+
+/* ============================================================
+   plot: hidden-line projection -> 2D paths in mm
+   ============================================================ */
+let plotResult = null;
+const depthMat = new THREE.ShaderMaterial({
+  vertexShader: 'varying float vz; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vz = -mv.z; gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'varying float vz; void main(){ gl_FragColor = vec4(vz, 0.0, 0.0, 1.0); }',
+  side: THREE.DoubleSide
+});
+function plotCamera() {
+  const r = frameRect();
+  const c = cam.clone();
+  if (c.isOrthographicCamera) { c.left = orthoCam.left; c.right = orthoCam.right; c.top = orthoCam.top; c.bottom = orthoCam.bottom; c.zoom = orthoCam.zoom; }
+  c.setViewOffset(vw, vh, r.x, r.y, r.w, r.h);
+  c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+  return c;
+}
+function renderDepth(surf, pc, rw, rh) {
+  const M = surf.M, geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(surf.pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(gridIndex(M), 1));
+  const ds = new THREE.Scene(); const mesh = new THREE.Mesh(geo, depthMat); mesh.frustumCulled = false; ds.add(mesh);
+  const rt = new THREE.WebGLRenderTarget(rw, rh, { type: THREE.FloatType, format: THREE.RGBAFormat, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const oldCol = renderer.getClearColor(new THREE.Color()), oldA = renderer.getClearAlpha();
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(ds, pc);
+  const buf = new Float32Array(rw * rh * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, rw, rh, buf);
+  renderer.setRenderTarget(null); renderer.setClearColor(oldCol, oldA);
+  rt.dispose(); geo.dispose();
+  const D = new Float32Array(rw * rh); for (let i = 0; i < rw * rh; i++) D[i] = buf[i * 4];
+  return D;
+}
+function makeHLR(pc, D, rw, rh, pd) {
+  const V = pc.matrixWorldInverse.elements, Pm = pc.projectionMatrix.elements;
+  const out = [0, 0, 0];
+  const hlr = P.hlr && D;
+  // project to ndc + view depth; returns false when outside frame
+  const proj = (x, y, z) => {
+    const vx = V[0] * x + V[4] * y + V[8] * z + V[12], vy = V[1] * x + V[5] * y + V[9] * z + V[13], vz = V[2] * x + V[6] * y + V[10] * z + V[14];
+    const cx = Pm[0] * vx + Pm[4] * vy + Pm[8] * vz + Pm[12], cy = Pm[1] * vx + Pm[5] * vy + Pm[9] * vz + Pm[13], cw = Pm[3] * vx + Pm[7] * vy + Pm[11] * vz + Pm[15];
+    out[0] = cx / cw; out[1] = cy / cw; out[2] = -vz;
+    return cw > 0 && out[2] > 0;
+  };
+  const visible = (x, y, z) => {
+    if (!proj(x, y, z)) return false;
+    const nx = out[0], ny = out[1], dz = out[2];
+    if (nx < -1 || nx > 1 || ny < -1 || ny > 1) return false;
+    if (!hlr) return true;
+    let ix = Math.round((nx * 0.5 + 0.5) * rw - 0.5), iy = Math.round((ny * 0.5 + 0.5) * rh - 0.5);
+    if (ix < 0) ix = 0; if (iy < 0) iy = 0; if (ix > rw - 1) ix = rw - 1; if (iy > rh - 1) iy = rh - 1;
+    const k = iy * rw + ix, d = D[k];
+    if (d === 0) return true;
+    let g = 0; const lim = 0.04 * d;
+    if (ix > 0) { const e = D[k - 1]; if (e > 0) { const t = Math.abs(e - d); if (t < lim && t > g) g = t; } }
+    if (ix < rw - 1) { const e = D[k + 1]; if (e > 0) { const t = Math.abs(e - d); if (t < lim && t > g) g = t; } }
+    if (iy > 0) { const e = D[k - rw]; if (e > 0) { const t = Math.abs(e - d); if (t < lim && t > g) g = t; } }
+    if (iy < rh - 1) { const e = D[k + rw]; if (e > 0) { const t = Math.abs(e - d); if (t < lim && t > g) g = t; } }
+    return dz <= d + g * 1.6 + d * 0.0012 + 1e-4;
+  };
+  const toMM = (o, x, y, z) => { proj(x, y, z); o.push(pd.m + (out[0] * 0.5 + 0.5) * pd.W, pd.m + (0.5 - out[1] * 0.5) * pd.H); };
+  // process one 3D polyline into visible 2D runs
+  return (pts, uvs, clip, emit) => {
+    const n = pts.length / 3; if (n < 2) return;
+    const st = (x, y, z, u, v) => visible(x, y, z) && (clip === 'off' || ((maskAt(u, v) >= 0.5) === (clip === 'inside')));
+    let run = null;
+    let px = pts[0], py = pts[1], pz = pts[2], pu = uvs[0], pv = uvs[1];
+    let ps = st(px, py, pz, pu, pv);
+    if (ps) { run = []; toMM(run, px, py, pz); }
+    proj(px, py, pz); let sx0 = out[0], sy0 = out[1];
+    for (let c = 1; c < n; c++) {
+      const x1 = pts[c * 3], y1 = pts[c * 3 + 1], z1 = pts[c * 3 + 2], u1 = uvs[c * 2], v1 = uvs[c * 2 + 1];
+      const x0 = pts[c * 3 - 3], y0 = pts[c * 3 - 2], z0 = pts[c * 3 - 1], u0 = uvs[c * 2 - 2], v0 = uvs[c * 2 - 1];
+      proj(x1, y1, z1); const sx1 = out[0], sy1 = out[1];
+      const lenPx = Math.hypot((sx1 - sx0) * rw * 0.5, (sy1 - sy0) * rh * 0.5);
+      const steps = Math.min(256, Math.max(1, Math.ceil(lenPx / 1.25)));
+      sx0 = sx1; sy0 = sy1;
+      let ta = 0;
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
+        const cs = st(x, y, z, u, v);
+        if (cs !== ps) {
+          // bisect the transition between ta and t
+          let lo = ta, hi = t;
+          for (let b = 0; b < 8; b++) { const m = (lo + hi) / 2; const ms = st(x0 + (x1 - x0) * m, y0 + (y1 - y0) * m, z0 + (z1 - z0) * m, u0 + (u1 - u0) * m, v0 + (v1 - v0) * m); if (ms === ps) lo = m; else hi = m; }
+          const tb = ps ? lo : hi;
+          const bx = x0 + (x1 - x0) * tb, by = y0 + (y1 - y0) * tb, bz = z0 + (z1 - z0) * tb;
+          if (ps) { toMM(run, bx, by, bz); if (run.length >= 4) emit(run); run = null; }
+          else { run = []; toMM(run, bx, by, bz); }
+          ps = cs;
+        }
+        if (cs && (s === steps)) toMM(run, x, y, z);
+        ta = t;
+      }
+    }
+    if (run && run.length >= 4) emit(run);
+  };
+}
+function rdp(pts, tol) {
+  const n = pts.length / 2; if (n < 3 || tol <= 0) return pts;
+  const keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1;
+  const stack = [0, n - 1], t2 = tol * tol;
+  while (stack.length) {
+    const b = stack.pop(), a = stack.pop();
+    const ax = pts[a * 2], ay = pts[a * 2 + 1], dx = pts[b * 2] - ax, dy = pts[b * 2 + 1] - ay, L2 = dx * dx + dy * dy;
+    let md = -1, mi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const px = pts[i * 2] - ax, py = pts[i * 2 + 1] - ay;
+      let d;
+      if (L2 === 0) d = px * px + py * py;
+      else { const c = px * dy - py * dx; d = c * c / L2; }
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > t2) { keep[mi] = 1; stack.push(a, mi, mi, b); }
+  }
+  let c = 0; for (let i = 0; i < n; i++) if (keep[i]) c++;
+  const o = new Float32Array(c * 2); c = 0;
+  for (let i = 0; i < n; i++) if (keep[i]) { o[c++] = pts[i * 2]; o[c++] = pts[i * 2 + 1]; }
+  return o;
+}
+const pathLen = p => { let L = 0; for (let i = 2; i < p.length; i += 2) L += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return L; };
+function reversed(p) { const n = p.length / 2, o = new Float32Array(p.length); for (let i = 0; i < n; i++) { o[i * 2] = p[(n - 1 - i) * 2]; o[i * 2 + 1] = p[(n - 1 - i) * 2 + 1]; } return o; }
+// greedy nearest-neighbour ordering (either end), joining paths whose ends touch
+function orderPaths(paths, pd, start, joinTol) {
+  const n = paths.length; if (!n) return { out: [], end: start };
+  const cs = Math.max(pd.w, pd.h) / 96, gw = Math.ceil(pd.w / cs) + 1, gh = Math.ceil(pd.h / cs) + 1;
+  const grid = new Array(gw * gh);
+  const cell = (x, y) => clamp(Math.floor(y / cs), 0, gh - 1) * gw + clamp(Math.floor(x / cs), 0, gw - 1);
+  for (let i = 0; i < n; i++) {
+    const p = paths[i], L = p.length;
+    let c = cell(p[0], p[1]); (grid[c] || (grid[c] = [])).push(i * 2);
+    c = cell(p[L - 2], p[L - 1]); (grid[c] || (grid[c] = [])).push(i * 2 + 1);
+  }
+  const alive = new Uint8Array(n).fill(1);
+  const out = []; let cx = start[0], cy = start[1], remaining = n, pieces = null;
+  const maxR = Math.max(gw, gh);
+  const scan = (c, st) => {
+    const arr = grid[c]; if (!arr) return;
+    let w = 0;
+    for (let q = 0; q < arr.length; q++) {
+      const e = arr[q], pi = e >> 1; if (!alive[pi]) continue; arr[w++] = e;
+      const p = paths[pi], o = (e & 1) ? p.length - 2 : 0;
+      const d = (p[o] - cx) ** 2 + (p[o + 1] - cy) ** 2;
+      if (d < st.bd) { st.bd = d; st.best = e; }
+    }
+    arr.length = w;
+  };
+  while (remaining) {
+    const gx = clamp(Math.floor(cx / cs), 0, gw - 1), gy = clamp(Math.floor(cy / cs), 0, gh - 1);
+    const st = { best: -1, bd: Infinity };
+    for (let r = 0; r <= maxR; r++) {
+      if (r === 0) scan(gy * gw + gx, st);
+      else {
+        for (let x = gx - r; x <= gx + r; x++) {
+          if (x < 0 || x >= gw) continue;
+          if (gy - r >= 0) scan((gy - r) * gw + x, st);
+          if (gy + r < gh) scan((gy + r) * gw + x, st);
+        }
+        for (let y = gy - r + 1; y <= gy + r - 1; y++) {
+          if (y < 0 || y >= gh) continue;
+          if (gx - r >= 0) scan(y * gw + gx - r, st);
+          if (gx + r < gw) scan(y * gw + gx + r, st);
+        }
+      }
+      if (st.best >= 0 && st.bd <= (r * cs) ** 2) break;
+    }
+    if (st.best < 0) break;
+    const pi = st.best >> 1; alive[pi] = 0; remaining--;
+    const p = (st.best & 1) ? reversed(paths[pi]) : paths[pi];
+    if (pieces && Math.sqrt(st.bd) <= joinTol) pieces.push(p.subarray(2));
+    else { if (pieces) out.push(pieces); pieces = [p]; }
+    cx = p[p.length - 2]; cy = p[p.length - 1];
+  }
+  if (pieces) out.push(pieces);
+  const flat = out.map(pc => { if (pc.length === 1) return pc[0]; let L = 0; pc.forEach(a => L += a.length); const o = new Float32Array(L); let k = 0; pc.forEach(a => { o.set(a, k); k += a.length; }); return o; });
+  return { out: flat, end: [cx, cy] };
+}
+
+/* density thinning: walk every stroke on a paper raster; where another stroke already
+   passes closer than `gap` mm, lift the pen. Keeps very high line counts from plotting
+   as solid black, and keeps detail where lines are sparse. */
+function thinLayers(layers, pd, gap) {
+  let r = gap / 2, gw = Math.ceil(pd.w / r) + 2, gh = Math.ceil(pd.h / r) + 2;
+  while (gw * gh > 30e6) { r *= 1.2; gw = Math.ceil(pd.w / r) + 2; gh = Math.ceil(pd.h / r) + 2; }
+  const grid = new Int32Array(gw * gh);
+  const rad = gap / r, R = Math.ceil(rad), offs = [];
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dy * dy <= rad * rad + 0.25) offs.push(dx, dy);
+  const no = offs.length, step = r * 0.8;
+  const keepThrough = Math.max(0.4, gap * 2.5);   // crowded stretches shorter than this are drawn anyway
+  const minFree = Math.max(1.2, gap * 6);          // free stretches shorter than this are dropped (no specks)
+  let cap = 1 << 16, SX = new Float32Array(cap), SY = new Float32Array(cap), SA = new Float32Array(cap), SV = new Uint8Array(cap), SF = new Uint8Array(cap);
+  let pid = 0;
+  for (const L of layers) {
+    grid.fill(0);   // lines only crowd lines of their own layer; crossing layers (crosshatch) are left alone
+    const outPaths = [];
+    for (const p of L.raw) {
+      pid++;
+      // 1. resample
+      const n = p.length / 2; let m = 0, acc = 0;
+      const add = (x, y, v) => {
+        if (m >= cap) { cap *= 2; const g = (A, T) => { const B = new T(cap); B.set(A); return B; }; SX = g(SX, Float32Array); SY = g(SY, Float32Array); SA = g(SA, Float32Array); SV = g(SV, Uint8Array); SF = g(SF, Uint8Array); }
+        if (m > 0) acc += Math.hypot(x - SX[m - 1], y - SY[m - 1]);
+        SX[m] = x; SY[m] = y; SA[m] = acc; SV[m] = v; m++;
+      };
+      add(p[0], p[1], 1);
+      for (let i = 1; i < n; i++) {
+        const x0 = p[i * 2 - 2], y0 = p[i * 2 - 1], x1 = p[i * 2], y1 = p[i * 2 + 1];
+        const k = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / step));
+        for (let s = 1; s <= k; s++) add(x0 + (x1 - x0) * s / k, y0 + (y1 - y0) * s / k, s === k ? 1 : 0);
+      }
+      // 2. crowded test against strokes already kept in this layer
+      for (let i = 0; i < m; i++) {
+        const cx = Math.floor(SX[i] / r), cy = Math.floor(SY[i] / r); let c = 0;
+        for (let o = 0; o < no; o += 2) {
+          const gx = cx + offs[o], gy = cy + offs[o + 1];
+          if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) continue;
+          const v = grid[gy * gw + gx]; if (v !== 0 && v !== pid) { c = 1; break; }
+        }
+        SF[i] = c ? 0 : 1;
+      }
+      // 3. hysteresis: bridge short crowded gaps, then drop short free bits
+      const pass = (val, minLen) => {
+        let i = 0;
+        while (i < m) {
+          if (SF[i] !== val) { i++; continue; }
+          let j = i; while (j + 1 < m && SF[j + 1] === val) j++;
+          const interior = val === 0 ? (i > 0 && j < m - 1) : (i > 0 || j < m - 1);
+          const len = SA[Math.min(m - 1, j + 1)] - SA[Math.max(0, i - 1)];
+          if (interior && len < minLen) for (let q = i; q <= j; q++) SF[q] = 1 - val;
+          i = j + 1;
+        }
+      };
+      pass(0, keepThrough); pass(1, minFree);
+      // 4. emit free runs (original vertices + run ends) and stamp them
+      let run = null;
+      for (let i = 0; i < m; i++) {
+        if (SF[i]) {
+          if (!run) run = [SX[i], SY[i]];
+          else if (SV[i] || i === m - 1 || !SF[i + 1]) run.push(SX[i], SY[i]);
+          const gx = Math.floor(SX[i] / r), gy = Math.floor(SY[i] / r);
+          if (gx >= 0 && gy >= 0 && gx < gw && gy < gh) grid[gy * gw + gx] = pid;
+        } else if (run) { if (run.length >= 4) outPaths.push(Float32Array.from(run)); run = null; }
+      }
+      if (run && run.length >= 4) outPaths.push(Float32Array.from(run));
+    }
+    L.raw = outPaths;
+  }
+}
+async function computePlot() {
+  const busy = $('#busy'); busy.style.display = 'flex';
+  let tl = performance.now(); const times = [];
+  const say = async t => { const nw = performance.now(); times.push(Math.round(nw - tl)); tl = nw; busy.firstElementChild.textContent = t; setStatus(t); await nextFrame(); };
+  const t0 = performance.now();
+  try {
+    const M = P.plotRes, pd = paperDims();
+    await say('building surface…');
+    if (P.amp !== 0) ensureNoise(Math.max(512, Math.min(1024, M)));
+    const surf = buildSurface(M, null);
+    const pc = plotCamera();
+    const asp = pd.W / pd.H, maxTex = renderer.capabilities.maxTextureSize;
+    const dr = Math.min(P.depthRes, maxTex);
+    const rw = asp >= 1 ? dr : Math.round(dr * asp), rh = asp >= 1 ? Math.round(dr / asp) : dr;
+    await say('rendering depth for hidden lines…');
+    const D = P.hlr ? renderDepth(surf, pc, rw, rh) : null;
+    const hlr = makeHLR(pc, D, rw, rh, pd);
+    const ci = camInfoFor(pc);
+    const layers = [];
+    for (let fi = 0; fi < 2; fi++) {
+      const f = P.fam[fi]; if (!f.on) continue;
+      await say(`slicing lines ${'AB'[fi]} (${f.count})…`);
+      const F = computeField(f, fi, surf, ci), lv = levelsFor(f, F);
+      const paths = [];
+      if (lv) levelSets(M, surf.pos, F, lv.l0, lv.dl, lv.n, (pts, uvs) => hlr(pts, uvs, f.maskClip, run => paths.push(Float32Array.from(run))));
+      layers.push({ name: 'lines ' + 'AB'[fi], ink: f.ink, raw: paths });
+    }
+    if (P.outline || P.silhouette) {
+      await say('edges…');
+      const paths = [];
+      if (P.outline) { const o = outlinePolyline(surf); hlr(o.pts, o.uvs, 'off', run => paths.push(Float32Array.from(run))); }
+      if (P.silhouette) { const F = silhouetteField(surf, ci); levelSets(M, surf.pos, F, 0, 1, 1, (pts, uvs) => hlr(pts, uvs, 'off', run => paths.push(Float32Array.from(run)))); }
+      layers.push({ name: 'edges', ink: P.edgeInk, raw: paths });
+    }
+    if (P.thin && P.thinGap > 0) {
+      await say('thinning crowded lines…');
+      // edges first so outlines win, then A, then B
+      const pri = [...layers].sort((a, b) => (b.name === 'edges') - (a.name === 'edges'));
+      thinLayers(pri, pd, P.thinGap);
+    }
+    await say('optimising pen path…');
+    let pos = [0, 0], draw = 0, travel = 0, nPaths = 0, nPts = 0;
+    for (const L of layers) {
+      const cleaned = [];
+      for (const p of L.raw) { const s = rdp(p, P.simplify); if (s.length >= 4 && pathLen(s) >= P.minLen) cleaned.push(s); }
+      const { out, end } = orderPaths(cleaned, pd, pos, P.joinTol);
+      L.paths = out; delete L.raw;
+      let lx = pos[0], ly = pos[1];
+      for (const p of out) { travel += Math.hypot(p[0] - lx, p[1] - ly); draw += pathLen(p); lx = p[p.length - 2]; ly = p[p.length - 1]; nPts += p.length / 2; }
+      nPaths += out.length; pos = end;
+    }
+    travel += Math.hypot(pos[0], pos[1]);
+    const secs = draw / P.drawSpeed + travel / P.travelSpeed + nPaths * P.liftTime;
+    plotResult = { layers, pd, stats: { draw, travel, nPaths, nPts, secs, ms: performance.now() - t0 } };
+    plotVersion = sceneVersion; times.push(Math.round(performance.now() - tl)); console.log('plot timings ms', times.join(' / '));
+    plotView.fit = true; drawPlot(); showStats();
+    setStatus(`plot ready · ${nPaths.toLocaleString()} strokes · ${(performance.now() - t0).toFixed(0)} ms`);
+  } catch (err) {
+    console.error(err); setStatus('plot failed: ' + err.message);
+  } finally { busy.style.display = 'none'; }
+}
+const fmtTime = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : m ? `${m} min ${s % 60}s` : `${s}s`; };
+function showStats() {
+  const el = $('#pstats'); if (!plotResult) { el.style.display = 'none'; return; }
+  const s = plotResult.stats, pd = plotResult.pd;
+  el.style.display = mode === 'plot' ? 'block' : 'none';
+  el.innerHTML = `<b>${pd.w.toFixed(0)} × ${pd.h.toFixed(0)} mm</b><br>` +
+    plotResult.layers.map(L => `${L.name}: ${L.paths.length.toLocaleString()} strokes`).join('<br>') +
+    `<br>ink ${(s.draw / 1000).toFixed(1)} m · pen-up travel ${(s.travel / 1000).toFixed(1)} m<br>` +
+    `${s.nPts.toLocaleString()} points · est. plot time <b>${fmtTime(s.secs)}</b>`;
+}
+
+/* ---------------- 2D plot preview ---------------- */
+const plotView = { s: 1, ox: 0, oy: 0, fit: true };
+function drawPlot() {
+  const dpr = Math.min(devicePixelRatio, 2);
+  const cw = Math.round(vw * dpr), chh = Math.round(vh * dpr);
+  if (plotCanvas.width !== cw || plotCanvas.height !== chh) { plotCanvas.width = cw; plotCanvas.height = chh; }
+  const ctx = plotCanvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#25262a'; ctx.fillRect(0, 0, cw, chh);
+  const pd = plotResult ? plotResult.pd : paperDims();
+  if (plotView.fit) {
+    const s = Math.min((vw - 60) / pd.w, (vh - 90) / pd.h);
+    plotView.s = s; plotView.ox = (vw - pd.w * s) / 2; plotView.oy = (vh - pd.h * s) / 2 + 14; plotView.fit = false;
+  }
+  const { s, ox, oy } = plotView;
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 20 * dpr; ctx.fillStyle = '#f5f2ea'; ctx.fillRect(0, 0, pd.w, pd.h); ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 0.25; ctx.setLineDash([2, 2]); ctx.strokeRect(pd.m, pd.m, pd.W, pd.H); ctx.setLineDash([]);
+  if (!plotResult) return;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(P.pen, 0.6 / s);
+  for (const L of plotResult.layers) {
+    ctx.strokeStyle = L.ink; ctx.globalAlpha = 0.92; ctx.beginPath();
+    for (const p of L.paths) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  if (P.showTravel) {
+    ctx.strokeStyle = 'rgba(230,40,40,.45)'; ctx.lineWidth = 0.6 / s; ctx.beginPath();
+    let x = 0, y = 0;
+    for (const L of plotResult.layers) for (const p of L.paths) { ctx.moveTo(x, y); ctx.lineTo(p[0], p[1]); x = p[p.length - 2]; y = p[p.length - 1]; }
+    ctx.stroke();
+  }
+}
+let panning = null;
+plotCanvas.addEventListener('pointerdown', e => { panning = { x: e.clientX, y: e.clientY, ox: plotView.ox, oy: plotView.oy }; plotCanvas.setPointerCapture(e.pointerId); plotCanvas.style.cursor = 'grabbing'; });
+plotCanvas.addEventListener('pointermove', e => { if (!panning) return; plotView.ox = panning.ox + e.clientX - panning.x; plotView.oy = panning.oy + e.clientY - panning.y; drawPlot(); });
+plotCanvas.addEventListener('pointerup', () => { panning = null; plotCanvas.style.cursor = 'grab'; });
+plotCanvas.addEventListener('dblclick', () => { plotView.fit = true; drawPlot(); });
+plotCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = plotCanvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k = Math.exp(-e.deltaY * 0.0015), ns = clamp(plotView.s * k, 0.2, 400);
+  plotView.ox = mx - (mx - plotView.ox) * ns / plotView.s; plotView.oy = my - (my - plotView.oy) * ns / plotView.s; plotView.s = ns; drawPlot();
+}, { passive: false });
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  const plot = m === 'plot';
+  plotCanvas.style.display = plot ? 'block' : 'none';
+  glCanvas.style.visibility = plot ? 'hidden' : 'visible';
+  $('#tip').style.display = plot ? 'none' : 'block';
+  $('#svgBtn').style.display = plot ? 'inline-block' : 'none';
+  $('#simBtn').style.display = plot ? 'none' : 'inline-block';
+  $('#fitBtn').style.display = plot ? 'none' : 'inline-block';
+  updateFrame();
+  if (plot) { if (plotVersion !== sceneVersion || !plotResult) computePlot(); else { drawPlot(); showStats(); } }
+  else { $('#pstats').style.display = 'none'; setStatus('sculpt'); }
+}
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+
+/* ---------------- export ---------------- */
+function download(name, data, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name;
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+async function ensurePlot() { if (!plotResult || plotVersion !== sceneVersion) await computePlot(); return plotResult; }
+async function exportSVG() {
+  const R = await ensurePlot(); if (!R) return;
+  const pd = R.pd, f = v => (Math.round(v * 100) / 100).toString();
+  const parts = [`<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" version="1.1" width="${f(pd.w)}mm" height="${f(pd.h)}mm" viewBox="0 0 ${f(pd.w)} ${f(pd.h)}">\n<title>makerlines</title>\n`];
+  R.layers.forEach((L, i) => {
+    const col = P.svgColors ? L.ink : '#000000';
+    parts.push(`<g inkscape:groupmode="layer" id="layer${i + 1}" inkscape:label="${i + 1} ${L.name}" fill="none" stroke="${col}" stroke-width="${P.pen}" stroke-linecap="round" stroke-linejoin="round">\n`);
+    for (const p of L.paths) {
+      let d = 'M' + f(p[0]) + ' ' + f(p[1]) + 'L';
+      for (let k = 2; k < p.length; k += 2) d += (k > 2 ? ' ' : '') + f(p[k]) + ' ' + f(p[k + 1]);
+      parts.push(`<path d="${d}"/>\n`);
+    }
+    parts.push('</g>\n');
+  });
+  parts.push('</svg>\n');
+  download(`makerlines_${stamp()}.svg`, parts.join(''), 'image/svg+xml');
+  setStatus('SVG saved');
+}
+async function exportGcode() {
+  const R = await ensurePlot(); if (!R) return;
+  const pd = R.pd, f = v => v.toFixed(3);
+  const X = x => f(x + P.gOffX), Y = y => f((P.gFlipY ? pd.h - y : y) + P.gOffY);
+  const dwell = P.gDwell > 0 ? `\nG4 P${P.gDwell}` : '';
+  const up = P.gUp + dwell, down = P.gDown + dwell;
+  const L = [`; makerlines plot ${pd.w.toFixed(1)}x${pd.h.toFixed(1)} mm`, 'G21 ; mm', 'G90 ; absolute', up];
+  R.layers.forEach((Ly, i) => {
+    L.push(`; ---- layer ${i + 1}: ${Ly.name} ----`);
+    if (i > 0) L.push('; (pause here to change pen if you like)');
+    for (const p of Ly.paths) {
+      L.push(`G0 X${X(p[0])} Y${Y(p[1])} F${P.gTravel}`, down);
+      L.push(`G1 X${X(p[2])} Y${Y(p[3])} F${P.gFeed}`);
+      for (let k = 4; k < p.length; k += 2) L.push(`G1 X${X(p[k])} Y${Y(p[k + 1])}`);
+      L.push(up);
+    }
+  });
+  L.push(`G0 X${f(P.gOffX)} Y${f(P.gOffY)}`, '; end');
+  download(`makerlines_${stamp()}.gcode`, L.join('\n') + '\n', 'text/plain');
+  setStatus('G-code saved');
+}
+async function exportPNG() {
+  const R = await ensurePlot(); if (!R) return;
+  const pd = R.pd, dpi = 200, s = dpi / 25.4;
+  const c = document.createElement('canvas'); c.width = Math.round(pd.w * s); c.height = Math.round(pd.h * s);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#f5f2ea'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = P.pen;
+  for (const L of R.layers) { ctx.strokeStyle = L.ink; ctx.beginPath(); for (const p of L.paths) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); } ctx.stroke(); }
+  c.toBlob(b => download(`makerlines_${stamp()}.png`, b, 'image/png'));
+}
+
+/* ---------------- save / load ---------------- */
+function b64(arr) { const u8 = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); }
+function unb64(s, T) { const bin = atob(s), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return new T(u8.buffer); }
+function sceneJSON() {
+  const m8 = new Uint8Array(MR * MR); for (let i = 0; i < m8.length; i++) m8[i] = Math.round(mask[i] * 255);
+  return JSON.stringify({
+    app: 'makerlines', v: 1, P,
+    cloth: { S: cloth.S, pos: b64(cloth.pos), pinned: b64(cloth.pinned), cl: b64(cloth.cl) },
+    mask: b64(m8),
+    cam: { ortho: cam === orthoCam, pos: cam.position.toArray(), target: controls.target.toArray(), zoom: cam.zoom, h: orthoCam.userData.h }
+  });
+}
+function loadScene(txt) {
+  const d = JSON.parse(txt); if (d.app !== 'makerlines') throw new Error('not a makerlines scene');
+  const fams = d.P.fam || [];
+  Object.assign(P, structuredClone(DEF), d.P);
+  P.fam = [famDefaults(fams[0] || {}), famDefaults(fams[1] || { on: false })];
+  rebindFamUI();
+  cloth.setRes(d.cloth.S);
+  cloth.pos.set(unb64(d.cloth.pos, Float32Array)); cloth.prev.set(cloth.pos);
+  cloth.pinned.set(unb64(d.cloth.pinned, Uint8Array));
+  const cl = unb64(d.cloth.cl, Float32Array); if (cl.length === cloth.cl.length) cloth.cl.set(cl);
+  const m8 = unb64(d.mask, Uint8Array); for (let i = 0; i < mask.length; i++) mask[i] = m8[i] / 255; maskVersion++;
+  if (d.cam) {
+    setOrtho(false);
+    persp.position.fromArray(d.cam.pos); controls.target.fromArray(d.cam.target);
+    if (d.cam.ortho) { orthoCam.userData.h = d.cam.h; setOrtho(true); orthoCam.position.fromArray(d.cam.pos); orthoCam.zoom = d.cam.zoom || 1; orthoCam.updateProjectionMatrix(); }
+    controls.update();
+  }
+  cloth.setHome(); ensureNoise(512); undoStack = []; redoStack = [];
+  applyAll();
+}
+let lastSaved = 0, savedVersion = 0;
+function autosave() {
+  if (savedVersion === sceneVersion || stroke) return;
+  try { localStorage.setItem('makerlines.autosave', sceneJSON()); savedVersion = sceneVersion; } catch (e) { /* quota */ }
+}
+
+/* ============================================================
+   UI panel
+   ============================================================ */
+const panel = $('#panel');
+const refreshers = [], conds = [];
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function section(title, open = true, extra = '') {
+  const s = el('div', 'sec' + (open ? '' : ' closed'));
+  const h = el('h3', null, `<span>${title} ${extra}</span><span>${open ? '−' : '+'}</span>`);
+  h.onclick = () => { s.classList.toggle('closed'); h.lastChild.textContent = s.classList.contains('closed') ? '+' : '−'; };
+  const b = el('div', 'bd'); s.append(h, b); panel.append(s); return b;
+}
+const fmtNum = (v, st) => { const dec = st >= 1 ? 0 : st >= 0.1 ? 1 : st >= 0.01 ? 2 : 3; return (+v).toFixed(dec); };
+function slider(par, label, objFn, key, min, max, step, onch, fmt) {
+  const r = el('div', 'row'), lb = el('div', 'lb'), a = el('span', null, label), b = el('span');
+  lb.append(a, b);
+  const inp = el('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step;
+  const obj = () => typeof objFn === 'function' ? objFn() : objFn;
+  const show = () => { b.textContent = fmt ? fmt(obj()[key]) : fmtNum(obj()[key], step); };
+  const upd = () => { inp.value = obj()[key]; show(); };
+  inp.oninput = () => { obj()[key] = parseFloat(inp.value); show(); onch && onch(true); };
+  inp.onchange = () => { onch && onch(false); };
+  b.title = 'click to type a value';
+  b.onclick = () => {
+    const t = el('input'); t.type = 'number'; t.value = obj()[key]; t.step = step; b.textContent = ''; b.append(t); t.focus(); t.select();
+    const done = ok => { if (ok && t.value !== '' && isFinite(+t.value)) { obj()[key] = +t.value; onch && onch(false); } upd(); };
+    t.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+    t.onblur = () => done(true);
+  };
+  refreshers.push(upd); upd(); r.append(lb, inp); par.append(r); return r;
+}
+function select(par, label, objFn, key, opts, onch) {
+  const r = el('div', 'row'); if (label) r.append(el('div', 'lb', `<span>${label}</span><span></span>`));
+  const s = el('select'); for (const o of opts) { const op = el('option', null, Array.isArray(o) ? o[1] : o); op.value = Array.isArray(o) ? o[0] : o; s.append(op); }
+  const obj = () => typeof objFn === 'function' ? objFn() : objFn;
+  s.onchange = () => { obj()[key] = s.value; onch && onch(); refreshUI(); };
+  refreshers.push(() => { s.value = obj()[key]; }); s.value = obj()[key]; r.append(s); par.append(r); return r;
+}
+function check(par, label, objFn, key, onch) {
+  const l = el('label', 'chk'), c = el('input'); c.type = 'checkbox';
+  const obj = () => typeof objFn === 'function' ? objFn() : objFn;
+  c.onchange = () => { obj()[key] = c.checked; onch && onch(); refreshUI(); };
+  l.append(c, document.createTextNode(label));
+  refreshers.push(() => { c.checked = !!obj()[key]; }); c.checked = !!obj()[key]; par.append(l); return l;
+}
+function color(par, label, objFn, key, onch) {
+  const r = el('div', 'inl'), c = el('input'); c.type = 'color';
+  const obj = () => typeof objFn === 'function' ? objFn() : objFn;
+  c.oninput = () => { obj()[key] = c.value; onch && onch(); };
+  r.append(c, el('span', null, label)); r.style.margin = '8px 0';
+  refreshers.push(() => { c.value = obj()[key]; }); c.value = obj()[key]; par.append(r); return r;
+}
+function buttons(par, list) { const r = el('div', 'btns'); for (const [t, fn, cls] of list) { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), t); b.onclick = fn; r.append(b); } par.append(r); return r; }
+function note(par, html) { const n = el('div', 'note', html); par.append(n); return n; }
+function when(elm, fn) { conds.push([elm, fn]); }
+function refreshUI() {
+  for (const f of refreshers) f();
+  for (const [e, fn] of conds) e.style.display = fn() ? '' : 'none';
+  const sb = $('#simBtn'); sb.textContent = P.running ? '❚❚ Sim running' : '▶ Frozen — play sim'; sb.className = 'btn ' + (P.running ? 'run' : 'frz');
+  sphereVis.visible = P.sphere; sphereVis.position.set(P.sphereX, P.sphereY, P.sphereZ); sphereVis.scale.setScalar(P.sphereR);
+  floorVis.visible = P.floor; floorVis.position.y = P.floorY;
+  persp.fov = P.fov; persp.updateProjectionMatrix();
+  updateFrame();
+}
+
+const onNoise = dragging => { if (P.amp !== 0) { ensureNoise(dragging ? 160 : 512); if (dragging) noiseUpgradeAt = performance.now() + 350; } markSurf(); };
+const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf(); };
+
+/* --- Start from --- */
+{
+  const b = section('Start from');
+  const g = el('div', 'presets'); b.append(g);
+  const list = [
+    ['silk', 'Silk sheet', 'flat cloth, soft noise, slices'],
+    ['drape', 'Drape on ball', 'gravity drops cloth over a sphere'],
+    ['tent', 'Tent poles', 'edges pinned, peaks pulled up'],
+    ['crumple', 'Crumpled', 'pinned & squeezed so it buckles'],
+    ['dunes', 'Dunes', 'wave noise, cross-cut slices'],
+    ['ripples', 'Ripples', 'concentric rings + topo'],
+    ['orbit', 'Rings', 'sphere-field rings on folds'],
+    ['flag', 'Flag in wind', 'pinned side, turbulence'],
+  ];
+  for (const [id, t, d] of list) { const e = el('button', 'preset', `<b>${t}</b><span>${d}</span>`); e.onclick = () => applyPreset(id); g.append(e); }
+  note(b, 'Workflow: shape the cloth → freeze → tune lines → <b>Plot</b> tab → download SVG / G-code.');
+}
+/* --- Brush --- */
+{
+  const b = section('Brush');
+  slider(b, 'Radius', P, 'radius', 0.01, 0.6, 0.005);
+  slider(b, 'Strength', P, 'strength', 0.02, 1, 0.01);
+  slider(b, 'Hardness', P, 'hardness', 0, 0.95, 0.01);
+  when(slider(b, 'Crumple scale', P, 'crumpleScale', 2, 30, 0.5), () => P.tool === 'crumple');
+  note(b, 'Pen tablets: pressure scales strength.');
+}
+/* --- Cloth sim --- */
+{
+  const b = section('Cloth sim');
+  buttons(b, [['Reset flat', () => { pushUndo(); cloth.flat(0); cloth.restFromFlat(); cloth.applyPins(P.pins); markSurf(); }],
+    ['Settle', () => { for (let i = 0; i < 90; i++) cloth.step(1 / 60); markSurf(); }],
+    ['Make shape rest', () => { cloth.restFromCurrent(); cloth.setHome(); setStatus('current shape is now the cloth’s rest shape'); }]]);
+  select(b, 'Pins', P, 'pins', [['none', 'none'], ['corners', 'corners'], ['edges', 'all edges (drum)'], ['top', 'top edge (hang)'], ['sides', 'left + right'], ['left', 'left edge (flag)'], ['center', 'centre point']], () => { pushUndo(); cloth.applyPins(P.pins); markSurf(); });
+  slider(b, 'Hold shape (anchor)', P, 'anchor', 0, 1, 0.01);
+  when(slider(b, 'Keep pulls (plasticity)', P, 'plastic', 0, 1, 0.01), () => P.anchor > 0);
+  note(b, 'Anchor keeps the sheet from flying off when you pull; plasticity lets pulls stay put like clay. Anchor 0 = free cloth.');
+  slider(b, 'Gravity', P, 'gravity', 0, 20, 0.1);
+  slider(b, 'Stretch resist', P, 'stretch', 0.05, 1, 0.01);
+  slider(b, 'Compress resist', P, 'compress', 0, 1, 0.01);
+  note(b, 'Low compress = cloth bunches into wrinkles; low stretch = rubber sheet.');
+  slider(b, 'Shear', P, 'shear', 0, 1, 0.01);
+  slider(b, 'Bend stiffness', P, 'bend', 0, 1, 0.005);
+  slider(b, 'Damping', P, 'damping', 0.9, 1, 0.001);
+  slider(b, 'Solver iterations', P, 'iters', 2, 40, 1);
+  slider(b, 'Substeps', P, 'substeps', 1, 4, 1);
+  select(b, 'Resolution (particles per side)', P, 'simRes', [48, 64, 72, 96, 128, 160].map(v => [v, v + ' × ' + v]), () => { P.simRes = +P.simRes; resampleCloth(P.simRes); });
+  slider(b, 'Turbulence (wind)', P, 'turb', 0, 3, 0.01);
+  slider(b, 'Turbulence scale', P, 'turbScale', 0.2, 5, 0.05);
+  check(b, 'Floor', P, 'floor');
+  when(slider(b, 'Floor height', P, 'floorY', -1.5, 0.5, 0.01), () => P.floor);
+  check(b, 'Sphere collider', P, 'sphere');
+  for (const [k, l, a, z] of [['sphereR', 'Sphere radius', 0.05, 1.5], ['sphereX', 'Sphere X', -1.5, 1.5], ['sphereY', 'Sphere Y', -1.5, 1.5], ['sphereZ', 'Sphere Z', -1.5, 1.5]])
+    when(slider(b, l, P, k, a, z, 0.01, refreshUI), () => P.sphere);
+  when(slider(b, 'Contact friction', P, 'friction', 0, 1, 0.01), () => P.sphere || P.floor);
+}
+/* --- Surface noise --- */
+{
+  const b = section('Surface noise / displacement');
+  select(b, 'Pattern', P, 'dispType', [['fbm', 'fbm (soft hills)'], ['ridged', 'ridged (mountain creases)'], ['billow', 'billow (puffy)'], ['warp', 'domain warp (marbled)'], ['terrace', 'terraces (stepped)'], ['ripples', 'ripples (rings)'], ['waves', 'waves (dunes)'], ['cells', 'cells (bubbles / cracks)']], () => onNoise(false));
+  slider(b, 'Amount', P, 'amp', -0.4, 0.4, 0.001, onDisp);
+  slider(b, 'Scale', P, 'scale', 0.3, 14, 0.05, onNoise);
+  slider(b, 'Octaves (detail)', P, 'octaves', 1, 8, 1, onNoise);
+  slider(b, 'Roughness', P, 'rough', 0.2, 0.85, 0.01, onNoise);
+  slider(b, 'Warp / steps / variant', P, 'warp', 0, 1, 0.01, onNoise);
+  const sr = slider(b, 'Seed', P, 'seed', 1, 999, 1, onNoise);
+  buttons(b, [['🎲 New seed', () => { P.seed = 1 + Math.floor(Math.random() * 998); onNoise(false); refreshUI(); }]]);
+  select(b, 'Direction', P, 'dispDir', [['normal', 'along cloth normal'], ['up', 'straight up (Y)']], markSurf);
+  slider(b, 'Edge fade', P, 'edgeFade', 0, 0.5, 0.01, onDisp);
+  b.append(el('div', 'sub', 'Mask'));
+  check(b, 'Use painted mask', P, 'useMask', onDisp);
+  check(b, 'Invert mask', P, 'maskInvert', onDisp);
+  buttons(b, [
+    ['Clear', () => { pushUndo(); mask.fill(0); maskVersion++; onDisp(); }],
+    ['Fill', () => { pushUndo(); mask.fill(1); maskVersion++; onDisp(); }],
+    ['Invert', () => { pushUndo(); for (let i = 0; i < mask.length; i++) mask[i] = 1 - mask[i]; maskVersion++; onDisp(); }],
+    ['Blur', () => { pushUndo(); blurMask(); maskVersion++; onDisp(); }],
+  ]);
+  note(b, 'Paint with the Mask tool (<kbd>9</kbd>). Noise is pinned to the cloth, so it rides along with every fold.');
+}
+/* --- line families --- */
+let famSecs = [];
+function famUI(fi) {
+  const F = () => P.fam[fi];
+  const b = section(`Lines ${'AB'[fi]}`, fi === 0, `<em>${fi === 0 ? '● orange' : '● blue'}</em>`);
+  check(b, 'Draw this layer', F, 'on', markLines);
+  select(b, 'Slice field', F, 'field', [['planar', 'Planar slices (contours)'], ['sphere', 'Rings around a point (sphere)'], ['cylinder', 'Rings around an axis (cylinder)'], ['depth', 'Depth from camera'], ['height', 'Noise height (topo map)'], ['uvring', 'Rings glued to cloth (UV)']], markLines);
+  slider(b, 'Line count', F, 'count', 2, 3000, 1, markLines);
+  when(slider(b, 'Direction (turn)', F, 'az', -180, 180, 0.5, markLines, v => v + '°'), () => ['planar', 'cylinder'].includes(F().field));
+  when(slider(b, 'Tilt (90 = horizontal topo)', F, 'el', -90, 90, 0.5, markLines, v => v + '°'), () => ['planar', 'cylinder'].includes(F().field));
+  when(slider(b, 'Glue to cloth', F, 'glue', 0, 1, 0.01, markLines), () => F().field === 'planar');
+  when(note(b, '0 = true planar slice through the shape · 1 = rows woven into the cloth, following every fold.'), () => F().field === 'planar');
+  for (const [k, l] of [['cx', 'Centre X'], ['cy', 'Centre Y'], ['cz', 'Centre Z']])
+    when(slider(b, l, F, k, -1.5, 1.5, 0.01, markLines), () => ['sphere', 'cylinder', 'uvring'].includes(F().field) && !(F().field === 'uvring' && k === 'cy'));
+  slider(b, 'Phase', F, 'offset', 0, 1, 0.01, markLines);
+  slider(b, 'Range start', F, 'trimLo', 0, 1, 0.005, markLines);
+  slider(b, 'Range end', F, 'trimHi', 0, 1, 0.005, markLines);
+  slider(b, 'Wobble', F, 'wobble', 0, 1, 0.01, markLines);
+  when(slider(b, 'Wobble scale', F, 'wobbleScale', 0.5, 20, 0.1, markLines), () => F().wobble > 0);
+  select(b, 'Mask clip', F, 'maskClip', [['off', 'off (draw everywhere)'], ['inside', 'only inside mask'], ['outside', 'only outside mask']], markLines);
+  color(b, 'ink colour (preview / SVG)', F, 'ink', () => { sceneVersion++; });
+  famSecs.push(b);
+}
+famUI(0); famUI(1);
+function rebindFamUI() { /* fam UI reads P.fam[i] through accessors, nothing to rebind */ }
+{
+  const b = section('Edges');
+  check(b, 'Sheet outline', P, 'outline', markLines);
+  check(b, 'Silhouette (fold edges seen from camera)', P, 'silhouette', markLines);
+  color(b, 'ink colour', P, 'edgeInk', () => { sceneVersion++; });
+}
+/* --- view --- */
+{
+  const b = section('View', false);
+  check(b, 'Live lines on the cloth', P, 'liveLines', markLines);
+  slider(b, 'Live line cap', P, 'previewCap', 50, 3000, 10, markLines);
+  select(b, 'Preview detail', P, 'previewRes', [[96, 'low (96)'], [128, 'medium (128)'], [160, 'high (160)'], [224, 'very high (224)'], [288, 'ultra (288)']], () => { P.previewRes = +P.previewRes; markSurf(); });
+  check(b, 'Show plot frame', P, 'showFrame');
+  check(b, 'Orthographic camera (flat, technical look)', P, 'ortho', () => setOrtho(P.ortho));
+  when(slider(b, 'Lens (field of view)', P, 'fov', 8, 75, 1, () => { persp.fov = P.fov; persp.updateProjectionMatrix(); markLines(); }, v => v + '°'), () => !P.ortho);
+  buttons(b, [['Front', () => { viewPreset('front'); fitToFrame(); }], ['High', () => { viewPreset('high'); fitToFrame(); }], ['¾', () => { viewPreset('34'); fitToFrame(); }], ['Top', () => { viewPreset('top'); fitToFrame(); }], ['Low', () => { viewPreset('low'); fitToFrame(); }]]);
+  buttons(b, [['Fit cloth to plot frame  (F)', () => fitToFrame()]]);
+}
+/* --- paper / plot --- */
+{
+  const b = section('Paper & plot');
+  select(b, 'Paper', P, 'paper', Object.keys(PAPERS), onPaper);
+  when(check(b, 'Landscape', P, 'landscape', onPaper), () => P.paper !== 'Custom');
+  when(slider(b, 'Width mm', P, 'paperW', 50, 1200, 1, onPaper), () => P.paper === 'Custom');
+  when(slider(b, 'Height mm', P, 'paperH', 50, 1200, 1, onPaper), () => P.paper === 'Custom');
+  slider(b, 'Margin mm', P, 'margin', 0, 60, 0.5, onPaper);
+  slider(b, 'Pen width mm', P, 'pen', 0.05, 1.5, 0.01, () => { if (mode === 'plot') drawPlot(); });
+  check(b, 'Hidden-line removal', P, 'hlr', () => sceneVersion++);
+  check(b, 'Thin crowded lines (stops dense areas going solid black)', P, 'thin', () => sceneVersion++);
+  when(slider(b, 'Min gap between lines mm', P, 'thinGap', 0.05, 2, 0.01, () => sceneVersion++), () => P.thin);
+  select(b, 'Plot mesh detail', P, 'plotRes', [[256, '256 (fast)'], [384, '384'], [448, '448'], [576, '576'], [768, '768 (fine)'], [1024, '1024 (slow)']], () => { P.plotRes = +P.plotRes; sceneVersion++; });
+  select(b, 'Hidden-line accuracy', P, 'depthRes', [[1024, '1024 px'], [2048, '2048 px'], [4096, '4096 px'], [8192, '8192 px (big GPU)']], () => { P.depthRes = +P.depthRes; sceneVersion++; });
+  slider(b, 'Simplify tolerance mm', P, 'simplify', 0, 0.3, 0.005, () => sceneVersion++);
+  slider(b, 'Drop strokes shorter than mm', P, 'minLen', 0, 5, 0.05, () => sceneVersion++);
+  slider(b, 'Join gaps under mm', P, 'joinTol', 0, 1, 0.01, () => sceneVersion++);
+  check(b, 'Show pen-up travel', P, 'showTravel', () => { if (mode === 'plot') drawPlot(); });
+  slider(b, 'Draw speed mm/s (estimate)', P, 'drawSpeed', 5, 150, 1, () => { if (plotResult) { const s = plotResult.stats; s.secs = s.draw / P.drawSpeed + s.travel / P.travelSpeed + s.nPaths * P.liftTime; showStats(); } });
+  buttons(b, [['Compute plot', () => { if (mode !== 'plot') setMode('plot'); else computePlot(); }, 'ac']]);
+  note(b, 'The dashed frame in Sculpt view is exactly what gets plotted. Orbit/zoom to compose.');
+}
+function onPaper() { updateFrame(); sceneVersion++; if (mode === 'plot') { plotView.fit = true; computePlot(); } }
+/* --- export --- */
+{
+  const b = section('Export');
+  buttons(b, [['SVG', exportSVG, 'ac'], ['G-code', exportGcode], ['PNG', exportPNG]]);
+  check(b, 'Colour layers in SVG (else black)', P, 'svgColors');
+  note(b, 'SVG has one Inkscape layer per line family (AxiDraw / Inkscape “plot by layer” = one pen per layer). Units are mm at true paper size.');
+  b.append(el('div', 'sub', 'G-code (GRBL writing robots)'));
+  select(b, 'Pen lift', P, 'gPreset', [['z', 'Z axis'], ['servo', 'servo M3 S (GRBL servo)'], ['m35', 'M3 / M5 (spindle pin)'], ['custom', 'custom']], () => {
+    if (P.gPreset === 'z') { P.gUp = 'G0 Z3'; P.gDown = 'G1 Z0 F1500'; }
+    if (P.gPreset === 'servo') { P.gUp = 'M3 S0'; P.gDown = 'M3 S90'; P.gDwell = 0.15; }
+    if (P.gPreset === 'm35') { P.gUp = 'M5'; P.gDown = 'M3 S1000'; P.gDwell = 0.15; }
+  });
+  const txt = (label, key) => { const r = el('div', 'row'); r.append(el('div', 'lb', `<span>${label}</span><span></span>`)); const t = el('input'); t.type = 'text'; t.onchange = () => { P[key] = t.value; P.gPreset = 'custom'; refreshUI(); }; t.onkeydown = e => e.stopPropagation(); refreshers.push(() => t.value = P[key]); r.append(t); b.append(r); };
+  txt('Pen up command', 'gUp'); txt('Pen down command', 'gDown');
+  slider(b, 'Draw feed mm/min', P, 'gFeed', 200, 12000, 50);
+  slider(b, 'Travel feed mm/min', P, 'gTravel', 500, 20000, 100);
+  slider(b, 'Dwell after pen move s', P, 'gDwell', 0, 1, 0.01);
+  slider(b, 'Offset X mm', P, 'gOffX', -300, 300, 0.5);
+  slider(b, 'Offset Y mm', P, 'gOffY', -300, 300, 0.5);
+  check(b, 'Flip Y (machine origin bottom-left)', P, 'gFlipY');
+  b.append(el('div', 'sub', 'Scene'));
+  const fileIn = el('input'); fileIn.type = 'file'; fileIn.accept = '.json,application/json'; fileIn.style.display = 'none';
+  fileIn.onchange = async () => { const f = fileIn.files[0]; if (!f) return; try { loadScene(await f.text()); setStatus('scene loaded'); } catch (e) { setStatus('load failed: ' + e.message); } fileIn.value = ''; };
+  b.append(fileIn);
+  buttons(b, [['Save scene', () => download(`makerlines_scene_${stamp()}.json`, sceneJSON(), 'application/json')], ['Load scene', () => fileIn.click()]]);
+  note(b, 'Your work also autosaves in this browser.');
+}
+{
+  const b = section('Keys & tips', false);
+  note(b, `<kbd>1</kbd>–<kbd>0</kbd> tools · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd> inverts a brush · <kbd>Space</kbd> run / freeze sim · <kbd>Ctrl Z</kbd> / <kbd>Ctrl Y</kbd> undo / redo · <kbd>Tab</kbd> Sculpt ↔ Plot · <kbd>H</kbd> hide panel · <kbd>F</kbd> fit cloth to frame<br><br>
+  <b>For strong prints:</b> 150–400 lines on A4 at 0.3 mm pen; past ~600 lines per layer use a 0.1–0.2 mm pen or a bigger sheet. Low camera angles + planar slices give the classic ridge-line look; Tilt 90° gives topographic contours. Turn on Silhouette to close the outlines of folds. Two layers at different angles = crosshatch, each layer its own pen.`);
+}
+
+/* ---------------- helpers used by UI ---------------- */
+function blurMask() {
+  const t = new Float32Array(mask.length), R = MR, rad = 4;
+  for (let pass = 0; pass < 2; pass++) {
+    const src = pass ? t : mask, dst = pass ? mask : t;
+    for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) {
+      let s = 0, c = 0;
+      for (let o = -rad; o <= rad; o++) { const x = pass ? i : clamp(i + o, 0, R - 1), y = pass ? clamp(j + o, 0, R - 1) : j; s += src[y * R + x]; c++; }
+      dst[j * R + i] = s / c;
+    }
+  }
+}
+function resampleCloth(S) {
+  const old = cloth.S, oldPos = cloth.pos.slice(), oldPin = cloth.pinned.slice();
+  const np = interpGrid(old, oldPos, S, null);
+  cloth.setRes(S); cloth.pos.set(np); cloth.prev.set(np); cloth.setHome();
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const oi = Math.round(i / (S - 1) * (old - 1)), oj = Math.round(j / (S - 1) * (old - 1));
+    cloth.pinned[j * S + i] = oldPin[oj * old + oi];
+  }
+  undoStack = []; redoStack = []; markSurf();
+}
+function viewPreset(v) {
+  const t = controls.target.set(0, -0.1, 0), d = 3.8 * (30 / P.fov) ** 0.85;
+  const dir = { front: [0, 0.25, 1], high: [0, 0.75, 1], '34': [0.55, 0.6, 0.8], top: [0, 1, 0.001], low: [0, 0.12, 1] }[v];
+  const n = new THREE.Vector3(...dir).normalize();
+  cam.position.copy(t).addScaledVector(n, d);
+  if (cam === orthoCam) { orthoCam.zoom = 1; orthoCam.updateProjectionMatrix(); }
+  controls.update(); markLines();
+}
+function fitToFrame(pad = 0.93) {
+  updateSheetIfDirty();
+  const S = dispSurf, n = S.M * S.M, stride = Math.max(1, Math.floor(n / 6000));
+  const v = new THREE.Vector3();
+  for (let it = 0; it < 7; it++) {
+    const pc = plotCamera();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i += stride) {
+      v.fromArray(S.pos, i * 3).project(pc);
+      if (v.z > 1) continue;
+      if (v.x < x0) x0 = v.x; if (v.x > x1) x1 = v.x; if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y;
+    }
+    if (!isFinite(x0)) break;
+    const ext = Math.max((x1 - x0) / 2, (y1 - y0) / 2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const tz = controls.target.clone().project(pc).z;
+    const w = new THREE.Vector3(cx, cy, tz).unproject(pc).sub(controls.target);
+    controls.target.add(w); cam.position.add(w);
+    const sc = ext / pad;
+    if (cam.isOrthographicCamera) { cam.zoom = clamp(cam.zoom / sc, 0.01, 1000); cam.updateProjectionMatrix(); }
+    else { const d = cam.position.clone().sub(controls.target); cam.position.copy(controls.target).addScaledVector(d, sc); }
+    cam.updateMatrixWorld(true);
+    if (Math.abs(sc - 1) < 0.004 && Math.abs(cx) < 0.004 && Math.abs(cy) < 0.004) break;
+  }
+  controls.update(); markLines();
+}
+function applyAll() {
+  setTool(P.tool); refreshUI(); setOrtho(P.ortho); markSurf(); updateFrame();
+}
+
+/* ---------------- presets ---------------- */
+function famSet(fi, o) { Object.assign(P.fam[fi], famDefaults(fi === 1 ? { on: false, az: 90, count: 120, ink: '#1d45b8' } : {}), o); }
+function baseReset(S = 72) {
+  pushUndo();
+  Object.assign(P, { running: true, gravity: 0, stretch: 1, compress: 0.35, shear: 0.6, bend: 0.04, damping: 0.985, iters: 10, substeps: 1,
+    pins: 'none', floor: false, sphere: false, turb: 0, anchor: 0.06, plastic: 0.04, amp: 0.07, dispType: 'fbm', scale: 2.6, octaves: 4, rough: 0.5, warp: 0.6,
+    useMask: false, maskInvert: false, edgeFade: 0, outline: true, silhouette: false, dispDir: 'normal' });
+  P.simRes = S; cloth.setRes(S); mask.fill(0); maskVersion++;
+  famSet(0, {}); famSet(1, {});
+}
+function settle(n) { for (let i = 0; i < n; i++) cloth.step(1 / 60); }
+function applyPreset(id) {
+  baseReset();
+  let fit = true;
+  switch (id) {
+    case 'silk':
+      Object.assign(P, { amp: 0.07, scale: 2.2 }); famSet(0, { count: 200 }); viewPreset('high'); break;
+    case 'drape':
+      cloth.setRes(80); P.simRes = 80; cloth.flat(0.85);
+      Object.assign(P, { anchor: 0, gravity: 9.8, sphere: true, sphereR: 0.55, sphereX: 0, sphereY: -0.15, sphereZ: 0, floor: true, floorY: -0.72, compress: 0.08, bend: 0.015, amp: 0, scale: 6, friction: 0.6, silhouette: true });
+      famSet(0, { el: 90, count: 140 }); famSet(1, { on: false });
+      settle(220); viewPreset('34'); break;
+    case 'tent': {
+      cloth.applyPins('edges'); P.pins = 'edges'; Object.assign(P, { anchor: 0, stretch: 0.35, compress: 0.2, bend: 0.06, amp: 0.025, scale: 5 });
+      const S = cloth.S, peaks = [[0.3, 0.35, 0.7], [0.68, 0.6, 0.95], [0.45, 0.78, 0.5]];
+      const tmpPins = [];
+      for (const [u, v, h] of peaks) { const i = Math.round(u * (S - 1)), j = Math.round(v * (S - 1)), k = j * S + i; cloth.pos[k * 3 + 1] = h; cloth.prev[k * 3 + 1] = h; cloth.pinned[k] = 1; tmpPins.push(k); }
+      settle(260); tmpPins.forEach(k => cloth.pinned[k] = 0);
+      cloth.restFromCurrent(); P.running = false;   // keep the peaks as the rest shape
+      famSet(0, { count: 220, el: 0, az: 0 }); viewPreset('34'); break;
+    }
+    case 'crumple': {
+      cloth.setRes(96); P.simRes = 96; const S = 96, rnd = mulberry32(P.seed * 31 + 7);
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+        const k = (j * S + i) * 3; cloth.pos[k] *= 0.72; cloth.pos[k + 2] *= 0.86; cloth.pos[k + 1] = (rnd() - 0.5) * 0.02;
+      }
+      cloth.prev.set(cloth.pos); cloth.applyPins('edges'); P.pins = 'edges';
+      Object.assign(P, { anchor: 0, compress: 1, stretch: 1, bend: 0.12, iters: 14, amp: 0.01, scale: 8 });
+      settle(420); P.running = false;
+      famSet(0, { count: 260, az: 20, el: 0 }); P.silhouette = true; viewPreset('34'); break;
+    }
+    case 'dunes':
+      Object.assign(P, { dispType: 'waves', amp: 0.12, scale: 3.4, warp: 0.75, dispDir: 'up', edgeFade: 0.04 }); P.running = false;
+      famSet(0, { count: 230, az: 0, el: 0 }); viewPreset('high'); break;
+    case 'ripples':
+      Object.assign(P, { dispType: 'ripples', amp: 0.06, scale: 2.4, warp: 0.35, dispDir: 'up', edgeFade: 0.08 }); P.running = false;
+      famSet(0, { count: 200, az: 0 }); famSet(1, { on: true, field: 'height', count: 26, ink: '#c2411d' }); viewPreset('34'); break;
+    case 'orbit': {
+      const S = cloth.S, bumps = [[0.35, 0.4, 0.45, 0.16], [0.66, 0.58, 0.32, 0.12], [0.5, 0.75, -0.2, 0.14], [0.22, 0.75, 0.18, 0.08]];
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+        const u = i / (S - 1), v = j / (S - 1); let y = 0;
+        for (const [bu, bv, h, w] of bumps) y += h * Math.exp(-((u - bu) ** 2 + (v - bv) ** 2) / (2 * w * w));
+        cloth.pos[(j * S + i) * 3 + 1] = y;
+      }
+      cloth.prev.set(cloth.pos); cloth.restFromCurrent(); P.running = false;
+      Object.assign(P, { amp: 0.02, scale: 4 });
+      famSet(0, { field: 'sphere', cx: 0, cy: 1.1, cz: 0, count: 150 }); P.silhouette = true; viewPreset('high'); break;
+    }
+    case 'flag':
+      cloth.applyPins('left'); P.pins = 'left';
+      Object.assign(P, { anchor: 0, turb: 1.6, turbScale: 1.1, compress: 0.05, bend: 0.01, gravity: 0.6, amp: 0.02, scale: 6, damping: 0.99 });
+      famSet(0, { count: 200, glue: 1, az: 90 }); settle(150); viewPreset('front'); break;
+  }
+  cloth.setHome(); ensureNoise(512); applyAll();
+  if (fit) { updateSheetIfDirty(); fitToFrame(); }
+  setStatus('preset: ' + id + (P.running ? ' · sim running (Space to freeze)' : ' · frozen (Space to run sim)'));
+}
+
+/* ---------------- top bar + keys ---------------- */
+$('#simBtn').onclick = () => { P.running = !P.running; cloth.grab = null; cloth.setHome(); refreshUI(); };
+function togglePanel() { const a = $('#app'); if (innerWidth <= 900) a.classList.toggle('showpanel'); else a.classList.toggle('nopanel'); }
+$('#panelBtn').onclick = togglePanel;
+$('#undoBtn').onclick = undo; $('#fitBtn').onclick = () => fitToFrame(); $('#redoBtn').onclick = redo;
+$('#svgBtn').onclick = exportSVG;
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+  if (e.target.tagName === 'SELECT') return;
+  const k = e.key;
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (e.ctrlKey || e.metaKey) return;
+  if (k === ' ') { e.preventDefault(); $('#simBtn').click(); }
+  else if (k === 'Tab') { e.preventDefault(); setMode(mode === 'plot' ? 'sculpt' : 'plot'); }
+  else if (k === '[') { P.radius = clamp(P.radius / 1.15, 0.01, 0.6); refreshUI(); }
+  else if (k === ']') { P.radius = clamp(P.radius * 1.15, 0.01, 0.6); refreshUI(); }
+  else if (k === 'h' || k === 'H') togglePanel();
+  else if (k === 'f' || k === 'F') fitToFrame();
+  else { const t = TOOLS.find(t => t.key === k); if (t) setTool(t.id); }
+});
+
+/* ---------------- main loop ---------------- */
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (mode !== 'sculpt') return;
+  if (noiseUpgradeAt && now > noiseUpgradeAt) { noiseUpgradeAt = 0; ensureNoise(512); markSurf(); }
+  if (stroke && stroke.tool === 'grab') updateGrab();
+  if (P.running) {
+    const sub = Math.max(1, P.substeps | 0);
+    for (let s = 0; s < sub; s++) cloth.step(1 / 60 / sub);
+    surfDirty = true; linesDirty = true;
+    if (!stroke) sceneVersion++;
+  }
+  updateSheetIfDirty();
+  // brush stroke / hover
+  if (stroke && stroke.tool !== 'grab') {
+    const hit = raycast(); if (hit) { stroke.hit = hit; applyBrush(hit, dt); updateSheetIfDirty(); }
+  }
+  if (pointer.inside && (pointer.moved || P.running || stroke)) {
+    pointer.moved = false;
+    const hit = stroke && stroke.tool === 'grab' ? null : raycast();
+    if (hit) {
+      ring.visible = true; ring.position.copy(hit.point).addScaledVector(hit.normal, 0.004);
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), hit.normal);
+      ring.scale.setScalar(P.radius * SIZE);
+      ring.material.color.set(P.tool === 'mask' ? 0x4ee0a0 : P.tool === 'pin' ? 0xff3355 : 0xffffff);
+    } else if (!stroke) ring.visible = false;
+  }
+  if (linesDirty && (P.liveLines) && now - lastLinesAt > Math.max(30, lastLinesMs * 1.5)) {
+    updateLiveLines(); lastLinesAt = now; linesDirty = false;
+    if (previewNote && !stroke) setStatus(previewNote);
+  } else if (!P.liveLines) lineObjs.forEach(l => l.visible = false);
+  controls.update();
+  renderer.render(scene, cam);
+  if (now - lastSaved > 4000) { lastSaved = now; autosave(); }
+}
+
+/* ---------------- boot ---------------- */
+buildRail();
+resize();
+let restored = false;
+try { const s = localStorage.getItem('makerlines.autosave'); if (s) { loadScene(s); restored = true; } } catch (e) { console.warn('autosave ignored', e); localStorage.removeItem('makerlines.autosave'); }
+if (!restored) { ensureNoise(512); applyPreset('silk'); undoStack = []; }
+setStatus(restored ? 'restored your last session' : 'grab the cloth and pull — then hit Plot');
+requestAnimationFrame(frame);
+window.__ml = { renderNow: () => { updateSheetIfDirty(); if (linesDirty) { updateLiveLines(); linesDirty = false; } controls.update(); renderer.render(scene, cam); }, fitToFrame, P, cloth, computePlot, get plotResult() { return plotResult; }, setMode, applyPreset, plotView, drawPlot, refreshUI, markSurf, markLines, viewPreset, exportSVG, sceneJSON };
+</script>
+</body>
+</html>
