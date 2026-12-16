@@ -76,6 +76,13 @@ input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;curs
 .sub{color:var(--mu);font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin:12px 0 2px}
 .inl{display:flex;gap:6px;align-items:center}
 #panelBtn{font-size:14px;padding:4px 10px}
+#tabs{position:sticky;top:0;z-index:2;display:flex;background:var(--pn);border-bottom:1px solid var(--bd)}
+#tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mu);padding:10px 2px 8px;cursor:pointer;font:600 11.5px system-ui,sans-serif}
+#tabs button:hover{color:var(--tx)}
+#tabs button.on{color:var(--ac);border-bottom-color:var(--ac)}
+.tabnote{color:var(--mu);font-size:11px;padding:8px 12px 0}
+#app.zen,#app.zen.nopanel{grid-template-columns:1fr!important}
+#app.zen #rail,#app.zen #panel,#app.zen #tip,#app.zen #pstats,#app.zen #top>*:not(#zenBtn){display:none!important}
 #pinTag{color:var(--ac2);background:rgba(16,17,19,.78);padding:5px 9px;border-radius:7px;white-space:nowrap}
 @media (max-width:900px){
   #app,#app.nopanel{grid-template-columns:52px 1fr}
@@ -105,7 +112,7 @@ kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;
       <button class="btn" id="backBtn" style="display:none" title="Put the camera back on the pinned plot view">⌖ Back to plot</button><span id="pinTag" style="display:none"></span><button class="btn" id="unpinBtn" style="display:none" title="New drawing: forget the pinned view, next download starts fresh">New drawing</button>
       <button class="btn ac" id="svgBtn" style="display:none">Download SVG</button>
       <div id="status">ready</div>
-      <button class="btn" id="panelBtn" title="Settings panel (H)">☰</button>
+      <button class="btn" id="zenBtn" title="Hide all controls (H)">Hide</button><button class="btn" id="panelBtn" title="Settings panel">☰</button>
     </div>
     <div id="tip"></div>
     <div id="pstats"></div>
@@ -381,7 +388,7 @@ class Cloth {
       p[k] += vx; p[k + 1] += vy + gy; p[k + 2] += vz;
       if (turb > 0) {
         const x = q[k] * ts, y = q[k + 1] * ts, z = q[k + 2] * ts;
-        p[k] += tf * snT(x, y + tt, z);
+        p[k] += tf * (0.9 + snT(x, y + tt, z)); // steady breeze along +X plus gusts
         p[k + 1] += tf * snT(x + 31.4, y, z + tt);
         p[k + 2] += tf * snT(x - tt, y + 17.7, z + 5.1);
       }
@@ -1120,7 +1127,7 @@ const depthMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide
 });
 /* ---- pinned plot view: first download pins camera + frame + paper so later passes register on paper ---- */
-let pin = null;
+let pin = null, plotLv = []; // plotLv: line heights the current plot was sliced with
 try { pin = JSON.parse(localStorage.getItem('makerlines.pin') || 'null'); } catch (e) { pin = null; }
 function savePin() { try { pin ? localStorage.setItem('makerlines.pin', JSON.stringify(pin)) : localStorage.removeItem('makerlines.pin'); } catch (e) { } updatePinUI(); }
 function makePin() {
@@ -1130,6 +1137,7 @@ function makePin() {
     lrtb: o ? [orthoCam.left, orthoCam.right, orthoCam.top, orthoCam.bottom] : null,
     vw, vh, r, paper: { paper: P.paper, landscape: P.landscape, margin: P.margin, paperW: P.paperW, paperH: P.paperH },
     pass: 0, ver: -1 };
+  if (plotResult && plotVersion === sceneVersion) pin.lv = plotLv.slice(); // the plot being downloaded is the reference
   savePin();
 }
 function pinPaper() { // paper is locked while pinned
@@ -1167,6 +1175,7 @@ async function pinnedExport(fn) {
 function backToPlot() {
   if (!pin) return;
   if (pin.ortho !== !!cam.isOrthographicCamera) { P.ortho = pin.ortho; setOrtho(pin.ortho); }
+  if (pin.ortho && pin.h) { orthoCam.userData.h = pin.h; updateOrthoFrustum(); }
   if (!pin.ortho) { P.fov = pin.fov; persp.fov = pin.fov; persp.updateProjectionMatrix(); }
   const p0 = cam.position.clone(), t0 = controls.target.clone(), z0 = cam.zoom;
   const p1 = new THREE.Vector3().fromArray(pin.pos), t1 = new THREE.Vector3().fromArray(pin.target), t = performance.now();
@@ -1445,11 +1454,12 @@ async function computePlot() {
     const D = P.hlr ? renderDepth(surf, pc, rw, rh) : null;
     const hlr = makeHLR(pc, D, rw, rh, pd);
     const ci = camInfoFor(pc);
-    const layers = [];
+    const layers = []; plotLv = [];
     for (let fi = 0; fi < 2; fi++) {
       const f = P.fam[fi]; if (!f.on) continue;
       await say(`slicing lines ${'AB'[fi]} (${f.count})…`);
       const F = computeField(f, fi, surf, ci), lv = pinLevels(fi, f, F, levelsFor(f, F));
+      if (lv) plotLv[fi] = { sig: JSON.stringify({ ...f, ink: 0 }), l0: lv.l0, dl: lv.dl, n: lv.n };
       const paths = [];
       if (lv) levelSets(M, surf.pos, F, lv.l0, lv.dl, lv.n, (pts, uvs) => hlr(pts, uvs, f.maskClip, run => paths.push(Float32Array.from(run))));
       layers.push({ name: 'lines ' + 'AB'[fi], ink: f.ink, raw: paths });
@@ -1544,6 +1554,7 @@ plotCanvas.addEventListener('wheel', e => {
   plotView.ox = mx - (mx - plotView.ox) * ns / plotView.s; plotView.oy = my - (my - plotView.oy) * ns / plotView.s; plotView.s = ns; drawPlot();
 }, { passive: false });
 
+let prevTab = 'shape';
 function setMode(m) {
   mode = m;
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
@@ -1556,6 +1567,7 @@ function setMode(m) {
   $('#fitBtn').style.display = plot ? 'none' : 'inline-block';
   updatePinUI();
   updateFrame();
+  if (plot) { if (curTab !== 'plot') { prevTab = curTab; setTab('plot'); } } else if (curTab === 'plot') setTab(prevTab);
   if (plot) { if (plotVersion !== sceneVersion || !plotResult) computePlot(); else { drawPlot(); showStats(); } }
   else { $('#pstats').style.display = 'none'; setStatus('sculpt'); }
 }
@@ -1661,8 +1673,16 @@ function autosave() {
 const panel = $('#panel');
 const refreshers = [], conds = [];
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+const TAB_OF = t => /^(Start|Brush|Cloth|Keys)/.test(t) ? 'shape' : /^Surface/.test(t) ? 'surface' : /^(Lines|Edges|View)/.test(t) ? 'lines' : 'plot';
+let curTab = 'shape';
+function setTab(t) {
+  curTab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('#panel [data-tab]').forEach(e => e.style.display = e.dataset.tab === t ? '' : 'none');
+  panel.scrollTop = 0;
+}
 function section(title, open = true, extra = '') {
-  const s = el('div', 'sec' + (open ? '' : ' closed'));
+  const s = el('div', 'sec' + (open ? '' : ' closed')); s.dataset.tab = TAB_OF(title);
   const h = el('h3', null, `<span>${title} ${extra}</span><span>${open ? '−' : '+'}</span>`);
   h.onclick = () => { s.classList.toggle('closed'); h.lastChild.textContent = s.classList.contains('closed') ? '+' : '−'; };
   const b = el('div', 'bd'); s.append(h, b); panel.append(s); return b;
@@ -1723,16 +1743,26 @@ function refreshUI() {
 const onNoise = dragging => { if (P.amp !== 0) { ensureNoise(dragging ? 160 : 512); if (dragging) noiseUpgradeAt = performance.now() + 350; } markSurf(); };
 const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf(); };
 
+/* --- tabs: one step of the workflow at a time --- */
+{
+  const tb = el('div'); tb.id = 'tabs'; panel.append(tb);
+  for (const [t, l] of [['shape', 'Shape'], ['surface', 'Surface'], ['lines', 'Lines'], ['plot', 'Plot']]) {
+    const b = el('button', null, l); b.dataset.t = t; b.onclick = () => setTab(t); tb.append(b);
+  }
+  const notes = { shape: 'Pull and sculpt the cloth. Presets replace cloth, bumps and line settings.', surface: 'Bumps added on top of the cloth. Amount 0 = plain cloth.', lines: 'The lines that get drawn, and the camera that sees them.', plot: 'Paper, pen and downloads.' };
+  for (const t in notes) { const n = el('div', 'tabnote', notes[t]); n.dataset.tab = t; panel.append(n); }
+}
 /* --- Start from --- */
 {
   const b = section('Start from');
   const g = el('div', 'presets'); b.append(g);
   const list = [
+    ['blank', 'Blank cloth', 'plain sheet, no bumps: just pull'],
     ['silk', 'Silk sheet', 'flat cloth, soft noise, slices'],
     ['drape', 'Drape on ball', 'gravity drops cloth over a sphere'],
     ['tent', 'Tent poles', 'edges pinned, peaks pulled up'],
     ['crumple', 'Crumpled', 'pinned & squeezed so it buckles'],
-    ['dunes', 'Dunes', 'wave noise, cross-cut slices'],
+    ['dunes', 'Swells', 'long wave bumps, cross slices'],
     ['ripples', 'Ripples', 'concentric rings + topo'],
     ['orbit', 'Rings', 'sphere-field rings on folds'],
     ['flag', 'Flag in wind', 'pinned side, turbulence'],
@@ -1769,8 +1799,9 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
   slider(b, 'Solver iterations', P, 'iters', 2, 40, 1);
   slider(b, 'Substeps', P, 'substeps', 1, 4, 1);
   select(b, 'Resolution (particles per side)', P, 'simRes', [48, 64, 72, 96, 128, 160].map(v => [v, v + ' × ' + v]), () => { P.simRes = +P.simRes; resampleCloth(P.simRes); });
-  slider(b, 'Turbulence (wind)', P, 'turb', 0, 3, 0.01);
-  slider(b, 'Turbulence scale', P, 'turbScale', 0.2, 5, 0.05);
+  b.append(el('div', 'sub', 'Wind'));
+  slider(b, 'Wind strength', P, 'turb', 0, 3, 0.01);
+  when(slider(b, 'Gust size', P, 'turbScale', 0.2, 5, 0.05), () => P.turb > 0);
   check(b, 'Floor', P, 'floor');
   when(slider(b, 'Floor height', P, 'floorY', -1.5, 0.5, 0.01), () => P.floor);
   check(b, 'Sphere collider', P, 'sphere');
@@ -1780,8 +1811,8 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
 }
 /* --- Surface noise --- */
 {
-  const b = section('Surface noise / displacement');
-  select(b, 'Pattern', P, 'dispType', [['fbm', 'fbm (soft hills)'], ['ridged', 'ridged (mountain creases)'], ['billow', 'billow (puffy)'], ['warp', 'domain warp (marbled)'], ['terrace', 'terraces (stepped)'], ['ripples', 'ripples (rings)'], ['waves', 'waves (dunes)'], ['cells', 'cells (bubbles / cracks)']], () => onNoise(false));
+  const b = section('Surface bumps (noise)');
+  select(b, 'Pattern', P, 'dispType', [['fbm', 'fbm (soft hills)'], ['ridged', 'ridged (mountain creases)'], ['billow', 'billow (puffy)'], ['warp', 'domain warp (marbled)'], ['terrace', 'terraces (stepped)'], ['ripples', 'ripples (rings)'], ['waves', 'waves (swells)'], ['cells', 'cells (bubbles / cracks)']], () => onNoise(false));
   slider(b, 'Amount', P, 'amp', -0.4, 0.4, 0.001, onDisp);
   slider(b, 'Scale', P, 'scale', 0.3, 14, 0.05, onNoise);
   slider(b, 'Octaves (detail)', P, 'octaves', 1, 8, 1, onNoise);
@@ -1819,8 +1850,8 @@ function famUI(fi) {
   slider(b, 'Phase', F, 'offset', 0, 1, 0.01, markLines);
   slider(b, 'Range start', F, 'trimLo', 0, 1, 0.005, markLines);
   slider(b, 'Range end', F, 'trimHi', 0, 1, 0.005, markLines);
-  slider(b, 'Wobble', F, 'wobble', 0, 1, 0.01, markLines);
-  when(slider(b, 'Wobble scale', F, 'wobbleScale', 0.5, 20, 0.1, markLines), () => F().wobble > 0);
+  slider(b, 'Line wobble (only these lines)', F, 'wobble', 0, 1, 0.01, markLines);
+  when(slider(b, 'Line wobble size', F, 'wobbleScale', 0.5, 20, 0.1, markLines), () => F().wobble > 0);
   select(b, 'Mask clip', F, 'maskClip', [['off', 'off (draw everywhere)'], ['inside', 'only inside mask'], ['outside', 'only outside mask']], markLines);
   color(b, 'ink colour (preview / SVG)', F, 'ink', () => { sceneVersion++; });
   famSecs.push(b);
@@ -1897,7 +1928,7 @@ function onPaper() { updateFrame(); sceneVersion++; if (mode === 'plot') { plotV
 }
 {
   const b = section('Keys & tips', false);
-  note(b, `<kbd>1</kbd>–<kbd>0</kbd> tools · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd> inverts a brush · <kbd>Space</kbd> run / freeze sim · <kbd>Ctrl Z</kbd> / <kbd>Ctrl Y</kbd> undo / redo · <kbd>Tab</kbd> Sculpt ↔ Plot · <kbd>H</kbd> hide panel · <kbd>F</kbd> fit cloth to frame<br><br>
+  note(b, `<kbd>1</kbd>–<kbd>0</kbd> tools · <kbd>[</kbd> <kbd>]</kbd> radius · <kbd>Shift</kbd> inverts a brush · <kbd>Space</kbd> run / freeze sim · <kbd>Ctrl Z</kbd> / <kbd>Ctrl Y</kbd> undo / redo · <kbd>Tab</kbd> Sculpt ↔ Plot · <kbd>H</kbd> hide all controls · <kbd>T</kbd> top view (orbits near the top snap to it; hold <kbd>Alt</kbd> to skip) · <kbd>F</kbd> fit cloth to frame<br><br>
   <b>For strong prints:</b> 150–400 lines on A4 at 0.3 mm pen; past ~600 lines per layer use a 0.1–0.2 mm pen or a bigger sheet. Low camera angles + planar slices give the classic ridge-line look; Tilt 90° gives topographic contours. Turn on Silhouette to close the outlines of folds. Two layers at different angles = crosshatch, each layer its own pen.`);
 }
 
@@ -1975,6 +2006,8 @@ function applyPreset(id) {
   baseReset();
   let fit = true;
   switch (id) {
+    case 'blank':
+      Object.assign(P, { amp: 0 }); famSet(0, { count: 160 }); viewPreset('high'); break;
     case 'silk':
       Object.assign(P, { amp: 0.07, scale: 2.2 }); famSet(0, { count: 200 }); viewPreset('high'); break;
     case 'drape':
@@ -2020,8 +2053,8 @@ function applyPreset(id) {
     }
     case 'flag':
       cloth.applyPins('left'); P.pins = 'left';
-      Object.assign(P, { anchor: 0, turb: 1.6, turbScale: 1.1, compress: 0.05, bend: 0.01, gravity: 0.6, amp: 0.02, scale: 6, damping: 0.99 });
-      famSet(0, { count: 200, glue: 1, az: 90 }); settle(150); viewPreset('front'); break;
+      Object.assign(P, { anchor: 0, turb: 0.7, turbScale: 1.1, compress: 0.05, bend: 0.01, gravity: 0.6, amp: 0.02, scale: 6, damping: 0.99 });
+      famSet(0, { count: 200, glue: 1, az: 90 }); settle(150); viewPreset('high'); break;
   }
   cloth.setHome(); ensureNoise(512); applyAll();
   if (fit) { updateSheetIfDirty(); fitToFrame(); }
@@ -2032,6 +2065,22 @@ function applyPreset(id) {
 $('#simBtn').onclick = () => { P.running = !P.running; cloth.grab = null; cloth.setHome(); refreshUI(); };
 function togglePanel() { const a = $('#app'); if (innerWidth <= 900) a.classList.toggle('showpanel'); else a.classList.toggle('nopanel'); }
 $('#panelBtn').onclick = togglePanel;
+function toggleZen() { const on = $('#app').classList.toggle('zen'); $('#zenBtn').textContent = on ? 'Show controls' : 'Hide'; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
+$('#zenBtn').onclick = toggleZen;
+// snap to straight-down when an orbit ends near the top (hold Alt to skip); sheet turns square to the page
+let altHeld = false;
+addEventListener('keydown', e => { if (e.key === 'Alt') altHeld = true; }); addEventListener('keyup', e => { if (e.key === 'Alt') altHeld = false; });
+addEventListener('blur', () => altHeld = false);
+controls.addEventListener('end', () => setTimeout(() => {
+  if (altHeld || mode !== 'sculpt') return;
+  const t = controls.target, off = cam.position.clone().sub(t), d = off.length();
+  if (Math.acos(clamp(off.y / d, -1, 1)) > 8 * DEG || off.y / d > 0.99999) return;
+  const phi = Math.round(Math.atan2(off.x, off.z) / (Math.PI / 2)) * (Math.PI / 2);
+  const p0 = cam.position.clone(), p1 = t.clone().addScaledVector(new THREE.Vector3(Math.sin(phi) * 0.001, 1, Math.cos(phi) * 0.001).normalize(), d), t0 = performance.now();
+  const step = () => { const k = Math.min(1, (performance.now() - t0) / 250), e = k * k * (3 - 2 * k); cam.position.lerpVectors(p0, p1, e); controls.update(); markLines(); if (k < 1) requestAnimationFrame(step); };
+  step(); setStatus('snapped to top view (hold Alt while orbiting to skip)');
+}, 200));
+setTab('shape');
 $('#backBtn').onclick = backToPlot; $('#unpinBtn').onclick = () => { pin = null; savePin(); sceneVersion++; if (mode === 'plot') computePlot(); setStatus('new drawing: next download pins a fresh view'); };
 updatePinUI();
 $('#undoBtn').onclick = undo; $('#fitBtn').onclick = () => fitToFrame(); $('#redoBtn').onclick = redo;
@@ -2047,7 +2096,8 @@ window.addEventListener('keydown', e => {
   else if (k === 'Tab') { e.preventDefault(); setMode(mode === 'plot' ? 'sculpt' : 'plot'); }
   else if (k === '[') { P.radius = clamp(P.radius / 1.15, 0.01, 0.6); refreshUI(); }
   else if (k === ']') { P.radius = clamp(P.radius * 1.15, 0.01, 0.6); refreshUI(); }
-  else if (k === 'h' || k === 'H') togglePanel();
+  else if (k === 'h' || k === 'H') toggleZen();
+  else if (k === 't' || k === 'T') { viewPreset('top'); fitToFrame(); }
   else if (k === 'f' || k === 'F') fitToFrame();
   else { const t = TOOLS.find(t => t.key === k); if (t) setTool(t.id); }
 });
