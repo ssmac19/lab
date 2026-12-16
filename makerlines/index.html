@@ -76,6 +76,7 @@ input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;curs
 .sub{color:var(--mu);font-size:10px;letter-spacing:.06em;text-transform:uppercase;margin:12px 0 2px}
 .inl{display:flex;gap:6px;align-items:center}
 #panelBtn{font-size:14px;padding:4px 10px}
+#pinTag{color:var(--ac2);background:rgba(16,17,19,.78);padding:5px 9px;border-radius:7px;white-space:nowrap}
 @media (max-width:900px){
   #app,#app.nopanel{grid-template-columns:52px 1fr}
   .tool{width:44px}
@@ -101,6 +102,7 @@ kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;
       <div class="seg" id="modeSeg"><button data-m="sculpt" class="on">Sculpt</button><button data-m="plot">Plot</button></div>
       <button class="btn run" id="simBtn">❚❚ Sim running</button>
       <button class="btn" id="fitBtn" title="Fit cloth to the plot frame (F)">⤢ Fit</button><button class="btn" id="undoBtn" title="Ctrl+Z">↶</button><button class="btn" id="redoBtn" title="Ctrl+Y">↷</button>
+      <button class="btn" id="backBtn" style="display:none" title="Put the camera back on the pinned plot view">⌖ Back to plot</button><span id="pinTag" style="display:none"></span><button class="btn" id="unpinBtn" style="display:none" title="New drawing: forget the pinned view, next download starts fresh">New drawing</button>
       <button class="btn ac" id="svgBtn" style="display:none">Download SVG</button>
       <div id="status">ready</div>
       <button class="btn" id="panelBtn" title="Settings panel (H)">☰</button>
@@ -1117,7 +1119,75 @@ const depthMat = new THREE.ShaderMaterial({
   fragmentShader: 'varying float vz; void main(){ gl_FragColor = vec4(vz, 0.0, 0.0, 1.0); }',
   side: THREE.DoubleSide
 });
-function plotCamera() {
+/* ---- pinned plot view: first download pins camera + frame + paper so later passes register on paper ---- */
+let pin = null;
+try { pin = JSON.parse(localStorage.getItem('makerlines.pin') || 'null'); } catch (e) { pin = null; }
+function savePin() { try { pin ? localStorage.setItem('makerlines.pin', JSON.stringify(pin)) : localStorage.removeItem('makerlines.pin'); } catch (e) { } updatePinUI(); }
+function makePin() {
+  const r = frameRect(), o = cam.isOrthographicCamera;
+  pin = { ortho: o, pos: cam.position.toArray(), quat: cam.quaternion.toArray(), up: cam.up.toArray(), target: controls.target.toArray(),
+    fov: persp.fov, zoom: cam.zoom, near: cam.near, far: cam.far, h: orthoCam.userData.h,
+    lrtb: o ? [orthoCam.left, orthoCam.right, orthoCam.top, orthoCam.bottom] : null,
+    vw, vh, r, paper: { paper: P.paper, landscape: P.landscape, margin: P.margin, paperW: P.paperW, paperH: P.paperH },
+    pass: 0, ver: -1 };
+  savePin();
+}
+function pinPaper() { // paper is locked while pinned
+  if (!pin) return;
+  if (Object.keys(pin.paper).some(k => P[k] !== pin.paper[k])) { Object.assign(P, pin.paper); refreshUI(); updateFrame(); sceneVersion++; setStatus('paper is locked while pinned'); }
+}
+// while pinned, keep each layer's line heights (start + spacing) so sculpting one spot doesn't shift every line
+function pinLevels(fi, f, F, lv) {
+  if (!pin || !lv) return lv;
+  const sig = JSON.stringify({ ...f, ink: 0 });
+  pin.lv = pin.lv || [];
+  const pl = pin.lv[fi];
+  if (!pl || pl.sig !== sig) { pin.lv[fi] = { sig, l0: lv.l0, dl: lv.dl, n: lv.n }; savePin(); return lv; }
+  let mn = Infinity, mx = -Infinity;
+  for (let i = 0; i < F.length; i++) { const x = F[i]; if (x < mn) mn = x; if (x > mx) mx = x; }
+  const full = Math.min(f.trimLo, f.trimHi) <= 0 && Math.max(f.trimLo, f.trimHi) >= 1;
+  let k0 = 0, k1 = pl.n - 1; // extend at the same spacing to cover new height, when not trimmed
+  if (full) { k0 = Math.min(0, Math.floor((mn - pl.l0) / pl.dl)); k1 = Math.max(k1, Math.ceil((mx - pl.l0) / pl.dl)); }
+  return { l0: pl.l0 + k0 * pl.dl, dl: pl.dl, n: k1 - k0 + 1 };
+}
+function updatePinUI() {
+  const on = !!pin;
+  $('#backBtn').style.display = on && mode === 'sculpt' ? 'inline-block' : 'none';
+  $('#unpinBtn').style.display = $('#pinTag').style.display = on ? 'inline-block' : 'none';
+  if (on) $('#pinTag').textContent = `Pinned · pass ${Math.max(1, pin.pass)}`;
+}
+async function pinnedExport(fn) {
+  if (!pin) makePin();
+  pinPaper();
+  if (P.running) setStatus('tip: freeze the sim (Space) between passes so the sheet stays put');
+  const R = await ensurePlot(); if (!R) return;
+  fn(R);
+  if (pin.ver !== sceneVersion) { pin.pass++; pin.ver = sceneVersion; savePin(); }
+}
+function backToPlot() {
+  if (!pin) return;
+  if (pin.ortho !== !!cam.isOrthographicCamera) { P.ortho = pin.ortho; setOrtho(pin.ortho); }
+  if (!pin.ortho) { P.fov = pin.fov; persp.fov = pin.fov; persp.updateProjectionMatrix(); }
+  const p0 = cam.position.clone(), t0 = controls.target.clone(), z0 = cam.zoom;
+  const p1 = new THREE.Vector3().fromArray(pin.pos), t1 = new THREE.Vector3().fromArray(pin.target), t = performance.now();
+  const step = () => {
+    const k = Math.min(1, (performance.now() - t) / 350), e = k * k * (3 - 2 * k);
+    cam.position.lerpVectors(p0, p1, e); controls.target.lerpVectors(t0, t1, e);
+    if (pin.ortho) { cam.zoom = z0 + (pin.zoom - z0) * e; cam.updateProjectionMatrix(); }
+    controls.update();
+    if (k < 1) requestAnimationFrame(step);
+    else { cam.up.fromArray(pin.up); cam.quaternion.fromArray(pin.quat); cam.updateMatrixWorld(true); markLines(); refreshUI(); }
+  };
+  step();
+}
+function plotCamera(live = false) {
+  if (pin && !live) {
+    const c = pin.ortho ? new THREE.OrthographicCamera(...pin.lrtb, pin.near, pin.far) : new THREE.PerspectiveCamera(pin.fov, pin.vw / pin.vh, pin.near, pin.far);
+    c.zoom = pin.zoom; c.up.fromArray(pin.up); c.position.fromArray(pin.pos); c.quaternion.fromArray(pin.quat);
+    c.setViewOffset(pin.vw, pin.vh, pin.r.x, pin.r.y, pin.r.w, pin.r.h);
+    c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+    return c;
+  }
   const r = frameRect();
   const c = cam.clone();
   if (c.isOrthographicCamera) { c.left = orthoCam.left; c.right = orthoCam.right; c.top = orthoCam.top; c.bottom = orthoCam.bottom; c.zoom = orthoCam.zoom; }
@@ -1362,6 +1432,7 @@ async function computePlot() {
   const say = async t => { const nw = performance.now(); times.push(Math.round(nw - tl)); tl = nw; busy.firstElementChild.textContent = t; setStatus(t); await nextFrame(); };
   const t0 = performance.now();
   try {
+    pinPaper();
     const M = P.plotRes, pd = paperDims();
     await say('building surface…');
     if (P.amp !== 0) ensureNoise(Math.max(512, Math.min(1024, M)));
@@ -1378,7 +1449,7 @@ async function computePlot() {
     for (let fi = 0; fi < 2; fi++) {
       const f = P.fam[fi]; if (!f.on) continue;
       await say(`slicing lines ${'AB'[fi]} (${f.count})…`);
-      const F = computeField(f, fi, surf, ci), lv = levelsFor(f, F);
+      const F = computeField(f, fi, surf, ci), lv = pinLevels(fi, f, F, levelsFor(f, F));
       const paths = [];
       if (lv) levelSets(M, surf.pos, F, lv.l0, lv.dl, lv.n, (pts, uvs) => hlr(pts, uvs, f.maskClip, run => paths.push(Float32Array.from(run))));
       layers.push({ name: 'lines ' + 'AB'[fi], ink: f.ink, raw: paths });
@@ -1483,6 +1554,7 @@ function setMode(m) {
   $('#svgBtn').style.display = plot ? 'inline-block' : 'none';
   $('#simBtn').style.display = plot ? 'none' : 'inline-block';
   $('#fitBtn').style.display = plot ? 'none' : 'inline-block';
+  updatePinUI();
   updateFrame();
   if (plot) { if (plotVersion !== sceneVersion || !plotResult) computePlot(); else { drawPlot(); showStats(); } }
   else { $('#pstats').style.display = 'none'; setStatus('sculpt'); }
@@ -1496,8 +1568,8 @@ function download(name, data, type) {
 }
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
 async function ensurePlot() { if (!plotResult || plotVersion !== sceneVersion) await computePlot(); return plotResult; }
-async function exportSVG() {
-  const R = await ensurePlot(); if (!R) return;
+async function exportSVG() { return pinnedExport(svgOut); }
+function svgOut(R) {
   const pd = R.pd, f = v => (Math.round(v * 100) / 100).toString();
   const parts = [`<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" version="1.1" width="${f(pd.w)}mm" height="${f(pd.h)}mm" viewBox="0 0 ${f(pd.w)} ${f(pd.h)}">\n<title>makerlines</title>\n`];
   R.layers.forEach((L, i) => {
@@ -1514,8 +1586,8 @@ async function exportSVG() {
   download(`makerlines_${stamp()}.svg`, parts.join(''), 'image/svg+xml');
   setStatus('SVG saved');
 }
-async function exportGcode() {
-  const R = await ensurePlot(); if (!R) return;
+async function exportGcode() { return pinnedExport(gcodeOut); }
+function gcodeOut(R) {
   const pd = R.pd, f = v => v.toFixed(3);
   const X = x => f(x + P.gOffX), Y = y => f((P.gFlipY ? pd.h - y : y) + P.gOffY);
   const dwell = P.gDwell > 0 ? `\nG4 P${P.gDwell}` : '';
@@ -1535,8 +1607,8 @@ async function exportGcode() {
   download(`makerlines_${stamp()}.gcode`, L.join('\n') + '\n', 'text/plain');
   setStatus('G-code saved');
 }
-async function exportPNG() {
-  const R = await ensurePlot(); if (!R) return;
+async function exportPNG() { return pinnedExport(pngOut); }
+function pngOut(R) {
   const pd = R.pd, dpi = 200, s = dpi / 25.4;
   const c = document.createElement('canvas'); c.width = Math.round(pd.w * s); c.height = Math.round(pd.h * s);
   const ctx = c.getContext('2d'); ctx.fillStyle = '#f5f2ea'; ctx.fillRect(0, 0, c.width, c.height);
@@ -1864,7 +1936,7 @@ function fitToFrame(pad = 0.93) {
   const S = dispSurf, n = S.M * S.M, stride = Math.max(1, Math.floor(n / 6000));
   const v = new THREE.Vector3();
   for (let it = 0; it < 7; it++) {
-    const pc = plotCamera();
+    const pc = plotCamera(true);
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (let i = 0; i < n; i += stride) {
       v.fromArray(S.pos, i * 3).project(pc);
@@ -1960,6 +2032,8 @@ function applyPreset(id) {
 $('#simBtn').onclick = () => { P.running = !P.running; cloth.grab = null; cloth.setHome(); refreshUI(); };
 function togglePanel() { const a = $('#app'); if (innerWidth <= 900) a.classList.toggle('showpanel'); else a.classList.toggle('nopanel'); }
 $('#panelBtn').onclick = togglePanel;
+$('#backBtn').onclick = backToPlot; $('#unpinBtn').onclick = () => { pin = null; savePin(); sceneVersion++; if (mode === 'plot') computePlot(); setStatus('new drawing: next download pins a fresh view'); };
+updatePinUI();
 $('#undoBtn').onclick = undo; $('#fitBtn').onclick = () => fitToFrame(); $('#redoBtn').onclick = redo;
 $('#svgBtn').onclick = exportSVG;
 window.addEventListener('keydown', e => {
