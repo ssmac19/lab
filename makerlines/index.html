@@ -1127,7 +1127,7 @@ const depthMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide
 });
 /* ---- pinned plot view: first download pins camera + frame + paper so later passes register on paper ---- */
-let pin = null;
+let pin = null, plotLv = []; // plotLv: line heights the current plot was sliced with
 try { pin = JSON.parse(localStorage.getItem('makerlines.pin') || 'null'); } catch (e) { pin = null; }
 function savePin() { try { pin ? localStorage.setItem('makerlines.pin', JSON.stringify(pin)) : localStorage.removeItem('makerlines.pin'); } catch (e) { } updatePinUI(); }
 function makePin() {
@@ -1137,6 +1137,7 @@ function makePin() {
     lrtb: o ? [orthoCam.left, orthoCam.right, orthoCam.top, orthoCam.bottom] : null,
     vw, vh, r, paper: { paper: P.paper, landscape: P.landscape, margin: P.margin, paperW: P.paperW, paperH: P.paperH },
     pass: 0, ver: -1 };
+  if (plotResult && plotVersion === sceneVersion) pin.lv = plotLv.slice(); // the plot being downloaded is the reference
   savePin();
 }
 function pinPaper() { // paper is locked while pinned
@@ -1174,6 +1175,7 @@ async function pinnedExport(fn) {
 function backToPlot() {
   if (!pin) return;
   if (pin.ortho !== !!cam.isOrthographicCamera) { P.ortho = pin.ortho; setOrtho(pin.ortho); }
+  if (pin.ortho && pin.h) { orthoCam.userData.h = pin.h; updateOrthoFrustum(); }
   if (!pin.ortho) { P.fov = pin.fov; persp.fov = pin.fov; persp.updateProjectionMatrix(); }
   const p0 = cam.position.clone(), t0 = controls.target.clone(), z0 = cam.zoom;
   const p1 = new THREE.Vector3().fromArray(pin.pos), t1 = new THREE.Vector3().fromArray(pin.target), t = performance.now();
@@ -1452,11 +1454,12 @@ async function computePlot() {
     const D = P.hlr ? renderDepth(surf, pc, rw, rh) : null;
     const hlr = makeHLR(pc, D, rw, rh, pd);
     const ci = camInfoFor(pc);
-    const layers = [];
+    const layers = []; plotLv = [];
     for (let fi = 0; fi < 2; fi++) {
       const f = P.fam[fi]; if (!f.on) continue;
       await say(`slicing lines ${'AB'[fi]} (${f.count})…`);
       const F = computeField(f, fi, surf, ci), lv = pinLevels(fi, f, F, levelsFor(f, F));
+      if (lv) plotLv[fi] = { sig: JSON.stringify({ ...f, ink: 0 }), l0: lv.l0, dl: lv.dl, n: lv.n };
       const paths = [];
       if (lv) levelSets(M, surf.pos, F, lv.l0, lv.dl, lv.n, (pts, uvs) => hlr(pts, uvs, f.maskClip, run => paths.push(Float32Array.from(run))));
       layers.push({ name: 'lines ' + 'AB'[fi], ink: f.ink, raw: paths });
