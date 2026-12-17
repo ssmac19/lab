@@ -9,6 +9,7 @@ For anything beyond this folder, such as experiment sources, R2/busket, Cloudfla
 |---|---|---|
 | `experiments.js` | the thumbnail strip: which experiments, titles, thumbs, `#id` links, NEW tags | adding, renaming, re-thumbing or removing an experiment |
 | `index.html` | the shell: logo, strip look/behaviour, phone layout, the iframe | only to redesign the navigation itself |
+| `index.html` also has (2026-12-17) | **Hide bar** (white "web experiments ▾" tab at top-centre, remembered in localStorage `wx.navHidden`), **⛶ Full screen** of the experiment with a hold-to-exit button (falls back to hiding the bar if refused), and pen-safe CSS/events injected into same-site experiment pages on load | changing those |
 | `home.html` | what shows with no `#` in the URL | changing the landing view |
 | `_headers` | keeps `experiments.js` / `home.html` fresh after each push | rarely |
 
