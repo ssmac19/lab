@@ -6,8 +6,8 @@
 // isNew = optional green NEW tag
 window.EXPERIMENTS = [
   { id: 'fractal', title: 'Fractal Sheet',
-    url: 'https://media.smacadams.com/webExpergies/fractalmakerthinhoudinsi/index.html',
-    thumb: 'https://media.smacadams.com/webExpergies/fractalmakerthinhoudinsi/thumb.png' },
+    url: 'fractal/',
+    thumb: 'fractal/thumb.png' },
   { id: 'tilt', title: 'Tilt Mech Sim',
     url: 'https://media.smacadams.com/webExpergies/tiltMechSim/index.html',
     thumb: 'https://media.smacadams.com/webExpergies/tiltMechSim/thumb.png' },

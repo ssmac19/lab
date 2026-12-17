@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fractal Sheet</title>
+<meta name="description" content="Nine shortest-path mandalas on a drafting grid. Randomize the shape and the motion, then export PNG, SVG or video.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cg stroke='%23fff' stroke-width='1.6' fill='none'%3E%3Ccircle cx='16' cy='16' r='12'/%3E%3Cpath d='M16 4v24M4 16h24M7.5 7.5l17 17M24.5 7.5l-17 17'/%3E%3Crect x='11' y='11' width='10' height='10' transform='rotate(45 16 16)'/%3E%3C/g%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="web experiments">
+<meta property="og:title" content="Fractal Sheet">
+<meta property="og:description" content="Nine shortest-path mandalas on a drafting grid. Randomize the shape and the motion, then export PNG, SVG or video.">
+<meta property="og:url" content="https://webexperiments.smacadams.com/fractal/">
+<link rel="canonical" href="https://webexperiments.smacadams.com/fractal/">
+<meta property="og:image" content="https://webexperiments.smacadams.com/fractal/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A 3x3 grid of white line mandalas on a black drafting grid">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fractal Sheet">
+<meta name="twitter:description" content="Nine shortest-path mandalas on a drafting grid. Randomize the shape and the motion, then export PNG, SVG or video.">
+<meta name="twitter:image" content="https://webexperiments.smacadams.com/fractal/og.png">
+<!--
+  Web port of the Houdini setup in OdMott2.hiplc (/obj/geo1).
+  TODO BEFORE PUBLISHING: find and credit the original author of the .hip setup.
+  v02 (2026-12-16): Tile / Motion up top, motion recipes (grow, unfold, bloom, tick, morph, chaos),
+  growth reveal ("Grow"), Back history, picky tile randomizer, source wedge highlight.
+-->
+<script>try { if (window.top !== window.self) document.documentElement.classList.add("framed"); } catch (e) { document.documentElement.classList.add("framed"); }</script>
+<style>
+  :root {
+    --bg: #000;
+    --frame: #24343c;
+    --frame-hi: #4d6b78;
+    --grid: rgba(255,255,255,.05);
+    --text: #d6d9de;
+    --muted: #87919b;
+    --accent: #ffffff;
+    --hl: #6fd6ff;
+    --mono: ui-monospace, "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 12px/1.4 var(--mono); }
+  body { display: flex; overflow: hidden; }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  #scroller { position: absolute; inset: 0; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+  #nav { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 2; display: none; justify-content: center; gap: 8px; }
+  body.focus #nav { display: flex; }
+  #nav button { background: rgba(0,0,0,.6); padding: 8px 14px; font-size: 13px; }
+  #nav #rnd2, #nav #mot2 { min-width: 104px; border-color: #fff; color: #fff; }
+  #panel { width: 330px; flex: none; border-left: 1px solid var(--frame); overflow-y: auto; padding: 18px 16px 40px;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 22px 22px, #000; }
+  h1 { font: 900 15px/1 system-ui, sans-serif; margin: 0; letter-spacing: .02em; text-transform: uppercase; color: #fff; }
+  .sub { color: var(--muted); margin: 6px 0 16px; letter-spacing: .04em; }
+  .head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+  #mini { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; flex: none; }
+  #mini button { width: 18px; height: 18px; padding: 0; border-radius: 0; }
+  #mini button.sel { background: #fff; border-color: #fff; }
+  #tileName { font-size: 20px; letter-spacing: .1em; }
+  .bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .bar.fill button { flex: 1; }
+  button { background: #000; color: var(--text); border: 1px solid var(--frame); border-radius: 0;
+    padding: 5px 9px; font: inherit; letter-spacing: .06em; cursor: pointer; }
+  button:hover { border-color: var(--frame-hi); color: #fff; }
+  button:disabled { opacity: .35; cursor: default; border-color: var(--frame); color: var(--text); }
+  button.on { background: #fff; color: #000; border-color: #fff; }
+  button.rec { border-color: #c0485a; color: #ff9aa8; }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
+  .hero button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 15px 6px 11px;
+    font-size: 15px; font-weight: 600; letter-spacing: .12em; border-color: #fff; color: #fff; }
+  .hero button small { font-size: 9px; font-weight: 400; letter-spacing: .2em; color: var(--muted); }
+  .hero button:hover { background: #fff; color: #000; }
+  .hero button:hover small { color: #444; }
+  .pulse { animation: pulse .4s ease-out; }
+  @keyframes pulse { from { background: var(--hl); border-color: var(--hl); color: #000; } }
+  .allrow { display: flex; align-items: center; gap: 6px; margin: 2px 0 8px; }
+  .allrow > span { color: var(--muted); font-size: 10px; letter-spacing: .14em; flex: none; width: 44px; white-space: nowrap; }
+  .allrow button { flex: 1; padding: 5px 4px; }
+  .tier { color: var(--muted); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; margin: 26px 0 -10px; }
+  .section { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .2em;
+    margin: 18px 0 4px; display: flex; align-items: center; gap: 8px; }
+  .section { cursor: pointer; user-select: none; }
+  .section:hover { color: #fff; }
+  .section::before { content: "+"; color: #fff; width: 10px; font-size: 13px; }
+  .section.open::before { content: "−"; }
+  .group.closed { display: none; }
+  #toggle { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 3px 8px; opacity: .7; }
+  #toggle:hover { opacity: 1; }
+  body.hide-panel #panel { display: none; }
+  .notes { margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--frame); }
+  .note { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 6px 0 0; }
+  .note a { color: #fff; }
+  #lightbox { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.88); padding: 16px; cursor: zoom-out; }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 100%; max-height: 100%; border: 1px solid var(--frame); box-shadow: 0 10px 60px #000; }
+  #lightbox span { position: absolute; top: 10px; right: 16px; color: var(--muted); font-size: 11px; letter-spacing: .1em; }
+  .section::after { content: ""; flex: 1; border-top: 1px solid var(--frame); }
+  .row { padding: 5px 0; }
+  .row .top { display: grid; grid-template-columns: 96px 1fr 56px 24px; gap: 8px; align-items: center; }
+  .row label { color: #a9b0b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  input[type=range] { width: 100%; accent-color: #fff; height: 14px; }
+  input[type=number] { width: 100%; background: #000; color: var(--text); border: 1px solid var(--frame);
+    border-radius: 0; padding: 3px 4px; font: 11px var(--mono); }
+  .anim-btn { padding: 0; width: 24px; height: 22px; font-size: 13px; line-height: 1; }
+  .anim { display: none; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; padding: 6px;
+    border: 1px dashed var(--frame-hi); }
+  .row.animating .anim { display: grid; }
+  .row.animating label { color: #fff; }
+  .row.animating label::before { content: "~ "; }
+  .anim span { display: block; color: var(--muted); font-size: 10px; margin-bottom: 2px; }
+  select { width: 100%; background: #000; color: var(--text); border: 1px solid var(--frame); border-radius: 0;
+    padding: 2px; font: 11px var(--mono); }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opts label { display: flex; align-items: center; gap: 6px; color: #a9b0b8; }
+  input[type=color] { width: 30px; height: 20px; border: 1px solid var(--frame); background: none; padding: 0; }
+  input[type=checkbox] { accent-color: #fff; }
+  #stats { position: absolute; left: 8px; bottom: 6px; color: var(--muted); font-size: 10px; letter-spacing: .08em; pointer-events: none; background: rgba(0,0,0,.7); padding: 2px 6px; }
+  #allBtn { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 6px 12px; display: none; background: rgba(0,0,0,.6); }
+  body.focus #allBtn { display: block; }
+  @media (max-width: 760px) {
+    body { flex-direction: column; overflow: auto; }
+    #stage { flex: none; height: 100vw; max-height: 75vh; position: sticky; top: 0; z-index: 3; background: var(--bg); }
+    #stats { display: none; }
+    #panel { width: 100%; border-left: 0; border-top: 1px solid var(--frame); }
+  }
+  /* the gallery puts a round menu button top-right over framed pages on phones */
+  @media (max-width: 600px) { html.framed #toggle { right: 58px; } }
+</style>
+</head>
+<body>
+<div id="stage"><div id="scroller"><canvas id="c"></canvas></div><div id="stats"></div>
+<div id="nav"><button id="prev" title="Previous tile">‹</button><button id="rnd2" title="New shape for this tile (R)">⟳ Tile</button><button id="mot2" title="New motion for this tile (M)">≈ Motion</button><button id="next" title="Next tile">›</button></div><button id="allBtn" title="Zoom back out to all 9 tiles">‹ All 9</button><button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
+<aside id="panel">
+  <h1>Fractal Sheet</h1>
+  <div class="sub">one wedge · shortest paths · mirrored &amp; copied</div>
+  <div class="head">
+    <div id="mini"></div>
+    <div><div id="tileName">TILE 01</div><div class="sub" style="margin:0">click a tile to select it</div></div>
+  </div>
+  <div class="hero">
+    <button id="rnd" title="New shape for the selected tile (R)">⟳ TILE<small>SHAPE · R</small></button>
+    <button id="randAnim" title="New motion for the selected tile (M)">≈ MOTION<small>ANIMATE · M</small></button>
+  </div>
+  <div class="bar fill">
+    <button id="back" title="Undo the last randomize (B)" disabled>↺ Back</button>
+    <button id="both" title="New shape and new motion">⟳ + ≈ Both</button>
+    <button id="play">▶ Play</button>
+  </div>
+  <div class="row"><div class="top" style="grid-template-columns:96px 1fr 56px">
+    <label style="color:#fff">Speed</label>
+    <input id="tspeed" type="range" min="0.05" max="2" step="0.01" value="1">
+    <input id="tspeedNum" type="number" min="0" step="0.05" value="1">
+  </div></div>
+  <div class="allrow"><span>ALL 9</span>
+    <button id="shuffleAll" title="New shape for every tile">⟳ Tiles</button>
+    <button id="motionAll" title="One motion for the whole sheet, rippling out from the centre">≈ Motion</button>
+    <button id="stopAnim" title="Stop all motion">■ Stop</button>
+  </div>
+  <div class="tier">Fine-tune</div>
+  <div id="params"></div>
+  <div class="section" data-sec="Look">Look</div>
+  <div class="group" data-group="Look">
+  <div class="opts">
+    <label><input type="color" id="fg" value="#ffffff"> Lines</label>
+    <label><input type="color" id="bgc" value="#000000"> Paper</label>
+    <label><input type="checkbox" id="transparent"> Transparent</label>
+    <label><input type="checkbox" id="bggrid" checked> Grid paper</label>
+    <label><input type="checkbox" id="wedge" checked> Source wedge</label>
+    <label><input type="checkbox" id="labels"> Labels</label>
+    <label><input type="checkbox" id="glow"> Glow</label>
+    <label><input type="checkbox" id="mesh"> Show mesh</label>
+    <label><input type="checkbox" id="noiseView"> Cost noise</label>
+    <label><input type="checkbox" id="marks"> Start / ends</label>
+  </div>
+  <div class="bar" style="margin-top:10px"><button id="reset" title="Back to this tile's original preset">Reset tile</button></div>
+  </div>
+  <div class="section" data-sec="Export">Export</div>
+  <div class="group" data-group="Export">
+  <div class="bar">
+    <button id="pngSheet">PNG sheet</button>
+    <button id="pngTile">PNG tile</button>
+    <button id="svgTile">SVG tile</button>
+    <button id="svgSheet">SVG sheet</button>
+  </div>
+  <div class="bar">
+    <button id="rec">● Rec</button>
+    <label style="display:flex;align-items:center;gap:6px;color:#a9b0b8">seconds <input id="recsecs" type="number" value="10" step="1" min="1" style="width:56px"></label>
+  </div>
+  <div class="bar">
+    <button id="embedLink" title="Copies a link with these exact settings baked in, panel hidden — for an iframe">Copy embed link</button>
+  </div>
+  </div>
+  <div class="notes">
+    <!-- hidden until the original author is found: remove `hidden` to show -->
+    <p class="note" hidden>Based on a Houdini .hip shared on the odforce forums. I'll credit the original author once I track them down. <a href="#" id="hipOpen">See the original hip</a></p>
+    <p class="note">Contact: <a href="mailto:ss@smacadams.com">ss@smacadams.com</a></p>
+  </div>
+</aside>
+<div id="lightbox" role="dialog" aria-label="Original Houdini setup"><span>CLICK OR ESC TO CLOSE</span><img alt="Original Houdini network and viewport (OdMott2.hiplc)" data-src="mott2capcap.png"></div>
+
+<script>
+"use strict";
+// ---------------- parameters ----------------
+const DEFS = [
+  { key: "sect",    label: "Sectors",        min: 2,    max: 32,  step: 1,     def: 6,    int: true, grp: "Shape" },
+  { key: "seed",    label: "Seed",           min: 0,    max: 500, step: 1,     def: 71,   int: true },
+  { key: "trsh",    label: "Cull threshold", min: 0,    max: 1,   step: 0.005, def: 0.39 },
+  { key: "cell",    label: "Cell size",      min: 0.012,max: 0.12,step: 0.001, def: 0.03 },
+  { key: "startU",  label: "Start nudge X",  min: -0.3, max: 0.3, step: 0.005, def: 0 },
+  { key: "startV",  label: "Start nudge Y",  min: -0.3, max: 0.3, step: 0.005, def: 0 },
+  { key: "nscale",  label: "Noise size",     min: 0.1,  max: 4,   step: 0.01,  def: 1.59, grp: "Cost noise" },
+  { key: "noffset", label: "Noise offset",   min: 0,    max: 20,  step: 0.01,  def: 3.7 },
+  { key: "ninf",    label: "Noise weight",   min: 0,    max: 30,  step: 0.1,   def: 6 },
+  { key: "nshift",  label: "Noise drift X",  min: -3,   max: 3,   step: 0.01,  def: 0 },
+  { key: "grow",    label: "Grow",           min: 0,    max: 1,   step: 0.005, def: 1, grp: "Display" },
+  { key: "rot",     label: "Rotation",       min: -180, max: 180, step: 0.5,   def: 0 },
+  { key: "zoom",    label: "Zoom",           min: 0.3,  max: 2,   step: 0.01,  def: 1 },
+  { key: "width",   label: "Line width",     min: 0.3,  max: 5,   step: 0.05,  def: 1 },
+];
+// changing these only redraws; the rest rebuild the paths
+const DISPLAY = new Set(["grow", "rot", "zoom", "width"]);
+// changing these rebuilds the graph + shortest-path tree; trsh alone only re-picks the ends
+const TREE_KEYS = ["sect", "seed", "cell", "startU", "startV", "nscale", "noffset", "ninf", "nshift"];
+const PRESETS = [
+  { sect: 4,  seed: 12,  cell: 0.034, trsh: 0.42, rot: 45 },
+  { sect: 8,  seed: 71,  cell: 0.028, trsh: 0.39 },
+  { sect: 2,  seed: 48,  cell: 0.03,  trsh: 0.5,  rot: 0 },
+  { sect: 4,  seed: 203, cell: 0.026, trsh: 0.35, ninf: 9 },
+  { sect: 8,  seed: 5,   cell: 0.04,  trsh: 0.3,  rot: 22.5 },
+  { sect: 24, seed: 33,  cell: 0.02,  trsh: 0.22, nscale: 0.9 },
+  { sect: 32, seed: 9,   cell: 0.016, trsh: 0.3 },
+  { sect: 12, seed: 140, cell: 0.022, trsh: 0.28, ninf: 12 },
+  { sect: 16, seed: 301, cell: 0.02,  trsh: 0.33, nscale: 0.6 },
+];
+const freshAnim = d => ({ on: false, lo: d.min, hi: d.max, period: 8, wave: "sine", phase: 0 });
+function makeTile(preset) {
+  const P = {}, A = {};
+  DEFS.forEach(d => { P[d.key] = preset && d.key in preset ? preset[d.key] : d.def; A[d.key] = freshAnim(d); });
+  // B = base values of the keys a motion recipe animates, M = the recipe; intro/flash = timestamps
+  return { P, A, G: null, dirty: true, B: null, M: null, intro: 0, flash: 0 };
+}
+let tiles = PRESETS.map(makeTile);
+let sel = 4;
+const ring = i => Math.abs(i % 3 - 1) + Math.abs(Math.floor(i / 3) - 1);   // 0 centre, 1 edges, 2 corners
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// ---------------- noise ----------------
+function hash3(x, y, z, s) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647) ^ Math.imul(s, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+function worley3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  let best = 1e9;
+  for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const cx = xi + dx, cy = yi + dy, cz = zi + dz;
+    const h = hash3(cx, cy, cz, 0);
+    const px = cx + (h & 1023) / 1023, py = cy + ((h >>> 10) & 1023) / 1023, pz = cz + ((h >>> 20) & 1023) / 1023;
+    const d = (px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+function worleyFBM(x, y, z) {
+  let sum = 0, amp = 1, norm = 0, f = 1;
+  for (let o = 0; o < 3; o++) { sum += amp * worley3(x * f, y * f, z * f + o * 17.3); norm += amp; amp *= 0.5; f *= 2; }
+  return sum / norm / 0.9;
+}
+function rand01(i, seed) { return hash3(i, seed, 911, 7) / 4294967296; }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------------- geometry build (mirrors the SOP chain) ----------------
+const treeKey = p => TREE_KEYS.map(k => k === "sect" ? Math.max(2, Math.round(p[k])) : k === "seed" ? Math.round(p[k]) : p[k]).join();
+function buildTree(p, key) {
+  const sect = Math.max(2, Math.round(p.sect));
+  const h = Math.PI / sect;                                   // transform1: rz = (360/sect)/2
+  const poly = [[0, 0], [0, 1], [-Math.sin(h), Math.cos(h)]];  // line + rotated copy + add -> polyfill wedge
+  const s = p.cell;
+  const xs = [], ys = [], adj = [], keyMap = new Map();
+  const node = (x, y) => {
+    const k = Math.round(x * 1e6) + "," + Math.round(y * 1e6);
+    let id = keyMap.get(k);
+    if (id === undefined) { id = xs.length; keyMap.set(k, id); xs.push(x); ys.push(y); adj.push([]); }
+    return id;
+  };
+  const link = (a, b) => { if (a === b || adj[a].includes(b)) return; adj[a].push(b); adj[b].push(a); };
+  const span = (axis, c) => {
+    const hits = [];
+    for (let i = 0; i < 3; i++) {
+      const P0 = poly[i], P1 = poly[(i + 1) % 3];
+      const a0 = P0[axis] - c, a1 = P1[axis] - c;
+      if (a0 * a1 <= 0 && P0[axis] !== P1[axis]) { const t = a0 / (a0 - a1); hits.push(P0[1 - axis] + t * (P1[1 - axis] - P0[1 - axis])); }
+    }
+    if (hits.length < 2) return null;
+    return [Math.min(...hits), Math.max(...hits)];
+  };
+  const runLine = (axis, c) => {                               // divide1 (brick): grid lines clipped to wedge
+    const r = span(axis, c); if (!r || r[1] - r[0] < 1e-9) return;
+    const vals = [r[0]];
+    for (let i = Math.floor(r[0] / s) + 1; i * s < r[1] - 1e-7; i++) if (i * s > r[0] + 1e-7) vals.push(i * s);
+    vals.push(r[1]);
+    let prev = -1;
+    for (const v of vals) { const id = axis === 1 ? node(v, c) : node(c, v); if (prev >= 0) link(prev, id); prev = id; }
+  };
+  for (let j = 1; j * s < 1 - 1e-7; j++) runLine(1, j * s);
+  for (let i = -1; i * s > poly[2][0] + 1e-7; i--) runLine(0, i * s);
+  poly.forEach(q => node(q[0], q[1]));
+  const onEdge = new Uint8Array(xs.length);
+  for (let e = 0; e < 3; e++) {
+    const P0 = poly[e], P1 = poly[(e + 1) % 3];
+    const dx = P1[0] - P0[0], dy = P1[1] - P0[1], L2 = dx * dx + dy * dy;
+    const list = [];
+    for (let i = 0; i < xs.length; i++) {
+      const t = ((xs[i] - P0[0]) * dx + (ys[i] - P0[1]) * dy) / L2;
+      if (t < -1e-6 || t > 1 + 1e-6) continue;
+      const qx = P0[0] + t * dx - xs[i], qy = P0[1] + t * dy - ys[i];
+      if (qx * qx + qy * qy < 1e-10) list.push([t, i]);
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    for (let k = 0; k < list.length; k++) { onEdge[list[k][1]] = 1; if (k) link(list[k - 1][1], list[k][1]); }
+  }
+  const N = xs.length;
+  const mask = new Float32Array(N), f = 1 / p.nscale;            // attribnoise1 (worley fBm, remapped)
+  for (let i = 0; i < N; i++) {
+    const n = worleyFBM((xs[i] + p.nshift) * f + 13.1, ys[i] * f + 7.7, p.noffset * 0.5);
+    mask[i] = Math.min(1, Math.max(0, (n - 0.1148) / (1 - 0.1148)));
+  }
+  const rng = mulberry(Math.round(p.seed) * 9973 + 1);          // scatter1 + attribwrangle1: start point
+  let u = rng(), v = rng(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+  const sx = u * poly[1][0] + v * poly[2][0] + p.startU, sy = u * poly[1][1] + v * poly[2][1] + p.startV;
+  let start = 0, bd = 1e9;
+  for (let i = 0; i < N; i++) { const d = (xs[i] - sx) ** 2 + (ys[i] - sy) ** 2; if (d < bd) { bd = d; start = i; } }
+  // findshortestpath1; plen = drawn length along the tree, used by Grow
+  const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), plen = new Float64Array(N);
+  dist[start] = 0;
+  const heap = [[0, start]];
+  const push = it => { heap.push(it); let i = heap.length - 1;
+    while (i > 0) { const pa = (i - 1) >> 1; if (heap[pa][0] <= heap[i][0]) break; [heap[pa], heap[i]] = [heap[i], heap[pa]]; i = pa; } };
+  const pop = () => { const top = heap[0], last = heap.pop();
+    if (heap.length) { heap[0] = last; let i = 0;
+      for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
+    return top; };
+  while (heap.length) {
+    const [d, a] = pop(); if (d > dist[a]) continue;
+    for (const b of adj[a]) {
+      const len = Math.hypot(xs[a] - xs[b], ys[a] - ys[b]);
+      const nd = d + len * (1 + p.ninf * 0.5 * (mask[a] + mask[b]));
+      if (nd < dist[b]) { dist[b] = nd; prev[b] = a; plen[b] = plen[a] + len; push([nd, b]); }
+    }
+  }
+  return { key, sect, xs, ys, adj, mask, start, onEdge, prev, plen, poly, N };
+}
+function build(p, old) {
+  const key = treeKey(p);
+  const T = old && old.key === key ? old : buildTree(p, key);
+  const { N, onEdge, start, prev, plen, xs, ys } = T, seed = Math.round(p.seed);
+  const ends = [];                                               // group2 (unshared) + attribwrangle2 cull
+  for (let i = 0; i < N; i++) if (onEdge[i] && i !== start && rand01(i, seed) > p.trsh) ends.push(i);
+  const used = new Set(), segs = []; let maxL = 0;
+  for (const e of ends) {
+    if (prev[e] >= 0 && plen[e] > maxL) maxL = plen[e];
+    let c = e;
+    while (prev[c] >= 0) { const a = prev[c], k = a < c ? a * N + c : c * N + a;
+      if (used.has(k)) break; used.add(k); segs.push(a, c); c = a; }
+  }
+  const main = new Path2D(); let lastEnd = -1;
+  for (let i = 0; i < segs.length; i += 2) {
+    if (segs[i + 1] !== lastEnd) main.moveTo(xs[segs[i + 1]], ys[segs[i + 1]]);
+    main.lineTo(xs[segs[i]], ys[segs[i]]); lastEnd = segs[i];
+  }
+  return Object.assign({}, T, { ends, segs, main, maxL: Math.max(maxL, 1e-6), gf: -1, gp: null });
+}
+// segments drawn out from the start point up to f (0..1) of the longest branch
+function eachSeg(g, f, cb) {
+  const s = g.segs, L = g.plen, lim = f * g.maxL, X = g.xs, Y = g.ys;
+  for (let i = 0; i < s.length; i += 2) {
+    const a = s[i], c = s[i + 1];
+    if (f >= 1) { cb(X[a], Y[a], X[c], Y[c]); continue; }
+    const la = L[a], lc = L[c]; if (la >= lim) continue;
+    const u = lc <= lim ? 1 : (lim - la) / (lc - la);
+    cb(X[a], Y[a], X[a] + (X[c] - X[a]) * u, Y[a] + (Y[c] - Y[a]) * u);
+  }
+}
+function growPath(g, f) {
+  if (f >= 1) return g.main;
+  if (g.gf === f) return g.gp;
+  const p = new Path2D(); eachSeg(g, f, (x1, y1, x2, y2) => { p.moveTo(x1, y1); p.lineTo(x2, y2); });
+  g.gf = f; g.gp = p; return p;
+}
+
+// ---------------- drawing ----------------
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let DPR = 1, redraw = true, hover = -1;
+const scroller = document.getElementById("scroller");
+function resize() {
+  // the whole 3x3 sheet fits the stage (square board centred)
+  cv.style.height = "100%";
+  const r = cv.getBoundingClientRect();
+  // render at the screen's real pixel density (sharp lines), capped so huge screens stay fast
+  DPR = Math.min(3, window.devicePixelRatio || 1);
+  DPR = Math.min(DPR, Math.sqrt(36e6 / Math.max(1, r.width * r.height)));
+  cv.width = Math.round(r.width * DPR); cv.height = Math.round(r.height * DPR); redraw = true;
+}
+const look = { fg: "#ffffff", bg: "#000000", transparent: false, bggrid: true, wedge: true, labels: false, glow: false, mesh: false, noiseView: false, marks: false };
+// ?embed=1 hides the panel (for an iframe in Webstudio etc.); settings can come in the #hash
+const EMBED = new URLSearchParams(location.search).has("embed");
+
+function layout(w, h) {           // square 3x3 board centred in the canvas
+  const pad = Math.min(w, h) * 0.008, size = Math.floor((Math.min(w, h) - 2 * pad) / 3);
+  return { size, x0: Math.round((w - 3 * size) / 2), y0: Math.round((h - 3 * size) / 2) };
+}
+function drawPaper(c, w, h, L, k) {
+  c.clearRect(0, 0, w, h);
+  if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, h); }
+  if (!look.bggrid) return;
+  // fine drafting grid: minor lines, brighter major line every 4th
+  const minor = L.size / 16;
+  const lines = (step, col) => {
+    c.strokeStyle = col; c.lineWidth = 1 * k; c.beginPath();
+    for (let x = L.x0 % step; x < w; x += step) { const X = Math.round(x) + .5; c.moveTo(X, 0); c.lineTo(X, h); }
+    for (let y = L.y0 % step; y < h; y += step) { const Y = Math.round(y) + .5; c.moveTo(0, Y); c.lineTo(w, Y); }
+    c.stroke();
+  };
+  lines(minor, "rgba(255,255,255,0.07)");
+  lines(minor * 4, "rgba(150,190,210,0.16)");
+}
+const INTRO_MS = 750, FLASH_MS = 1500;
+function introF(t, now) {         // a new shape draws itself out from the centre
+  if (!t.intro) return 1;
+  const x = (now - t.intro) / INTRO_MS;
+  if (x >= 1) { t.intro = 0; return 1; }
+  return x <= 0 ? 0 : 1 - Math.pow(1 - x, 3);
+}
+// mode: 0 = export, 1 = on screen, 2 = on screen + selected (source wedge)
+function drawMandala(c, t, cx, cy, size, k, mode = 0) {
+  const g = t.G, P = t.P; if (!g) return;
+  const now = performance.now();
+  const path = growPath(g, mode ? P.grow * introF(t, now) : P.grow);
+  const hl = mode === 2 && look.wedge ? Math.max(0, 1 - (now - t.flash) / FLASH_MS) : -1;
+  const R = 0.47 * size * P.zoom;
+  c.save();
+  c.translate(cx, cy); c.rotate(P.rot * Math.PI / 180); c.scale(R, -R);
+  const step = 2 * Math.PI / g.sect;
+  let mesh = null;
+  if (look.mesh) { mesh = new Path2D();
+    for (let a = 0; a < g.N; a++) for (const b of g.adj[a]) if (b > a) { mesh.moveTo(g.xs[a], g.ys[a]); mesh.lineTo(g.xs[b], g.ys[b]); } }
+  c.lineJoin = "round"; c.lineCap = "round";
+  for (let i = 0; i < g.sect; i++) for (let m = 0; m < 2; m++) {
+    c.save(); c.rotate(i * step); if (m) c.scale(-1, 1);                // mirror1 + copy1
+    if (look.noiseView && i === 0 && m === 0) {
+      const r = Math.max(0.004, P.cell * 0.45);
+      for (let n = 0; n < g.N; n++) { c.fillStyle = `rgba(255,120,60,${(g.mask[n] * 0.85).toFixed(3)})`;
+        c.fillRect(g.xs[n] - r, g.ys[n] - r, 2 * r, 2 * r); }
+    }
+    if (mesh) { c.strokeStyle = "rgba(120,160,180,0.25)"; c.lineWidth = 0.5 * k / R; c.stroke(mesh); }
+    c.strokeStyle = look.fg; c.lineWidth = P.width * k / R;
+    if (look.glow) { c.save(); c.globalAlpha = 0.5; c.filter = `blur(${3 * k}px)`; c.lineWidth *= 3; c.stroke(path); c.restore(); }
+    c.stroke(path);
+    if (hl >= 0 && i === 0 && m === 0) {                                // the one wedge everything is copied from
+      c.save();
+      c.strokeStyle = `rgba(111,214,255,${(0.22 + 0.5 * hl).toFixed(3)})`; c.lineWidth = 1 * k / R;
+      c.setLineDash([0.018, 0.014]);
+      c.beginPath(); c.moveTo(g.poly[0][0], g.poly[0][1]); c.lineTo(g.poly[1][0], g.poly[1][1]);
+      c.lineTo(g.poly[2][0], g.poly[2][1]); c.closePath(); c.stroke();
+      if (hl > 0) { c.setLineDash([]); c.globalAlpha = hl; c.strokeStyle = "#6fd6ff"; c.lineWidth = P.width * 1.6 * k / R; c.stroke(path); }
+      c.restore();
+    }
+    if (look.marks && i === 0 && m === 0) {
+      c.fillStyle = "#3dff8a"; c.beginPath(); c.arc(g.xs[g.start], g.ys[g.start], 0.014, 0, 7); c.fill();
+      c.fillStyle = "#ff4060"; for (const e of g.ends) { c.beginPath(); c.arc(g.xs[e], g.ys[e], 0.008, 0, 7); c.fill(); }
+    }
+    c.restore();
+  }
+  c.restore();
+}
+// phone: starts on one tile at full width; "All 9" zooms out, tapping a tile zooms in (screen only, exports stay 3x3)
+const MOBILE = matchMedia("(max-width: 760px)");
+let focused = MOBILE.matches;
+const focusView = () => focused && MOBILE.matches;
+function setFocus(on) { focused = on; document.body.classList.toggle("focus", focusView()); redraw = true; }
+MOBILE.addEventListener("change", () => { setFocus(focused); resize(); });
+let zoomT = focused ? 1 : 0;                  // 0 = all 9, 1 = selected tile full size; animated in frame()
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+let rec = null;
+function drawSheet(c, w, h, k, ui) {
+  const L = layout(w, h);
+  const z = ui && !EMBED ? ease(zoomT) : 0;
+  const marks = ui && !EMBED && !rec;          // no selection marks / wedge in recordings
+  if (z > 0) {                    // camera move: grow the selected tile into the full canvas
+    c.clearRect(0, 0, w, h);
+    if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, h); }
+    const tx = L.x0 + (sel % 3) * L.size, ty = L.y0 + Math.floor(sel / 3) * L.size;
+    const fs = Math.min(w, h) * (1 - 0.016), fx = (w - fs) / 2, fy = (h - fs) / 2;
+    const s = 1 + (fs / L.size - 1) * z, px = tx + (fx - tx) * z, py = ty + (fy - ty) * z;
+    c.save(); c.translate(px - tx * s, py - ty * s); c.scale(s, s); k /= s;
+  }
+  drawPaper(c, w, h, L, k);
+  c.font = `${Math.round(9 * k)}px ui-monospace, Consolas, monospace`;
+  for (let i = 0; i < 9; i++) {
+    const x = L.x0 + (i % 3) * L.size, y = L.y0 + Math.floor(i / 3) * L.size;
+    if (z > 0 && i !== sel) { if (z > 0.98) continue; c.globalAlpha = 1 - z; }
+    c.save(); c.beginPath(); c.rect(x, y, L.size, L.size); c.clip();
+    drawMandala(c, tiles[i], x + L.size / 2, y + L.size / 2, L.size, k, !ui ? 0 : marks && i === sel ? 2 : 1);
+    c.restore(); c.globalAlpha = 1;
+    if (look.labels) {
+      const t = tiles[i].P;
+      c.fillStyle = "rgba(255,255,255,0.38)";
+      c.fillText(`${String(i + 1).padStart(2, "0")}  S${Math.round(t.sect)}·${Math.round(t.seed)}`, x + 7 * k, y + L.size - 7 * k);
+    }
+  }
+  if (marks) {
+    const mark = (i, col, len) => {
+      const x = L.x0 + (i % 3) * L.size + 4 * k, y = L.y0 + Math.floor(i / 3) * L.size + 4 * k, s = L.size - 8 * k, a = len * k;
+      c.strokeStyle = col; c.lineWidth = 1.5 * k; c.beginPath();
+      c.moveTo(x, y + a); c.lineTo(x, y); c.lineTo(x + a, y);
+      c.moveTo(x + s - a, y); c.lineTo(x + s, y); c.lineTo(x + s, y + a);
+      c.moveTo(x + s, y + s - a); c.lineTo(x + s, y + s); c.lineTo(x + s - a, y + s);
+      c.moveTo(x + a, y + s); c.lineTo(x, y + s); c.lineTo(x, y + s - a);
+      c.stroke();
+    };
+    if (z === 0) {
+      if (hover >= 0 && hover !== sel) mark(hover, "rgba(255,255,255,0.35)", 10);
+      mark(sel, "#fff", 16);
+    }
+  }
+  if (z > 0) c.restore();
+}
+
+// ---------------- animation ----------------
+let playing = false, time = 0, last = performance.now(), tspeed = 1;
+function waveVal(a, tm) {
+  const per = Math.max(0.05, a.period), ph = ((tm / per + a.phase) % 1 + 1) % 1;
+  let w;
+  if (a.wave === "sine") w = 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI);
+  else if (a.wave === "triangle") w = ph < 0.5 ? ph * 2 : 2 - ph * 2;
+  else if (a.wave === "saw") w = ph;
+  else if (a.wave === "ease") w = ease(Math.min(1, ph / 0.6));            // eased move, then hold (a keyframe step)
+  else if (a.wave === "swell") w = ease(ph < .4 ? ph / .4 : ph < .6 ? 1 : ph < .88 ? 1 - (ph - .6) / .28 : 0);  // up, hold, down, rest
+  else { const i = Math.floor(tm / per + a.phase), e = ph * ph * (3 - 2 * ph), r0 = rand01(i, 3), r1 = rand01(i + 1, 3); w = r0 + (r1 - r0) * e; }
+  return a.lo + (a.hi - a.lo) * w;
+}
+const stats = document.getElementById("stats");
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) {
+    time += dt * tspeed;
+    tiles.forEach((t, ti) => {
+      for (const d of DEFS) if (t.A[d.key].on) {
+        let v = waveVal(t.A[d.key], time); if (d.int) v = Math.round(v);
+        if (v !== t.P[d.key]) { t.P[d.key] = v; if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; if (ti === sel) ui[d.key].sync(); }
+      }
+    });
+  }
+  const zt = focusView() ? 1 : 0;   // zoom transition, ~0.45 s
+  if (zoomT !== zt) { zoomT = zt ? Math.min(1, zoomT + dt / 0.45) : Math.max(0, zoomT - dt / 0.45); redraw = true; }
+  if (tiles.some(t => t.intro) || now - tiles[sel].flash < FLASH_MS + 50) redraw = true;
+  let ms = 0;
+  for (const t of tiles) if (t.dirty) { const t0 = performance.now(); t.G = build(t.P, t.G); ms += performance.now() - t0; t.dirty = false; redraw = true; }
+  if (redraw) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawSheet(ctx, cv.width, cv.height, DPR, true);
+    const g = tiles[sel].G, M = tiles[sel].M;
+    stats.textContent = `TILE ${String(sel + 1).padStart(2, "0")} · ${g.N} PTS · ${g.ends.length} ENDS · ${g.segs.length / 2} SEGS${M ? " · MOTION " + M.name.toUpperCase() : ""}${ms ? " · BUILD " + ms.toFixed(1) + "MS" : ""}`;
+    redraw = false;
+  }
+  requestAnimationFrame(frame);
+}
+function tileAt(ev) {
+  const r = cv.getBoundingClientRect(), L = layout(cv.width, cv.height);
+  const x = (ev.clientX - r.left) * DPR - L.x0, y = (ev.clientY - r.top) * DPR - L.y0;
+  if (x < 0 || y < 0 || x >= 3 * L.size || y >= 3 * L.size) return -1;
+  return Math.floor(y / L.size) * 3 + Math.floor(x / L.size);
+}
+cv.addEventListener("click", ev => {
+  if (focusView() || zoomT > 0) return;
+  const i = tileAt(ev); if (i < 0) return;
+  select(i); if (MOBILE.matches) setFocus(true);
+});
+document.getElementById("allBtn").onclick = () => setFocus(false);
+document.getElementById("prev").onclick = () => select((sel + 8) % 9);
+document.getElementById("next").onclick = () => select((sel + 1) % 9);
+// swipe left/right on the zoomed tile = next/previous
+let swipeX = null;
+cv.addEventListener("touchstart", e => { swipeX = focusView() ? e.touches[0].clientX : null; }, { passive: true });
+cv.addEventListener("touchend", e => {
+  if (swipeX === null) return; const dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
+  if (Math.abs(dx) > 50) select((sel + (dx < 0 ? 1 : 8)) % 9);
+}, { passive: true });
+cv.addEventListener("mousemove", ev => { if (focusView()) return; const i = tileAt(ev); if (i !== hover) { hover = i; redraw = true; } });
+cv.addEventListener("mouseleave", () => { hover = -1; redraw = true; });
+
+// ---------------- motion recipes ----------------
+// Every key a recipe animates shares one period and starts "now" (+ a ripple delay),
+// so the parts move together like keyframed animation instead of drifting apart.
+function anim(t, k, lo, hi, wave, period, off = 0) {
+  Object.assign(t.A[k], { on: true, lo: +lo.toFixed(4), hi: +hi.toFixed(4), wave, period: +period.toFixed(2),
+    phase: ((-(time / period) - off) % 1 + 1) % 1 });
+}
+const sector = t => 360 / Math.max(2, Math.round(t.P.sect)) * (Math.random() < .5 ? 1 : -1);  // rotating one sector loops seamlessly
+const MOTIONS = [
+  { name: "grow", w: 4, f(t, per, off) {          // paths draw out from the start point, hold, draw back
+      anim(t, "grow", 0.04, 1, "swell", per, off);
+      if (Math.random() < .7) anim(t, "rot", t.P.rot, t.P.rot + sector(t), "ease", per, off); } },
+  { name: "unfold", w: 3, f(t, per, off) {        // pulls out of its own centre while it grows
+      anim(t, "grow", 0.12, 1, "swell", per, off);
+      anim(t, "zoom", Math.min(2, t.P.zoom * 1.9), t.P.zoom, "swell", per, off); } },
+  { name: "bloom", w: 3, f(t, per, off) {         // branches join the same tree one by one (cull threshold)
+      anim(t, "trsh", Math.min(0.985, t.P.trsh + 0.55), t.P.trsh, "swell", per, off);
+      if (Math.random() < .5) anim(t, "zoom", t.P.zoom * 0.82, t.P.zoom, "swell", per, off); } },
+  { name: "tick", w: 2, f(t, per, off) {          // steps round one sector at a time, breathing
+      anim(t, "rot", t.P.rot, t.P.rot + sector(t), "ease", per / 2, off);
+      anim(t, "zoom", t.P.zoom * 0.93, t.P.zoom * 1.04, "sine", per / 2, off); } },
+  { name: "morph", w: 1, f(t, per, off) {         // the cost noise drifts; paths re-route
+      if (Math.random() < .5) anim(t, "noffset", t.P.noffset, Math.min(20, t.P.noffset + 1.2), "sine", per * 2, off);
+      else anim(t, "nshift", t.P.nshift - 0.15, t.P.nshift + 0.15, "sine", per * 2, off); } },
+  { name: "chaos", w: 1, f(t) {                   // the v01 random motion: a few unrelated parameters
+      const pool = ["trsh", "cell", "nscale", "noffset", "ninf", "nshift", "startU", "startV", "rot", "seed"];
+      const pick = pool.sort(() => Math.random() - 0.5).slice(0, 2 + Math.floor(Math.random() * 2));
+      for (const k of pick) {
+        const d = DEFS.find(x => x.key === k), a = t.A[k], span = d.max - d.min, v = t.P[k], w = span * (0.08 + Math.random() * 0.2);
+        a.lo = +Math.max(d.min, v - w / 2).toFixed(4); a.hi = +Math.min(d.max, v + w / 2).toFixed(4);
+        if (k === "seed") { a.wave = "saw"; a.period = 20; a.hi = Math.min(d.max, a.lo + 40); }
+        else if (k === "rot") { a.lo = v; a.hi = v + 360 / t.P.sect; a.wave = "saw"; a.period = 20 + Math.random() * 40; }
+        else if (k === "cell") { a.lo = Math.max(0.016, a.lo); }
+        else { a.wave = ["sine", "triangle", "drift"][Math.floor(Math.random() * 3)]; a.period = +(4 + Math.random() * 12).toFixed(1); }
+        a.phase = Math.random(); a.on = true;
+      } } },
+];
+function pickMotion(skip) {
+  const list = MOTIONS.filter(m => m.name !== skip);
+  let s = list.reduce((a, m) => a + m.w, 0) * Math.random();
+  for (const m of list) if ((s -= m.w) < 0) return m.name;
+  return list[0].name;
+}
+function restoreBase(t) { if (t.B) Object.assign(t.P, t.B); t.B = null; t.dirty = true; }
+function applyMotion(t, name, per, off = 0) {
+  restoreBase(t);
+  DEFS.forEach(d => t.A[d.key].on = false);
+  MOTIONS.find(m => m.name === name).f(t, per, off);
+  t.B = {}; DEFS.forEach(d => { if (t.A[d.key].on) t.B[d.key] = t.P[d.key]; });
+  t.M = { name, per, off };
+}
+function stopMotion(t) { restoreBase(t); t.M = null; DEFS.forEach(d => t.A[d.key].on = false); }
+const newPer = () => 5 + Math.random() * 3;
+function motionAll(name) {
+  name = name || pickMotion("chaos");
+  const per = newPer();
+  tiles.forEach((t, i) => applyMotion(t, name, per, ring(i) * 0.07));   // ripples out from the centre tile
+  setPlaying(true);
+}
+
+// ---------------- tile randomizer ----------------
+function sampleShape(base) {
+  const P = { ...base };
+  if (Math.random() < 0.3) {                     // a relative of one of the curated presets
+    const pr = PRESETS[Math.floor(Math.random() * PRESETS.length)];
+    DEFS.forEach(d => { if (TREE_KEYS.includes(d.key) || d.key === "trsh") P[d.key] = d.key in pr ? pr[d.key] : d.def; });
+    P.seed = Math.floor(Math.random() * 500);
+    P.trsh = +clamp(P.trsh + (Math.random() - 0.5) * 0.1, 0.15, 0.55).toFixed(3);
+    P.nscale = +(P.nscale * (0.8 + Math.random() * 0.45)).toFixed(2);
+    P.noffset = +(Math.random() * 20).toFixed(2);
+    P.rot = pr.rot || 0;
+  } else {
+    P.sect = [2, 3, 4, 4, 5, 6, 8, 8, 10, 12, 16, 20, 24, 32][Math.floor(Math.random() * 14)];
+    P.seed = Math.floor(Math.random() * 500);
+    P.trsh = +(0.18 + Math.random() * 0.3).toFixed(3);          // lower = more branches; above ~0.5 gets sparse
+    P.cell = +(0.014 + Math.random() * 0.022 * (P.sect <= 4 ? 1.4 : 1)).toFixed(3);
+    P.nscale = +(0.4 + Math.random() * 2.5).toFixed(2); P.noffset = +(Math.random() * 20).toFixed(2);
+    // mostly organic; now and then nearly no noise, which gives stiff grid-aligned paths
+    P.ninf = +(Math.random() < 0.12 ? Math.random() * 3 : 3 + Math.random() * 11).toFixed(1);
+    P.startU = P.startV = P.nshift = 0;
+    P.rot = P.sect <= 4 && Math.random() < 0.5 ? 180 / P.sect : 0;
+  }
+  return P;
+}
+function score(g) {               // 1 = reaches the rim with enough branches
+  let reach = 0;
+  for (const n of g.segs) { const r = Math.hypot(g.xs[n], g.ys[n]); if (r > reach) reach = r; }
+  return Math.min(1, reach / 0.9) * Math.min(1, g.segs.length / 2 / 50) * (g.ends.length >= 4 ? 1 : 0.4);
+}
+function shuffle(t) {
+  const base = t.B ? { ...t.P, ...t.B } : t.P;   // shape values without the motion's offsets
+  let best = null, bs = -1;
+  for (let k = 0; k < 6 && bs < 1; k++) {        // keep the best of a few tries; skip sparse / stunted results
+    const P = sampleShape(base), g = build(P), s = score(g);
+    if (s > bs) { bs = s; best = { P, g }; }
+  }
+  t.P = best.P; t.G = best.g; t.dirty = false; t.B = null;
+  t.intro = t.flash = performance.now(); redraw = true;
+  if (t.M) applyMotion(t, t.M.name, t.M.per);     // the motion carries over onto the new shape
+  else DEFS.forEach(d => { const a = t.A[d.key];  // hand-made animations follow the new values
+    if (!a.on) return; const half = (a.hi - a.lo) / 2, mid = t.P[d.key];
+    a.lo = +(mid - half).toFixed(4); a.hi = +(mid + half).toFixed(4); });
+}
+
+// ---------------- history (Back) ----------------
+const hist = [];
+const snap = () => JSON.stringify({ sel, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M })) });
+const backBtn = document.getElementById("back");
+function remember() { hist.push(snap()); if (hist.length > 40) hist.shift(); backBtn.disabled = false; }
+function back() {
+  if (!hist.length) return;
+  const s = JSON.parse(hist.pop());
+  s.tiles.forEach((st, i) => { const t = tiles[i]; t.P = st.P; t.A = st.A; t.B = st.B; t.M = st.M; t.dirty = true; });
+  sel = s.sel; tiles[sel].intro = tiles[sel].flash = performance.now();
+  backBtn.disabled = !hist.length; syncAll(); save();
+}
+
+// ---------------- UI ----------------
+const ui = {};
+const fmt = (d, v) => d.int ? String(Math.round(v)) : (+v).toFixed(d.step < 0.01 ? 3 : 2);
+const cur = () => tiles[sel];
+function buildUI() {
+  const root = document.getElementById("params");
+  let host = root;
+  for (const d of DEFS) {
+    if (d.grp) {
+      const s = document.createElement("div"); s.className = "section"; s.textContent = d.grp; s.dataset.sec = d.grp; root.appendChild(s);
+      host = document.createElement("div"); host.className = "group"; host.dataset.group = d.grp; root.appendChild(host);
+    }
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<div class="top"><label title="${d.key}">${d.label}</label>
+      <input type="range" min="${d.min}" max="${d.max}" step="${d.step}">
+      <input type="number" step="${d.step}">
+      <button class="anim-btn" title="Animate this parameter">~</button></div>
+      <div class="anim">
+        <div><span>from</span><input type="number" data-k="lo" step="${d.step}"></div>
+        <div><span>to</span><input type="number" data-k="hi" step="${d.step}"></div>
+        <div><span>period s</span><input type="number" data-k="period" step="0.5" min="0.1"></div>
+        <div><span>wave</span><select data-k="wave"><option>sine</option><option>triangle</option><option>saw</option><option>ease</option><option>swell</option><option>drift</option></select></div>
+      </div>`;
+    host.appendChild(row);
+    const [rng, num] = row.querySelectorAll(".top input"), btn = row.querySelector(".anim-btn");
+    const sync = () => { rng.value = cur().P[d.key]; num.value = fmt(d, cur().P[d.key]); };
+    const syncAnim = () => { const a = cur().A[d.key];
+      row.classList.toggle("animating", a.on); btn.classList.toggle("on", a.on);
+      row.querySelectorAll(".anim [data-k]").forEach(el => el.value = a[el.dataset.k]); };
+    const touch = t => { if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; };
+    const setV = v => { if (isNaN(v)) return; const t = cur(); t.P[d.key] = d.int ? Math.round(v) : v; touch(t); sync(); };
+    const dropBase = t => { if (t.B && d.key in t.B) { delete t.B[d.key]; t.M = null; } };
+    const manual = v => { const t = cur(), a = t.A[d.key]; if (a.on) { a.on = false; dropBase(t); syncAnim(); } setV(v); save(); };
+    rng.addEventListener("input", () => manual(+rng.value));
+    num.addEventListener("change", () => manual(+num.value));
+    btn.addEventListener("click", () => {
+      const t = cur(), a = t.A[d.key], P = t.P; a.on = !a.on;
+      if (!a.on && t.B && d.key in t.B) { P[d.key] = t.B[d.key]; dropBase(t); touch(t); sync(); }
+      if (a.on && a.lo === d.min && a.hi === d.max) {
+        const span = (d.max - d.min) * 0.25;
+        a.lo = +Math.max(d.min, P[d.key] - span).toFixed(4); a.hi = +Math.min(d.max, P[d.key] + span).toFixed(4);
+      }
+      if (a.on && !playing) setPlaying(true);
+      syncAnim(); save();
+    });
+    row.querySelectorAll(".anim [data-k]").forEach(el => el.addEventListener("change", () => {
+      const k = el.dataset.k; cur().A[d.key][k] = k === "wave" ? el.value : +el.value; save();
+    }));
+    ui[d.key] = { sync, syncAnim };
+  }
+  // collapsible sections, all closed: the two big buttons come first
+  document.querySelectorAll(".section[data-sec]").forEach(s => {
+    const g = document.querySelector(`.group[data-group="${s.dataset.sec}"]`);
+    const set = open => { s.classList.toggle("open", open); g.classList.toggle("closed", !open); };
+    set(false);
+    s.addEventListener("click", () => set(!s.classList.contains("open")));
+  });
+  const mini = document.getElementById("mini");
+  for (let i = 0; i < 9; i++) { const b = document.createElement("button"); b.title = `Tile ${i + 1}`; b.onclick = () => select(i); mini.appendChild(b); }
+}
+function syncAll() {
+  DEFS.forEach(d => { ui[d.key].sync(); ui[d.key].syncAnim(); });
+  document.querySelectorAll("#mini button").forEach((b, i) => b.classList.toggle("sel", i === sel));
+  document.getElementById("tileName").textContent = "TILE " + String(sel + 1).padStart(2, "0");
+  redraw = true;
+}
+function select(i) { sel = i; tiles[i].flash = performance.now(); syncAll(); save(); }
+function setPlaying(v) {
+  playing = v; const b = document.getElementById("play");
+  b.textContent = playing ? "❚❚ Pause" : "▶ Play"; b.classList.toggle("on", playing);
+}
+function pulse(id) { const el = document.getElementById(id); if (!el) return; el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse"); }
+document.getElementById("play").onclick = () => setPlaying(!playing);
+function togglePanel() {
+  const hidden = document.body.classList.toggle("hide-panel");
+  document.getElementById("toggle").textContent = hidden ? "‹ Panel" : "Panel ›";
+  resize();
+}
+document.getElementById("toggle").onclick = togglePanel;
+const lb = document.getElementById("lightbox"), lbImg = lb.querySelector("img");
+document.getElementById("hipOpen").onclick = e => { e.preventDefault(); if (!lbImg.src) lbImg.src = lbImg.dataset.src; lb.classList.add("open"); };
+lb.onclick = () => lb.classList.remove("open");
+
+const doTile = () => { remember(); shuffle(cur()); syncAll(); save(); pulse("rnd"); };
+const doMotion = () => { remember(); applyMotion(cur(), pickMotion(cur().M && cur().M.name), newPer()); setPlaying(true); syncAll(); save(); pulse("randAnim"); };
+const doBoth = () => { remember(); const t = cur(); shuffle(t); applyMotion(t, pickMotion(t.M && t.M.name), newPer()); setPlaying(true); syncAll(); save(); pulse("rnd"); pulse("randAnim"); };
+document.getElementById("rnd").onclick = document.getElementById("rnd2").onclick = doTile;
+document.getElementById("randAnim").onclick = document.getElementById("mot2").onclick = doMotion;
+document.getElementById("both").onclick = doBoth;
+backBtn.onclick = back;
+document.getElementById("shuffleAll").onclick = () => {
+  remember(); const now = performance.now();
+  tiles.forEach((t, i) => { shuffle(t); t.intro = now + ring(i) * 120; });
+  syncAll(); save();
+};
+document.getElementById("motionAll").onclick = () => { remember(); motionAll(); syncAll(); save(); };
+document.getElementById("stopAnim").onclick = () => { remember(); tiles.forEach(stopMotion); setPlaying(false); syncAll(); save(); };
+document.getElementById("reset").onclick = () => { remember(); tiles[sel] = makeTile(PRESETS[sel]); tiles[sel].intro = tiles[sel].flash = performance.now(); syncAll(); save(); };
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape") lb.classList.remove("open");
+  if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === "h") togglePanel();
+  else if (k === "r") doTile();
+  else if (k === "m") doMotion();
+  else if (k === "b") back();
+});
+const spR = document.getElementById("tspeed"), spN = document.getElementById("tspeedNum");
+function setSpeed(v) { if (isNaN(v)) return; tspeed = Math.max(0, v); spR.value = tspeed; spN.value = tspeed; save(); }
+spR.addEventListener("input", () => setSpeed(+spR.value));
+spN.addEventListener("change", () => setSpeed(+spN.value));
+const LOOK_IDS = ["transparent", "bggrid", "wedge", "labels", "glow", "mesh", "noiseView", "marks"];
+for (const id of ["fg", "bgc", ...LOOK_IDS]) {
+  const el = document.getElementById(id), k = id === "bgc" ? "bg" : id;
+  el.addEventListener("input", () => { look[k] = el.type === "checkbox" ? el.checked : el.value; redraw = true; save(); });
+}
+
+// ---------------- export ----------------
+function download(name, href) { const a = document.createElement("a"); a.href = href; a.download = name; a.click(); }
+document.getElementById("pngSheet").onclick = () => {
+  const size = 3600, off = document.createElement("canvas"); off.width = off.height = size;
+  drawSheet(off.getContext("2d"), size, size, size / 900, false);
+  download("fractal_sheet.png", off.toDataURL("image/png"));
+};
+document.getElementById("pngTile").onclick = () => {
+  const size = 3000, off = document.createElement("canvas"); off.width = off.height = size; const c = off.getContext("2d");
+  c.fillStyle = look.bg; c.fillRect(0, 0, size, size);
+  drawMandala(c, cur(), size / 2, size / 2, size, size / 300);
+  download(`fractal_tile${sel + 1}_s${cur().P.sect}_seed${cur().P.seed}.png`, off.toDataURL("image/png"));
+};
+function svgGroup(t, cx, cy, size, id) {
+  const g = t.G, P = t.P, R = 0.47 * size * P.zoom, step = 360 / g.sect, s = g.segs;
+  const X = i => g.xs[i].toFixed(5), Y = i => g.ys[i].toFixed(5);
+  let d = "", lastEnd = -1;
+  if (P.grow >= 1) {
+    for (let i = 0; i < s.length; i += 2) { if (s[i + 1] !== lastEnd) d += `M${X(s[i + 1])} ${Y(s[i + 1])}`; d += `L${X(s[i])} ${Y(s[i])}`; lastEnd = s[i]; }
+  } else eachSeg(g, P.grow, (x1, y1, x2, y2) => { d += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; });
+  let uses = "";
+  for (let k = 0; k < g.sect; k++) for (let m = 0; m < 2; m++) uses += `<use href="#${id}" xlink:href="#${id}" transform="rotate(${(k * step).toFixed(4)})${m ? " scale(-1,1)" : ""}"/>`;
+  const sw = (P.width * size / 300 / R).toFixed(5);
+  return { def: `<path id="${id}" d="${d}" fill="none" stroke="${look.fg}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`,
+           body: `<g transform="translate(${cx} ${cy}) rotate(${-P.rot}) scale(${R.toFixed(3)},${(-R).toFixed(3)})">${uses}</g>` };
+}
+function svgDoc(w, h, parts) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+<rect width="${w}" height="${h}" fill="${look.bg}"/><defs>${parts.map(p => p.def).join("")}</defs>${parts.map(p => p.body).join("")}</svg>`;
+}
+const svgBlob = s => URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }));
+document.getElementById("svgTile").onclick = () => download(`fractal_tile${sel + 1}.svg`, svgBlob(svgDoc(1000, 1000, [svgGroup(cur(), 500, 500, 1000, "w")])));
+document.getElementById("svgSheet").onclick = () => {
+  const S = 1000, parts = tiles.map((t, i) => svgGroup(t, (i % 3 + 0.5) * S, (Math.floor(i / 3) + 0.5) * S, S, "w" + i));
+  download("fractal_sheet.svg", svgBlob(svgDoc(3 * S, 3 * S, parts)));
+};
+document.getElementById("rec").onclick = e => {
+  const btn = e.currentTarget;
+  if (rec) { rec.stop(); return; }
+  if (!cv.captureStream || !window.MediaRecorder) { alert("Recording isn't supported in this browser."); return; }
+  const chunks = [], mime = ["video/webm;codecs=vp9", "video/webm"].find(m => MediaRecorder.isTypeSupported(m));
+  rec = new MediaRecorder(cv.captureStream(60), { mimeType: mime, videoBitsPerSecond: 16e6 });
+  rec.ondataavailable = ev => ev.data.size && chunks.push(ev.data);
+  rec.onstop = () => { download("fractal_sheet.webm", URL.createObjectURL(new Blob(chunks, { type: "video/webm" })));
+    rec = null; redraw = true; btn.textContent = "● Rec"; btn.classList.remove("rec"); };
+  rec.start(); redraw = true; btn.textContent = "■ Stop"; btn.classList.add("rec");
+  setTimeout(() => rec && rec.stop(), Math.max(1, +document.getElementById("recsecs").value || 10) * 1000);
+};
+
+// ---------------- persistence (per-browser convenience) ----------------
+const KEY = "fractal-sheet-v2";
+const stateObj = () => ({ sel, look, playing, tspeed, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M })) });
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(stateObj())); } catch (e) {}
+}
+function readHash() {
+  try { return location.hash.length > 1 ? JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))) : null; } catch (e) { return null; }
+}
+document.getElementById("embedLink").onclick = async e => {
+  const s = stateObj(); s.playing = tiles.some(t => DEFS.some(d => t.A[d.key].on));
+  const url = location.href.split(/[?#]/)[0] + "?embed=1#" + btoa(unescape(encodeURIComponent(JSON.stringify(s))));
+  try { await navigator.clipboard.writeText(url); e.target.textContent = "Copied ✓"; }
+  catch (err) { prompt("Embed link:", url); }
+  setTimeout(() => e.target.textContent = "Copy embed link", 1500);
+};
+function load() {
+  try {
+    let s = readHash();
+    if (!s && !EMBED) s = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (!s) return false;
+    if (s.playing) setPlaying(true);
+    if (typeof s.tspeed === "number") tspeed = s.tspeed;
+    if (Array.isArray(s.tiles) && s.tiles.length === 9) s.tiles.forEach((st, i) => {
+      DEFS.forEach(d => { if (st.P && d.key in st.P) tiles[i].P[d.key] = st.P[d.key]; if (st.A && st.A[d.key]) Object.assign(tiles[i].A[d.key], st.A[d.key]); });
+      if (st.B) tiles[i].B = st.B; if (st.M) tiles[i].M = st.M;
+    });
+    if (s.look) Object.assign(look, s.look);
+    if (s.sel >= 0 && s.sel < 9) sel = s.sel;
+    return true;
+  } catch (e) { return false; }
+}
+if (EMBED) { document.getElementById("panel").style.display = "none"; document.getElementById("stats").style.display = "none";
+  document.getElementById("toggle").style.display = "none";
+  cv.style.cursor = "default"; document.documentElement.style.background = document.body.style.background = "transparent"; }
+const restored = load();
+document.getElementById("fg").value = look.fg; document.getElementById("bgc").value = look.bg;
+LOOK_IDS.forEach(k => document.getElementById(k).checked = look[k]);
+spR.value = spN.value = tspeed;
+buildUI(); syncAll(); setFocus(focused);
+if (!restored) {                  // first visit: the sheet draws itself in from the centre, then keeps growing
+  const now = performance.now();
+  tiles.forEach((t, i) => { t.intro = now + 200 + ring(i) * 180; });
+  motionAll("grow"); syncAll();
+}
+window.addEventListener("resize", resize); resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
