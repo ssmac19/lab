@@ -19,6 +19,8 @@ For anything beyond this folder, such as experiment sources, R2/busket, Cloudfla
 - Thumbs: about 256×232, under ~100 KB (tiles are 84×76, crop to fill, keep the subject centred). `.mp4` loops automatically.
 - Experiment pages must be self-contained; there is no bundler.
 - Leave `.wrangler/` alone and never commit it.
+- **Touch counts as much as mouse.** Tablets often get the desktop layout, so don't detect touch by width or user agent (use Pointer Events / `pointerType`). Every hotkey and modifier key (Shift, Alt, Ctrl+Z, H, T…) needs an on-screen button or toggle near the canvas.
+- **Drawing canvases must be kid-proof:** `touch-action:none`, `overscroll-behavior:none`, no text selection or long-press menu, and a full screen mode with an obvious exit. Details: `C:\Users\steve\.claude\notes\web.md`.
 
 ## Publishing a new version ("publish")
 Versions live in each experiment's **source folder** as numbered files. Only the newest gets copied here, and the URL never changes.
