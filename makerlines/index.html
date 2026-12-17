@@ -102,7 +102,7 @@ kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v06</div>
+<div id="ver" title="makerlines version">v07</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -139,7 +139,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = s => document.querySelector(s);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const SIZE = 2;          // sheet is SIZE x SIZE world units, centred, lying in XZ
-const MR = 256;          // mask resolution
+const MR = 512;          // mask resolution (v07: was 256)
 const DEG = Math.PI / 180;
 // yields to the browser; falls back to a timer when the tab is hidden (rAF paused)
 const nextFrame = () => new Promise(r => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
@@ -167,6 +167,7 @@ const DEF = {
   // paper / plot
   paper: 'A4', landscape: true, paperW: 297, paperH: 210, margin: 15, pen: 0.3,
   plotRes: 448, depthRes: 2048, hlr: true, simplify: 0.02, minLen: 0.3, joinTol: 0.1, thin: true, thinGap: 0.25,
+  maskText: 'HELLO', maskFont: 'sans-serif', maskBold: true, maskSize: 0.35, maskThresh: 0,
   showTravel: false, svgColors: false, drawSpeed: 30, travelSpeed: 80, liftTime: 0.25,
   // g-code
   gPreset: 'z', gUp: 'G0 Z3', gDown: 'G1 Z0 F1500', gFeed: 2500, gTravel: 6000, gFlipY: true, gDwell: 0, gOffX: 0, gOffY: 0,
@@ -250,6 +251,7 @@ function genNoiseField(R, prm) {
       const x = (u - 0.5) * sc, y = (v - 0.5) * sc;
       let val = 0;
       switch (prm.dispType) {
+        case 'flat': val = 1; break;
         case 'fbm': val = fbm(x, y, 0); break;
         case 'ridged': val = ridged(x, y); break;
         case 'billow': val = billow(x, y); break;
@@ -1655,7 +1657,9 @@ function loadScene(txt) {
   cloth.pos.set(unb64(d.cloth.pos, Float32Array)); cloth.prev.set(cloth.pos);
   cloth.pinned.set(unb64(d.cloth.pinned, Uint8Array));
   const cl = unb64(d.cloth.cl, Float32Array); if (cl.length === cloth.cl.length) cloth.cl.set(cl);
-  const m8 = unb64(d.mask, Uint8Array); for (let i = 0; i < mask.length; i++) mask[i] = m8[i] / 255; maskVersion++;
+  const m8 = unb64(d.mask, Uint8Array), R0 = Math.round(Math.sqrt(m8.length));
+  for (let j = 0; j < MR; j++) for (let i = 0; i < MR; i++) mask[j * MR + i] = m8[Math.floor(j * R0 / MR) * R0 + Math.floor(i * R0 / MR)] / 255;
+  maskVersion++;
   if (d.cam) {
     setOrtho(false);
     persp.position.fromArray(d.cam.pos); controls.target.fromArray(d.cam.target);
@@ -1816,7 +1820,7 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
 /* --- Surface noise --- */
 {
   const b = section('Surface bumps (noise)');
-  select(b, 'Pattern', P, 'dispType', [['fbm', 'fbm (soft hills)'], ['ridged', 'ridged (mountain creases)'], ['billow', 'billow (puffy)'], ['warp', 'domain warp (marbled)'], ['terrace', 'terraces (stepped)'], ['ripples', 'ripples (rings)'], ['waves', 'waves (swells)'], ['cells', 'cells (bubbles / cracks)']], () => onNoise(false));
+  select(b, 'Pattern', P, 'dispType', [['flat', 'flat (mask = height: text, images)'], ['fbm', 'fbm (soft hills)'], ['ridged', 'ridged (mountain creases)'], ['billow', 'billow (puffy)'], ['warp', 'domain warp (marbled)'], ['terrace', 'terraces (stepped)'], ['ripples', 'ripples (rings)'], ['waves', 'waves (swells)'], ['cells', 'cells (bubbles / cracks)']], () => onNoise(false));
   slider(b, 'Amount', P, 'amp', -0.4, 0.4, 0.001, onDisp);
   slider(b, 'Scale', P, 'scale', 0.3, 14, 0.05, onNoise);
   slider(b, 'Octaves (detail)', P, 'octaves', 1, 8, 1, onNoise);
@@ -1836,6 +1840,16 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
     ['Blur', () => { pushUndo(); blurMask(); maskVersion++; onDisp(); }],
   ]);
   note(b, 'Paint with the Mask tool (<kbd>9</kbd>). Noise is pinned to the cloth, so it rides along with every fold.');
+  b.append(el('div', 'sub', 'Mask from text or image'));
+  const tr = el('div', 'row'); const ti = el('input'); ti.type = 'text'; ti.value = P.maskText; ti.oninput = () => P.maskText = ti.value; tr.append(ti); b.append(tr);
+  select(b, 'Font', P, 'maskFont', [['sans-serif', 'sans'], ['serif', 'serif'], ['monospace', 'mono'], ['cursive', 'script'], ['Impact, sans-serif', 'impact']]);
+  check(b, 'Bold', P, 'maskBold');
+  slider(b, 'Text size', P, 'maskSize', 0.05, 1, 0.01);
+  const fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.style.display = 'none'; b.append(fi);
+  fi.onchange = () => { const f = fi.files[0]; if (!f) return; const img = new Image(); img.onload = () => { maskFromImage(img); URL.revokeObjectURL(img.src); }; img.src = URL.createObjectURL(f); fi.value = ''; };
+  buttons(b, [['Text → mask', maskFromText, 'ac'], ['Image → mask…', () => fi.click()]]);
+  slider(b, 'Image threshold (0 = keep greys)', P, 'maskThresh', 0, 1, 0.01);
+  note(b, 'Replaces the mask. Dark parts of an image become mask. Sets the pattern to <b>Flat</b> so the shape is raised as-is; pick another pattern to fill it with noise instead. Lines: use <b>Mask clip</b> on a line layer to draw only inside or outside the shape.');
 }
 /* --- line families --- */
 let famSecs = [];
@@ -1909,6 +1923,7 @@ function onPaper() { updateFrame(); sceneVersion++; if (mode === 'plot') { plotV
   buttons(b, [['SVG', exportSVG, 'ac'], ['G-code', exportGcode], ['PNG', exportPNG]]);
   check(b, 'Colour layers in SVG (else black)', P, 'svgColors');
   note(b, 'SVG has one Inkscape layer per line family (AxiDraw / Inkscape “plot by layer” = one pen per layer). Units are mm at true paper size.');
+  note(b, '<b>Same spot every pass:</b> in Inkscape use <b>File → Open</b> for each SVG (not Import, which re-places it). Don’t move the page or the drawing. To overlay passes in one file: Select All in one, then <b>Edit → Paste In Place</b> (Ctrl+Alt+V) in the other. On the plotter, keep the paper taped and the pen starting from home.');
   b.append(el('div', 'sub', 'G-code (GRBL writing robots)'));
   select(b, 'Pen lift', P, 'gPreset', [['z', 'Z axis'], ['servo', 'servo M3 S (GRBL servo)'], ['m35', 'M3 / M5 (spindle pin)'], ['custom', 'custom']], () => {
     if (P.gPreset === 'z') { P.gUp = 'G0 Z3'; P.gDown = 'G1 Z0 F1500'; }
@@ -1937,6 +1952,38 @@ function onPaper() { updateFrame(); sceneVersion++; if (mode === 'plot') { plotV
 }
 
 /* ---------------- helpers used by UI ---------------- */
+// v07: fill the mask from text or an image (drawn on a canvas in sheet UV)
+function maskCanvas() { const c = document.createElement('canvas'); c.width = c.height = MR; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, MR, MR); return [c, g]; }
+function maskFromCanvas(g, fromDark) {
+  const d = g.getImageData(0, 0, MR, MR).data, th = P.maskThresh;
+  pushUndo();
+  for (let j = 0; j < MR; j++) for (let i = 0; i < MR; i++) {
+    const q = ((MR - 1 - j) * MR + i) * 4;          // canvas y down -> sheet v up
+    let m = (d[q] * 0.299 + d[q + 1] * 0.587 + d[q + 2] * 0.114) / 255 * d[q + 3] / 255;
+    if (fromDark) m = d[q + 3] / 255 * (1 - (d[q] * 0.299 + d[q + 1] * 0.587 + d[q + 2] * 0.114) / 255);
+    if (th > 0) { const e = clamp((m - th) / 0.06 + 0.5, 0, 1); m = e * e * (3 - 2 * e); }
+    mask[j * MR + i] = m;
+  }
+  maskVersion++;
+  P.useMask = true; P.maskInvert = false; P.dispType = 'flat'; if (P.amp === 0) P.amp = 0.06;
+  ensureNoise(512); onDisp(); refreshUI(); setStatus('mask set · pattern Flat · Amount sets the height');
+}
+function maskFromText() {
+  const [c, g] = maskCanvas(), txt = (P.maskText || '').trim() || ' ', lines = txt.split(/\\n|\n/);
+  let px = P.maskSize * MR; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const font = () => `${P.maskBold ? 'bold ' : ''}${px}px ${P.maskFont}`;
+  g.font = font(); const w = Math.max(...lines.map(l => g.measureText(l).width));
+  if (w > MR * 0.92) { px *= MR * 0.92 / w; g.font = font(); }
+  lines.forEach((l, k) => g.fillText(l, MR / 2, MR / 2 + (k - (lines.length - 1) / 2) * px * 1.05));
+  maskFromCanvas(g, false);
+}
+function maskFromImage(img) {
+  const c = document.createElement('canvas'); c.width = c.height = MR; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, MR, MR);
+  const s = Math.min(MR / img.width, MR / img.height) * 0.94, w = img.width * s, h = img.height * s;
+  g.drawImage(img, (MR - w) / 2, (MR - h) / 2, w, h);
+  maskFromCanvas(g, true);
+}
 function blurMask() {
   const t = new Float32Array(mask.length), R = MR, rad = 4;
   for (let pass = 0; pass < 2; pass++) {
