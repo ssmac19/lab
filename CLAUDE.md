@@ -1,0 +1,44 @@
+# lab: the web experiments gallery
+
+This folder **is** the live site. It's served at **webexperiments.smacadams.com** and **lab.smacadams.com**. Git repo `ssmac19/lab` → Cloudflare Pages (`lab-619.pages.dev`), **no build step**. A push to `main` is live about 20 s later.
+
+For anything beyond this folder, such as experiment sources, R2/busket, Cloudflare or the new smacadams.com, read `C:\Users\steve\.claude\notes\INDEX.md` and then `web.md`.
+
+## What controls the navigation
+| File | Controls | Edit it when |
+|---|---|---|
+| `experiments.js` | the thumbnail strip: which experiments, titles, thumbs, `#id` links, NEW tags | adding, renaming, re-thumbing or removing an experiment |
+| `index.html` | the shell: logo, strip look/behaviour, phone layout, the iframe | only to redesign the navigation itself |
+| `home.html` | what shows with no `#` in the URL | changing the landing view |
+| `_headers` | keeps `experiments.js` / `home.html` fresh after each push | rarely |
+
+## Rules
+- **Never change an `id`** once posted. `site/#id` is the public link, and people have bookmarked it.
+- **`url` must match the folder name exactly**, e.g. `mcrib/` for `lab/mcrib/`. A wrong path makes Pages serve this shell inside its own iframe: you get a second "web experiments" logo over a black page.
+- Add new experiments as one line at the **bottom** of `experiments.js`. The newest shows first, and numbers count from the top line.
+- Thumbs: about 256×232, under ~100 KB (tiles are 84×76, crop to fill, keep the subject centred). `.mp4` loops automatically.
+- Experiment pages must be self-contained; there is no bundler.
+- Leave `.wrangler/` alone and never commit it.
+
+## Publishing a new version ("publish")
+Versions live in each experiment's **source folder** as numbered files. Only the newest gets copied here, and the URL never changes.
+
+| Gallery id | lab folder | Source (copy the newest over `index.html`) |
+|---|---|---|
+| fractal | `fractal/` | `E:\webExperiments\fractalmakerthingfromhoudinitest\index_vNN.html` |
+| tear-wall | `tear-wall/` | `E:\webExperiments\mutantball\tear-wall_vNN_*.html` |
+| tear-wall-screen | `tear-wall-screen/` | `E:\webExperiments\mutantball\tear-wall-screen_vNN.html` |
+| mcrib | `mcrib/` | `E:\webExperiments\mutantball\mcrib_vNN.html` |
+| htop2d | `htop2d/` | `E:\webExperiments\htop2d\htop2d_vNN.html` |
+| makerlines | `makerlines/` | `E:\webExperiments\makerlines\makerlines_vNN.html` |
+| tilt, krang, krang-drag | (on R2) | served from media.smacadams.com; see the shared notes before touching busket |
+
+Steps:
+1. Copy the newest version over `lab/<folder>/index.html`.
+2. Commit with a summary like `McRib v19: slower heal`.
+3. Push: Steve uses GitHub Desktop, or `git push` works too.
+
+`experiments.js` only changes for a new experiment, a rename or a new thumb.
+
+## Keep notes current
+After publishing or changing the navigation, add one line to `C:\Users\steve\.claude\notes\web.md` saying what changed and which commit. When you add an experiment, also add a row to the table above.
