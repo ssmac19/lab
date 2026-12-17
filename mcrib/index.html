@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Nunito:wght@200..1000&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: full-bleed GPU canvas, one compact floating control slab top-left, hint bottom-left. Single dark world by choice. */
+
 :root{
   --bg:#0b0607; --panel:rgba(20,10,12,.74); --ink:#f4e7e3; --muted:#a88f8a;
   --accent:#ff8463; --line:rgba(255,196,184,.16);
@@ -48,14 +48,80 @@ input[type=color]{width:30px;height:24px;padding:0 2px;border:1px solid var(--li
 .sw.chk,.sw.chk[aria-pressed="true"]{background:repeating-conic-gradient(#777 0 25%,#ddd 0 50%) 0 0/10px 10px}
 #nogpu[hidden]{display:none}
 #nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-family:var(--f-mono);color:var(--muted);line-height:1.6}
+
+.panel{--accent:#ff8038;--muted:#c2b8c2;--line:#ffffff24;background:#18151aef;border-radius:15px;box-shadow:0 9px 32px #21032336;max-height:calc(100dvh - 60px);overflow:auto;scrollbar-width:thin}
+h1{display:flex;align-items:center;gap:9px;font-size:26px;letter-spacing:-.045em}
+h1 svg{color:var(--accent)}
+#minbtn{height:26px;width:26px;border-radius:50%}
+.panel:not(.min) .phead{padding-bottom:11px;border-bottom:1px solid var(--line)}
+.row:has([data-mat]),.row:has(#m-pull),.row:has(#q-auto){display:grid;grid-template-columns:56px repeat(3,1fr);gap:4px}
+.row:has(#q-auto){grid-template-columns:56px repeat(4,1fr)}
+.row button:not(.sw){background-color:#ffffff09;padding:6px 2px;white-space:nowrap}
+.row button[aria-pressed=true]:not(.sw){background-color:var(--accent)}
+.row button:is(#reset,#shapeUp,#shapeInv,#shapeBone,#boneBtn,#stretchAuto,#tornAuto){padding-inline:9px}
+button:hover{border-color:var(--accent)}
+#colors,#bgs{gap:5px;flex-wrap:nowrap}
+.sw{width:21px;height:auto;aspect-ratio:1}
+#colors input,#bgs input{width:26px;min-width:22px;padding:0}
+details.fold>summary{color:var(--ink);font-size:11px;padding:2px 0}
+details.fold>summary span{float:right;text-transform:none;letter-spacing:0;color:var(--muted)}
+details.fold>summary:before{display:inline-block;width:16px}
+.stats{font-size:11px;margin-left:auto}
+.hint{background:#18151aef;color:#ede7ed;border-radius:8px;padding:7px 10px}
+kbd{font:inherit;color:#ff9557;margin-right:3px}
+#shapeMsg{display:block;overflow-wrap:anywhere;font-size:11px}
+@media(max-width:520px){
+.panel{max-height:43dvh;font-size:11px}
+.panel.min{right:auto}
+.row:has([data-mat]),.row:has(#m-pull){grid-template-columns:44px repeat(3,1fr)}
+.row:has(#q-auto){grid-template-columns:44px repeat(4,1fr)}
+#colors,#bgs{gap:4px}
+h1{font-size:21px}
+.stats{font-size:10px}
+}
+h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
+.panel.min ~ .hint{display:none}
+#shapeMsg:empty{display:none}
+.source .lbl{width:auto}
+.source button,#textOptions button{flex:auto}
+#shapeText{box-sizing:border-box;width:100%;resize:vertical;font:600 18px var(--f-display);padding:6px 9px;background:#0004;color:inherit;border:1px solid var(--line);border-radius:6px;margin-bottom:6px}
+#shapeText:focus{outline:1px solid var(--accent)}
+#originalOptions .row+.row{margin-top:6px}
+#imageOptions:not([hidden]){display:flex;justify-content:space-between;align-items:center;overflow-wrap:anywhere;gap:8px}
+#preview{margin-left:auto;color:var(--muted);text-decoration:none;font-size:11px}
+#preview:hover{color:var(--accent)}
+.panel.min #preview{display:none}
+#controls>summary{cursor:pointer;color:var(--ink);padding:4px 0;list-style:none}
+#controls>summary:before{content:"+ ";color:var(--accent)}
+#controls[open]>summary:before{content:"− "}
+.settings{display:grid;gap:10px;padding-top:8px}
+#shapeText{font-size:16px;line-height:1.1;padding:5px 8px}
+.panel{gap:8px}
+.panel:has(#controls[open]){scroll-padding:8px}
+@media(max-width:520px){.panel{gap:5px;max-height:46dvh}.panel:not(.min) .phead{padding-bottom:5px}}
 </style>
 
-<canvas id="bone"></canvas>
+
 <canvas id="c"></canvas>
 <div class="panel">
-  <div class="phead"><h1>McRib</h1><button id="minbtn" aria-expanded="true" aria-label="Minimize controls">–</button></div>
-  <p class="sub">Fat bubble flesh rooted on an S. Poke it, pull it, watch it peel and heal.</p>
-  <div class="row"><span class="lbl">Stuff</span>
+  <div class="phead"><h1><svg width="29" height="26" viewBox="0 0 30 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M3 16Q7 7 13 4M9 20Q14 10 21 5M17 22Q21 14 27 11"/></svg><small title="McRib version 18">v18</small></h1><a id="preview" href="?defaults" title="Preview the opening look without changing saved settings">Preview defaults</a><button id="minbtn" title="Toggle controls (H)" aria-expanded="true" aria-label="Minimize controls">–</button></div>
+  <button id="palette" popovertarget="picker"><i></i>Goo <i></i>BG <span>Color wheels</span></button>
+  <div class="row source"><span class="lbl">Goo source</span>
+    <button id="shapeBone" title="Original goo">S</button><button id="textBtn">Text</button><button id="shapeUp">Image…</button>
+    <input id="shapeFile" type="file" accept="image/*,.svg" hidden>
+  </div>
+  <div id="textOptions" hidden>
+    <textarea id="shapeText" title="Edit goo text. Press Enter for a new line." rows="2" wrap="off" spellcheck="false" aria-label="Goo text" placeholder="Enter for a new line"></textarea>
+    <div class="row"><button id="fillBtn">Fill</button><button id="fitBtn">Fit</button>
+    <label for="shapeWt">Weight</label><input id="shapeWt" type="range" min="300" max="1000" step="100"></div>
+  </div>
+  <div id="imageOptions" hidden><span id="fileName"></span><button id="shapeInv">Invert</button></div>
+  <div id="originalOptions"><div class="row"><span class="lbl">Puff</span><input id="shapePuff" type="range" min="0.07" max="0.18" step="0.01" aria-label="Bubble puff"></div>
+    <div class="row"><span class="lbl">Root</span><input id="shapeRoot" type="range" min="0" max="0.5" step="0.01" aria-label="Root strength"></div></div>
+  <p class="sub" id="shapeMsg" role="alert"></p>
+  <details id="controls"><summary>Tools &amp; materials</summary>
+  <div class="settings">
+  <div class="row"><span class="lbl">Surface</span>
     <button data-mat="2">Graphic</button>
     <button data-mat="1">Old foam</button>
     <button data-mat="0">Sinew</button>
@@ -72,33 +138,116 @@ input[type=color]{width:30px;height:24px;padding:0 2px;border:1px solid var(--li
     <button data-n="260000">260k</button>
     <button data-n="1000000">1M</button>
   </div>
-  <div class="row" id="colors"><span class="lbl">Color</span></div>
-  <div class="row" id="bgs"><span class="lbl">Bg</span></div>
-  <details class="fold" id="lookAdv"><summary>Color +</summary>
+  <details class="fold" id="lookAdv"><summary>Shading <span>Stretch, tear &amp; shadow</span></summary>
     <div class="row"><span class="lbl">Stretch</span><input type="color" id="stretchPick" aria-label="Colour where it stretches"><button id="stretchAuto" aria-pressed="true">Auto</button></div>
     <div class="row"><span class="lbl">Torn</span><input type="color" id="tornPick" aria-label="Colour where it tears and heals"><button id="tornAuto" aria-pressed="true">Auto</button></div>
     <div class="row"><span class="lbl">Shadow</span><input id="shadowAmt" type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Shadow depth"></div>
     <div class="row"><span class="lbl">Shift</span><input id="shiftAmt" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="How strongly colours shift"></div>
   </details>
-  <details class="fold" id="shapeFold">
-    <summary>Shape</summary>
-    <div class="row"><span class="lbl">Puff</span><input id="shapePuff" type="range" min="0.07" max="0.18" step="0.01" value="0.11" aria-label="Bubble puff"><button id="shapeBone" aria-pressed="true">From S</button></div>
-    <div class="row"><span class="lbl">Root</span><input id="shapeRoot" type="range" min="0" max="0.5" step="0.01" value="0.2" aria-label="How hard the bubble holds onto the back S"></div>
-    <div class="row"><span class="lbl">Text</span><input id="shapeText" type="text" maxlength="8" value="S" autocomplete="off" spellcheck="false" aria-label="Shape text"></div>
-    <div class="row"><span class="lbl">Weight</span><input id="shapeWt" type="range" min="300" max="1000" step="100" value="1000" aria-label="Font weight"></div>
-    <div class="row"><span class="lbl">Image</span><button id="shapeUp">Upload…</button><button id="shapeInv" aria-pressed="false">Invert</button>
-      <input id="shapeFile" type="file" accept="image/*,.svg" hidden></div>
-    <div class="row"><span class="lbl">Back S</span><button id="boneBtn" aria-pressed="true">On</button><input type="color" id="bonePick" value="#efe4cf" aria-label="Back S colour"></div>
-    <p class="sub" id="shapeMsg"></p>
-  </details>
-  <details class="fold"><summary>More</summary>
-    <div class="row"><span class="lbl">Heal</span><input id="heal" type="range" min="0" max="2" step="0.05" value="1"></div>
-  </details>
+    <div class="row"><span class="lbl">Heal</span><input id="heal" aria-label="Heal speed" type="range" min="0" max="2" step="0.05" value="1"></div>
   <div class="row"><button id="reset">Rebuild</button><span class="stats" id="stats">starting…</span></div>
+</div></details>
 </div>
-<div class="hint">1 pull · 2 poke · 3 black hole · R rebuild</div>
+<div class="hint"><kbd>1</kbd>Pull　<kbd>2</kbd>Poke　<kbd>3</kbd>Black hole　<kbd>R</kbd>Rebuild　<kbd>H</kbd>Panel</div>
 <div id="nogpu" hidden></div>
 
+<style>
+#palette{display:flex;align-items:center;gap:8px;padding:7px 9px;background:#ffffff08}
+#palette i{width:21px;height:21px;border-radius:50%;box-shadow:0 0 0 1px #ffffff40}
+#palette i+i{margin-left:10px}
+#palette span{margin-left:auto;color:var(--muted);font-size:11px}
+#picker{position:fixed;inset:auto auto 14px 356px;margin:0;width:min(302px,calc(100vw - 54px));max-height:calc(100dvh - 54px);overflow:auto;padding:12px;background:#18151afa;color:var(--ink);border:1px solid #ffffff26;border-radius:15px;font:12px var(--f-mono);box-shadow:0 10px 30px #16082042}
+#picker:popover-open{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#picker section{min-width:0;display:grid;gap:10px;align-content:start}
+#picker header{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#picker input[type=text]{width:65px;flex:none;padding:4px;font-size:11px;text-align:center}
+.wheel{width:100%;aspect-ratio:1;position:relative;touch-action:none;cursor:crosshair;border-radius:50%;background:radial-gradient(circle closest-side,#fff,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+.wheel:before{content:'';position:absolute;inset:0;border-radius:50%;background:black;opacity:var(--shade)}
+.wheel i{position:absolute;width:10px;height:10px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 2px 1px #0009}
+#picker input[type=range]{appearance:none;width:100%;margin:0;border-radius:8px;height:13px;background:linear-gradient(90deg,black,var(--bright));accent-color:white}
+#picker .row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-items:start}
+#picker .lbl,#picker input[type=color]{display:none}
+#picker .sw{width:100%;max-width:23px}
+#picker footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px}
+@media(max-width:710px){#picker{left:14px;bottom:auto;top:12px}}
+</style>
+<div id="picker" popover>
+ <section><header>Goo<input type="text" maxlength="7" aria-label="Goo hex"></header>
+ <div class="wheel"><i></i></div><input type="range" max="255" aria-label="Goo brightness">
+ <div class="row" id="colors"></div></section>
+ <section><header>BG<input type="text" maxlength="7" aria-label="Background hex"></header>
+ <div class="wheel"><i></i></div><input type="range" max="255" aria-label="Background brightness">
+ <div class="row" id="bgs"></div></section>
+ <footer>Drag to mix · Slide for brightness<button popovertarget="picker" popovertargetaction="hide">Done</button></footer>
+</div>
+<script>
+const defaultsOnly=new URLSearchParams(location.search).has('defaults');
+function readSaved(key){return defaultsOnly?null:localStorage.getItem('mcrib18-'+key)}
+function writeSaved(key,value){if(!defaultsOnly)localStorage.setItem('mcrib18-'+key,value)}
+if(defaultsOnly){
+ const link=document.getElementById('preview');
+ link.textContent='Back to saved';
+ link.href=location.pathname;
+ link.title='Return to saved settings';
+}
+</script>
+<script>
+(()=>{
+ const chips=document.querySelectorAll('#palette i');
+ const refresh=Array.from(document.querySelectorAll('#picker section'),(section,index)=>{
+   const wheel=section.querySelector('.wheel'),light=section.querySelector('[type=range]'),hex=section.querySelector('[type=text]');
+   const target=()=>section.querySelector('[type=color]');
+   let h=0,s=0,busy=false;
+   function rgb(v){
+     return '#'+[5,3,1].map(n=>{
+       const k=(n+h/60)%6;
+       return Math.round(v*(1-s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0');
+     }).join('');
+   }
+   function sync(){
+     if(!target())return;
+     const color=target().value;
+     if(!busy){
+       const [r,g,b]=color.slice(1).match(/../g).map(x=>parseInt(x,16));
+       const v=Math.max(r,g,b),d=v-Math.min(r,g,b);
+       light.value=v;
+       if(v)s=d/v;
+       if(d)h=(360+60*(v===r?(g-b)/d:v===g?2+(b-r)/d:4+(r-g)/d))%360;
+     }
+     const angle=h*Math.PI/180;
+     Object.assign(wheel.firstChild.style,{left:(50+50*s*Math.sin(angle))+'%',top:(50-50*s*Math.cos(angle))+'%'});
+     wheel.style.setProperty('--shade',1-light.value/255);
+     light.style.setProperty('--bright',rgb(255));
+     chips[index].style.background=section.querySelector('.chk[aria-pressed=true]')?'repeating-conic-gradient(#777 0 25%,#ddd 0 50%) 0 0/10px 10px':color;
+     if(document.activeElement!==hex)hex.value=color;
+   }
+   function apply(color){
+     const input=target();
+     input.value=color;
+     input.dispatchEvent(new Event('input'));
+   }
+   function update(){
+     busy=true;
+     try{apply(rgb(+light.value))}finally{busy=false}
+   }
+   function drag(e){
+     const r=wheel.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+     h=(360+Math.atan2(x,-y)*180/Math.PI)%360;
+     s=Math.min(1,2*Math.hypot(x,y));
+     update();
+   }
+   wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);drag(e)};
+   wheel.onpointermove=e=>{if(wheel.hasPointerCapture(e.pointerId))drag(e)};
+   light.oninput=update;
+   hex.oninput=()=>{if(/^#?[0-9a-f]{6}$/i.test(hex.value))apply('#'+hex.value.slice(-6))};
+   hex.onblur=()=>hex.value=target().value;
+   hex.onkeydown=e=>{if(e.key==='Enter')hex.blur()};
+   return sync;
+ });
+ window.syncWheels=()=>refresh.forEach(fn=>fn());
+ window.syncWheels();
+})();
+</script>
 <script>
 const SIM = /* wgsl */`
 struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, mode:f32, radius:f32, aspect:f32, sx:f32, sy:f32, rad:f32, mat:f32, bhc:vec2f, bh:f32, pad:f32, st:vec4f, so:vec4f };
@@ -521,11 +670,11 @@ function sizeCanvas() {
 }
 
 // ---- look: casing + background colour (presets, then full-spectrum picker), bone layer ----
-const CAS = [['Red', '#ff3b2f'], ['Tangerine', '#ff8a1f'], ['Lemon', '#ffd21f'], ['Mint', '#2fd39a'],
+const CAS = [['Original orange', '#ff6a00'], ['White', '#ffffff'], ['Red', '#ff3b2f'], ['Tangerine', '#ff8a1f'], ['Lemon', '#ffd21f'], ['Mint', '#2fd39a'],
   ['Cobalt', '#2f5bff'], ['Grape', '#8a3bff'], ['Pink', '#ff5fb8'], ['Cream', '#f3ead8']];
-const BGS = [['Black', '#0b0a0b'], ['Paper', '#f1ece2'], ['Blush', '#ffd9d0'], ['Sky', '#cfe3ff'], ['Clear', null]];
-const look = { blend: 0, stretchCol: null, tornCol: null, shift: 1, shadow: 0.6, tornRGB: [0.4, 0.1, 0.08], col: '#ff6a00', bg: '#ff00ff', clear: false, bone: true, boneCol: '#efe4cf', /* baked defaults: vibrant orange on Rusty's purple */ hue: 0, sat: 1, colRGB: [1, 0.23, 0.18], accRGB: [1, 0.6, 0.5] };
-try { Object.assign(look, JSON.parse(localStorage.getItem('mcrib12-look') || '{}')); } catch (e) {}
+const BGS = [['Original magenta', '#ff00ff'], ['Black', '#0b0a0b'], ['Paper', '#f1ece2'], ['Blush', '#ffd9d0'], ['Sky', '#cfe3ff'], ['Plum', '#351445'], ['Pool', '#00dace'], ['Lime', '#caff50'], ['Orange', '#ff6a00'], ['Clear', null]];
+const look = { blend: 0, stretchCol: null, tornCol: null, shift: 1, shadow: 0.6, tornRGB: [0.4, 0.1, 0.08], col: '#ff6a00', bg: '#ff00ff', clear: false, /* baked defaults: vibrant orange on Rusty's purple */ hue: 0, sat: 1, colRGB: [1, 0.23, 0.18], accRGB: [1, 0.6, 0.5] };
+try { Object.assign(look, JSON.parse(readSaved('mcrib12-look') || '{}')); } catch (e) {}
 const hexRgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 function deriveLook() {
   const [r, g, b] = hexRgb(look.col); look.colRGB = [r, g, b];
@@ -543,9 +692,9 @@ function deriveLook() {
 deriveLook();
 
 // ---- shape source: text or uploaded image -> 512px mask (white = casing) ----
-const SHAPE_DEFAULT = { kind: 'bone', puff: 0.11, root: 0.2, text: 'S', weight: 1000, inv: false, data: null, name: '' };
+const SHAPE_DEFAULT = { kind: 'text', fill:true, puff: 0.11, root: 0.2, text: 'GOO\nHOBBY', weight: 1000, inv: false, data: null, name: '' };
 let shape = Object.assign({}, SHAPE_DEFAULT);
-try { const j = JSON.parse(localStorage.getItem('mcrib12-shape') || 'null'); if (j) shape = Object.assign(shape, j); } catch (e) {}
+try { const j = JSON.parse(readSaved('mcrib15-shape') || 'null'); if (j) shape = Object.assign(shape, j); } catch (e) {}
 let SM = null, imgRaw = null;
 const FIT = 380, FITW = 960, TW = 1024, TH = 512;
 const tileScale = (asp) => Math.min(0.95, 0.88 * asp * TW / (2 * Math.max(SM ? SM.cw : 380, 380)));
@@ -553,15 +702,27 @@ const mk512 = () => { const c = document.createElement('canvas'); c.width = TW; 
 const loadImg = (url) => new Promise((res, rej) => { const im = new Image();
   im.onload = () => res(im); im.onerror = () => rej(new Error('Could not read that image.')); im.src = url; });
 function drawText(g, text, wt) {
-  const fam = 'Nunito, system-ui, sans-serif';
-  g.font = wt + ' 500px ' + fam; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  let m = g.measureText(text);
-  const k = Math.min(FITW / Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
-    FIT / Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
-  g.font = wt + ' ' + (500 * k).toFixed(1) + 'px ' + fam; m = g.measureText(text);
-  g.fillStyle = '#fff';
-  g.fillText(text, 512 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2,
-    256 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  const lines=text.split('\n');
+  g.font=wt+' 500px Nunito, system-ui, sans-serif';
+  g.fillStyle='#fff';
+  const rows=lines.map(line=>{
+    const m=g.measureText(line);
+    return {line,x:m.actualBoundingBoxLeft,y:m.actualBoundingBoxAscent,
+      w:Math.max(1,m.actualBoundingBoxLeft+m.actualBoundingBoxRight),
+      h:Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)};
+  });
+  const aspect=canvas.clientWidth/canvas.clientHeight;
+  const cell=TH/rows.length;
+  const fit=Math.min(.96*aspect/Math.max(...rows.map(r=>r.w)),.94/rows.length/Math.max(...rows.map(r=>r.h)));
+  rows.forEach(({line,x,y,w,h},i)=>{
+    const sx=shape.fill ? .96*TW/w:fit*TW/aspect;
+    const sy=shape.fill ? .94*cell/h:fit*TH;
+    g.save();
+    g.translate(TW/2,cell*(i+.5));
+    g.scale(sx,sy);
+    g.fillText(line,x-w/2,y-h/2);
+    g.restore();
+  });
 }
 function maskFromImage(im) {
   const cv = mk512(), g = cv.getContext('2d', { willReadFrequently: true });
@@ -623,7 +784,7 @@ function buildLayer(L, N, li) {
   const spanX = aspect + 2 * mx, spanY = 1 + 2 * my;
   const s = Math.sqrt(spanX * spanY / N);
   const sc2 = tileScale(aspect);
-  const toUV = (x, y) => [(x - aspect * 0.5) / (sc2 * 2) + 0.5, (y - 0.5) / sc2 + 0.5];
+  const toUV = shape.kind === "text" ? (x,y)=>[x/aspect,y] : (x, y) => [(x - aspect * 0.5) / (sc2 * 2) + 0.5, (y - 0.5) / sc2 + 0.5];
   let gw, gh, sx, sy, RX, RY, fold = null, rootW = null, peel = null;
   if (shape.kind === 'bone') {
     // columns run along the spine (arc length), rows run across it (along the normal): fibres follow the curve
@@ -707,7 +868,7 @@ function buildLayer(L, N, li) {
   L.sim = { gw, gh, n, sx, sy, aspect, peel, rad: 1.3 * Math.max(sx, sy), g0: sg(PA, PB), g1: sg(PB, PA), dg, bufs: [PA, PB, RB, BB, LB, TB] };
 }
 function build(N) {
-  buildLayer(layers[0], N, 0); drawBone(); growT0 = performance.now();
+  buildLayer(layers[0], N, 0); growT0 = performance.now();
   document.getElementById('blendRow').style.display = state.mat === 2 ? '' : 'none';
   document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', String(!state.autoQ && +b.dataset.n === N)));
   document.getElementById('q-auto').setAttribute('aria-pressed', String(state.autoQ));
@@ -736,38 +897,68 @@ document.querySelectorAll('[data-mat]').forEach(b => b.onclick = () => { state.m
 document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { state.autoQ = false; state.target = +b.dataset.n; build(state.target); });
 const TIERS = [65000, 260000, 1000000];
 document.getElementById('q-auto').onclick = () => { state.autoQ = true; state.target = coarse ? 260000 : 1000000; build(state.target); };
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return;
+addEventListener('keydown', e => { if (e.target.matches('input,textarea')) return;
   if (e.key === '1') setMode(0); else if (e.key === '2') setMode(1); else if (e.key === '3') setMode(2);
   else if (e.key === 'r' || e.key === 'R') build(state.target); });
-let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); build(state.target); }, 200); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); if(shape.kind==="text")makeSM(); build(state.target); }, 200); });
 
 const shapeMsg = document.getElementById('shapeMsg'), shapeText = document.getElementById('shapeText'),
   shapeWt = document.getElementById('shapeWt'), shapeInv = document.getElementById('shapeInv'), shapeFile = document.getElementById('shapeFile');
-const saveShape = () => { try { localStorage.setItem('mcrib12-shape', JSON.stringify(shape)); } catch (e) {} };
-const syncShapeUI = () => { shapeText.value = shape.text; shapeWt.value = shape.weight; shapePuff.value = shape.puff; shapeRoot.value = shape.root; shapeBoneBtn.setAttribute('aria-pressed', String(shape.kind === 'bone')); shapeInv.setAttribute('aria-pressed', String(!!shape.inv));
-  shapeMsg.textContent = shape.kind === 'bone' ? 'Bubble is the back S puffed up and rooted to it; fibres follow the curve. Type text or upload to switch.' : shape.kind === 'img' ? 'Using image' + (shape.name ? ': ' + shape.name : '') + '. Type text to switch back.'
-    : 'Upload a PNG/SVG with transparency, or dark art on a light background.'; };
-const applyShape = async () => { try { await document.fonts.load(shape.weight + ' 100px Nunito'); } catch (e) {} makeSM(); build(state.target); saveShape(); syncShapeUI(); };
-let shT; const later = (f) => { clearTimeout(shT); shT = setTimeout(f, 350); };
-shapeText.oninput = () => later(() => { const v = shapeText.value.trim(); if (!v) return;
-  shape.kind = 'text'; shape.text = v; shape.data = null; shape.name = ''; imgRaw = null; applyShape(); });
-shapeWt.oninput = () => later(() => { shape.weight = +shapeWt.value; if (shape.kind === 'text') applyShape(); else saveShape(); });
-shapeInv.onclick = () => { shape.inv = !shape.inv; applyShape(); };
-const shapeRoot = document.getElementById('shapeRoot');
-shapeRoot.oninput = () => { shape.root = +shapeRoot.value; saveShape(); };
-const shapePuff = document.getElementById('shapePuff'), shapeBoneBtn = document.getElementById('shapeBone');
-shapePuff.oninput = () => later(() => { shape.puff = +shapePuff.value; if (shape.kind === 'bone') applyShape(); else saveShape(); });
-shapeBoneBtn.onclick = () => { shape.kind = 'bone'; shape.data = null; shape.name = ''; imgRaw = null; applyShape(); };
-document.getElementById('shapeUp').onclick = () => shapeFile.click();
+const saveShape = () => { try { writeSaved('mcrib15-shape', JSON.stringify(shape)); } catch (e) {} };
+const byId=id=>document.getElementById(id);
+const pressed=(id,on)=>byId(id).setAttribute('aria-pressed',String(on));
+function syncShapeUI(){
+  if(document.activeElement!==shapeText)shapeText.value=shape.text;
+  shapeWt.value=shape.weight;
+  byId('shapePuff').value=shape.puff;
+  byId('shapeRoot').value=shape.root;
+  for(const [kind,button,options] of [['bone','shapeBone','originalOptions'],['text','textBtn','textOptions'],['img','shapeUp','imageOptions']]){
+    pressed(button,shape.kind===kind);
+    byId(options).hidden=shape.kind!==kind;
+  }
+  pressed('fillBtn',shape.fill);pressed('fitBtn',!shape.fill);
+  pressed('shapeInv',shape.inv);
+  byId('fileName').textContent=shape.name;
+}
+let shT;
+const later=f=>{clearTimeout(shT);shT=setTimeout(f,250)};
+function applyShape(){
+  clearTimeout(shT);
+  syncShapeUI();makeSM();build(state.target);saveShape();
+}
+function source(kind){
+  shapeMsg.textContent='';
+  shape.kind=kind;shape.inv=false;
+  shape.data=null;shape.name='';imgRaw=null;
+  applyShape();
+}
+byId('textBtn').onclick=()=>{
+  if(shape.kind!=='text')source('text');
+  shapeText.focus();shapeText.select();
+};
+shapeText.oninput=()=>{
+  if(!shapeText.value.trim())return;
+  shape.text=shapeText.value;
+  later(applyShape);
+};
+shapeText.onblur=()=>shapeText.value=shape.text;
+byId('fillBtn').onclick=()=>{shape.fill=true;applyShape()};
+byId('fitBtn').onclick=()=>{shape.fill=false;applyShape()};
+shapeWt.oninput=()=>{shape.weight=+shapeWt.value;later(applyShape)};
+shapeInv.onclick=()=>{shape.inv=!shape.inv;applyShape()};
+byId('shapeRoot').oninput=e=>{shape.root=+e.target.value;saveShape()};
+byId('shapePuff').oninput=e=>{shape.puff=+e.target.value;later(applyShape)};
+byId('shapeBone').onclick=()=>source('bone');
+byId('shapeUp').onclick=()=>shapeFile.click();
 shapeFile.onchange = async () => {
   const f = shapeFile.files && shapeFile.files[0]; shapeFile.value = ''; if (!f) return;
   const url = URL.createObjectURL(f);
   try { const im = await loadImg(url); imgRaw = maskFromImage(im);
-    shape.kind = 'img'; shape.name = f.name.slice(0, 40); shape.data = imgRaw.toDataURL('image/png'); applyShape(); }
+    shapeMsg.textContent=''; shape.inv=false; shape.kind = 'img'; shape.name = f.name.slice(0, 40); shape.data = imgRaw.toDataURL('image/png'); applyShape(); }
   catch (e) { shapeMsg.textContent = e.message; }
   finally { URL.revokeObjectURL(url); } };
 
-const saveLook = () => { try { localStorage.setItem('mcrib12-look', JSON.stringify({ blend: look.blend, stretchCol: look.stretchCol, tornCol: look.tornCol, shift: look.shift, shadow: look.shadow, col: look.col, bg: look.bg, clear: look.clear, bone: look.bone, boneCol: look.boneCol })); } catch (e) {} };
+const saveLook = () => { try { writeSaved('mcrib12-look', JSON.stringify({ blend: look.blend, stretchCol: look.stretchCol, tornCol: look.tornCol, shift: look.shift, shadow: look.shadow, col: look.col, bg: look.bg, clear: look.clear })); } catch (e) {} };
 const dim = (hex, k) => 'rgb(' + hexRgb(hex).map(v => Math.round(v * k * 255)).join(',') + ')';
 function makeRow(rowId, list, onPick, pickId) {
   const row = document.getElementById(rowId);
@@ -780,9 +971,6 @@ function makeRow(rowId, list, onPick, pickId) {
 }
 const colRow = makeRow('colors', CAS, (hex) => { look.col = hex; syncLook(); }, 'colPick');
 const bgRow = makeRow('bgs', BGS, (hex) => { if (hex) { look.bg = hex; look.clear = false; } else look.clear = true; syncLook(); }, 'bgPick');
-const boneBtn = document.getElementById('boneBtn'), bonePick = document.getElementById('bonePick');
-boneBtn.onclick = () => { look.bone = !look.bone; syncLook(); };
-bonePick.oninput = () => { look.boneCol = bonePick.value; syncLook(); };
 const blendEl = document.getElementById('blend'); blendEl.value = look.blend;
 blendEl.oninput = () => { look.blend = +blendEl.value; saveLook(); later(() => build(state.target)); };
 // advanced colour: stretch / torn colours (Auto = derived from the main colour), shift strength, smoothing
@@ -805,11 +993,10 @@ function syncLook() {
   deriveLook();
   colRow.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hex === look.col)));
   bgRow.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(look.clear ? b.dataset.hex === 'clear' : b.dataset.hex === look.bg)));
-  document.getElementById('colPick').value = look.col; document.getElementById('bgPick').value = look.bg; bonePick.value = look.boneCol;
-  boneBtn.setAttribute('aria-pressed', String(look.bone)); boneBtn.textContent = look.bone ? 'On' : 'Off';
+  document.getElementById('colPick').value = look.col; document.getElementById('bgPick').value = look.bg;
   document.documentElement.style.background = look.clear ? 'transparent'
     : 'radial-gradient(120% 90% at 50% 42%, ' + look.bg + ', ' + dim(look.bg, 0.8) + ')';
-  drawBone(); saveLook(); if (typeof syncAdv === 'function') syncAdv();
+  window.syncWheels?.(); saveLook(); if (typeof syncAdv === 'function') syncAdv();
 }
 // bone S: separate 2D layer behind the sim, never interacts.
 // The bubble mask is built from the same spine (stroked fatter), in the same tile space, so the two always line up.
@@ -847,19 +1034,6 @@ function spineAt(sp, u) { // point + unit tangent at arc length u; straight exte
   return [p[lo][0] + (p[hi][0] - p[lo][0]) * f, p[lo][1] + (p[hi][1] - p[lo][1]) * f, t[0], t[1]];
 }
 function drawBoneMask(g) { const hb = TH * BONE_K; boneShape(g, (x, y) => [TW / 2 + x * hb, TH / 2 + y * hb], hb, shape.puff, '#fff'); }
-const boneCv = document.getElementById('bone'), bctx = boneCv.getContext('2d');
-function drawBone() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const W = Math.max(1, Math.round(boneCv.clientWidth * dpr)), H = Math.max(1, Math.round(boneCv.clientHeight * dpr));
-  if (boneCv.width !== W || boneCv.height !== H) { boneCv.width = W; boneCv.height = H; }
-  bctx.clearRect(0, 0, W, H);
-  if (!look.bone || !SM) return;
-  // tile px -> screen: tile height TH spans tileScale world units; after the composite's 1/VK zoom, 1 world unit = 1 screen height
-  const hb = H * tileScale(boneCv.clientWidth / boneCv.clientHeight) * BONE_K, cx = W / 2, cy = H / 2;
-  const P = (x, y) => [cx + x * hb, cy + y * hb];
-  boneShape(bctx, P, hb, 0, look.boneCol); // flat graphic: no emboss, no shadow
-}
-
 await restoreShape();
 try { await Promise.race([document.fonts.load(shape.weight + ' 100px Nunito'), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
 makeSM(); syncShapeUI(); syncLook();
@@ -971,18 +1145,20 @@ requestAnimationFrame(frame);
   const p = document.querySelector('.panel'), b = document.getElementById('minbtn');
   const set = (m) => { p.classList.toggle('min', m); b.textContent = m ? '+' : '–';
     b.setAttribute('aria-expanded', String(!m)); b.setAttribute('aria-label', m ? 'Show controls' : 'Minimize controls');
-    try { localStorage.setItem('panelMin', m ? '1' : '0'); } catch (e) {} };
-  let m = false; try { m = localStorage.getItem('panelMin') === '1'; } catch (e) {}
+    try { writeSaved('panelMin', m ? '1' : '0'); } catch (e) {} };
+  let m = false; try { m = readSaved('panelMin') === '1'; } catch (e) {}
   set(m);
   b.onclick = () => set(!p.classList.contains('min'));
-  addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && (e.key === 'h' || e.key === 'H')) set(!p.classList.contains('min')); });
+  addEventListener('keydown', (e) => { if (!e.target.matches('input,textarea') && (e.key === 'h' || e.key === 'H')) set(!p.classList.contains('min')); });
 })();
 // Fold-out sections: only one open at a time, and on phones they all fold shut when you touch the picture,
 // so the controls cover as little of it as possible.
 (() => {
-  const secs = [...document.querySelectorAll('.panel details')];
+  const secs = [...document.querySelectorAll('.panel details.fold')];
   secs.forEach(d => { d.setAttribute('name', 'panel-sec');
     d.addEventListener('toggle', () => { if (d.open) for (const o of secs) if (o !== d && o.open) o.open = false; }); });
+  const controls=document.getElementById('controls');
+  controls.ontoggle=()=>{if(controls.open)controls.querySelector('summary').scrollIntoView({block:'nearest'})};
   const phone = matchMedia('(max-width:520px)');
   addEventListener('pointerdown', (e) => { if (phone.matches && e.target.tagName === 'CANVAS') for (const d of secs) d.open = false; }, true);
 })();
