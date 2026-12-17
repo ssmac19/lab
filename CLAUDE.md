@@ -36,6 +36,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 Steps:
 0. `git pull`, check `git log -3`, and look for a newer `_vNN` in the source folder first: Astra (Codex) and Claude both publish here. (2026-12-16: a v04 publish overwrote Astra's v05; restored in 3fb27f0.)
 1. Copy the newest version over `lab/<folder>/index.html`.
+   Each experiment should show its version on the page (makerlines: "v06" label bottom-left of the tool rail). Bump the label in every new `_vNN`.
 2. Commit with a summary like `McRib v19: slower heal`.
 3. Push: Steve uses GitHub Desktop, or `git push` works too.
 
