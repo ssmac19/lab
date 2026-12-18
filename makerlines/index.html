@@ -42,7 +42,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.
 .btn.run{border-color:#3a8f5d;color:#7fe0a5}
 .btn.frz{border-color:#556;color:#aab}
 #status{margin-left:auto;color:var(--mu);background:rgba(16,17,19,.78);padding:5px 9px;border-radius:7px;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#tip{position:absolute;left:10px;bottom:10px;max-width:380px;background:rgba(22,23,26,.93);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;pointer-events:none}
+#tip{position:absolute;left:10px;bottom:62px;max-width:380px;background:rgba(22,23,26,.93);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;pointer-events:none}
 #tip b{color:var(--ac)} #tip .mu{color:var(--mu);display:block;margin-top:4px;font-size:11px}
 #pstats{position:absolute;right:10px;bottom:10px;background:rgba(22,23,26,.93);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;display:none;font-variant-numeric:tabular-nums;line-height:1.55;min-width:210px}
 #pstats b{color:var(--ac)}
@@ -86,6 +86,12 @@ input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;curs
 #ver{position:fixed;left:0;bottom:6px;width:60px;text-align:center;font:10px ui-monospace,monospace;color:var(--mu);opacity:.7;z-index:30;pointer-events:none}
 @media (max-width:900px){#ver{width:52px}}
 #app.zen~#ver,html:has(#app.zen) #ver{display:none}
+#tbar{position:absolute;right:10px;bottom:10px;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 20px)}
+#tbar .btn{padding:7px 10px}
+#tbar .btn.on{background:#2c211b;border-color:var(--ac);color:var(--ac)}
+#tbar .sep{width:1px;background:var(--bd);margin:2px 2px}
+@media (any-pointer:coarse){#tbar .btn{padding:11px 14px;font-size:13px}}
+#app.zen #tbar{display:none!important}
 #pinTag{color:var(--ac2);background:rgba(16,17,19,.78);padding:5px 9px;border-radius:7px;white-space:nowrap}
 @media (max-width:900px){
   #app,#app.nopanel{grid-template-columns:52px 1fr}
@@ -102,7 +108,7 @@ kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v07</div>
+<div id="ver" title="makerlines version">v08</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -119,6 +125,16 @@ kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;
       <button class="btn" id="zenBtn" title="Hide all controls (H)">Hide</button><button class="btn" id="panelBtn" title="Settings panel">☰</button>
     </div>
     <div id="tip"></div>
+    <div id="tbar">
+      <button class="btn" id="tbView" title="Drag moves the view instead of the cloth. One finger turns, two fingers zoom and pan.">✋ Move view</button>
+      <button class="btn" id="tbPan" style="display:none" title="One finger / pen slides the view instead of turning it">↔ Slide</button>
+      <span class="sep"></span>
+      <button class="btn" id="tbInv" title="Brushes work in reverse (same as holding Shift)">± Reverse</button>
+      <button class="btn" id="tbRm" title="Smaller brush ( [ )">○−</button><button class="btn" id="tbRp" title="Bigger brush ( ] )">○+</button>
+      <span class="sep"></span>
+      <button class="btn" id="tbTop" title="Look straight down (T)">⬇ Top</button>
+      <button class="btn on" id="tbSnap" title="Orbiting near straight down snaps to the top view (Alt skips it)">Snap</button>
+    </div>
     <div id="pstats"></div>
     <div id="busy"><div>working…</div></div>
   </div>
@@ -988,23 +1004,33 @@ function raycast() {
 }
 const falloff = (d) => { if (d >= 1) return 0; const h = P.hardness; const x = clamp((d - h) / (1 - h + 1e-6), 0, 1); return 1 - x * x * (3 - 2 * x); };
 
+// v08: on-canvas touch bar, so pen and touch users get the keyboard-only actions
+const TB = { view: false, pan: false, inv: false, snap: true };
+function tbSync() {
+  for (const [id, k] of [['tbView', 'view'], ['tbPan', 'pan'], ['tbInv', 'inv'], ['tbSnap', 'snap']]) $('#' + id).classList.toggle('on', TB[k]);
+  $('#tbPan').style.display = TB.view ? '' : 'none';
+  const one = TB.view && TB.pan;
+  controls.touches.ONE = one ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+  controls.mouseButtons.LEFT = one ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+  glCanvas.style.cursor = TB.view ? (one ? 'move' : 'grab') : '';
+}
 stage.addEventListener('pointerdown', e => {
   if (mode !== 'sculpt' || e.target !== glCanvas) return;
-  if (e.button !== 0 || e.altKey) return;
+  if (e.button !== 0 || e.altKey || TB.view) return;
   setNdc(e); updateSheetIfDirty();
   const hit = raycast();
   if (!hit) return;   // empty space: let OrbitControls orbit
   e.stopPropagation(); e.preventDefault();
   try { glCanvas.setPointerCapture(e.pointerId); } catch (_) { }
   pointer.pressure = e.pointerType === 'pen' ? (e.pressure || 0.5) * 1.6 : 1;
-  pointer.shift = e.shiftKey;
+  pointer.shift = e.shiftKey !== TB.inv;
   pushUndo();
   stroke = { id: e.pointerId, tool: P.tool, hit, last: performance.now() };
   if (P.tool === 'grab') startGrab(hit);
   if (P.tool === 'mask' && !P.useMask) { P.useMask = true; refreshUI(); }
 }, true);
 glCanvas.addEventListener('pointermove', e => {
-  setNdc(e); pointer.inside = true; pointer.moved = true; pointer.shift = e.shiftKey;
+  setNdc(e); pointer.inside = true; pointer.moved = true; pointer.shift = e.shiftKey !== TB.inv;
   if (stroke && e.pointerType === 'pen') pointer.pressure = (e.pressure || 0.5) * 1.6;
 });
 glCanvas.addEventListener('pointerleave', () => { pointer.inside = false; ring.visible = false; });
@@ -1571,6 +1597,7 @@ function setMode(m) {
   $('#svgBtn').style.display = plot ? 'inline-block' : 'none';
   $('#simBtn').style.display = plot ? 'none' : 'inline-block';
   $('#fitBtn').style.display = plot ? 'none' : 'inline-block';
+  $('#tbar').style.display = plot ? 'none' : 'flex';
   updatePinUI();
   updateFrame();
   if (plot) { if (curTab !== 'plot') { prevTab = curTab; setTab('plot'); } } else if (curTab === 'plot') setTab(prevTab);
@@ -2118,12 +2145,20 @@ function togglePanel() { const a = $('#app'); if (innerWidth <= 900) a.classList
 $('#panelBtn').onclick = togglePanel;
 function toggleZen() { const on = $('#app').classList.toggle('zen'); $('#zenBtn').textContent = on ? 'Show controls' : 'Hide'; setTimeout(() => dispatchEvent(new Event('resize')), 0); }
 $('#zenBtn').onclick = toggleZen;
+$('#tbView').onclick = () => { TB.view = !TB.view; if (!TB.view) TB.pan = false; tbSync(); setStatus(TB.view ? 'move view: drag turns the view, two fingers zoom' : 'drag works on the cloth again'); };
+$('#tbPan').onclick = () => { TB.pan = !TB.pan; tbSync(); };
+$('#tbInv').onclick = () => { TB.inv = !TB.inv; tbSync(); setStatus(TB.inv ? 'brushes reversed' : 'brushes normal'); };
+$('#tbRm').onclick = () => { P.radius = clamp(P.radius / 1.15, 0.01, 0.6); refreshUI(); };
+$('#tbRp').onclick = () => { P.radius = clamp(P.radius * 1.15, 0.01, 0.6); refreshUI(); };
+$('#tbTop').onclick = () => { viewPreset('top'); fitToFrame(); };
+$('#tbSnap').onclick = () => { TB.snap = !TB.snap; tbSync(); };
+tbSync();
 // snap to straight-down when an orbit ends near the top (hold Alt to skip); sheet turns square to the page
 let altHeld = false;
 addEventListener('keydown', e => { if (e.key === 'Alt') altHeld = true; }); addEventListener('keyup', e => { if (e.key === 'Alt') altHeld = false; });
 addEventListener('blur', () => altHeld = false);
 controls.addEventListener('end', () => setTimeout(() => {
-  if (altHeld || mode !== 'sculpt') return;
+  if (altHeld || !TB.snap || mode !== 'sculpt') return;
   const t = controls.target, off = cam.position.clone().sub(t), d = off.length();
   if (Math.acos(clamp(off.y / d, -1, 1)) > 8 * DEG || off.y / d > 0.99999) return;
   const phi = Math.round(Math.atan2(off.x, off.z) / (Math.PI / 2)) * (Math.PI / 2);
