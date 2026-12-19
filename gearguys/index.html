@@ -52,7 +52,7 @@ body.fs #exitfs{display:block}
  <span id="hint">Drag the pink edge in or out. The yellow partner re-cuts itself to fit.</span>
  <div class="grp"><button id="play">Pause</button><button id="tilt">Tilt</button><button id="fs">Full screen</button></div>
 </div>
-<div id="ver">gearguys v01</div>
+<div id="ver">gearguys v02</div>
 <button id="exitfs">Exit full screen</button>
 
 <script type="module">
@@ -192,7 +192,7 @@ sun.position.set(-3, 7, -2.5); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.blurSamples = 16;
 Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); sun.shadow.bias = -.0005;
 scene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ roughness: 1 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 // plane space: gear math in XY, extrusion along +Z; root rotates it so Z points up
@@ -270,7 +270,7 @@ function rebuild() {
 
 function applyLook() {
   const L = LOOKS[look];
-  scene.background = new THREE.Color(L.bg);
+  scene.background = new THREE.Color(L.bg); scene.fog = new THREE.Fog(L.bg, 9, 22);
   ground.material.map = L.ground; ground.material.roughness = L.groundRough; ground.material.color.set(L.tint || 0xffffff); ground.material.needsUpdate = true;
   scene.environmentIntensity = L.env;
   renderer.toneMapping = L.flat ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
@@ -287,7 +287,7 @@ function frameView() {
   const span = g.a + g.smax + g.rmax, tall = Math.max(g.rmax, g.smax) * 2;
   root.position.x = -(g.a + g.smax - g.rmax) / 2;
   const fov = cam.fov * Math.PI / 180, needH = Math.max(tall * 1.75, span * 1.4 / cam.aspect);
-  const dist = needH / 2 / Math.tan(fov / 2);
+  const dist = needH / 2 / Math.tan(fov / 2); if (scene.fog) { scene.fog.near = dist * 1.25; scene.fog.far = dist * 2.6; }
   const el = tilt ? 62 * Math.PI / 180 : 89.9 * Math.PI / 180;
   cam.position.set(0, dist * Math.sin(el), dist * Math.cos(el)); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
   framed = { a: g.a, k };
@@ -304,13 +304,13 @@ function brush(e) {
   const ang = Math.atan2(y, x) - theta;
   for (let i = 0; i < N; i++) {
     let dp = (i / N * TAU - ang) % TAU; if (dp > Math.PI) dp -= TAU; if (dp < -Math.PI) dp += TAU;
-    const f = Math.exp(-((dp / brushW) ** 2)); if (f > .002) r[i] = Math.max(.25, r[i] + (d - r[i]) * f * .4);
+    const f = Math.exp(-((dp / brushW) ** 2)); if (f > .002) r[i] = Math.min(2.2, Math.max(.25, r[i] + (d - r[i]) * f * .4));
   }
   g = solve(r, k); dirty = true;
 }
 canvas.addEventListener('pointerdown', e => { undo.push(Float64Array.from(r)); if (undo.length > 30) undo.shift(); drag = true; canvas.classList.add('drag'); canvas.setPointerCapture(e.pointerId); brush(e); });
 canvas.addEventListener('pointermove', e => { if (drag) brush(e); });
-const up = () => { if (!drag) return; drag = false; canvas.classList.remove('drag'); frameView(); };
+const up = () => { if (!drag) return; drag = false; canvas.classList.remove('drag'); normalize(r); g = solve(r, k); dirty = true; frameView(); };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
