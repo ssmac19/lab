@@ -14,16 +14,16 @@
 <link rel="icon" href="https://media.smacadams.com/brand/favicon.svg" type="image/svg+xml">
 <script>try{if(window.top!==window.self)document.documentElement.classList.add('framed')}catch(e){document.documentElement.classList.add('framed')}</script>
 <style>
-:root{--bg:#0f1012;--pn:#16171a;--pn2:#1e2024;--bd:#2a2c31;--tx:#dcdad4;--mu:#8b8a86;--ac:#ff7a45;--ac2:#3db3ff}
+:root{--bg:#0f1012;--pn:#16171a;--pn2:#1e2024;--bd:#2a2c31;--tx:#dcdad4;--mu:#8b8a86;--ac:#ff7a45;--ac2:#3db3ff;--act:#1d0e05;--on:color-mix(in srgb,var(--ac) 14%,var(--pn));--glass:color-mix(in srgb,var(--pn) 93%,transparent);--glass2:color-mix(in srgb,var(--bg) 78%,transparent)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
-#app{display:grid;grid-template-columns:60px 1fr 304px;height:100vh}
+#app{display:grid;grid-template-columns:60px 1fr 304px;height:100vh;height:100dvh}
 #app.nopanel{grid-template-columns:60px 1fr 0}
 #rail{background:var(--pn);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:3px;overflow-y:auto}
 .tool{position:relative;width:48px;height:46px;border-radius:9px;border:1px solid transparent;background:none;color:var(--tx);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:9.5px system-ui,sans-serif;opacity:.72;padding:0}
 .tool svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tool:hover{background:var(--pn2);opacity:1}
-.tool.on{background:#2c211b;border-color:var(--ac);color:var(--ac);opacity:1}
+.tool.on{background:var(--on);border-color:var(--ac);color:var(--ac);opacity:1}
 .tool i{position:absolute;top:2px;right:4px;font-style:normal;font-size:8px;color:var(--mu)}
 .rsep{width:34px;height:1px;background:var(--bd);margin:5px 0}
 #stage{position:relative;overflow:hidden;min-width:0}
@@ -35,16 +35,16 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.
 #top>*{pointer-events:auto}
 .seg{display:flex;background:var(--pn);border:1px solid var(--bd);border-radius:9px;overflow:hidden}
 .seg button{background:none;border:0;color:var(--mu);padding:7px 13px;cursor:pointer;font:inherit}
-.seg button.on{background:#2c211b;color:var(--ac)}
+.seg button.on{background:var(--on);color:var(--ac)}
 .btn{background:var(--pn);border:1px solid var(--bd);color:var(--tx);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;white-space:nowrap}
 .btn:hover{border-color:#44474f}
-.btn.ac{background:var(--ac);border-color:var(--ac);color:#1d0e05;font-weight:600}
+.btn.ac{background:var(--ac);border-color:var(--ac);color:var(--act);font-weight:600}
 .btn.run{border-color:#3a8f5d;color:#7fe0a5}
 .btn.frz{border-color:#556;color:#aab}
-#status{margin-left:auto;color:var(--mu);background:rgba(16,17,19,.78);padding:5px 9px;border-radius:7px;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#tip{position:absolute;left:10px;bottom:62px;max-width:380px;background:rgba(22,23,26,.93);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;pointer-events:none}
+#status{margin-left:auto;color:var(--mu);background:var(--glass2);padding:5px 9px;border-radius:7px;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tip{position:absolute;left:10px;bottom:62px;max-width:380px;background:var(--glass);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;pointer-events:none}
 #tip b{color:var(--ac)} #tip .mu{color:var(--mu);display:block;margin-top:4px;font-size:11px}
-#pstats{position:absolute;right:10px;bottom:10px;background:rgba(22,23,26,.93);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;display:none;font-variant-numeric:tabular-nums;line-height:1.55;min-width:210px}
+#pstats{position:absolute;right:10px;bottom:10px;background:var(--glass);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;display:none;font-variant-numeric:tabular-nums;line-height:1.55;min-width:210px}
 #pstats b{color:var(--ac)}
 #busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,10,12,.5);font-size:14px;z-index:5}
 #busy div{background:var(--pn);border:1px solid var(--bd);padding:14px 20px;border-radius:12px}
@@ -88,11 +88,11 @@ input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;curs
 #app.zen~#ver,html:has(#app.zen) #ver{display:none}
 #tbar{position:absolute;right:10px;bottom:10px;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 20px)}
 #tbar .btn{padding:7px 10px}
-#tbar .btn.on{background:#2c211b;border-color:var(--ac);color:var(--ac)}
+#tbar .btn.on{background:var(--on);border-color:var(--ac);color:var(--ac)}
 #tbar .sep{width:1px;background:var(--bd);margin:2px 2px}
 @media (any-pointer:coarse){#tbar .btn{padding:11px 14px;font-size:13px}}
 #app.zen #tbar{display:none!important}
-#pinTag{color:var(--ac2);background:rgba(16,17,19,.78);padding:5px 9px;border-radius:7px;white-space:nowrap}
+#pinTag{color:var(--ac2);background:var(--glass2);padding:5px 9px;border-radius:7px;white-space:nowrap}
 @media (max-width:900px){
   #app,#app.nopanel{grid-template-columns:52px 1fr}
   .tool{width:44px}
@@ -103,12 +103,12 @@ input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;curs
   #panelBtn{margin-left:auto}
 }
 @media (max-width:600px){html.framed #top{right:56px}}
-kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;font:10px ui-monospace,monospace;color:var(--tx)}
+kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0 4px;font:10px ui-monospace,monospace;color:var(--tx)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v09</div>
+<div id="ver" title="makerlines version">v11</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -126,13 +126,15 @@ kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;
     </div>
     <div id="tip"></div>
     <div id="tbar">
-      <button class="btn" id="tbView" title="Drag moves the view instead of the cloth. One finger turns, two fingers zoom and pan.">✋ Move view</button>
-      <button class="btn" id="tbPan" style="display:none" title="One finger / pen slides the view instead of turning it">↔ Slide</button>
+      <button class="btn" id="tbView" title="Drags turn the view instead of sculpting the cloth. Two fingers zoom and pan.">✋ Turn view</button>
+      <button class="btn" id="tbPan" style="display:none" title="With Turn view on: one finger / pen pans the view instead of turning it">↔ Pan</button>
       <span class="sep"></span>
-      <button class="btn" id="tbInv" title="Brushes work in reverse (same as holding Shift)">± Reverse</button>
-      <button class="btn" id="tbRm" title="Smaller brush ( [ )">○−</button><button class="btn" id="tbRp" title="Bigger brush ( ] )">○+</button>
+      <button class="btn" id="tbInv" title="Brushes do the opposite, same as holding Shift: push in, deflate, erase mask, unpin">± Reverse brush</button>
+      <button class="btn" id="tbSym" title="Mirror left/right: every pull, brush and mask stroke is copied to the other side (M)">⇋ Mirror</button>
+      <button class="btn" id="tbRm" title="Smaller brush ( [ )">Brush −</button><button class="btn" id="tbRp" title="Bigger brush ( ] )">Brush +</button>
       <span class="sep"></span>
-      <button class="btn" id="tbTop" title="Look straight down (T)">⬇ Top</button>
+      <button class="btn" id="tbFront" title="Straight-on front view">Front</button><button class="btn" id="tbSide" title="Straight-on side view">Side</button><button class="btn" id="tbTop" title="Look straight down (T)">Top</button><button class="btn" id="tbBack" title="Straight-on back view">Back</button>
+      <button class="btn" id="tbPrint" title="The view the plot is drawn from (the pinned plot view, or the preset's own view) (P)">⌖ Print view</button>
       <button class="btn on" id="tbSnap" title="Orbiting near straight down snaps to the top view (Alt skips it)">Snap</button>
     </div>
     <div id="pstats"></div>
@@ -171,7 +173,7 @@ const DEF = {
   substeps: 1, simRes: 72, pins: 'none', floor: false, floorY: -0.6, sphere: false, sphereR: 0.5,
   sphereX: 0, sphereY: -0.15, sphereZ: 0, turb: 0, turbScale: 1.4, friction: 0.5, anchor: 0.06, plastic: 0.04,
   // brush
-  tool: 'grab', radius: 0.12, strength: 0.5, hardness: 0.35, crumpleScale: 9,
+  tool: 'grab', sym: false, radius: 0.12, strength: 0.5, hardness: 0.35, crumpleScale: 9,
   // displacement
   dispType: 'fbm', amp: 0.07, scale: 2.6, octaves: 4, rough: 0.5, warp: 0.6, seed: 3, dispDir: 'normal',
   edgeFade: 0, useMask: false, maskInvert: false,
@@ -767,6 +769,22 @@ const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x17181b);
+// v11: themes = CSS colour variables + the 3D background. Pen ink colours are left alone (they stand for real pens).
+const THEMES = {
+  studio: { name: 'Studio (ZBrush grey)', scene: '#17181b', v: {} },
+  everforest: { name: 'Everforest', scene: '#2d353b', v: { bg: '#232a2e', pn: '#2d353b', pn2: '#343f44', bd: '#475258', tx: '#d3c6aa', mu: '#859289', ac: '#a7c080', ac2: '#7fbbb3', act: '#232a2e' } },
+  gruvbox: { name: 'Gruvbox', scene: '#282828', v: { bg: '#1d2021', pn: '#282828', pn2: '#32302f', bd: '#504945', tx: '#ebdbb2', mu: '#a89984', ac: '#fe8019', ac2: '#83a598', act: '#1d2021' } },
+  catppuccin: { name: 'Catppuccin Mocha (default)', scene: '#1e1e2e', v: { bg: '#11111b', pn: '#181825', pn2: '#1e1e2e', bd: '#313244', tx: '#cdd6f4', mu: '#9399b2', ac: '#cba6f7', ac2: '#89b4fa', act: '#11111b' } },
+};
+const UI = { theme: 'catppuccin' };
+try { UI.theme = localStorage.getItem('makerlines.theme') || 'catppuccin'; } catch (e) { }
+function applyTheme() {
+  const t = THEMES[UI.theme] || THEMES.studio, st = document.documentElement.style;
+  for (const k of ['bg', 'pn', 'pn2', 'bd', 'tx', 'mu', 'ac', 'ac2', 'act']) t.v[k] ? st.setProperty('--' + k, t.v[k]) : st.removeProperty('--' + k);
+  scene.background.set(t.scene);
+  try { localStorage.setItem('makerlines.theme', UI.theme); } catch (e) { }
+}
+applyTheme();
 const persp = new THREE.PerspectiveCamera(P.fov, 1, 0.02, 100);
 const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100);
 let cam = persp;
@@ -803,7 +821,8 @@ pinPts.renderOrder = 10; pinPts.frustumCulled = false; scene.add(pinPts);
 
 const ringGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 65 }, (_, i) => new THREE.Vector3(Math.cos(i / 64 * Math.PI * 2), Math.sin(i / 64 * Math.PI * 2), 0)));
 const ring = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.85 }));
-ring.renderOrder = 11; ring.visible = false; scene.add(ring);
+const ringM = new THREE.Line(ringGeo, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.45 })); // v10: mirror brush ghost
+ring.renderOrder = 11; ring.visible = false; ringM.renderOrder = 11; ringM.visible = false; scene.add(ring, ringM);
 
 /* ---------------- state ---------------- */
 const cloth = new Cloth(P.simRes);
@@ -976,7 +995,7 @@ const TOOLS = [
   { id: 'pin', name: 'Pin', key: '0', icon: '<circle cx="12" cy="8" r="4"/><path d="M12 12v9"/>',
     tip: '<b>Pin</b> — paint pins: pinned points hold still in the sim. <kbd>Shift</kbd> unpins.' },
 ];
-const tipFoot = '<span class="mu">Left-drag on the cloth = tool · left-drag empty space or <kbd>Alt</kbd> = orbit · right-drag = pan · wheel = zoom · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>Space</kbd> sim · <kbd>Tab</kbd> plot</span>';
+const tipFoot = '<span class="mu">Left-drag on the cloth = tool · left-drag empty space or <kbd>Alt</kbd> = orbit · right-drag = pan · wheel = zoom · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>M</kbd> mirror · <kbd>Space</kbd> sim · <kbd>Tab</kbd> plot</span>';
 function buildRail() {
   const rail = $('#rail'); rail.innerHTML = '';
   for (const t of TOOLS) {
@@ -1029,6 +1048,7 @@ const falloff = (d) => { if (d >= 1) return 0; const h = P.hardness; const x = c
 const TB = { view: false, pan: false, inv: false, snap: true };
 function tbSync() {
   for (const [id, k] of [['tbView', 'view'], ['tbPan', 'pan'], ['tbInv', 'inv'], ['tbSnap', 'snap']]) $('#' + id).classList.toggle('on', TB[k]);
+  $('#tbSym').classList.toggle('on', !!P.sym);
   $('#tbPan').style.display = TB.view ? '' : 'none';
   const one = TB.view && TB.pan;
   controls.touches.ONE = one ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
@@ -1037,7 +1057,7 @@ function tbSync() {
 }
 stage.addEventListener('pointerdown', e => {
   if (mode !== 'sculpt' || e.target !== glCanvas) return;
-  if (e.button !== 0 || e.altKey || TB.view) return;
+  if (e.button !== 0 || e.altKey || TB.view || !e.isPrimary || stroke) return;   // v11: primary pointer only (iPhone)
   setNdc(e); updateSheetIfDirty();
   const hit = raycast();
   if (!hit) return;   // empty space: let OrbitControls orbit
@@ -1054,7 +1074,7 @@ glCanvas.addEventListener('pointermove', e => {
   setNdc(e); pointer.inside = true; pointer.moved = true; pointer.shift = e.shiftKey !== TB.inv;
   if (stroke && e.pointerType === 'pen') pointer.pressure = (e.pressure || 0.5) * 1.6;
 });
-glCanvas.addEventListener('pointerleave', () => { pointer.inside = false; ring.visible = false; });
+glCanvas.addEventListener('pointerleave', () => { pointer.inside = false; ring.visible = false; ringM.visible = false; });
 const endStroke = e => {
   if (!stroke || (e && e.pointerId !== stroke.id)) return;
   if (stroke.tool === 'grab') cloth.grab = null;
@@ -1081,18 +1101,41 @@ function particlesInBrush(hit, r) {
   }
   return out;
 }
+// v10: symmetry. Mirror plane is world x = 0 (the sheet and ball are built centred on it; grid column i <-> S-1-i).
+function mirrorHit(h) {
+  return { point: new THREE.Vector3(-h.point.x, h.point.y, h.point.z), uv: new THREE.Vector2(1 - h.uv.x, h.uv.y),
+    normal: new THREE.Vector3(-h.normal.x, h.normal.y, h.normal.z), mirrored: true };
+}
+// mirror stroke overlaps the real one (brush near the centre line): skip it so the middle is not hit twice
+const mirrorOverlaps = h => cloth.closed ? Math.abs(h.point.x) < P.radius * SIZE * 0.3 : Math.abs(h.uv.x - 0.5) < P.radius * 0.5;
+function brushSym(hit, dt) {
+  applyBrush(hit, dt);
+  if (P.sym && !mirrorOverlaps(hit)) applyBrush(mirrorHit(hit), dt);
+}
 function startGrab(hit) {
-  const list = particlesInBrush(hit, P.radius);
+  // fx: how much of the pull's sideways (x) motion a particle gets: +1 own side, -1 mirror side, ~0 on the centre line
+  let list = particlesInBrush(hit, P.radius), fxOf = null;
+  if (P.sym) {
+    const a = new Map(), b = new Map();
+    for (let t = 0; t < list.length; t += 2) a.set(list[t], list[t + 1]);
+    const lm = particlesInBrush(mirrorHit(hit), P.radius);
+    for (let t = 0; t < lm.length; t += 2) b.set(lm[t], lm[t + 1]);
+    list = []; fxOf = new Map();
+    for (const i of new Set([...a.keys(), ...b.keys()])) {
+      const wa = a.get(i) || 0, wb = b.get(i) || 0;
+      list.push(i, Math.max(wa, wb)); fxOf.set(i, (wa - wb) / (wa + wb));
+    }
+  }
   const n = list.length / 2;
-  const idx = new Int32Array(n), w = new Float32Array(n), wi = new Float32Array(n), p0 = new Float32Array(n * 3);
+  const idx = new Int32Array(n), w = new Float32Array(n), wi = new Float32Array(n), p0 = new Float32Array(n * 3), fx = new Float32Array(n).fill(1);
   const it = Math.max(1, P.iters | 0);
   for (let t = 0; t < n; t++) {
-    idx[t] = list[t * 2]; w[t] = list[t * 2 + 1];
+    idx[t] = list[t * 2]; w[t] = list[t * 2 + 1]; if (fxOf) fx[t] = fxOf.get(idx[t]);
     wi[t] = 1 - Math.pow(1 - Math.min(0.999999, w[t]), 1 / it);
     p0.set(cloth.pos.subarray(idx[t] * 3, idx[t] * 3 + 3), t * 3);
   }
   const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
-  stroke.grab = { idx, w, wi, p0, tx: p0.slice(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(camDir, hit.point), H: hit.point.clone() };
+  stroke.grab = { idx, w, wi, p0, fx, tx: p0.slice(), plane: new THREE.Plane().setFromNormalAndCoplanarPoint(camDir, hit.point), H: hit.point.clone() };
   if (P.running) cloth.grab = stroke.grab;
 }
 function updateGrab() {
@@ -1103,10 +1146,10 @@ function updateGrab() {
   const dx = T.x - g.H.x, dy = T.y - g.H.y, dz = T.z - g.H.z;
   const p = cloth.pos, q = cloth.prev;
   for (let t = 0; t < g.idx.length; t++) {
-    g.tx[t * 3] = g.p0[t * 3] + dx; g.tx[t * 3 + 1] = g.p0[t * 3 + 1] + dy; g.tx[t * 3 + 2] = g.p0[t * 3 + 2] + dz;
+    g.tx[t * 3] = g.p0[t * 3] + dx * g.fx[t]; g.tx[t * 3 + 1] = g.p0[t * 3 + 1] + dy; g.tx[t * 3 + 2] = g.p0[t * 3 + 2] + dz;
     if (!P.running) {
       const i = g.idx[t], k = i * 3, w = g.w[t];
-      p[k] = q[k] = g.p0[t * 3] + dx * w; p[k + 1] = q[k + 1] = g.p0[t * 3 + 1] + dy * w; p[k + 2] = q[k + 2] = g.p0[t * 3 + 2] + dz * w;
+      p[k] = q[k] = g.p0[t * 3] + dx * g.fx[t] * w; p[k + 1] = q[k + 1] = g.p0[t * 3 + 1] + dy * w; p[k + 2] = q[k + 2] = g.p0[t * 3 + 2] + dz * w;
     }
   }
   cloth.grab = P.running ? g : null;
@@ -1151,7 +1194,7 @@ function applyBrush(hit, dt) {
         move(i, (ax / c - snap[k]) * a, (ay / c - snap[k + 1]) * a, (az / c - snap[k + 2]) * a); break;
       }
       case 'twist': {
-        const ang = sgn * s * 2.5 * dt * w, co = Math.cos(ang), si = Math.sin(ang);
+        const ang = (hit.mirrored ? -sgn : sgn) * s * 2.5 * dt * w, co = Math.cos(ang), si = Math.sin(ang);
         const vx = p[k] - H.x, vy = p[k + 1] - H.y, vz = p[k + 2] - H.z;
         const cx = n.y * vz - n.z * vy, cy = n.z * vx - n.x * vz, cz = n.x * vy - n.y * vx, d = n.x * vx + n.y * vy + n.z * vz;
         const rx = vx * co + cx * si + n.x * d * (1 - co), ry = vy * co + cy * si + n.y * d * (1 - co), rz = vz * co + cz * si + n.z * d * (1 - co);
@@ -1167,7 +1210,7 @@ function applyBrush(hit, dt) {
         move(i, n.x * a, n.y * a, n.z * a); break;
       }
       case 'crumple': {
-        const N = cloth.nrm, sc = P.crumpleScale, ii = (i % S) / (S - 1), jj = ((i / S) | 0) / (S - 1);
+        const N = cloth.nrm, sc = P.crumpleScale, ii0 = (i % S) / (S - 1), ii = hit.mirrored ? 1 - ii0 : ii0, jj = ((i / S) | 0) / (S - 1);
         const v = Math.abs(snC(ii * sc, jj * sc, 0.5)) * 2 - 0.6 + 0.5 * snC(ii * sc * 2.1, jj * sc * 2.1, 3.3);
         const a = sgn * s * wr * 0.5 * dt * w * v;
         move(i, N[k] * a, N[k + 1] * a, N[k + 2] * a); break;
@@ -1868,6 +1911,7 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
 /* --- Brush --- */
 {
   const b = section('Brush');
+  check(b, 'Mirror left / right (M)', P, 'sym', () => tbSync());
   slider(b, 'Radius', P, 'radius', 0.01, 0.6, 0.005);
   slider(b, 'Strength', P, 'strength', 0.02, 1, 0.01);
   slider(b, 'Hardness', P, 'hardness', 0, 0.95, 0.01);
@@ -1972,13 +2016,15 @@ function rebindFamUI() { /* fam UI reads P.fam[i] through accessors, nothing to 
 /* --- view --- */
 {
   const b = section('View', false);
+  select(b, 'Theme (app colours only, not pen inks)', UI, 'theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]), applyTheme);
   check(b, 'Live lines on the cloth', P, 'liveLines', markLines);
   slider(b, 'Live line cap', P, 'previewCap', 50, 3000, 10, markLines);
   select(b, 'Preview detail', P, 'previewRes', [[96, 'low (96)'], [128, 'medium (128)'], [160, 'high (160)'], [224, 'very high (224)'], [288, 'ultra (288)']], () => { P.previewRes = +P.previewRes; markSurf(); });
   check(b, 'Show plot frame', P, 'showFrame');
   check(b, 'Orthographic camera (flat, technical look)', P, 'ortho', () => setOrtho(P.ortho));
   when(slider(b, 'Lens (field of view)', P, 'fov', 8, 75, 1, () => { persp.fov = P.fov; persp.updateProjectionMatrix(); markLines(); }, v => v + '°'), () => !P.ortho);
-  buttons(b, [['Front', () => { viewPreset('front'); fitToFrame(); }], ['High', () => { viewPreset('high'); fitToFrame(); }], ['¾', () => { viewPreset('34'); fitToFrame(); }], ['Top', () => { viewPreset('top'); fitToFrame(); }], ['Low', () => { viewPreset('low'); fitToFrame(); }]]);
+  buttons(b, [['Front', () => { viewPreset('sqFront'); fitToFrame(); }], ['Side', () => { viewPreset('side'); fitToFrame(); }], ['Print view', printView]]);
+  buttons(b, [['Front high', () => { viewPreset('front'); fitToFrame(); }], ['High', () => { viewPreset('high'); fitToFrame(); }], ['¾', () => { viewPreset('34'); fitToFrame(); }], ['Top', () => { viewPreset('top'); fitToFrame(); }], ['Low', () => { viewPreset('low'); fitToFrame(); }]]);
   buttons(b, [['Fit cloth to plot frame  (F)', () => fitToFrame()]]);
 }
 /* --- paper / plot --- */
@@ -2097,9 +2143,12 @@ function resampleCloth(S) {
   }
   undoStack = []; redoStack = []; markSurf();
 }
+let inPreset = false, homeView = 'high';   // v11: the view a preset framed, for Print view
 function viewPreset(v) {
   const t = controls.target.set(0, -0.1, 0), d = 3.8 * (30 / P.fov) ** 0.85;
-  const dir = { front: [0, 0.25, 1], high: [0, 0.75, 1], '34': [0.55, 0.6, 0.8], top: [0, 1, 0.001], low: [0, 0.12, 1] }[v];
+  const dir = { front: [0, 0.25, 1], high: [0, 0.75, 1], '34': [0.55, 0.6, 0.8], top: [0, 1, 0.001], low: [0, 0.12, 1],
+    sqFront: [0, 0, 1], side: [1, 0, 0], back: [0, 0, -1] }[v];   // v11: sq* / side / back = square to the axes
+  if (inPreset) homeView = v;
   const n = new THREE.Vector3(...dir).normalize();
   cam.position.copy(t).addScaledVector(n, d);
   if (cam === orthoCam) { orthoCam.zoom = 1; orthoCam.updateProjectionMatrix(); }
@@ -2145,7 +2194,8 @@ function baseReset(S = 72) {
   famSet(0, {}); famSet(1, {});
 }
 function settle(n) { for (let i = 0; i < n; i++) cloth.step(1 / 60); }
-function applyPreset(id) {
+function applyPreset(id) { inPreset = true; try { applyPreset0(id); } finally { inPreset = false; } }
+function applyPreset0(id) {
   baseReset();
   let fit = true;
   switch (id) {
@@ -2250,7 +2300,14 @@ $('#tbInv').onclick = () => { TB.inv = !TB.inv; tbSync(); setStatus(TB.inv ? 'br
 $('#tbRm').onclick = () => { P.radius = clamp(P.radius / 1.15, 0.01, 0.6); refreshUI(); };
 $('#tbRp').onclick = () => { P.radius = clamp(P.radius * 1.15, 0.01, 0.6); refreshUI(); };
 $('#tbTop').onclick = () => { viewPreset('top'); fitToFrame(); };
+$('#tbFront').onclick = () => { viewPreset('sqFront'); fitToFrame(); };
+$('#tbSide').onclick = () => { viewPreset('side'); fitToFrame(); };
+$('#tbBack').onclick = () => { viewPreset('back'); fitToFrame(); };
+function printView() { if (pin) { backToPlot(); setStatus('print view (pinned plot camera)'); } else { viewPreset(homeView); fitToFrame(); setStatus('print view (the preset\'s view; the first download pins it)'); } }
+$('#tbPrint').onclick = printView;
 $('#tbSnap').onclick = () => { TB.snap = !TB.snap; tbSync(); };
+function toggleSym() { P.sym = !P.sym; refreshUI(); tbSync(); setStatus(P.sym ? 'mirror on: strokes copy left ↔ right' : 'mirror off'); }
+$('#tbSym').onclick = toggleSym;
 tbSync();
 // snap to straight-down when an orbit ends near the top (hold Alt to skip); sheet turns square to the page
 let altHeld = false;
@@ -2283,7 +2340,9 @@ window.addEventListener('keydown', e => {
   else if (k === ']') { P.radius = clamp(P.radius * 1.15, 0.01, 0.6); refreshUI(); }
   else if (k === 'h' || k === 'H') toggleZen();
   else if (k === 't' || k === 'T') { viewPreset('top'); fitToFrame(); }
+  else if (k === 'p' || k === 'P') printView();
   else if (k === 'f' || k === 'F') fitToFrame();
+  else if (k === 'm' || k === 'M') toggleSym();
   else { const t = TOOLS.find(t => t.key === k); if (t) setTool(t.id); }
 });
 
@@ -2304,7 +2363,7 @@ function frame(now) {
   updateSheetIfDirty();
   // brush stroke / hover
   if (stroke && stroke.tool !== 'grab') {
-    const hit = raycast(); if (hit) { stroke.hit = hit; applyBrush(hit, dt); updateSheetIfDirty(); }
+    const hit = raycast(); if (hit) { stroke.hit = hit; brushSym(hit, dt); updateSheetIfDirty(); }
   }
   if (pointer.inside && (pointer.moved || P.running || stroke)) {
     pointer.moved = false;
@@ -2314,7 +2373,9 @@ function frame(now) {
       ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), hit.normal);
       ring.scale.setScalar(P.radius * SIZE);
       ring.material.color.set(P.tool === 'mask' ? 0x4ee0a0 : P.tool === 'pin' ? 0xff3355 : 0xffffff);
-    } else if (!stroke) ring.visible = false;
+      ringM.visible = P.sym; if (P.sym) { const m = mirrorHit(hit); ringM.position.copy(m.point).addScaledVector(m.normal, 0.004);
+        ringM.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), m.normal); ringM.scale.copy(ring.scale); ringM.material.color.copy(ring.material.color); }
+    } else if (!stroke) { ring.visible = false; ringM.visible = false; }
   }
   if (linesDirty && (P.liveLines) && now - lastLinesAt > Math.max(30, lastLinesMs * 1.5)) {
     updateLiveLines(); lastLinesAt = now; linesDirty = false;
