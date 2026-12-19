@@ -11,7 +11,8 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#dfe9f7;font:16px/1.3 Fredoka,system-ui,sans-serif;color:var(--ink);
  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;cursor:grab}
+button{touch-action:manipulation}
 #gl.drag{cursor:grabbing}
 .top{position:fixed;left:12px;right:12px;top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
 .top > *{pointer-events:auto}
@@ -52,7 +53,7 @@ body.fs #exitfs{display:block}
  <span id="hint">Drag the pink edge in or out. The yellow partner re-cuts itself to fit.</span>
  <div class="grp"><button id="play">Pause</button><button id="tilt">Tilt</button><button id="fs">Full screen</button></div>
 </div>
-<div id="ver">gearguys v03</div>
+<div id="ver">gearguys v04</div>
 <button id="exitfs">Exit full screen</button>
 
 <script type="module">
@@ -186,7 +187,7 @@ const LOOKS = {
     cols: ['#ff6fa3', '#ffd23a'], ink: '#141014', outline: true },
   clay: { bg: '#e6d6bf', ground: T.clayground, tint: '#e9dcc6', groundRough: 1, env: .4, sun: 1.5, shadow: .5, exposure: .85,
     ext: { depth: .08, bevelEnabled: true, bevelThickness: .08, bevelSize: .1, bevelOffset: -.1, bevelSegments: 5 }, lift: 0,
-    mat: c => new THREE.MeshStandardMaterial({ color: c, roughness: .75, roughnessMap: S.clay, bumpMap: S.clay, bumpScale: 2.5, envMapIntensity: .7 }),
+    mat: c => new THREE.MeshStandardMaterial({ color: c, roughness: .75, roughnessMap: S.clay, bumpMap: S.clay, bumpScale: 1.6, envMapIntensity: .7 }),
     groundMat: () => new THREE.MeshStandardMaterial({ color: '#e9dcc6', roughness: 1, bumpMap: S.gesso, bumpScale: 1.5 }),
     cols: ['#e3566e', '#efb53e'], ink: '#2b1620', outline: false },
 };
@@ -206,7 +207,7 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0x8899aa, .6); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(-3, 7, -2.5); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 14; sun.shadow.blurSamples = 24;
-Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); sun.shadow.bias = -.0005;
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .02;
 scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -235,7 +236,7 @@ const drvG = new THREE.Group(), parG = new THREE.Group(), drvC = new THREE.Group
 root.add(drvC, parC, drvG, parG);
 
 // ---------------- state ----------------
-let look = 'gummy', k = 1, seed = 11, theta = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, tilt = true;
+let look = 'gummy', k = 1, seed = 11, theta = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, tilt = false;
 let base = heart(), r = Float64Array.from(base), g = solve(r, k), dirty = true, framed = null;
 const undo = [];
 
@@ -313,19 +314,24 @@ function applyLook() {
   sun.shadow.intensity = L.shadow; sun.castShadow = L.shadow > 0;
   ground.material.dispose(); ground.material = L.groundMat ? L.groundMat() : L.flat ? new THREE.MeshBasicMaterial({ map: L.ground }) : new THREE.MeshStandardMaterial({ map: L.ground, roughness: L.groundRough, bumpMap: L.ground, bumpScale: 2 }); ground.receiveShadow = true;
   if (ground.material.map) { ground.material.map.repeat.set(L.flat ? 1.5 : 6, L.flat ? 1.5 : 6); }
-  ao.enabled = !L.flat; bokeh.enabled = !L.flat;
-  document.body.style.background = L.bg;
+  ao.enabled = !L.flat; bokeh.enabled = tilt && !L.flat;
+  document.body.style.background = L.bg; if (g) frameView();
   dirty = true;
 }
 
 function frameView() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h;
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h;
   const span = g.a + g.smax + g.rmax, tall = Math.max(g.rmax, g.smax) * 2;
   root.position.x = -(g.a + g.smax - g.rmax) / 2;
+  // Top (default): straight down through a very long lens, so it reads as flat/ortho like paper on a table.
+  // Tilt: the old 56° perspective view with depth of field.
+  cam.fov = tilt ? 22 : 3;
   const fov = cam.fov * Math.PI / 180, needH = Math.max(tall * 1.75, span * 1.4 / cam.aspect);
   const dist = needH / 2 / Math.tan(fov / 2); if (scene.fog) { scene.fog.near = dist * 1.25; scene.fog.far = dist * 2.6; } bokeh.uniforms.focus.value = dist;
-  const el = tilt ? 56 * Math.PI / 180 : 89.9 * Math.PI / 180;
+  cam.near = dist * (tilt ? .05 : .8); cam.far = dist * (tilt ? 4 : 1.3);
+  const el = tilt ? 56 * Math.PI / 180 : 89.95 * Math.PI / 180;
   cam.position.set(0, dist * Math.sin(el), dist * Math.cos(el)); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+  bokeh.enabled = tilt && !LOOKS[look].flat;
   framed = { a: g.a, k };
 }
 
@@ -333,7 +339,8 @@ function frameView() {
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
 let drag = false, brushW = .38;
 function brush(e) {
-  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  const rc = canvas.getBoundingClientRect();
+  ndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
   ray.setFromCamera(ndc, cam); if (!ray.ray.intersectPlane(plane, hit)) return;
   const x = hit.x - root.position.x, y = -hit.z, d = Math.hypot(x, y);
   if (d > g.rmax * 1.9 || Math.hypot(x - g.a, y) < d * .8) return;
@@ -344,8 +351,8 @@ function brush(e) {
   }
   g = solve(r, k); dirty = true;
 }
-canvas.addEventListener('pointerdown', e => { undo.push(Float64Array.from(r)); if (undo.length > 30) undo.shift(); drag = true; canvas.classList.add('drag'); canvas.setPointerCapture(e.pointerId); brush(e); });
-canvas.addEventListener('pointermove', e => { if (drag) brush(e); });
+canvas.addEventListener('pointerdown', e => { if (!e.isPrimary || drag) return; undo.push(Float64Array.from(r)); if (undo.length > 30) undo.shift(); drag = true; canvas.classList.add('drag'); canvas.setPointerCapture(e.pointerId); brush(e); });
+canvas.addEventListener('pointermove', e => { if (drag && e.isPrimary) brush(e); });
 const up = () => { if (!drag) return; drag = false; canvas.classList.remove('drag'); normalize(r); g = solve(r, k); dirty = true; frameView(); };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -358,12 +365,12 @@ $('heart').onclick = () => setShape(heart());
 $('shuffle').onclick = () => { seed = (seed * 7919 + 13) % 1000003; setShape(randomShape(rng(seed))); };
 $('reset').onclick = () => { if (!undo.length) return; r = undo.pop(); g = solve(r, k); dirty = true; frameView(); };
 $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
-$('tilt').onclick = () => { tilt = !tilt; $('tilt').classList.toggle('on', !tilt); $('tilt').textContent = tilt ? 'Tilt' : 'Top'; frameView(); };
+$('tilt').onclick = () => { tilt = !tilt; $('tilt').classList.toggle('on', tilt); frameView(); };
 function enterFs() { document.body.classList.add('fs'); document.documentElement.requestFullscreen?.().catch(() => {}); }
 function exitFs() { document.body.classList.remove('fs'); if (document.fullscreenElement) document.exitFullscreen?.(); }
 $('fs').onclick = enterFs; $('exitfs').onclick = exitFs;
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('fs'); });
-addEventListener('resize', frameView);
+addEventListener('resize', frameView); window.visualViewport?.addEventListener('resize', frameView);
 addEventListener('keydown', e => { if (e.key === 'Escape') exitFs(); });
 
 // ---------------- loop ----------------
