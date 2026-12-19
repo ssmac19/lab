@@ -52,12 +52,18 @@ body.fs #exitfs{display:block}
  <span id="hint">Drag the pink edge in or out. The yellow partner re-cuts itself to fit.</span>
  <div class="grp"><button id="play">Pause</button><button id="tilt">Tilt</button><button id="fs">Full screen</button></div>
 </div>
-<div id="ver">gearguys v02</div>
+<div id="ver">gearguys v03</div>
 <button id="exitfs">Exit full screen</button>
 
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const N = 360, TAU = Math.PI * 2;
 const $ = id => document.getElementById(id);
@@ -145,6 +151,13 @@ function canvasTex(size, draw, rep = 1) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const R = Math.random;
+const texLoader = new THREE.TextureLoader();
+function scan(name, rep, srgb) { const t = texLoader.load('tex/' + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+const S = {
+  paper: scan('paper_col.jpg', .45, true), paperB: scan('paper.jpg', .45),
+  smudge: scan('smudge.jpg', .35), smudgeG: scan('smudge.jpg', 1.2),
+  clay: scan('clay.jpg', .6), gesso: scan('gesso.jpg', .5), gessoC: scan('gesso.jpg', 1.5, true),
+};
 const T = {
   frost: canvasTex(512, (g, s) => { g.fillStyle = '#c9dcf5'; g.fillRect(0, 0, s, s); for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(255,255,255,${R() * .25})`; g.fillRect(R() * s, R() * s, 1 + R() * 2, 1 + R() * 2); } }, 6),
   felt: canvasTex(512, (g, s) => { g.fillStyle = '#4a2440'; g.fillRect(0, 0, s, s); for (let i = 0; i < 6000; i++) { g.strokeStyle = R() < .5 ? 'rgba(120,70,110,.35)' : 'rgba(30,10,25,.35)'; g.lineWidth = .7; const x = R() * s, y = R() * s, a = R() * TAU, l = 3 + R() * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } }, 5),
@@ -158,42 +171,63 @@ const T = {
 const LOOKS = {
   gummy: { bg: '#b9d0f0', ground: T.frost, tint: '#a9c4ec', groundRough: .55, env: 1, sun: 1.6, shadow: .3, exposure: 1.05,
     ext: { depth: .05, bevelEnabled: true, bevelThickness: .11, bevelSize: .13, bevelOffset: -.13, bevelSegments: 7 }, lift: 0,
-    mat: c => new THREE.MeshPhysicalMaterial({ color: c, transmission: 1, thickness: .55, ior: 1.42, roughness: .06, clearcoat: 1, clearcoatRoughness: .03,
-      attenuationColor: c, attenuationDistance: .9, specularIntensity: 1, envMapIntensity: 1.2 }),
+    mat: c => new THREE.MeshPhysicalMaterial({ color: c, transmission: 1, thickness: .55, ior: 1.42, roughness: .07, roughnessMap: S.smudge, clearcoat: 1, clearcoatRoughness: .35, clearcoatRoughnessMap: S.smudge,
+      dispersion: .4, attenuationColor: c, attenuationDistance: .5, specularIntensity: 1, envMapIntensity: 1.3 }),
+    groundMat: () => new THREE.MeshPhysicalMaterial({ color: '#a9c4ec', roughness: .35, roughnessMap: S.smudgeG, clearcoat: .6, clearcoatRoughness: .5, clearcoatRoughnessMap: S.smudgeG }),
     cols: ['#ff4f86', '#ffd03a'], caustic: true, bubbles: true, ink: '#3a1a24', outline: false },
   paper: { bg: '#3b1c33', ground: T.felt, groundRough: 1, env: .35, sun: 1.5, shadow: .75, exposure: .85,
     ext: { depth: .022, bevelEnabled: false }, lift: .035,
-    mat: c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, map: T.fibre }),
+    mat: c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, map: S.paper, bumpMap: S.paperB, bumpScale: 1.2 }),
     cols: ['#ff5c82', '#ffd23a'], ink: '#1e1016', outline: false },
   riso: { bg: '#f3ead8', ground: T.cream, groundRough: 1, env: .0, shadow: 0, exposure: 1.0, flat: true,
     ext: { depth: .01, bevelEnabled: false }, lift: .002,
     mat: c => new THREE.MeshBasicMaterial({ color: c, map: T.grain }),
+    groundMat: () => new THREE.MeshBasicMaterial({ color: '#f6eedd', map: S.gessoC }),
     cols: ['#ff6fa3', '#ffd23a'], ink: '#141014', outline: true },
   clay: { bg: '#e6d6bf', ground: T.clayground, tint: '#e9dcc6', groundRough: 1, env: .4, sun: 1.5, shadow: .5, exposure: .85,
     ext: { depth: .08, bevelEnabled: true, bevelThickness: .08, bevelSize: .1, bevelOffset: -.1, bevelSegments: 5 }, lift: 0,
-    mat: c => new THREE.MeshStandardMaterial({ color: c, roughness: .62, envMapIntensity: .7 }),
+    mat: c => new THREE.MeshStandardMaterial({ color: c, roughness: .75, roughnessMap: S.clay, bumpMap: S.clay, bumpScale: 2.5, envMapIntensity: .7 }),
+    groundMat: () => new THREE.MeshStandardMaterial({ color: '#e9dcc6', roughness: 1, bumpMap: S.gesso, bumpScale: 1.5 }),
     cols: ['#e3566e', '#efb53e'], ink: '#2b1620', outline: false },
 };
 
 // ---------------- scene ----------------
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envTex = pmrem.fromScene(new RoomEnvironment(), .04).texture;
 scene.environment = envTex;
-const cam = new THREE.PerspectiveCamera(28, 1, .1, 100);
+const cam = new THREE.PerspectiveCamera(22, 1, .1, 200);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8899aa, .6); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(-3, 7, -2.5); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.blurSamples = 16;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 14; sun.shadow.blurSamples = 24;
 Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); sun.shadow.bias = -.0005;
 scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+// ---------------- photo pipeline: AO, depth of field, grain + vignette ----------------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, cam));
+const ao = new GTAOPass(scene, cam, innerWidth, innerHeight);
+ao.updateGtaoMaterial({ radius: .35, distanceExponent: 1.5, thickness: 1, scale: 1.2 }); ao.blendIntensity = .9;
+composer.addPass(ao);
+const bokeh = new BokehPass(scene, cam, { focus: 8, aperture: .0018, maxblur: .005 });
+composer.addPass(bokeh);
+composer.addPass(new OutputPass());
+const film = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, t: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float t; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + t) * 43758.5453); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - .5;
+      c.rgb *= 1. - dot(d, d) * .55; c.rgb += (h(vUv * 1000.) - .5) * .035; gl_FragColor = c; }` });
+composer.addPass(film);
 
 // plane space: gear math in XY, extrusion along +Z; root rotates it so Z points up
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
@@ -277,18 +311,20 @@ function applyLook() {
   renderer.toneMappingExposure = L.exposure;
   sun.intensity = L.flat ? 0 : L.sun; hemi.intensity = L.flat ? 0 : .3;
   sun.shadow.intensity = L.shadow; sun.castShadow = L.shadow > 0;
-  ground.material.dispose; if (L.flat) { ground.material = new THREE.MeshBasicMaterial({ map: L.ground }); } else if (!(ground.material instanceof THREE.MeshStandardMaterial)) { ground.material = new THREE.MeshStandardMaterial({ map: L.ground, roughness: L.groundRough }); }
+  ground.material.dispose(); ground.material = L.groundMat ? L.groundMat() : L.flat ? new THREE.MeshBasicMaterial({ map: L.ground }) : new THREE.MeshStandardMaterial({ map: L.ground, roughness: L.groundRough, bumpMap: L.ground, bumpScale: 2 }); ground.receiveShadow = true;
+  if (ground.material.map) { ground.material.map.repeat.set(L.flat ? 1.5 : 6, L.flat ? 1.5 : 6); }
+  ao.enabled = !L.flat; bokeh.enabled = !L.flat;
   document.body.style.background = L.bg;
   dirty = true;
 }
 
 function frameView() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h;
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h;
   const span = g.a + g.smax + g.rmax, tall = Math.max(g.rmax, g.smax) * 2;
   root.position.x = -(g.a + g.smax - g.rmax) / 2;
   const fov = cam.fov * Math.PI / 180, needH = Math.max(tall * 1.75, span * 1.4 / cam.aspect);
-  const dist = needH / 2 / Math.tan(fov / 2); if (scene.fog) { scene.fog.near = dist * 1.25; scene.fog.far = dist * 2.6; }
-  const el = tilt ? 62 * Math.PI / 180 : 89.9 * Math.PI / 180;
+  const dist = needH / 2 / Math.tan(fov / 2); if (scene.fog) { scene.fog.near = dist * 1.25; scene.fog.far = dist * 2.6; } bokeh.uniforms.focus.value = dist;
+  const el = tilt ? 56 * Math.PI / 180 : 89.9 * Math.PI / 180;
   cam.position.set(0, dist * Math.sin(el), dist * Math.cos(el)); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
   framed = { a: g.a, k };
 }
@@ -341,7 +377,8 @@ renderer.setAnimationLoop(now => {
   parG.rotation.z = parC.rotation.z = -phiAt(g, theta);
   // caustic pools sit away from the sun (sun is up-left, so pools drift down-right)
   drvC.position.set(.16, -.1, 0); parC.position.set(g.a + .16, -.1, 0);
-  renderer.render(scene, cam);
+  film.uniforms.t.value = now * .001 % 100;
+  composer.render();
 });
 window.__gg = { renderer, scene, cam, get g() { return g; } };
 </script>
