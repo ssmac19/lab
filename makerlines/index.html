@@ -108,7 +108,7 @@ kbd{background:#24262b;border:1px solid #33363c;border-radius:4px;padding:0 4px;
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v08</div>
+<div id="ver" title="makerlines version">v09</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -178,10 +178,12 @@ const DEF = {
   // lines
   fam: [famDefaults({}), famDefaults({ on: false, az: 90, count: 120, ink: '#1d45b8' })],
   outline: true, silhouette: false, edgeInk: '#151515',
+  closed: false,   // v09: sheet sewn shut into a ball
   // view
   previewRes: 160, liveLines: true, previewCap: 500, showFrame: true, ortho: false, fov: 30,
   // paper / plot
   paper: 'A4', landscape: true, paperW: 297, paperH: 210, margin: 15, pen: 0.3,
+  weight: 'pen', lineW: 2.5,   // v09: pen | marker | ribbon
   plotRes: 448, depthRes: 2048, hlr: true, simplify: 0.02, minLen: 0.3, joinTol: 0.1, thin: true, thinGap: 0.25,
   maskText: 'HELLO', maskFont: 'sans-serif', maskBold: true, maskSize: 0.35, maskThresh: 0,
   showTravel: false, svgColors: false, drawSpeed: 30, travelSpeed: 80, liftTime: 0.25,
@@ -319,7 +321,8 @@ const maskAt = (u, v) => bilinear(mask, MR, u, v);
 /* displacement per surface vertex (cached by grid size) */
 const dispCache = new Map();
 function dispGrid(M) {
-  const key = `${NOISE.version}|${maskVersion}|${P.amp}|${P.useMask}|${P.maskInvert}|${P.edgeFade}`;
+  const key = `${NOISE.version}|${maskVersion}|${P.amp}|${P.useMask}|${P.maskInvert}|${P.edgeFade}|${P.closed}`;
+  const eFade = P.closed ? Math.max(P.edgeFade, 0.08) : P.edgeFade;
   const c = dispCache.get(M);
   if (c && c.key === key) return c.arr;
   const arr = c && c.arr.length === M * M ? c.arr : new Float32Array(M * M);
@@ -331,7 +334,7 @@ function dispGrid(M) {
         const u = i / (M - 1);
         let d = P.amp * bilinear(NOISE.field, NOISE.R, u, v);
         if (P.useMask) { let m = maskAt(u, v); if (P.maskInvert) m = 1 - m; d *= m; }
-        if (P.edgeFade > 0) { const e = Math.min(u, 1 - u, v, 1 - v) / P.edgeFade; d *= e >= 1 ? 1 : e * e * (3 - 2 * e); }
+        if (eFade > 0) { const e = Math.min(u, 1 - u, v, 1 - v) / eFade; d *= e >= 1 ? 1 : e * e * (3 - 2 * e); }
         arr[j * M + i] = d;
       }
     }
@@ -367,13 +370,30 @@ class Cloth {
       add(i, j, i + 1, j + 1, 1); add(i + 1, j, i, j + 1, 1);
       add(i, j, i + 2, j, 2); add(i, j, i, j + 2, 2);
     }
+    // v09 closed ball: the square is folded onto a sphere (octahedral map), so each
+    // border edge is sewn to itself mirrored; zero-length welds keep the seams shut
+    this.closed = !!P.closed;
+    if (this.closed) for (let i = 0; i < S / 2; i++) {
+      const m = S - 1 - i; if (m === i) continue;
+      add(i, 0, m, 0, 3); add(i, S - 1, m, S - 1, 3); add(0, i, 0, m, 3); add(S - 1, i, S - 1, m, 3);
+    }
     this.ca = Int32Array.from(A); this.cb = Int32Array.from(B); this.ck = Uint8Array.from(K);
     this.cl = new Float32Array(A.length);
     this.restFromFlat();
   }
   restFromFlat() {
     const h = SIZE / (this.S - 1);
-    for (let c = 0; c < this.cl.length; c++) this.cl[c] = this.ck[c] === 0 ? h : this.ck[c] === 1 ? h * Math.SQRT2 : 2 * h;
+    for (let c = 0; c < this.cl.length; c++) this.cl[c] = this.ck[c] === 0 ? h : this.ck[c] === 1 ? h * Math.SQRT2 : this.ck[c] === 2 ? 2 * h : 0;
+  }
+  ball(R, cy = 0) {   // v09: fold the grid onto a sphere (centre of the sheet faces the camera, corners meet at the back)
+    const S = this.S, p = this.pos;
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      let x = i / (S - 1) * 2 - 1, z = j / (S - 1) * 2 - 1; const y = 1 - Math.abs(x) - Math.abs(z);
+      if (y < 0) { const ox = x; x = (1 - Math.abs(z)) * Math.sign(ox || 1); z = (1 - Math.abs(ox)) * Math.sign(z || 1); }
+      const l = Math.hypot(x, y, z) || 1, k = (j * S + i) * 3;
+      p[k] = x / l * R; p[k + 1] = -z / l * R + cy; p[k + 2] = y / l * R;   // turned so the seams sit on the back, away from the camera
+    }
+    this.prev.set(p); this.restFromCurrent(); this.home.set(p);
   }
   restFromCurrent() {
     const p = this.pos;
@@ -442,7 +462,7 @@ class Cloth {
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d < 1e-9) continue;
         const L = cl[c], kind = ck[c];
-        const s = kind === 0 ? (d > L ? kS : kC) : kind === 1 ? kSh : kB;
+        const s = kind === 0 ? (d > L ? kS : kC) : kind === 1 ? kSh : kind === 2 ? kB : 1;
         if (s === 0) continue;
         const f = (d - L) / d * s / ws;
         p[a] += dx * f * wa; p[a + 1] += dy * f * wa; p[a + 2] += dz * f * wa;
@@ -787,6 +807,7 @@ ring.renderOrder = 11; ring.visible = false; scene.add(ring);
 
 /* ---------------- state ---------------- */
 const cloth = new Cloth(P.simRes);
+window.makerlines = { P, cloth };   // console handle for debugging
 let surfDirty = true, linesDirty = true, sceneVersion = 1, plotVersion = 0, colorKey = '';
 let mode = 'sculpt';
 function markSurf() { surfDirty = true; linesDirty = true; sceneVersion++; }
@@ -979,9 +1000,9 @@ const ndc = new THREE.Vector2();
 let pointer = { x: 0, y: 0, inside: false, moved: true, pressure: 1, shift: false };
 let stroke = null;
 let undoStack = [], redoStack = [];
-function snapshot() { return { S: cloth.S, pos: cloth.pos.slice(), pinned: cloth.pinned.slice(), cl: cloth.cl.slice(), mask: mask.slice() }; }
+function snapshot() { return { closed: cloth.closed, S: cloth.S, pos: cloth.pos.slice(), pinned: cloth.pinned.slice(), cl: cloth.cl.slice(), mask: mask.slice() }; }
 function restore(s) {
-  if (s.S !== cloth.S) cloth.setRes(s.S);
+  if (s.S !== cloth.S || !!s.closed !== cloth.closed) { P.closed = !!s.closed; cloth.setRes(s.S); }
   cloth.pos.set(s.pos); cloth.prev.set(s.pos); cloth.pinned.set(s.pinned); cloth.cl.set(s.cl); mask.set(s.mask); maskVersion++;
   cloth.grab = null; cloth.setHome(); markSurf();
 }
@@ -1042,8 +1063,16 @@ const endStroke = e => {
 glCanvas.addEventListener('pointerup', endStroke);
 glCanvas.addEventListener('pointercancel', endStroke);
 
-function particlesInBrush(uv, r) {
-  const S = cloth.S, C = S - 1, out = [];
+function particlesInBrush(hit, r) {
+  const S = cloth.S, C = S - 1, out = [], uv = hit.uv;
+  if (cloth.closed) {
+    const wr = r * SIZE * 0.6, p = cloth.pos, H = hit.point;
+    for (let i = 0; i < cloth.n; i++) {
+      const k = i * 3, w = falloff(Math.hypot(p[k] - H.x, p[k + 1] - H.y, p[k + 2] - H.z) / wr);
+      if (w > 0.001) out.push(i, w);
+    }
+    return out;
+  }
   const i0 = Math.max(0, Math.floor((uv.x - r) * C)), i1 = Math.min(C, Math.ceil((uv.x + r) * C));
   const j0 = Math.max(0, Math.floor((uv.y - r) * C)), j1 = Math.min(C, Math.ceil((uv.y + r) * C));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
@@ -1053,7 +1082,7 @@ function particlesInBrush(uv, r) {
   return out;
 }
 function startGrab(hit) {
-  const list = particlesInBrush(hit.uv, P.radius);
+  const list = particlesInBrush(hit, P.radius);
   const n = list.length / 2;
   const idx = new Int32Array(n), w = new Float32Array(n), wi = new Float32Array(n), p0 = new Float32Array(n * 3);
   const it = Math.max(1, P.iters | 0);
@@ -1096,7 +1125,7 @@ function applyBrush(hit, dt) {
     }
     maskVersion++; markSurf(); return;
   }
-  const list = particlesInBrush(hit.uv, r);
+  const list = particlesInBrush(hit, r);
   if (tool === 'pin') {
     for (let t = 0; t < list.length; t += 2) if (list[t + 1] > 0.25) cloth.pinned[list[t]] = sgn > 0 ? 1 : 0;
     markSurf(); return;
@@ -1467,6 +1496,29 @@ function thinLayers(layers, pd, gap) {
     L.raw = outPaths;
   }
 }
+// v09 ribbon: one bold line = side-by-side pen passes, joined back and forth into a
+// single stroke (pen stays down), like sweeping a ribbon along the curve in Houdini
+function ribbonize(p, W, pen) {
+  const n = p.length / 2, h = (W - pen) / 2;
+  if (n < 2 || h <= 0.01) return p;
+  const K = Math.max(2, Math.ceil(2 * h / (pen * 0.8)) + 1);
+  const closed = n > 3 && Math.hypot(p[0] - p[n * 2 - 2], p[1] - p[n * 2 - 1]) < 0.05;
+  const NX = new Float32Array(n), NY = new Float32Array(n);
+  const seg = (a, b) => { const dx = p[b * 2] - p[a * 2], dy = p[b * 2 + 1] - p[a * 2 + 1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  for (let i = 0; i < n; i++) {
+    const a = i > 0 ? seg(i - 1, i) : closed ? seg(n - 2, n - 1) : null, b = i < n - 1 ? seg(i, i + 1) : closed ? seg(0, 1) : null;
+    const t0 = a || b, t1 = b || a; let tx = t0[0] + t1[0], ty = t0[1] + t1[1]; const l = Math.hypot(tx, ty);
+    if (l < 1e-6) { tx = t1[0]; ty = t1[1]; } else { tx /= l; ty /= l; }
+    const mit = 1 / Math.max(0.5, tx * t1[0] + ty * t1[1]);   // keep width through bends, capped
+    NX[i] = -ty * mit; NY[i] = tx * mit;
+  }
+  const out = new Float32Array(K * n * 2); let o = 0;
+  for (let k = 0; k < K; k++) {
+    const off = -h + 2 * h * k / (K - 1);
+    for (let c = 0; c < n; c++) { const i = k % 2 ? n - 1 - c : c; out[o++] = p[i * 2] + NX[i] * off; out[o++] = p[i * 2 + 1] + NY[i] * off; }
+  }
+  return out;
+}
 async function computePlot() {
   const busy = $('#busy'); busy.style.display = 'flex';
   let tl = performance.now(); const times = [];
@@ -1506,14 +1558,15 @@ async function computePlot() {
     if (P.thin && P.thinGap > 0) {
       await say('thinning crowded lines…');
       // edges first so outlines win, then A, then B
-      const pri = [...layers].sort((a, b) => (b.name === 'edges') - (a.name === 'edges'));
-      thinLayers(pri, pd, P.thinGap);
+      const pri = [...layers].sort((a, b) => (b.name === 'edges') - (a.name === 'edges')).filter(L => !(P.closed && L.name === 'edges'));   // v09: a ball's outline stays whole
+      thinLayers(pri, pd, P.weight === 'pen' ? P.thinGap : Math.max(P.thinGap, P.lineW + 0.4));   // bold lines need room
     }
     await say('optimising pen path…');
     let pos = [0, 0], draw = 0, travel = 0, nPaths = 0, nPts = 0;
     for (const L of layers) {
       const cleaned = [];
-      for (const p of L.raw) { const s = rdp(p, P.simplify); if (s.length >= 4 && pathLen(s) >= P.minLen) cleaned.push(s); }
+      const minL = P.weight === 'pen' ? P.minLen : Math.max(P.minLen, P.lineW * 0.8);
+      for (const p of L.raw) { const s = rdp(p, P.simplify); if (s.length >= 4 && pathLen(s) >= minL) cleaned.push(P.weight === 'ribbon' ? ribbonize(s, P.lineW, P.pen) : s); }
       const { out, end } = orderPaths(cleaned, pd, pos, P.joinTol);
       L.paths = out; delete L.raw;
       let lx = pos[0], ly = pos[1];
@@ -1560,7 +1613,7 @@ function drawPlot() {
   ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 0.25; ctx.setLineDash([2, 2]); ctx.strokeRect(pd.m, pd.m, pd.W, pd.H); ctx.setLineDash([]);
   if (!plotResult) return;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(P.pen, 0.6 / s);
+  ctx.lineWidth = Math.max(P.weight === 'marker' ? P.lineW : P.pen, 0.6 / s);
   for (const L of plotResult.layers) {
     ctx.strokeStyle = L.ink; ctx.globalAlpha = 0.92; ctx.beginPath();
     for (const p of L.paths) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); }
@@ -1619,7 +1672,7 @@ function svgOut(R) {
   const parts = [`<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" version="1.1" width="${f(pd.w)}mm" height="${f(pd.h)}mm" viewBox="0 0 ${f(pd.w)} ${f(pd.h)}">\n<title>makerlines</title>\n`];
   R.layers.forEach((L, i) => {
     const col = P.svgColors ? L.ink : '#000000';
-    parts.push(`<g inkscape:groupmode="layer" id="layer${i + 1}" inkscape:label="${i + 1} ${L.name}" fill="none" stroke="${col}" stroke-width="${P.pen}" stroke-linecap="round" stroke-linejoin="round">\n`);
+    parts.push(`<g inkscape:groupmode="layer" id="layer${i + 1}" inkscape:label="${i + 1} ${L.name}" fill="none" stroke="${col}" stroke-width="${P.weight === 'marker' ? P.lineW : P.pen}" stroke-linecap="round" stroke-linejoin="round">\n`);
     for (const p of L.paths) {
       let d = 'M' + f(p[0]) + ' ' + f(p[1]) + 'L';
       for (let k = 2; k < p.length; k += 2) d += (k > 2 ? ' ' : '') + f(p[k]) + ' ' + f(p[k + 1]);
@@ -1652,12 +1705,17 @@ function gcodeOut(R) {
   download(`makerlines_${stamp()}.gcode`, L.join('\n') + '\n', 'text/plain');
   setStatus('G-code saved');
 }
+function saveViewPNG() {   // v09: screen cap of the sculpt view, for documenting a build
+  updateSheetIfDirty(); renderer.render(scene, cam);
+  glCanvas.toBlob(b => download(`makerlines_view_${stamp()}.png`, b, 'image/png'));
+  setStatus('view saved');
+}
 async function exportPNG() { return pinnedExport(pngOut); }
 function pngOut(R) {
   const pd = R.pd, dpi = 200, s = dpi / 25.4;
   const c = document.createElement('canvas'); c.width = Math.round(pd.w * s); c.height = Math.round(pd.h * s);
   const ctx = c.getContext('2d'); ctx.fillStyle = '#f5f2ea'; ctx.fillRect(0, 0, c.width, c.height);
-  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = P.pen;
+  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = P.weight === 'marker' ? P.lineW : P.pen;
   for (const L of R.layers) { ctx.strokeStyle = L.ink; ctx.beginPath(); for (const p of L.paths) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); } ctx.stroke(); }
   c.toBlob(b => download(`makerlines_${stamp()}.png`, b, 'image/png'));
 }
@@ -1801,6 +1859,8 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
     ['ripples', 'Ripples', 'concentric rings + topo'],
     ['orbit', 'Rings', 'sphere-field rings on folds'],
     ['flag', 'Flag in wind', 'pinned side, turbulence'],
+    ['ball', 'Closed ball', 'cloth sewn shut: pull, poke, squash'],
+    ['puss', 'Rumplepuss logo', 'ball + ears, bold yarn lines, A4 ready'],
   ];
   for (const [id, t, d] of list) { const e = el('button', 'preset', `<b>${t}</b><span>${d}</span>`); e.onclick = () => applyPreset(id); g.append(e); }
   note(b, 'Workflow: shape the cloth → freeze → tune lines → <b>Plot</b> tab → download SVG / G-code.');
@@ -1929,7 +1989,11 @@ function rebindFamUI() { /* fam UI reads P.fam[i] through accessors, nothing to 
   when(slider(b, 'Width mm', P, 'paperW', 50, 1200, 1, onPaper), () => P.paper === 'Custom');
   when(slider(b, 'Height mm', P, 'paperH', 50, 1200, 1, onPaper), () => P.paper === 'Custom');
   slider(b, 'Margin mm', P, 'margin', 0, 60, 0.5, onPaper);
-  slider(b, 'Pen width mm', P, 'pen', 0.05, 1.5, 0.01, () => { if (mode === 'plot') drawPlot(); });
+  slider(b, 'Pen width mm', P, 'pen', 0.05, 1.5, 0.01, () => { if (P.weight === 'ribbon') { sceneVersion++; if (mode === 'plot') computePlot(); } else if (mode === 'plot') drawPlot(); });
+  const reWeight = () => { sceneVersion++; refreshUI(); if (mode === 'plot') computePlot(); };
+  select(b, 'Line weight', P, 'weight', [['pen', 'Pen: thin single lines'], ['marker', 'Marker: one pass, wide tip'], ['ribbon', 'Ribbon: packed pen passes (bold)']], reWeight);
+  when(slider(b, 'Bold line width mm', P, 'lineW', 0.5, 10, 0.1, () => { sceneVersion++; if (mode === 'plot') computePlot(); }), () => P.weight !== 'pen');
+  when(note(b, '<b>Marker:</b> set this to your marker tip; each line is drawn once. <b>Ribbon:</b> each line is filled with side-by-side passes of the pen width above, one continuous stroke per line. Both keep lines apart by this width, so use fewer lines (20–60).'), () => P.weight !== 'pen');
   check(b, 'Hidden-line removal', P, 'hlr', () => sceneVersion++);
   check(b, 'Thin crowded lines (stops dense areas going solid black)', P, 'thin', () => sceneVersion++);
   when(slider(b, 'Min gap between lines mm', P, 'thinGap', 0.05, 2, 0.01, () => sceneVersion++), () => P.thin);
@@ -1948,6 +2012,7 @@ function onPaper() { updateFrame(); sceneVersion++; if (mode === 'plot') { plotV
 {
   const b = section('Export');
   buttons(b, [['SVG', exportSVG, 'ac'], ['G-code', exportGcode], ['PNG', exportPNG]]);
+  buttons(b, [['📷 Save the 3D view as PNG', saveViewPNG]]);
   check(b, 'Colour layers in SVG (else black)', P, 'svgColors');
   note(b, 'SVG has one Inkscape layer per line family (AxiDraw / Inkscape “plot by layer” = one pen per layer). Units are mm at true paper size.');
   note(b, '<b>Same spot every pass:</b> in Inkscape use <b>File → Open</b> for each SVG (not Import, which re-places it). Don’t move the page or the drawing. To overlay passes in one file: Select All in one, then <b>Edit → Paste In Place</b> (Ctrl+Alt+V) in the other. On the plotter, keep the paper taped and the pen starting from home.');
@@ -2075,7 +2140,7 @@ function baseReset(S = 72) {
   pushUndo();
   Object.assign(P, { running: true, gravity: 0, stretch: 1, compress: 0.35, shear: 0.6, bend: 0.04, damping: 0.985, iters: 10, substeps: 1,
     pins: 'none', floor: false, sphere: false, turb: 0, anchor: 0.06, plastic: 0.04, amp: 0.07, dispType: 'fbm', scale: 2.6, octaves: 4, rough: 0.5, warp: 0.6,
-    useMask: false, maskInvert: false, edgeFade: 0, outline: true, silhouette: false, dispDir: 'normal' });
+    useMask: false, maskInvert: false, edgeFade: 0, outline: true, silhouette: false, dispDir: 'normal', closed: false, weight: 'pen' });
   P.simRes = S; cloth.setRes(S); mask.fill(0); maskVersion++;
   famSet(0, {}); famSet(1, {});
 }
@@ -2133,6 +2198,40 @@ function applyPreset(id) {
       cloth.applyPins('left'); P.pins = 'left';
       Object.assign(P, { anchor: 0, turb: 0.7, turbScale: 1.1, compress: 0.05, bend: 0.01, gravity: 0.6, amp: 0.02, scale: 6, damping: 0.99 });
       famSet(0, { count: 200, glue: 1, az: 90 }); settle(150); viewPreset('high'); break;
+    case 'ball': case 'puss': {
+      P.closed = true; P.simRes = 80; cloth.setRes(80); cloth.ball(0.62, -0.08);
+      Object.assign(P, { amp: 0, anchor: 0.12, plastic: 0.05, compress: 0.6, bend: 0.08, outline: false, silhouette: true });
+      famSet(0, { count: 48, az: 20, el: 65 }); famSet(1, { on: false });
+      viewPreset('front'); P.running = false;   // frozen: Grab sculpts and the shape stays (Space runs the sim)
+      if (id === 'ball') break;
+      // Rumplepuss: pull two pointed ears, then wrap the ball in two directions of
+      // yarn, each kept to its own patches (mask) so strands seem to tuck under
+      const p = cloth.pos, n = cloth.n, cx = 0, cy = -0.08, cz = 0;
+      for (const sx of [-1, 1]) {
+        const e = new THREE.Vector3(0.64 * sx, 0.74, 0.16).normalize(), ax = new THREE.Vector3(0.6 * sx, 0.8, 0.1).normalize();
+        for (let i = 0; i < n; i++) {
+          const k = i * 3, dx = p[k] - cx, dy = p[k + 1] - cy, dz = p[k + 2] - cz, l = Math.hypot(dx, dy, dz);
+          const ang = Math.acos(clamp((dx * e.x + dy * e.y + dz * e.z) / l, -1, 1)), t = 1 - ang / 0.4;
+          if (t <= 0) continue;
+          const w = Math.pow(t, 1.8) * 0.36;
+          p[k] += ax.x * w; p[k + 1] += ax.y * w; p[k + 2] += ax.z * w;
+        }
+      }
+      cloth.prev.set(p); cloth.restFromCurrent(); P.running = false;
+      const sn = makeSimplex(11), S = MR;
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+        let x = i / (S - 1) * 2 - 1, z = j / (S - 1) * 2 - 1; const y = 1 - Math.abs(x) - Math.abs(z);
+        if (y < 0) { const ox = x; x = (1 - Math.abs(z)) * Math.sign(ox || 1); z = (1 - Math.abs(ox)) * Math.sign(z || 1); }
+        const l = Math.hypot(x, y, z), v = sn(x / l * 1.5, y / l * 1.5 + 3.1, z / l * 1.5);
+        mask[j * S + i] = v > 0 ? 1 : 0;
+      }
+      maskVersion++;
+      famSet(0, { count: 24, az: 25, el: 62, wobble: 0.22, wobbleScale: 2.2, maskClip: 'inside' });
+      famSet(1, { on: true, count: 20, az: -40, el: -48, wobble: 0.22, wobbleScale: 2.2, maskClip: 'outside' });
+      Object.assign(P, { paper: 'A4', landscape: false, margin: 22, weight: 'ribbon', lineW: 2.8, pen: 0.5, thin: true });
+      updateFrame(); viewPreset('front');
+      break;
+    }
   }
   cloth.setHome(); ensureNoise(512); applyAll();
   if (fit) { updateSheetIfDirty(); fitToFrame(); }
