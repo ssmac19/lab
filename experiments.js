@@ -32,5 +32,8 @@ window.EXPERIMENTS = [
   { id: 'makerlines', title: 'Maker Lines', isNew: true,
     url: 'makerlines/',
     thumb: 'makerlines/thumb.png' },
+  { id: 'gearguys', title: 'Gear Guys', isNew: true,
+    url: 'gearguys/',
+    thumb: 'gearguys/thumb.png' },
 
   ];
