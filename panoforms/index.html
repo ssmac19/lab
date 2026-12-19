@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PanoForms v03 (work in progress)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#22303a;--pill:#ffffffe8;--hot:#e76f51;--bg:#e9e4da}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);font:15px/1.3 Fredoka,system-ui,sans-serif;color:var(--ink);
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;height:100dvh;padding:8px;gap:8px}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0}
+.top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;z-index:1}
+h1{margin:0 6px 0 2px;font-size:22px;font-weight:700}
+.grp{display:flex;gap:3px;align-items:center;background:var(--pill);border-radius:999px;padding:3px;box-shadow:0 2px 8px #0001}
+.grp label{display:flex;align-items:center;gap:6px;padding:0 10px;font-weight:600;font-size:14px}
+button{font:inherit;font-size:14px;min-height:36px;min-width:36px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:var(--ink);cursor:pointer;font-weight:600}
+button.on{background:var(--hot);color:#fff}
+button:focus-visible{outline:3px solid #ffb703}
+input[type=range]{width:86px;accent-color:var(--hot)}
+.val{min-width:18px;text-align:right;font-variant-numeric:tabular-nums;opacity:.7}
+#pano{position:relative;z-index:1;flex:0 0 auto;border-radius:12px;overflow:hidden;background:#0002;align-self:center;max-width:100%}
+#pv{display:block;width:100%;height:100%;cursor:pointer;touch-action:manipulation}
+#grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:8px;z-index:1}
+.tile{position:relative;border-radius:12px;box-shadow:inset 0 0 0 1px #0000001a;touch-action:none;cursor:grab;min-height:0}
+.tile .cap{position:absolute;left:8px;top:6px;right:90px;pointer-events:none;font-weight:700;font-size:14px}
+.tile .cap small{display:block;font-weight:400;font-size:12px;opacity:.7}
+.tile .dl{position:absolute;right:48px;top:4px;background:var(--pill);box-shadow:0 1px 4px #0002}
+.tile .big{position:absolute;right:4px;top:4px;background:var(--pill);box-shadow:0 1px 4px #0002}
+#grid.solo{grid-template-columns:1fr;grid-template-rows:1fr}
+#grid.solo .tile{display:none}
+#grid.solo .tile.sel{display:block}
+#hint{font-size:13px;opacity:.7;padding:0 6px}
+#ver{position:fixed;left:12px;bottom:6px;font-size:11px;opacity:.5;pointer-events:none;z-index:2}
+#exitfs{position:fixed;right:12px;top:10px;display:none;background:var(--hot);color:#fff;z-index:5;box-shadow:0 2px 10px #0003}
+body.fs .top{display:none}
+body.fs #exitfs{display:block}
+#wip{background:#ffb703;color:#22303a;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+#about{position:fixed;inset:0;display:none;place-items:center;background:#22303a88;z-index:8;padding:12px}
+#about.open{display:grid}
+#about .card{background:#fffdf8;border-radius:16px;max-width:680px;max-height:90dvh;overflow:auto;padding:18px 22px;box-shadow:0 10px 40px #0004;-webkit-user-select:text;user-select:text}
+#about h2{margin:0 0 6px;font-size:22px}#about h3{margin:14px 0 4px;font-size:16px}#about p,#about li{font-size:14px;line-height:1.45}#about ul{padding-left:18px;margin:4px 0}
+#about a{color:#c4512f}#about .x{float:right;background:var(--hot);color:#fff}
+#drop{position:fixed;inset:0;display:none;place-items:center;background:#e76f51cc;color:#fff;font-size:32px;font-weight:700;z-index:9}
+body.dragover #drop{display:grid}
+@media (max-aspect-ratio:1/1){#grid{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(4,1fr)}}
+@media (max-width:700px){h1{font-size:18px;width:100%}#hint{display:none}input[type=range]{width:64px}}
+@media (any-pointer:coarse){button{min-height:42px;min-width:42px}input[type=range]{height:28px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="top">
+  <h1>PanoForms</h1><span id="wip">WIP · unreviewed</span><button id="aboutBtn" style="background:var(--pill)">? About</button>
+  <div class="grp" id="srcs">
+    <button data-src="clouds" class="on">Clouds</button><button data-src="city">City</button><button data-src="peaks">Peaks</button><button id="loadBtn">Load photo…</button>
+  </div>
+  <div class="grp">
+    <label>Bands <input id="bands" type="range" min="1" max="6" value="4"><span class="val" id="bandsV">4</span></label>
+    <label>Soft <input id="soft" type="range" min="0" max="6" value="2"><span class="val" id="softV">2</span></label>
+    <label>Tiny bits <input id="tiny" type="range" min="0" max="400" step="10" value="40"><span class="val" id="tinyV">40</span></label>
+  </div>
+  <div class="grp">
+    <label>Blast band <input id="pick" type="range" min="1" max="4" value="2"><span class="val" id="pickV">2</span></label>
+    <button id="flip">Flip light/dark</button>
+    <button id="fsBtn" title="Full screen">⛶</button>
+  </div>
+  <span id="hint">Tap islands in the strip to pick gears · drag a tile to turn it · ⤢ enlarge · ⬇ STL · drop an image anywhere</span>
+  <input id="file" type="file" accept="image/*" hidden>
+</div>
+<div id="pano"><canvas id="pv"></canvas></div>
+<div id="grid"></div>
+<div id="ver">panoforms v03 · work in progress, not reviewed yet</div>
+<button id="exitfs">Exit full screen</button>
+<div id="drop">Drop the picture</div>
+<div id="about"><div class="card">
+<button class="x" id="aboutX">Close</button>
+<h2>PanoForms</h2>
+<p><b>Work in progress, not reviewed yet.</b> A quick sketch of an idea: take a panorama, cut it into brightness bands, trace the outlines, and turn them into 3D forms eight different ways. It's meant to show whether the idea is worth building properly in Houdini.</p>
+<h3>How to use it</h3>
+<ul>
+<li><b>Picture:</b> Clouds, City and Peaks are made up on the fly. <b>Load photo…</b> or drop any image (a phone panorama works well). Nothing is uploaded; it stays in your browser.</li>
+<li><b>Bands:</b> how many brightness levels to cut at. <b>Soft:</b> blur before tracing (smoother outlines). <b>Tiny bits:</b> drop islands smaller than this many pixels.</li>
+<li><b>Blast band:</b> which band feeds the slabs and gears (its islands are shaded white in the strip). <b>Flip light/dark</b> swaps which side counts as solid.</li>
+<li><b>Tap islands in the strip</b> to choose your own gears (up to 4). Tap again to drop one; tap empty space for the automatic picks.</li>
+<li>Drag any tile to turn it, pinch or scroll to zoom. <b>⤢</b> enlarges a tile, <b>⬇</b> saves it as an STL (Z-up, longest side 100 mm).</li>
+</ul>
+<h3>The eight forms</h3>
+<ul>
+<li><b>Blast slabs:</b> the islands of one band, extruded by size and pulled apart.</li>
+<li><b>Stacked bands:</b> every band extruded and stacked, like a topo model.</li>
+<li><b>Height:</b> brightness becomes height, in the picture's colours.</li>
+<li><b>Revolve:</b> the skyline of the lowest band spun on a lathe into a vase.</li>
+<li><b>Wrap, inside:</b> the bands pushed inward on a cylinder; you stand in the middle and look around.</li>
+<li><b>Planet:</b> the bands pushed outward on a sphere, picture as the skin.</li>
+<li><b>Blobs:</b> metaballs along every outline (a stand-in for VDB blobs).</li>
+<li><b>Gears:</b> each island becomes a non-circular gear, and a partner gear is solved to roll against it. The caption says whether each pair rolls cleanly, lurches or tangles. Round-ish islands roll best.</li>
+</ul>
+<h3>Known rough edges</h3>
+<ul>
+<li>Height, Wrap and Planet STLs are open surfaces with no thickness; they need a shell before printing.</li>
+<li>Skyline pictures give one long strip per band: great for stacked bands and revolve, dull for slabs and gears.</li>
+<li>Gears have no teeth yet, and very concave islands make partners that lurch.</li>
+</ul>
+<h3>Links</h3>
+<ul>
+<li><a href="../#gearguys" target="_top">Gear Guys</a>: the toy where the gear solver came from.</li>
+<li><a href="https://en.wikipedia.org/wiki/Marching_squares" target="_blank" rel="noopener">Marching squares</a> (how the outlines are traced) and <a href="https://en.wikipedia.org/wiki/Marching_cubes" target="_blank" rel="noopener">marching cubes</a> (the blobs).</li>
+<li><a href="https://en.wikipedia.org/wiki/Non-circular_gear" target="_blank" rel="noopener">Non-circular gears</a>, the idea behind the gear pairs.</li>
+<li><a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> draws all of it.</li>
+</ul>
+</div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2, N = 360;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const RAMP = ['#264653', '#2a9d8f', '#8ab17d', '#e9c46a', '#f4a261', '#e76f51'].map(c => new THREE.Color(c));
+function ramp(f) { f = clamp(f, 0, 1) * (RAMP.length - 1); const i = Math.min(RAMP.length - 2, Math.floor(f)); return RAMP[i].clone().lerp(RAMP[i + 1], f - i); }
+
+// ================= procedural panoramas (wrap left/right so the seam closes on a cylinder) =================
+function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vnoise(x, y, P, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const X0 = ((xi % P) + P) % P, X1 = (X0 + 1) % P;
+  const a = hash(X0, yi, s), b = hash(X1, yi, s), c = hash(X0, yi + 1, s), d = hash(X1, yi + 1, s);
+  return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
+}
+function fbm(x, y, P, s, oct = 5) { let a = .5, f = 1, sum = 0, n = 0; for (let o = 0; o < oct; o++) { sum += a * vnoise(x * f, y * f, P * f, s + o * 17); n += a; a *= .5; f *= 2; } return sum / n; }
+const PW = 1024, PH = 512;
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function genPeaks() {
+  const c = makeCanvas(PW, PH), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, PH); g.addColorStop(0, '#fbe3c2'); g.addColorStop(.55, '#f6c79a'); g.addColorStop(1, '#e8a57c'); x.fillStyle = g; x.fillRect(0, 0, PW, PH);
+  const sg = x.createRadialGradient(700, 150, 0, 700, 150, 60); sg.addColorStop(0, '#fffbe8'); sg.addColorStop(.6, '#fff1c8'); sg.addColorStop(1, '#fff1c800'); x.fillStyle = sg; x.fillRect(600, 50, 200, 200);
+  const cols = ['#b9a7b8', '#8d7f99', '#5f5a7a', '#3c3d5a', '#232842'];
+  cols.forEach((col, L) => {
+    x.fillStyle = col; x.beginPath(); x.moveTo(0, PH);
+    for (let i = 0; i <= PW; i += 2) {
+      const n = fbm(i / PW * 6, L * 3.1, 6, 11 + L, 6), ridge = 1 - Math.abs(2 * n - 1);
+      const y = PH * (0.30 + L * 0.11) - ridge * PH * (0.22 - L * 0.025) + Math.sin(i / PW * TAU * 2 + L) * 10;
+      x.lineTo(i, y);
+    }
+    x.lineTo(PW, PH); x.fill();
+  });
+  return c;
+}
+function genCity() {
+  const c = makeCanvas(PW, PH), x = c.getContext('2d'), R = rng(7);
+  const g = x.createLinearGradient(0, 0, 0, PH); g.addColorStop(0, '#141833'); g.addColorStop(1, '#3d2c5c'); x.fillStyle = g; x.fillRect(0, 0, PW, PH);
+  x.fillStyle = '#f4efd6'; x.beginPath(); x.arc(260, 110, 34, 0, TAU); x.fill();
+  [['#5d5a82', .55, .78], ['#7f7aa3', .35, .62]].reverse().forEach(([col, minH, maxH], row) => {
+    let px = -20;
+    while (px < PW) {
+      const w = 26 + R() * 60, h = PH * (minH + R() * (maxH - minH)) * (row ? 1 : 0.85);
+      x.fillStyle = col; x.fillRect(px, PH - h, w, h);
+      if (R() < .3) { x.fillRect(px + w * .4, PH - h - 30, w * .2, 30); }
+      if (row) { // windows on the front row
+        x.fillStyle = '#ffd66b';
+        for (let wy = PH - h + 12; wy < PH - 14; wy += 18) for (let wx = px + 6; wx < px + w - 8; wx += 12) if (R() < .35) x.fillRect(wx, wy, 6, 9);
+      }
+      px += w + 2 + R() * 8;
+    }
+  });
+  return c;
+}
+function genClouds() {
+  const w = 256, h = 128, s = makeCanvas(w, h), x = s.getContext('2d'), im = x.createImageData(w, h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const n = fbm(i / w * 5, j / h * 2.5, 5, 3, 6), v = clamp((n - .35) * 2.2, 0, 1), k = (j * w + i) * 4;
+    im.data[k] = 90 + 165 * v; im.data[k + 1] = 140 + 115 * v; im.data[k + 2] = 210 + 45 * v; im.data[k + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  const c = makeCanvas(PW, PH), cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(s, 0, 0, PW, PH); return c;
+}
+function rng(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const PRESETS = { peaks: { gen: genPeaks, flip: true }, city: { gen: genCity, flip: false }, clouds: { gen: genClouds, flip: false } };
+
+// ================= image -> bands -> traced contours =================
+const GW = 256; let GH = 128;
+let src = null, srcName = 'clouds';
+let lum, rgb, levelF, bands = [], thresholds = [];
+const S = 4; // world width of the panorama
+const wx = x => (x / GW - .5) * S, wy = y => (.5 - y / GH) * S * GH / GW;
+
+function blurWrap(F, w, h, r) {
+  if (r <= 0) return F;
+  const T = new Float32Array(F.length);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -r; k <= r; k++) s += F[y * w + ((x + k + w) % w)]; T[y * w + x] = s / (2 * r + 1); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const yy = y + k; if (yy < 0 || yy >= h) continue; s += T[yy * w + x]; n++; } F[y * w + x] = s / n; }
+  }
+  return F;
+}
+function analyze() {
+  GH = clamp(Math.round(GW * src.height / src.width), 32, 200);
+  const c = makeCanvas(GW, GH), x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(src, 0, 0, GW, GH);
+  const d = x.getImageData(0, 0, GW, GH).data;
+  rgb = new Float32Array(GW * GH * 3); lum = new Float32Array(GW * GH);
+  for (let i = 0; i < GW * GH; i++) { const r = d[i * 4] / 255, g = d[i * 4 + 1] / 255, b = d[i * 4 + 2] / 255; rgb.set([r, g, b], i * 3); lum[i] = .2126 * r + .7152 * g + .0722 * b; }
+  blurWrap(lum, GW, GH, +$('soft').value);
+  let lo = Infinity, hi = -Infinity; for (const v of lum) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const flip = $('flip').classList.contains('on');
+  for (let i = 0; i < lum.length; i++) { let v = (lum[i] - lo) / Math.max(1e-6, hi - lo); lum[i] = flip ? 1 - v : v; }
+  const n = +$('bands').value; thresholds = []; for (let k = 0; k < n; k++) thresholds.push((k + 1) / (n + 1));
+  const minA = +$('tiny').value;
+  bands = thresholds.map((t, k) => traceBand(lum, t, minA, k));
+  levelF = new Float32Array(GW * GH);
+  const sw = .025; for (let i = 0; i < lum.length; i++) { let L = 0; for (const t of thresholds) L += smooth(t - sw, t + sw, lum[i]); levelF[i] = L; }
+}
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function sampleF(F, u, v, wrap = true) { // u,v in 0..1, v=0 top
+  let x = u * GW - .5, y = clamp(v * GH - .5, 0, GH - 1); if (wrap) x = ((x % GW) + GW) % GW; else x = clamp(x, 0, GW - 1);
+  const x0 = Math.floor(x), y0 = Math.floor(y), x1 = wrap ? (x0 + 1) % GW : Math.min(x0 + 1, GW - 1), y1 = Math.min(y0 + 1, GH - 1), fx = x - x0, fy = y - y0;
+  return (F[y0 * GW + x0] * (1 - fx) + F[y0 * GW + x1] * fx) * (1 - fy) + (F[y1 * GW + x0] * (1 - fx) + F[y1 * GW + x1] * fx) * fy;
+}
+
+// marching squares with a padded border so every loop closes
+function traceBand(F, t, minA, band) {
+  const Wp = GW + 2, Hp = GH + 2, v = new Float32Array(Wp * Hp).fill(-1);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) v[(y + 1) * Wp + x + 1] = F[y * GW + x];
+  const nb = new Map();
+  const link = (a, b) => { (nb.get(a) || nb.set(a, []).get(a)).push(b); (nb.get(b) || nb.set(b, []).get(b)).push(a); };
+  for (let y = 0; y < Hp - 1; y++) for (let x = 0; x < Wp - 1; x++) {
+    const i = y * Wp + x, tl = v[i], tr = v[i + 1], bl = v[i + Wp], br = v[i + Wp + 1];
+    const c = (tl >= t ? 8 : 0) | (tr >= t ? 4 : 0) | (br >= t ? 2 : 0) | (bl >= t ? 1 : 0);
+    if (c === 0 || c === 15) continue;
+    const T = i * 2, B = (i + Wp) * 2, L = i * 2 + 1, R = (i + 1) * 2 + 1, mid = (tl + tr + bl + br) / 4 >= t;
+    switch (c) {
+      case 1: case 14: link(L, B); break;
+      case 2: case 13: link(B, R); break;
+      case 3: case 12: link(L, R); break;
+      case 4: case 11: link(T, R); break;
+      case 6: case 9: link(T, B); break;
+      case 7: case 8: link(L, T); break;
+      case 5: if (mid) { link(L, T); link(B, R); } else { link(L, B); link(T, R); } break;
+      case 10: if (mid) { link(T, R); link(L, B); } else { link(L, T); link(B, R); } break;
+    }
+  }
+  const ept = e => {
+    const idx = e >> 1, x0 = idx % Wp, y0 = (idx - x0) / Wp;
+    if (!(e & 1)) { const a = v[idx], b = v[idx + 1]; return [x0 + (t - a) / (b - a) - 1, y0 - 1]; }
+    const a = v[idx], b = v[idx + Wp]; return [x0 - 1, y0 + (t - a) / (b - a) - 1];
+  };
+  const seen = new Set(), loops = [];
+  for (const e of nb.keys()) {
+    if (seen.has(e)) continue;
+    let pts = [], prev = -1, cur = e;
+    do { seen.add(cur); pts.push(ept(cur)); const [a, b] = nb.get(cur); const nx = a !== prev ? a : b; prev = cur; cur = nx; } while (cur !== e && !seen.has(cur));
+    if (pts.length < 6) continue;
+    pts = tidy(pts);
+    const A = area(pts); if (Math.abs(A) < Math.max(4, minA)) continue;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    loops.push({ pts, A: Math.abs(A), bb: [x0, y0, x1, y1], band, c: centroid(pts, A) });
+  }
+  loops.sort((a, b) => b.A - a.A); loops.length = Math.min(loops.length, 220);
+  // nesting: even depth = solid island, odd depth = hole
+  for (const L of loops) {
+    L.depth = 0; L.parent = null; const p = L.pts[0];
+    for (const M of loops) {
+      if (M === L || M.A <= L.A) continue;
+      if (M.bb[0] > L.bb[0] || M.bb[1] > L.bb[1] || M.bb[2] < L.bb[2] || M.bb[3] < L.bb[3]) continue;
+      if (inside(p, M.pts)) { L.depth++; if (!L.parent || M.A < L.parent.A) L.parent = M; }
+    }
+  }
+  const islands = loops.filter(L => L.depth % 2 === 0);
+  for (const I of islands) I.holes = loops.filter(L => L.parent === I && L.depth % 2 === 1);
+  return { t, loops, islands };
+}
+function tidy(P) { // one Chaikin pass, then drop points closer than ~0.9 px
+  const n = P.length, Q = [];
+  for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; Q.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); }
+  const out = [Q[0]]; for (const q of Q) { const l = out[out.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > .9) out.push(q); }
+  return out;
+}
+function area(P) { let s = 0; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }
+function centroid(P, A) { let cx = 0, cy = 0; for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n], k = a[0] * b[1] - b[0] * a[1]; cx += (a[0] + b[0]) * k; cy += (a[1] + b[1]) * k; } return [cx / (6 * A), cy / (6 * A)]; }
+function inside(p, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+
+// ================= gear math (copied from gearguys_v01) =================
+function normalize(r) { let m = 0; for (const v of r) m += v; m /= r.length; for (let i = 0; i < r.length; i++) r[i] /= m; return r; }
+function solve(r, k) {
+  let rmax = 0; for (const v of r) rmax = Math.max(rmax, v);
+  const target = TAU / k, dt = TAU / N;
+  const F = a => { let s = 0; for (let i = 0; i < N; i++) s += r[i] / (a - r[i]); return s * dt; };
+  let lo = rmax * 1.000001, hi = rmax * 2 + 1;
+  while (F(hi) > target) hi *= 2;
+  for (let j = 0; j < 46; j++) { const m = (lo + hi) / 2; if (F(m) > target) lo = m; else hi = m; }
+  const a = (lo + hi) / 2, phi = new Float64Array(N + 1);
+  let wmin = Infinity, wmax = 0;
+  for (let i = 0; i < N; i++) {
+    const r0 = r[(N - i) % N], r1 = r[(N - i - 1 + N) % N], w0 = r0 / (a - r0), w1 = r1 / (a - r1);
+    wmin = Math.min(wmin, w0); wmax = Math.max(wmax, w0); phi[i + 1] = phi[i] + (w0 + w1) / 2 * dt;
+  }
+  const sc = target / phi[N]; for (let i = 0; i <= N; i++) phi[i] *= sc;
+  const out = []; let smax = 0;
+  for (let j = 0; j < k; j++) for (let i = 0; i < N; i++) {
+    const rs = a - r[(N - i) % N], ang = Math.PI + phi[i] + TAU * j / k;
+    smax = Math.max(smax, rs); out.push([rs * Math.cos(ang), rs * Math.sin(ang)]);
+  }
+  return { a, phi, out, k, target, rmax, smax, tangled: selfCross(out), lurch: wmax / wmin > 7 };
+}
+function selfCross(P) {
+  const s = [], step = Math.max(1, Math.floor(P.length / 200)); for (let i = 0; i < P.length; i += step) s.push(P[i]);
+  const n = s.length, d = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const p = s[i], q = s[(i + 1) % n], u = s[j], t = s[(j + 1) % n];
+    if (d(p, q, u) * d(p, q, t) < 0 && d(u, t, p) * d(u, t, q) < 0) return true;
+  }
+  return false;
+}
+function phiAt(g, th) {
+  const turns = Math.floor(th / TAU), f = (th - turns * TAU) / TAU * N, i = Math.floor(f), t = f - i;
+  return turns * g.target + g.phi[i] * (1 - t) + g.phi[Math.min(i + 1, N)] * t;
+}
+const polarPts = r => Array.from(r, (v, i) => [v * Math.cos(i / N * TAU), v * Math.sin(i / N * TAU)]);
+// traced island -> polar radius r(θ) around its centroid (farthest hit per ray, like gearguys' heart())
+function islandPolar(I) {
+  const P = I.pts.map(p => [p[0] - I.c[0], -(p[1] - I.c[1])]), r = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = i / N * TAU, dx = Math.cos(a), dy = Math.sin(a); let best = 0;
+    for (let j = 0; j < P.length; j++) {
+      const A = P[j], B = P[(j + 1) % P.length], ex = B[0] - A[0], ey = B[1] - A[1], ax = A[0], ay = A[1];
+      const det = -dx * ey + ex * dy; if (Math.abs(det) < 1e-12) continue;
+      const t = (ex * ay - ax * ey) / det, u = (dx * ay - dy * ax) / det;
+      if (t > 0 && u >= 0 && u <= 1 && t > best) best = t;
+    }
+    r[i] = best;
+  }
+  let m = 0; for (const v of r) m += v; m /= N; for (let i = 0; i < N; i++) r[i] = Math.max(r[i], m * .35);
+  const s = Float64Array.from(r);
+  for (let i = 0; i < N; i++) { let v = 0; for (let k = -6; k <= 6; k++) v += r[(i + k + N) % N]; s[i] = v / 13; }
+  return normalize(s);
+}
+
+// ================= three.js: one renderer, eight scissored tiles =================
+const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .55, metalness: 0, ...o });
+
+const TILES = [
+  ['slabs', 'Blast slabs', 'islands of one band, extruded and pulled apart'],
+  ['terr', 'Stacked bands', 'every band extruded and stacked (topo)'],
+  ['height', 'Height', 'brightness becomes height'],
+  ['lathe', 'Revolve', 'the skyline spun on a lathe'],
+  ['wrap', 'Wrap, inside', 'bands pushed in on a cylinder; you stand inside'],
+  ['planet', 'Planet', 'bands pushed out on a sphere'],
+  ['blobs', 'Blobs', 'contours as metaballs (VDB-ish)'],
+  ['gears', 'Gears', 'biggest islands as rolling gear pairs'],
+];
+const tiles = {};
+for (const [id, name, sub] of TILES) {
+  const el = document.createElement('div'); el.className = 'tile';
+  el.innerHTML = `<div class="cap">${name}<small>${sub}</small></div><button class="dl" title="Save this form as STL">⬇</button><button class="big" title="Enlarge">⤢</button>`;
+  $('grid').appendChild(el);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#f4f0e8'); scene.environment = envTex; scene.environmentIntensity = .7;
+  const sun = new THREE.DirectionalLight('#fff4e0', 2.2); sun.position.set(3, 5, 4); scene.add(sun);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#b8a890', .5));
+  const cam = new THREE.PerspectiveCamera(40, 1, .01, 100);
+  const ctl = new OrbitControls(cam, el); ctl.enableDamping = true; ctl.autoRotate = true; ctl.autoRotateSpeed = 3;
+  ctl.addEventListener('start', () => { ctl.autoRotate = false; });
+  const group = new THREE.Group(); scene.add(group);
+  const T = tiles[id] = { id, el, scene, cam, ctl, group, cap: el.querySelector('.cap small'), anim: null };
+  el.querySelector('.big').addEventListener('pointerdown', e => e.stopPropagation());
+  el.querySelector('.dl').addEventListener('pointerdown', e => e.stopPropagation());
+  el.querySelector('.dl').addEventListener('click', () => saveSTL(T));
+  el.querySelector('.big').addEventListener('click', () => {
+    const g = $('grid'), solo = !g.classList.contains('solo');
+    g.classList.toggle('solo', solo); document.querySelectorAll('.tile').forEach(t => t.classList.remove('sel'));
+    if (solo) el.classList.add('sel');
+    el.querySelector('.big').textContent = solo ? '✕' : '⤢';
+  });
+}
+function setCam(T, pos, target = [0, 0, 0]) { T.cam.position.set(...pos); T.ctl.target.set(...target); T.ctl.update(); }
+setCam(tiles.slabs, [0, .6, 5.2]);
+setCam(tiles.terr, [0, 3.2, 3.6]);
+setCam(tiles.height, [0, 3, 3.4]);
+setCam(tiles.lathe, [0, 1, 6.5]);
+tiles.wrap.cam.fov = 80; setCam(tiles.wrap, [0, 0, .01]); Object.assign(tiles.wrap.ctl, { enableZoom: false, enablePan: false, rotateSpeed: -.4, autoRotateSpeed: 1.5 });
+setCam(tiles.planet, [0, .8, 4.2]);
+setCam(tiles.blobs, [0, .4, 4.6]);
+setCam(tiles.gears, [0, 4.8, 2.6]);
+
+const _b = new THREE.Box3(), _s = new THREE.Sphere(), _d = new THREE.Vector3();
+function fit(T, k = .8) { // keep the view direction, move in/out so the content fills the tile
+  if (T.id === 'wrap') return;
+  _b.setFromObject(T.group); if (_b.isEmpty()) return; _b.getBoundingSphere(_s);
+  const v = T.cam.fov * Math.PI / 360, h = Math.atan(Math.tan(v) * T.cam.aspect), dist = _s.radius * k / Math.sin(Math.min(v, h));
+  _d.subVectors(T.cam.position, T.ctl.target).normalize(); T.ctl.target.copy(_s.center); T.cam.position.copy(_s.center).addScaledVector(_d, dist);
+}
+function clearGroup(G) {
+  G.traverse(o => { if (o.isMesh && !o.keep) { o.geometry?.dispose(); if (!o.material.shared) { o.material.map?.dispose(); o.material.dispose(); } } });
+  for (const o of [...G.children]) if (!o.keep) G.remove(o);
+}
+const shapeOf = (I, dx = 0, dy = 0) => {
+  const toV = p => new THREE.Vector2(wx(p[0]) - dx, wy(p[1]) - dy);
+  const s = new THREE.Shape(I.pts.map(toV)); for (const h of I.holes) s.holes.push(new THREE.Path(h.pts.map(toV))); return s;
+};
+function extrude(shape, depth, bevel = .02) {
+  try { return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * .8, bevelSegments: 2, curveSegments: 1 }); }
+  catch (e) { return null; }
+}
+
+// ---- builders ----
+function buildSlabs() {
+  const T = tiles.slabs; clearGroup(T.group); T.anim = [];
+  const b = bands[pickBand()]; if (!b) return;
+  const col = ramp(pickBand() / Math.max(1, bands.length - 1));
+  b.islands.forEach((I, i) => {
+    const cx = wx(I.c[0]), cy = wy(I.c[1]), aN = Math.sqrt(I.A) / GW;
+    const g = extrude(shapeOf(I, cx, cy), .06 + aN * 1.2, .015); if (!g) return;
+    const m = new THREE.Mesh(g, mat(col.clone().offsetHSL((i * .037) % .08 - .04, 0, (i % 3) * .04)));
+    m.userData = { base: new THREE.Vector3(cx * 1.25, cy * 1.25, -(.06 + aN * 1.2) / 2), ph: i * 1.7 };
+    m.position.copy(m.userData.base); T.group.add(m); T.anim.push(m);
+  });
+  T.cap.textContent = `${b.islands.length} islands from band ${pickBand() + 1}, extruded and pulled apart`;
+}
+function buildTerr() {
+  const T = tiles.terr; clearGroup(T.group); T.group.rotation.x = -Math.PI / 2;
+  const h = .5 / Math.max(1, bands.length);
+  bands.forEach((b, k) => {
+    const m0 = mat(ramp(k / Math.max(1, bands.length - 1)));
+    for (const I of b.islands) { const g = extrude(shapeOf(I), h, .01); if (!g) continue; const m = new THREE.Mesh(g, m0); m.position.z = k * h; T.group.add(m); }
+  });
+}
+function buildHeight() {
+  const T = tiles.height; clearGroup(T.group); T.group.rotation.x = -Math.PI / 2;
+  const sx = GW / 2, sy = Math.round(GH / 2), g = new THREE.PlaneGeometry(S, S * GH / GW, sx, sy), P = g.attributes.position, UV = g.attributes.uv, C = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) {
+    const u = UV.getX(i), v = 1 - UV.getY(i); P.setZ(i, sampleF(lum, u, v, false) * .7);
+    const px = clamp(Math.round(u * (GW - 1)), 0, GW - 1), py = clamp(Math.round(v * (GH - 1)), 0, GH - 1), k = (py * GW + px) * 3;
+    C[i * 3] = rgb[k] ** 2.2; C[i * 3 + 1] = rgb[k + 1] ** 2.2; C[i * 3 + 2] = rgb[k + 2] ** 2.2;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeVertexNormals();
+  T.group.add(new THREE.Mesh(g, mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: .8 })));
+}
+function buildLathe() {
+  const T = tiles.lathe; clearGroup(T.group);
+  const t0 = thresholds[0] ?? .5, M = 80, hts = [];
+  for (let i = 0; i < M; i++) { const x = Math.floor(i / (M - 1) * (GW - 1)); let top = GH; for (let y = 0; y < GH; y++) if (lum[y * GW + x] >= t0) { top = y; break; } hts.push(1 - top / GH); }
+  const sm = hts.map((_, i) => { let s = 0, n = 0; for (let k = -2; k <= 2; k++) { const j = i + k; if (j < 0 || j >= M) continue; s += hts[j]; n++; } return s / n; });
+  const pts = [new THREE.Vector2(0, -1.6)]; sm.forEach((h, i) => pts.push(new THREE.Vector2(.12 + h * 1.3, -1.6 + i / (M - 1) * 3.2))); pts.push(new THREE.Vector2(0, 1.6));
+  const g = new THREE.LatheGeometry(pts, 120), Py = g.attributes.position, C = new Float32Array(Py.count * 3);
+  for (let i = 0; i < Py.count; i++) { const c = ramp((Py.getY(i) + 1.6) / 3.2); C.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  T.group.add(new THREE.Mesh(g, mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: .35 })));
+}
+function radialMesh(geo, rOf, colorOf) {
+  const P = geo.attributes.position, UV = geo.attributes.uv, C = new Float32Array(P.count * 3), v3 = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    const u = UV.getX(i), v = 1 - UV.getY(i), L = sampleF(levelF, u, v) / Math.max(1, bands.length);
+    v3.fromBufferAttribute(P, i); const y = v3.y; v3.y = 0; const r0 = v3.length() || 1e-6; v3.multiplyScalar(rOf(L, r0) / r0); v3.y = y;
+    if (geo.type === 'SphereGeometry') { v3.fromBufferAttribute(P, i).normalize().multiplyScalar(rOf(L, 1)); }
+    P.setXYZ(i, v3.x, v3.y, v3.z); const c = colorOf(L); C.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.computeVertexNormals(); return geo;
+}
+function buildWrap() {
+  const T = tiles.wrap; clearGroup(T.group);
+  const R = 2, H = TAU * R * GH / GW;
+  const g = radialMesh(new THREE.CylinderGeometry(R, R, H, GW, GH, true), L => R - L * .9, L => ramp(L));
+  T.group.add(new THREE.Mesh(g, mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide })));
+}
+function buildPlanet() {
+  const T = tiles.planet; clearGroup(T.group);
+  const g = radialMesh(new THREE.SphereGeometry(1, GW, Math.max(64, GH)), L => 1 + L * .35, L => new THREE.Color(1, 1, 1));
+  const tex = new THREE.CanvasTexture(src); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  T.group.add(new THREE.Mesh(g, mat('#ffffff', { map: tex, roughness: .7 })));
+}
+const mc = new MarchingCubes(64, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: 0 }), false, true, 120000);
+mc.keep = true; mc.scale.setScalar(2); mc.isolation = 80; tiles.blobs.group.add(mc);
+function buildBlobs() {
+  mc.reset(); const nB = Math.max(1, bands.length), asp = GH / GW; let count = 0;
+  const nx = x => .06 + .88 * x / GW, ny = y => .5 + (.5 - y / GH) * .88 * asp;
+  bands.forEach((b, k) => {
+    const z = .5 + (k - (nB - 1) / 2) * (.28 / nB), col = ramp(k / Math.max(1, nB - 1));
+    for (const I of b.islands) {
+      if (count > 900) return;
+      const step = Math.max(3, Math.round(I.pts.length / 60)), s = .045;
+      for (let j = 0; j < I.pts.length && count < 900; j += step) { const p = I.pts[j]; mc.addBall(nx(p[0]), ny(p[1]), z, s, 12, col); count++; }
+      const d = Math.min(.055, Math.sqrt(I.A / Math.PI) / GW * .9); if (d > .015) { mc.addBall(nx(I.c[0]), ny(I.c[1]), z, d * d * 92, 12, col); count++; }
+    }
+  });
+  mc.update();
+  tiles.blobs.cap.textContent = `${count} balls on the traced contours, meshed by marching cubes`;
+}
+function buildGears() {
+  const T = tiles.gears; clearGroup(T.group); T.group.rotation.x = -Math.PI / 2; T.anim = [];
+  const b = bands[pickBand()]; if (!b) return;
+  let cands = b.islands.filter(I => I.A > 60).slice(0, 3);
+  if (picks.length) { cands = []; for (const p of picks) { const I = islandAt(b, p); if (I && !cands.includes(I)) cands.push(I); } }
+  const pairs = []; let x = 0;
+  cands.forEach((I, n) => {
+    const r = islandPolar(I); let g = null;
+    for (const k of [1, 2, 3]) { g = solve(r, k); if (!g.tangled) break; }
+    const drv = new THREE.Group(), par = new THREE.Group();
+    const mk = (P, c) => { const s = new THREE.Shape(P.map(p => new THREE.Vector2(p[0], p[1]))); const geo = extrude(s, .35, .06); return geo && new THREE.Mesh(geo, mat(c, { roughness: .35 })); };
+    const a = mk(polarPts(r), ramp(.85 - n * .12)), p = mk(g.out, ramp(.15 + n * .12));
+    if (a) drv.add(a); if (p) par.add(p);
+    const pair = new THREE.Group(); pair.add(drv, par); par.position.x = g.a;
+    pair.position.x = x + g.rmax; x += g.rmax + g.a + g.smax + .5;
+    T.group.add(pair); pairs.push({ g, drv, par, ok: !g.tangled && !g.lurch });
+  });
+  const sc = pairs.length ? Math.min(1.2, 4.6 / Math.max(1, x - .5)) : 1;
+  T.group.scale.setScalar(sc); T.group.position.x = -(x - .5) * sc / 2;
+  T.anim = pairs;
+  const ok = pairs.filter(p => p.ok).length;
+  T.cap.textContent = pairs.length ? `${pairs.length} pairs from band ${pickBand() + 1}${picks.length ? ' (your picks)' : ''} · ${ok} roll cleanly · ` + pairs.map(p => `${p.g.k}:1${p.g.tangled ? ' tangles' : p.g.lurch ? ' lurches' : ''}`).join(', ') : 'no islands big enough in this band';
+  gearPick = cands;
+}
+let gearPick = [], picks = []; // picks = image points the user tapped; re-matched to islands on every rebuild
+function islandAt(b, p) {
+  let best = null;
+  for (const I of b.islands) if (inside(p, I.pts) && !I.holes.some(h => inside(p, h.pts)) && (!best || I.A < best.A)) best = I;
+  return best;
+}
+$('pv').addEventListener('click', e => {
+  const r = $('pv').getBoundingClientRect(), p = [(e.clientX - r.left) / r.width * GW, (e.clientY - r.top) / r.height * GH];
+  const b = bands[pickBand()], I = b && islandAt(b, p);
+  if (!I) picks = [];
+  else {
+    const had = picks.filter(q => islandAt(b, q) === I);
+    if (had.length) picks = picks.filter(q => !had.includes(q)); else { picks.push(p); if (picks.length > 4) picks.shift(); }
+  }
+  buildGears(); fit(tiles.gears); drawPreview();
+});
+function saveSTL(T) {
+  T.scene.updateMatrixWorld(true);
+  const out = new THREE.Group(), box = new THREE.Box3();
+  T.group.traverse(o => {
+    if (!o.isMesh) return;
+    let g = o.geometry;
+    if (o === mc) { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(mc.positionArray.slice(0, mc.count * 3), 3)); }
+    const m = new THREE.Mesh(g); m.matrixAutoUpdate = false; m.matrixWorld.copy(o.matrixWorld); out.add(m);
+    g.computeBoundingBox(); box.union(g.boundingBox.clone().applyMatrix4(o.matrixWorld));
+  });
+  if (!out.children.length) return;
+  const size = box.getSize(new THREE.Vector3()), k = 100 / Math.max(size.x, size.y, size.z, 1e-6), c = box.getCenter(new THREE.Vector3());
+  // Y-up -> Z-up for slicers, longest side 100 mm, sitting on z = 0
+  const M = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z));
+  for (const m of out.children) m.matrixWorld.premultiply(M);
+  const data = new STLExporter().parse(out, { binary: true });
+  for (const m of out.children) if (m.geometry !== mc.geometry && !T.group.getObjectsByProperty('geometry', m.geometry).length) m.geometry.dispose();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'model/stl' })); a.download = `panoforms_${T.id}_${srcName}.stl`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const pickBand = () => clamp(+$('pick').value - 1, 0, bands.length - 1);
+
+// ================= 2D preview of the panorama + traces =================
+function drawPreview() {
+  const box = $('pano'), cv = $('pv'), availW = innerWidth - 16, maxH = Math.max(70, innerHeight * .24);
+  let w = availW, h = w * GH / GW; if (h > maxH) { h = maxH; w = h * GW / GH; }
+  box.style.width = w + 'px'; box.style.height = h + 'px';
+  const dpr = Math.min(devicePixelRatio, 2); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  x.globalAlpha = .55; x.drawImage(src, 0, 0, w, h); x.globalAlpha = 1;
+  const sx = w / GW, sy = h / GH, path = P => { x.beginPath(); P.forEach((p, i) => i ? x.lineTo(p[0] * sx, p[1] * sy) : x.moveTo(p[0] * sx, p[1] * sy)); x.closePath(); };
+  const pb = bands[pickBand()];
+  if (pb) { x.fillStyle = '#ffffff55'; for (const I of pb.islands) { x.beginPath(); for (const L of [I, ...I.holes]) L.pts.forEach((p, i) => i ? x.lineTo(p[0] * sx, p[1] * sy) : x.moveTo(p[0] * sx, p[1] * sy)); x.fill('evenodd'); } }
+  bands.forEach((b, k) => { x.strokeStyle = '#' + ramp(k / Math.max(1, bands.length - 1)).getHexString(); x.lineWidth = k === pickBand() ? 2.2 : 1.3; for (const L of b.loops) { path(L.pts); x.stroke(); } });
+  x.setLineDash([5, 4]); x.lineWidth = 2.5; x.strokeStyle = '#fff'; x.font = '600 13px Fredoka, sans-serif'; x.fillStyle = '#fff';
+  gearPick.forEach((I, n) => { path(I.pts); x.stroke(); x.fillText('gear ' + (n + 1), I.c[0] * sx - 18, I.c[1] * sy + 4); });
+  x.setLineDash([]);
+}
+
+// ================= wiring =================
+let pending = 0;
+function rebuildAll() {
+  analyze();
+  $('pick').max = bands.length; $('pick').value = Math.min(+$('pick').value, bands.length); $('pickV').textContent = $('pick').value;
+  buildSlabs(); buildTerr(); buildHeight(); buildLathe(); buildWrap(); buildPlanet(); buildBlobs(); buildGears();
+  for (const T of Object.values(tiles)) fit(T);
+  drawPreview();
+}
+function schedule() { clearTimeout(pending); pending = setTimeout(rebuildAll, 90); }
+for (const id of ['bands', 'soft', 'tiny', 'pick']) $(id).addEventListener('input', () => { $(id + 'V').textContent = $(id).value; schedule(); });
+$('flip').addEventListener('click', () => { $('flip').classList.toggle('on'); schedule(); });
+function useSource(name) {
+  srcName = name; document.querySelectorAll('#srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === name));
+  if (PRESETS[name]) { src = PRESETS[name].gen(); $('flip').classList.toggle('on', PRESETS[name].flip); }
+  picks = []; rebuildAll();
+}
+document.querySelectorAll('#srcs button[data-src]').forEach(b => b.addEventListener('click', () => useSource(b.dataset.src)));
+$('loadBtn').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
+function loadFile(f) {
+  if (!f.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {
+    const w = Math.min(2048, im.naturalWidth), h = Math.round(w * im.naturalHeight / im.naturalWidth), c = makeCanvas(w, h);
+    c.getContext('2d').drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
+    src = c; $('flip').classList.remove('on'); srcName = 'photo'; picks = [];
+    document.querySelectorAll('#srcs button').forEach(b => b.classList.toggle('on', b.id === 'loadBtn')); rebuildAll();
+  };
+  im.src = url;
+}
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragover'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragover'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('dragover'); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+$('fsBtn').addEventListener('click', () => { document.body.classList.add('fs'); document.documentElement.requestFullscreen?.().catch(() => {}); });
+$('exitfs').addEventListener('click', () => { document.body.classList.remove('fs'); if (document.fullscreenElement) document.exitFullscreen?.(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('fs'); });
+addEventListener('contextmenu', e => { if (!e.target.closest('#about')) e.preventDefault(); });
+$('aboutBtn').addEventListener('click', () => $('about').classList.add('open'));
+$('aboutX').addEventListener('click', () => $('about').classList.remove('open'));
+$('about').addEventListener('click', e => { if (e.target.id === 'about') $('about').classList.remove('open'); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); drawPreview(); });
+renderer.setSize(innerWidth, innerHeight, false);
+
+// ================= loop =================
+let last = performance.now(), theta = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000; theta += dt * .9;
+  for (const m of tiles.slabs.anim || []) { const b = m.userData.base; m.position.set(b.x * (1 + .06 * Math.sin(t * .8)), b.y * (1 + .06 * Math.sin(t * .8)), b.z + Math.sin(t * 1.3 + m.userData.ph) * .08); m.rotation.y = Math.sin(t + m.userData.ph) * .15; }
+  for (const p of tiles.gears.anim || []) { p.drv.rotation.z = theta; p.par.rotation.z = -phiAt(p.g, theta); }
+  renderer.setScissorTest(true);
+  for (const T of Object.values(tiles)) {
+    const r = T.el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    T.ctl.update(dt);
+    const y = innerHeight - r.bottom; renderer.setViewport(r.left, y, r.width, r.height); renderer.setScissor(r.left, y, r.width, r.height);
+    if (Math.abs(T.cam.aspect - r.width / r.height) > 1e-3) { T.cam.aspect = r.width / r.height; T.cam.updateProjectionMatrix(); fit(T); }
+    renderer.render(T.scene, T.cam);
+  }
+}
+useSource('clouds');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

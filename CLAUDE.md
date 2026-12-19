@@ -35,6 +35,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | htop2d | `htop2d/` | `E:\webExperiments\htop2d\htop2d_vNN.html` |
 | makerlines | `makerlines/` | `E:\webExperiments\makerlines\makerlines_vNN.html` |
 | gearguys | `gearguys/` | `E:\webExperiments\gearguys\gearguys_vNN.html` (Houdini side: `E:\Houdini_labs\gearguys`, read HANDOFF.md) |
+| panoforms | `panoforms/` | `E:\webExperiments\panoforms\panoforms_vNN.html` (WIP, unreviewed; idea from `E:\Houdini_labs\gearguys\HANDOFF.md` §4) |
 | tilt, krang, krang-drag | (on R2) | served from media.smacadams.com; see the shared notes before touching busket |
 
 Steps:

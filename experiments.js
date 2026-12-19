@@ -35,5 +35,8 @@ window.EXPERIMENTS = [
   { id: 'gearguys', title: 'Gear Guys', isNew: true,
     url: 'gearguys/',
     thumb: 'gearguys/thumb.png' },
+  { id: 'panoforms', title: 'PanoForms (WIP)', isNew: true,
+    url: 'panoforms/',
+    thumb: 'panoforms/thumb.png' },
 
   ];
