@@ -2,5 +2,3 @@
 # so browsers re-check it each visit (a quick 304 when nothing changed).
 /experiments.js
   Cache-Control: no-cache
-/home.html
-  Cache-Control: no-cache

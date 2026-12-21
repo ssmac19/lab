@@ -38,5 +38,8 @@ window.EXPERIMENTS = [
   { id: 'panoforms', title: 'PanoForms (WIP)', isNew: true,
     url: 'panoforms/',
     thumb: 'panoforms/thumb.png' },
+  { id: 'junction', title: 'DobblePlopper', isNew: true,
+    url: 'junction/',
+    thumb: 'junction/thumb.png' },
 
   ];

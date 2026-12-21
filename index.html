@@ -2,91 +2,155 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>web experiments — smacadams</title>
+<meta name="description" content="Steve MacAdams' web experiments: small interactive toys and tools.">
+<link rel="icon" href="https://media.smacadams.com/brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="https://media.smacadams.com/brand/apple-touch-icon.png">
+<meta property="og:title" content="web experiments — smacadams">
+<meta property="og:image" content="https://media.smacadams.com/brand/og.png">
 <style>
-  html,body{margin:0;height:100%;background:#111}
-  #wx{position:fixed;inset:0;display:flex;flex-direction:column;background:#111;font-family:system-ui,sans-serif}
-  #wx-nav{flex:none;height:96px;display:flex;align-items:center;gap:14px;padding:0 12px;background:#fff;border-bottom:2px solid #111}
-  #wx-logo{flex:none;font:900 15px/.95 system-ui,sans-serif;letter-spacing:-.02em;text-decoration:none;
-    background:#111;color:#fff;border-radius:14px;padding:12px;height:72px;box-sizing:border-box;display:flex;align-items:center}
-  #wx-strip{flex:1;display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;height:100%;align-items:center;scrollbar-width:thin}
-  .wx-t{flex:none;position:relative;width:84px;height:76px;border-radius:10px;overflow:hidden;cursor:pointer;border:0;padding:0;
-    background:#ddd;outline:3px solid transparent;outline-offset:-3px;transition:transform .15s,outline-color .15s}
-  .wx-t:hover{transform:translateY(-3px)}
-  .wx-t.on{outline-color:#111}
-  .wx-t video,.wx-t img{width:100%;height:100%;object-fit:cover;display:block}
-  .wx-t span{position:absolute;inset:auto 0 0 0;font:700 10px/1.2 system-ui,sans-serif;color:#fff;padding:14px 6px 5px;
-    background:linear-gradient(transparent,rgba(0,0,0,.6));text-align:left}
-  .wx-t i{position:absolute;top:5px;right:6px;font:900 11px/1 system-ui;font-style:normal;color:#fff;text-shadow:0 1px 3px #000}
-  .wx-t b{position:absolute;top:5px;left:5px;padding:2px 5px;background:#7cff4f;color:#111;border-radius:4px;font-size:9px}
-  #wx-stage{flex:1;position:relative;min-height:0;background:#111}
-  #wx-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#111}
-  /* nav controls: Hide + Full screen at the end of the strip */
-  #wx-ctl{flex:none;display:flex;flex-direction:column;gap:6px}
-  #wx-ctl button{border:2px solid #111;background:#fff;color:#111;border-radius:10px;padding:5px 10px;font:800 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-  #wx-ctl button:hover{background:#111;color:#fff}
-  /* when the nav is hidden: a small white tab hanging from the top edge (not a round menu button) */
-  #wx-tab{display:none;position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:3;border:2px solid #111;border-top:0;border-radius:0 0 12px 12px;
-    background:#fff;color:#111;padding:3px 12px 4px;font:900 11px system-ui,sans-serif;letter-spacing:-.01em;cursor:pointer;opacity:.85;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-  #wx-tab:hover{opacity:1}
-  #wx.min #wx-nav{display:none}#wx.min #wx-tab{display:block}
-  /* full screen exit: always visible, hold to exit so a scribbling kid can't leave by accident (Esc still works) */
-  #wx-exit{display:none;position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:4;border:2px solid #fff;border-radius:20px;overflow:hidden;
-    background:rgba(17,17,17,.85);color:#fff;padding:7px 14px;font:800 13px system-ui,sans-serif;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .4s}
-  #wx-exit i{position:absolute;inset:0;width:0;background:#ff5a36;z-index:-1}
-  #wx-exit.dim{opacity:.4}#wx-exit:hover{opacity:1}
-  #wx-stage:fullscreen #wx-exit,#wx-stage:-webkit-full-screen #wx-exit{display:block}
-  #wx-stage:fullscreen #wx-tab,#wx-stage:-webkit-full-screen #wx-tab{display:none!important}
-  @media (max-width:600px){
-    #wx-nav{height:80px}#wx-logo{height:60px;font-size:12px}.wx-t{width:68px;height:62px}
-    #wx-ctl button{padding:4px 7px;font-size:11px}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#111;color:#fff;font-family:system-ui,sans-serif}
+  a{color:inherit}
+  button{font:inherit;color:inherit}
+
+  /* ---------- grid (home: no # in the URL) ---------- */
+  #home{min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+  #home header{display:flex;align-items:flex-end;gap:16px;max-width:1200px;margin:0 auto 20px}
+  #home h1{margin:0;font:900 clamp(34px,7vw,72px)/.88 system-ui,sans-serif;letter-spacing:-.05em}
+  .sm{margin-left:auto;flex:none;text-decoration:none;font:800 13px system-ui;border:2px solid #fff;border-radius:999px;padding:7px 13px;white-space:nowrap}
+  .sm:hover{background:#fff;color:#111}
+  #grid{max-width:1200px;margin:0 auto;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  .card{position:relative;display:block;text-decoration:none;border-radius:14px;overflow:hidden;background:#222;aspect-ratio:11/10;
+    outline:3px solid transparent;outline-offset:-3px;transition:transform .15s,outline-color .15s}
+  .card:hover,.card:focus-visible{transform:translateY(-3px);outline-color:#fff}
+  .card img,.card video{width:100%;height:100%;object-fit:cover;display:block}
+  .card span{position:absolute;inset:auto 0 0 0;padding:28px 12px 10px;font:800 15px/1.15 system-ui;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+  .card i{position:absolute;top:8px;right:10px;font:900 13px/1 system-ui;font-style:normal;text-shadow:0 1px 3px #000}
+  .card b{position:absolute;top:8px;left:8px;padding:3px 6px;background:#7cff4f;color:#111;border-radius:5px;font-size:10px}
+  @media (max-width:520px){
+    #home{padding-left:10px;padding-right:10px}
+    #grid{grid-template-columns:1fr 1fr;gap:8px}
+    .card span{font-size:13px;padding:22px 8px 7px}
   }
+
+  /* ---------- one experiment (#id) ---------- */
+  #view{position:fixed;inset:0;display:none;flex-direction:column;background:#111}
+  body.open #view{display:flex} body.open #home{display:none}
+  #bar{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px;padding-top:max(6px,env(safe-area-inset-top));background:#fff;color:#111;border-bottom:2px solid #111}
+  #bar button,#bar a{flex:none;height:34px;min-width:34px;padding:0 11px;border:2px solid #111;border-radius:10px;background:#fff;
+    font:800 13px system-ui;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+  #bar button:hover,#bar a:hover{background:#111;color:#fff}
+  #bar .short{display:none}
+  #title{flex:1;min-width:0;font:900 15px/1.1 system-ui;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+  #title small{font-weight:600;color:#777;margin-right:6px}
+  #stage{flex:1;position:relative;min-height:0;background:#111}
+  #frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#111}
+  @media (max-width:520px){
+    #bar{gap:4px;padding-left:4px;padding-right:4px}
+    #bar button,#bar a{padding:0 8px;font-size:12px}
+    #bar .wide{display:none} #bar .short{display:inline}           /* "smacadams.com" and "Hide" words drop on phones; icons stay */
+  }
+  /* bar hidden: a small tab hangs from the top edge */
+  #tab{display:none;position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:3;border:2px solid #111;border-top:0;border-radius:0 0 12px 12px;
+    background:#fff;color:#111;padding:3px 12px 5px;font:900 11px system-ui;cursor:pointer;opacity:.85;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  body.min #bar{display:none} body.min #tab{display:block}
+  /* full screen: hold to exit, so a scribbling kid can't leave by accident (Esc still works) */
+  #exit{display:none;position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:4;border:2px solid #fff;border-radius:20px;overflow:hidden;
+    background:rgba(17,17,17,.85);color:#fff;padding:7px 14px;font:800 13px system-ui;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .4s}
+  #exit i{position:absolute;inset:0;width:0;background:#ff5a36;z-index:-1}
+  #exit.dim{opacity:.4}#exit:hover{opacity:1}
+  #stage:fullscreen #exit,#stage:-webkit-full-screen #exit{display:block}
+  #stage:fullscreen #tab,#stage:-webkit-full-screen #tab{display:none!important}
 </style>
 </head>
 <body>
-<div id="wx">
-  <nav id="wx-nav"><a id="wx-logo" href="#">web<br>experiments</a><div id="wx-strip"></div>
-    <div id="wx-ctl"><button id="wx-full" title="Full screen (exit: hold the Exit button, or Esc)">&#x26F6; Full screen</button><button id="wx-hide" title="Hide this bar">&#9652; Hide bar</button></div></nav>
-  <div id="wx-stage">
-    <iframe id="wx-frame" title="experiment" allow="fullscreen; clipboard-write"></iframe>
-    <button id="wx-tab" aria-label="Show experiments">web experiments &#9662;</button>
-    <button id="wx-exit"><i></i>&#10005; Hold to exit full screen</button>
+<main id="home">
+  <header><h1>web<br>experiments</h1><a class="sm" href="https://smacadams.com/">← smacadams.com</a></header>
+  <div id="grid"></div>
+</main>
+
+<div id="view">
+  <nav id="bar">
+    <button id="back" title="All experiments">&#9638; All</button>
+    <div id="title"></div>
+    <button id="prev" title="Previous (newer)" aria-label="Previous">&#8249;</button>
+    <button id="next" title="Next (older)" aria-label="Next">&#8250;</button>
+    <button id="full" title="Full screen (exit: hold the Exit button, or Esc)" aria-label="Full screen">&#x26F6;</button>
+    <button id="hide" title="Hide this bar" aria-label="Hide bar">&#9652;<span class="wide">&nbsp;Hide</span></button>
+    <a href="https://smacadams.com/" title="smacadams.com" aria-label="smacadams.com"><span class="wide">smacadams.com</span><span class="short">S</span></a>
+  </nav>
+  <div id="stage">
+    <iframe id="frame" title="experiment" allow="fullscreen; clipboard-write"></iframe>
+    <button id="tab" aria-label="Show bar">web experiments &#9662;</button>
+    <button id="exit"><i></i>&#10005; Hold to exit full screen</button>
   </div>
 </div>
+
 <!-- Fresh copy of the list on every visit, so new experiments show right after a push. -->
 <script>document.write('<script src="experiments.js?t=' + Date.now() + '"><\/script>');</script>
 <script>
 (() => {
-  // Shell — you shouldn't need to touch this. Edit experiments.js instead.
-  const list = window.EXPERIMENTS.map((e, i) => ({ ...e, n: i + 1 }));
-  const strip = document.getElementById('wx-strip'), frame = document.getElementById('wx-frame');
-  const root = document.getElementById('wx'), phone = () => matchMedia('(max-width:600px)').matches;
-  const $ = (id) => document.getElementById(id), stage = $('wx-stage');
-  // hide / show the bar (remembered between visits)
-  const setMin = (on, save) => { root.classList.toggle('min', on); if (save) try { localStorage.setItem('wx.navHidden', on ? '1' : ''); } catch (e) {} };
-  $('wx-tab').onclick = () => setMin(false, true);
-  $('wx-hide').onclick = () => setMin(true, true);
-  try { if (localStorage.getItem('wx.navHidden')) setMin(true); } catch (e) {}
-  // full screen: the stage (experiment + exit button) fills the screen
+  // Shell: you shouldn't need to touch this. Add experiments in experiments.js.
+  const $ = (id) => document.getElementById(id);
+  const list = window.EXPERIMENTS.map((e, i) => ({ ...e, n: i + 1 })).reverse();   // newest first
+  const frame = $('frame'), stage = $('stage'), body = document.body;
+
+  // ---- grid ----
+  for (const e of list) {
+    const a = document.createElement('a');
+    a.className = 'card'; a.href = '#' + e.id; a.title = `#${e.n} ${e.title}`;
+    const t = e.thumb || '';
+    a.innerHTML = (/\.(mp4|webm)$/i.test(t) ? `<video src="${t}" muted loop playsinline autoplay></video>`
+      : t ? `<img src="${t}" alt="" loading="lazy">` : '') +
+      (e.isNew ? '<b>NEW</b>' : '') + `<i>${e.n}</i><span>${e.title}</span>`;
+    $('grid').appendChild(a);
+  }
+
+  // ---- show one experiment, or the grid ----
+  let cur = -1;
+  const show = (id) => {
+    cur = list.findIndex((x) => x.id === id);
+    const e = list[cur];
+    body.classList.toggle('open', !!e);
+    if (!e) { frame.removeAttribute('src'); document.title = 'web experiments — smacadams'; return; }  // stop heavy pages
+    if (frame.getAttribute('src') !== e.url) frame.src = e.url;
+    $('title').innerHTML = `<small>#${e.n}</small>${e.title}`;
+    document.title = `${e.title} — web experiments`;
+  };
+  const go = (step) => { if (cur < 0) return; location.hash = list[(cur + step + list.length) % list.length].id; };
+  $('prev').onclick = () => go(-1);
+  $('next').onclick = () => go(1);
+  $('back').onclick = () => { history.pushState(null, '', location.pathname); show(''); };
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  addEventListener('popstate', () => show(location.hash.slice(1)));
+
+  // ---- hide / show the bar (remembered) ----
+  const setMin = (on) => { body.classList.toggle('min', on); try { localStorage.setItem('wx.navHidden', on ? '1' : ''); } catch (e) {} };
+  $('tab').onclick = () => setMin(false);
+  $('hide').onclick = () => setMin(true);
+  try { if (localStorage.getItem('wx.navHidden')) body.classList.add('min'); } catch (e) {}
+
+  // ---- full screen (hidden where unsupported, e.g. iPhone Safari) ----
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-  const canFs = !!(stage.requestFullscreen || stage.webkitRequestFullscreen);
-  if (!canFs) $('wx-full').style.display = 'none';      // e.g. iPhone Safari
-  $('wx-full').onclick = () => { try { const r = (stage.requestFullscreen || stage.webkitRequestFullscreen).call(stage); if (r && r.catch) r.catch(() => setMin(true, false)); } catch (e) { setMin(true, false); } };
+  if (!(stage.requestFullscreen || stage.webkitRequestFullscreen)) $('full').style.display = 'none';
+  $('full').onclick = () => { try { const r = (stage.requestFullscreen || stage.webkitRequestFullscreen).call(stage); if (r && r.catch) r.catch(() => setMin(true)); } catch (e) { setMin(true); } };
   const leave = () => (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   let dimT = 0;
-  const onFs = () => { const ex = $('wx-exit'); ex.classList.remove('dim'); clearTimeout(dimT); if (fsEl()) dimT = setTimeout(() => ex.classList.add('dim'), 3000); };
+  const onFs = () => { const ex = $('exit'); ex.classList.remove('dim'); clearTimeout(dimT); if (fsEl()) dimT = setTimeout(() => ex.classList.add('dim'), 3000); };
   document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
   { // hold the exit button ~1.2 s
-    const ex = $('wx-exit'), bar = ex.firstElementChild; let t0 = 0, raf = 0;
-    const tick = () => { const k = Math.min(1, (performance.now() - t0) / 1200); bar.style.width = k * 100 + '%'; if (k >= 1) { stop(); leave(); } else raf = requestAnimationFrame(tick); };
-    const stop = () => { cancelAnimationFrame(raf); bar.style.width = '0'; t0 = 0; };
+    const ex = $('exit'), fill = ex.firstElementChild; let t0 = 0, raf = 0;
+    const tick = () => { const k = Math.min(1, (performance.now() - t0) / 1200); fill.style.width = k * 100 + '%'; if (k >= 1) { stop(); leave(); } else raf = requestAnimationFrame(tick); };
+    const stop = () => { cancelAnimationFrame(raf); fill.style.width = '0'; t0 = 0; };
     ex.addEventListener('pointerdown', (e) => { e.preventDefault(); ex.classList.remove('dim'); t0 = performance.now(); try { ex.setPointerCapture(e.pointerId); } catch (_) {} tick(); });
     ex.addEventListener('pointerup', stop); ex.addEventListener('pointercancel', stop); ex.addEventListener('lostpointercapture', stop);
     ex.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  // pen/touch-safe drawing inside the experiment (same-site pages only): no page scroll/bounce, no drag-and-drop,
-  // no long-press menu or text selection on canvases. Pages on other sites (media.smacadams.com) are left as they are.
+
+  // ---- pen/touch-safe drawing inside same-site experiments: no page scroll/bounce, drag-and-drop,
+  //      long-press menu or text selection on canvases. Pages on media.smacadams.com are left as they are.
   frame.addEventListener('load', () => {
     try {
       const d = frame.contentDocument; if (!d || d.__wxSafe) return; d.__wxSafe = true;
@@ -99,27 +163,6 @@
     } catch (e) { /* other site: can't reach inside */ }
   });
 
-  const show = (id) => {
-    const e = list.find((x) => x.id === id);
-    strip.querySelectorAll('.wx-t').forEach((b) => b.classList.toggle('on', !!e && b.dataset.id === e.id));
-    const url = e ? e.url : 'home.html';
-    if (frame.getAttribute('src') !== url) frame.src = url;
-    document.title = e ? `#${e.n} ${e.title} — web experiments` : 'web experiments — smacadams';
-    if (e && phone()) setMin(true);
-  };
-
-  for (const e of [...list].reverse()) {           // newest first
-    const b = document.createElement('button');
-    b.className = 'wx-t'; b.dataset.id = e.id; b.title = `#${e.n} ${e.title}`;
-    const t = e.thumb || '';
-    b.innerHTML = (/\.(mp4|webm)$/i.test(t) ? `<video src="${t}" muted loop playsinline autoplay></video>`
-      : t ? `<img src="${t}" alt="" loading="lazy">` : '') +
-      (e.isNew ? '<b>NEW</b>' : '') + `<i>${e.n}</i><span>${e.title}</span>`;
-    b.onclick = () => { location.hash = e.id; };
-    strip.appendChild(b);
-  }
-  document.getElementById('wx-logo').onclick = (ev) => { ev.preventDefault(); history.pushState(null, '', location.pathname); show(''); };
-  addEventListener('hashchange', () => show(location.hash.slice(1)));
   show(location.hash.slice(1));
 })();
 </script>

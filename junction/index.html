@@ -1,0 +1,714 @@
+<!doctype html>
+<meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>DobblePlopper • Mechanical sketchbook</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+body{margin:0;background:#f6f4eb radial-gradient(#c7c6bc .85px,transparent 1px) center/22px 22px;color:#202922;font:14px Arial;overscroll-behavior:none;overflow:hidden}
+svg{position:absolute;width:100%;height:100%;cursor:crosshair}
+header,footer,aside,article{position:absolute;display:flex;align-items:center;gap:6px}
+header{top:max(14px,env(safe-area-inset-top));left:16px;right:16px}
+strong{font:1000 21px Arial;letter-spacing:-1px;margin-right:auto}
+small{font:11px monospace;color:#72766f}
+button,footer,article{background:#fffef7;border:1px solid #d3d3c9;border-radius:24px;color:inherit}
+button{font:bold 14px Arial;height:44px;padding:0 14px;cursor:pointer}
+button:active,.selected{background:#ff612f;color:white}
+footer,article,aside{left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));white-space:nowrap}
+footer,article{padding:5px;box-shadow:0 4px 18px #29271912}
+footer button{border:none}
+#play{background:#202922;color:white;min-width:88px}
+#hint{position:absolute;top:46%;width:100%;text-align:center;pointer-events:none;color:#66695e;line-height:1.7}
+#hint b{font-size:23px;color:#202922;letter-spacing:-.7px}
+aside{bottom:85px;background:#202922;color:white;padding:10px 16px;border-radius:24px;font:12px monospace}
+#ring{position:absolute}
+#ring button{position:absolute;transform:translate(-50%,-50%);width:84px;padding:0;box-shadow:0 3px 10px #0001}
+article{bottom:84px;width:min(350px,96%);padding:14px;display:grid;grid-template-columns:1fr auto}
+label{grid-column:span 2;display:flex;align-items:center;justify-content:space-between;font:13px monospace}
+input{accent-color:#fa5726;width:50%}
+select{font:16px Arial;padding:6px;border-radius:12px}
+[hidden]{display:none}
+canvas{position:absolute;pointer-events:none}
+#inkTools{position:absolute;top:max(66px,calc(env(safe-area-inset-top) + 52px));right:16px}
+#export,#ring .pen{color:white;background:#2958e7}
+#ring .pen{width:80px}
+#export:disabled{opacity:.5}
+#ring{z-index:2}
+@media(max-width:360px){button{padding:0 10px}strong{font-size:18px}}
+</style>
+<style>
+#fileMenu{position:absolute;z-index:5;right:14px;top:max(62px,calc(env(safe-area-inset-top) + 48px));border-radius:18px;background:#fffef7;padding:6px;box-shadow:0 8px 30px #19231e24}
+#fileMenu button{display:block;width:100%;text-align:left;border:none}
+#viewer{border:none;padding:0;width:100%;height:100%;max-width:none;max-height:none;background:#f7f5ec}
+iframe{width:100%;height:100%;border:none;display:block}
+.dragging{outline:4px dashed #ff612f;outline-offset:-8px}
+@media(max-width:390px){header strong{font-size:17px}header small{display:none}header button{padding:0 10px}}
+</style>
+<div id="fileMenu" hidden><button id="openFile">Open preset…</button><button id="studioBtn">Motion studio ↗</button><button id="routeBtn">A3 route…</button><button id="saveFile">Save mechanism…</button></div>
+<input type="file" hidden id="picker" accept=".html,.json,text/html,application/json">
+<dialog id="viewer"><iframe title="Machine demo" sandbox="allow-scripts"></iframe></dialog>
+<canvas id="paper"></canvas><svg id="board"></svg>
+<header><strong><span style="color:#ff5724">✳</span> DobblePlopper <small>v07</small></strong><button id="files">File ▾</button><button id="full" aria-label="Full screen">⛶</button></header>
+<div id="hint"><b>Draw your first link</b><br>Lift to pick a joint. Tap a link to shape it.<br><small>Drop a preset here or use File</small></div>
+<aside id="tip" hidden></aside>
+<footer><button id="undo">Undo</button><button id="move">Move</button><button id="clearAll">Clear</button><button id="play">▶ Play</button></footer>
+<div id="inkTools" hidden><button id="erase">Clear ink</button> <button id="export">Export SVG ↓</button></div>
+<div id="ring" hidden></div>
+<style>
+#ring .pen{top:-24px}
+#ring .snap{top:24px;background:#09685c;color:white}
+#space{position:fixed;inset:0;z-index:10;background:#f6f4ebeb}
+#space svg{inset:0}
+#gridTop,#gridBase{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+#gridTop{top:max(12px,env(safe-area-inset-top))}
+#gridBase{bottom:max(12px,env(safe-area-inset-bottom));background:#fffef7;padding:6px 12px;border-radius:32px;border:1px solid #d3d3c9}
+#gridBase input{width:min(38vw,260px);height:38px;accent-color:#09685c}
+#gridBase button{padding:0;width:40px;height:40px;font-size:20px}
+#snapOff{background:#09685c;color:white}
+#coords{position:absolute;top:66px;width:100%;text-align:center;font:13px monospace;pointer-events:none}
+</style>
+<div id="space" hidden>
+<svg id="cube" aria-label="Pick a point on the highlighted layer"></svg>
+<div id="gridTop"><button id="snapOff">✓ Snap on</button><button id="detach">Unpin</button><button id="cancelGrid">Cancel</button></div>
+<div id="coords"></div>
+<div id="gridBase"><b id="heightLabel"></b><button id="downZ">−</button><input type="range" id="level" aria-label="Grid height" min="0" max="10" value="0"><button id="upZ">+</button></div>
+</div>
+<article id="panel" hidden><select id="wave"><option>Sine</option><option>Saw</option><option>Ping-pong</option><option>Rotation</option></select><button id="done">Done</button></article>
+<script>
+const $=id=>document.getElementById(id),board=$('board'),ring=$('ring'),panel=$('panel'),tau=2*Math.PI
+let nodes=[],links=[],historyList=[],running=false,moving=false,drag=null,chosen=-1,time=0
+// The canvas is just a preview. Store ordered vector samples per stroke.
+const paper=$('paper'),ctx=paper.getContext('2d'),blue='#2958e7'
+let strokes=[],active=new Map(),hasInk=false
+function fitPaper(){
+ const ratio=Math.min(devicePixelRatio,3)
+ paper.width=innerWidth*ratio;paper.height=innerHeight*ratio
+ paper.style.width=innerWidth+'px';paper.style.height=innerHeight+'px'
+ ctx.setTransform(ratio,0,0,ratio,0,0)
+ ctx.strokeStyle=blue;ctx.lineWidth=2.4;ctx.lineCap=ctx.lineJoin='round'
+ for(const pts of strokes){
+  ctx.beginPath()
+  for(const [x,y] of pts)ctx.lineTo(x,y)
+  ctx.stroke()
+ }
+}
+fitPaper()
+function trace(){
+ for(const n of nodes){
+  if(!n.pen)continue
+  let pts=active.get(n)
+  if(!pts){pts=[[n.x,n.y]];active.set(n,pts);continue}
+  const [x,y]=pts[pts.length-1]
+  if(Math.hypot(n.x-x,n.y-y)<.35)continue
+  if(pts.length===1){strokes.push(pts);hasInk=true}
+  pts.push([n.x,n.y])
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(n.x,n.y);ctx.stroke()
+ }
+}
+function eraseInk(){active.clear();strokes=[];hasInk=false;fitPaper();render()}
+$('erase').onclick=eraseInk
+$('export').onclick=()=>{
+ run(false)
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
+ const paths=strokes.map(pts=>{
+  const d=pts.map(([x,y],i)=>{
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
+   return (i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)
+  }).join('')
+  return '<path d="'+d+'"/>'
+ }).join('')
+ const box=[x0-6,y0-6,x1-x0+12,y1-y0+12].join(' ')
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'" fill="none" stroke="'+blue+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg>'
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
+ a.download='DobblePlopper-'+Date.now()+'.svg';document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function node(x,y,type='Hinge'){return {x,y,X:x,Y:y,type,speed:30,amp:60,phase:0,wave:'Sine'}}
+function link(a,b){
+ let dx=nodes[b].X-nodes[a].X,dy=nodes[b].Y-nodes[a].Y
+ return {a,b,len:Math.hypot(dx,dy),angle:Math.atan2(dy,dx)}
+}
+function save(){historyList.push(JSON.stringify([nodes,links]));if(historyList.length>60)historyList.shift()}
+function closeUI(){ring.hidden=panel.hidden=$('tip').hidden=true}
+function run(v){running=v;$('play').textContent=v?'Ⅱ Pause':'▶ Play'}
+function rest(){active.clear();run(false);time=0;for(let n of nodes){n.x=n.X;n.y=n.Y;n.vx=n.vy=0}}
+function turn(n){
+ let t=time*n.speed/60+n.phase/360,f=t-Math.floor(t)
+ if(n.wave==='Rotation')return t*tau
+ return n.amp*tau/360*(n.wave==='Sine'?Math.sin(t*tau):n.wave==='Saw'?2*f-1:1-4*Math.abs(f-.5))
+}
+function step(dt){
+ time+=dt
+ for(let n of nodes){
+ n.px=n.x;n.py=n.y
+ if(n.pin||['Fixed','Motor'].includes(n.type)){n.x=n.X;n.y=n.Y;continue}
+ n.x+=(n.vx||0)*dt;n.y+=(n.vy||0)*dt+420*dt*dt
+ }
+ for(let k=0;k<14;k++){
+ for(let e of links){
+ let a=nodes[e.a],b=nodes[e.b],motor=a.type==='Motor'?a:b.type==='Motor'?b:null
+ let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001
+ let theta=motor?e.angle+turn(motor):Math.atan2(dy,dx)
+ let strength=!motor&&b.type==='Spring'?.012:1
+ let u=+!(a.pin||['Fixed','Motor'].includes(a.type)),v=+!(b.pin||['Fixed','Motor'].includes(b.type))
+ let cx=(dx-e.len*Math.cos(theta))*strength/(u+v||1),cy=(dy-e.len*Math.sin(theta))*strength/(u+v||1)
+ a.x+=cx*u;a.y+=cy*u;b.x-=cx*v;b.y-=cy*v
+ }
+ for(let n of nodes)if(n.type==='Slider')n.y=n.Y
+ }
+ for(let n of nodes){n.vx=(n.x-n.px)*.985/dt;n.vy=(n.y-n.py)*.985/dt}
+}
+function bar(a,b,spring){
+ let d=Math.hypot(b.x-a.x,b.y-a.y)
+ return '<g transform="translate('+a.x+' '+a.y+') rotate('+Math.atan2(b.y-a.y,b.x-a.x)*360/tau+')">'+
+ (spring?'<polyline fill="none" stroke="#202922" stroke-width="4" points="0,0 '+Array.from({length:13},(_,i)=>d*(i+2)/16+','+(i%2?8:-8)).join(' ')+' '+d+',0"/>':'<rect y="-8" width="'+d+'" height="16" fill="#202922"/><path d="M0 0H'+d+'" stroke="#b6c1b3" stroke-width="10"/>')+'</g>'
+}
+function joint(n){
+ let t=n.type
+ return '<g transform="translate('+n.x+' '+n.y+')" stroke="#202922" stroke-width="2">'+
+ (t==='Slider'?'<path d="M-55 0H55" stroke-dasharray="4 3"/>':t==='Fixed'?'<path d="M-18 16L0 -8L18 16Z" fill="#202922"/>':'')+
+ '<circle r="'+(t==='Motor'?18:11)+'" fill="'+(t==='Motor'?'#ff602d':t==='Ball'?'#90bcfd':'#fffef7')+'"/><circle r="'+(t==='Ball'?7:4)+'" fill="#202922"/>'+
+ (t==='Motor'?'<path transform="rotate('+turn(n)*360/tau+')" d="M7 0H14" stroke-width="4"/>':'')+'</g>'
+}
+function penMark(n){
+ return n.pen?'<g transform="translate('+n.x+' '+n.y+')"><circle r="12" fill="'+blue+'" stroke="white" stroke-width="2"/><path d="M-5 5L-3 -1L9 -13L13 -9L1 3Z" fill="white" stroke="'+blue+'" stroke-width="1.5"/></g>':''
+}
+const space=$('space'),cube=$('cube'),level=$('level')
+let gridIndex=-1,candidate=null,pointer=null
+// Orthographic view, equal world spacing on each axis.
+function project([x,y,z]){
+ const u=Math.max(5,Math.min((innerWidth-44)/14.15,(innerHeight-185)/15.25,44))
+ return [innerWidth/2+(x-y)*.7071*u,innerHeight/2+8+((x+y-10)*.35355-(z-5)*.86603)*u]
+}
+function placePin(n){const [x,y]=project(n.pin);n.x=n.X=x;n.y=n.Y=y;n.vx=n.vy=0}
+function pinGuide(n){
+ let [x,y]=project([n.pin[0],n.pin[1],0])
+ return '<g stroke="#09685c" fill="none" stroke-width="2"><path stroke-dasharray="4 4" d="M'+x+' '+y+'L'+n.x+' '+n.y+'"/><ellipse cx="'+x+'" cy="'+y+'" rx="8" ry="4"/><circle cx="'+n.x+'" cy="'+n.y+'" r="16"/></g>'
+}
+function openGrid(i){
+ closeUI();run(false);gridIndex=i;space.hidden=false
+ const n=nodes[i];$('detach').hidden=!n.pin;level.value=n.pin?.[2]??level.value
+ candidate=n.pin||null;drawGrid()
+}
+function hideGrid(){space.hidden=true;candidate=null;pointer=null;gridIndex=-1}
+function drawGrid(){
+ const z=+level.value,n=nodes[gridIndex],P=(i,j,k)=>project([i,j,k]).join(',')
+ const line=(a,b)=>'M'+a+'L'+b
+ let frame='',dots='',mesh=''
+ for(let k=0;k<=10;k++){
+  for(let i=0;i<=10;i++){
+   if(k===z||k===0){
+    const seg=line(P(i,0,k),P(i,10,k))+line(P(0,i,k),P(10,i,k))
+    if(k===z)mesh+=seg;else frame+=seg
+   }
+   for(let j=0;j<=10;j++){
+    const [x,y]=project([i,j,k])
+    dots+='<circle cx="'+x+'" cy="'+y+'" r="'+(k===z?3:1.1)+'" fill="'+(k===z?'#09685c':'#35483838')+'"/>'
+   }
+  }
+ }
+ for(let i of [0,10])for(let j of [0,10])frame+=line(P(i,j,0),P(i,j,10))+line(P(i,j,10),P(10-i,j,10))+line(P(i,j,10),P(i,10-j,10))
+ cube.innerHTML='<path fill="none" stroke="#98a69f" d="'+frame+'"/><path fill="#99dbc765" stroke="#09685c" d="M'+[P(0,0,z),P(10,0,z),P(10,10,z),P(0,10,z)].join('L')+'Z"/><path fill="none" stroke="#09685c55" d="'+mesh+'"/>'+dots+'<circle cx="'+n.x+'" cy="'+n.y+'" r="7" fill="#fffef7" stroke="#202922" stroke-width="3"/><g id="target"></g>'
+ $('heightLabel').textContent='Z '+z
+ $('downZ').disabled=z===0;$('upZ').disabled=z===10
+ preview()
+}
+function preview(){
+ const t=$('target'),n=nodes[gridIndex]
+ $('coords').textContent=candidate?'X '+candidate[0]+'   Y '+candidate[1]+'   Z '+candidate[2]:'Tap a green point · Drag to aim'
+ if(!candidate){t.innerHTML='';return}
+ const [x,y]=project(candidate),floor=project([candidate[0],candidate[1],0])
+ t.innerHTML='<path fill="none" stroke="#ff612f" stroke-width="2" stroke-dasharray="5 4" d="M'+n.x+','+n.y+'L'+x+','+y+'L'+floor+'"/><circle cx="'+x+'" cy="'+y+'" r="9" fill="#ff612f" stroke="white" stroke-width="3"/>'
+}
+function aim(e){
+ let min=35;candidate=null
+ for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){
+  const p=[i,j,+level.value],[x,y]=project(p),d=Math.hypot(x-e.clientX,y-e.clientY)
+  if(d<min){min=d;candidate=p}
+ }
+ preview()
+}
+function attach(p){
+ const n=nodes[gridIndex];save();rest()
+ if(p){n.pin=p;placePin(n)}else delete n.pin
+ links=links.map(l=>({...l,...link(l.a,l.b)}));hideGrid();render()
+}
+cube.onpointerdown=e=>{if(pointer!==null||e.button!==0)return;pointer=e.pointerId;cube.setPointerCapture(pointer);aim(e)}
+cube.onpointermove=e=>{if(pointer===null||pointer===e.pointerId)aim(e)}
+cube.onpointerup=e=>{if(pointer!==e.pointerId)return;pointer=null;aim(e);if(candidate)attach(candidate)}
+cube.onpointercancel=()=>{pointer=null;candidate=null;preview()}
+level.oninput=()=>{if(candidate)candidate=[candidate[0],candidate[1],+level.value];drawGrid()}
+$('upZ').onclick=()=>{level.stepUp();level.oninput()}
+$('downZ').onclick=()=>{level.stepDown();level.oninput()}
+$('cancelGrid').onclick=$('snapOff').onclick=hideGrid
+$('detach').onclick=()=>attach(null)
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!space.hidden)hideGrid()})
+function render(){
+ $('inkTools').hidden=!hasInk&&!nodes.some(n=>n.pen)
+ $('export').disabled=$('erase').disabled=!hasInk
+ $('hint').hidden=!!nodes.length
+ board.innerHTML=nodes.filter(n=>n.pin).map(pinGuide).join('')+links.map(drawLink).join('')+nodes.map(joint).join('')+nodes.map(penMark).join('')+
+ (drag&&!moving?'<line stroke="#ff602d" stroke-width="5" stroke-dasharray="7 5" x1="'+drag.x+'" y1="'+drag.y+'" x2="'+drag.ex+'" y2="'+drag.ey+'"/>':'')
+}
+function menu(i){
+ chosen=i;let n=nodes[i];closeUI();ring.hidden=false
+ ring.style.left=Math.max(134,Math.min(innerWidth-134,n.x))+'px'
+ ring.style.top=Math.max(110,Math.min(innerHeight-110,n.y))+'px'
+ ring.replaceChildren()
+ // Ignore the synthetic click from the same touch that opened the menu.
+ ring.style.pointerEvents="none"
+ setTimeout(()=>ring.style.pointerEvents="",120)
+ const pen=document.createElement('button')
+ pen.className='pen';pen.textContent=n.pen?'Lift pen':'✎ Pen'
+ pen.onclick=()=>{save();active.delete(n);n.pen=!n.pen;closeUI();render()}
+ const snap=document.createElement('button')
+ snap.className='snap';snap.textContent=n.pin?'Grid pin':'Snap'
+ snap.onclick=()=>openGrid(i)
+ ring.append(pen,snap)
+ ;['Motor','Slider','Ball','Fixed','Spring','Hinge'].forEach((t,j)=>{
+ let b=document.createElement('button');b.textContent=t;b.style.left=102*Math.sin(j*tau/6)+'px';b.style.top=-84*Math.cos(j*tau/6)+'px'
+ b.classList.toggle('selected',n.type===t)
+ b.onclick=()=>{save();if(t==='Motor'){for(let e of links)if(e.b===i&&nodes[e.a].type==='Fixed'&&links.filter(l=>l.a===e.a||l.b===e.a).length===1)nodes[e.a].type='Hinge'}n.type=t;closeUI();render()
+ if(t==='Motor'){panel.hidden=false;$('wave').value=n.wave;for(let r of panel.querySelectorAll('input')){r.value=n[r.name];r.nextSibling.textContent=r.value}}
+ };ring.append(b)
+ })
+}
+for(let [key,title,min,max] of [['speed','RPM',-120,120],['amp','Amplitude °',0,180],['phase','Phase °',0,360]]){
+ let l=document.createElement('label');l.innerHTML=title+'<input type=range name="'+key+'" min="'+min+'" max="'+max+'"><output></output>'
+ let r=l.querySelector('input');r.oninput=()=>{nodes[chosen][key]=+r.value;r.nextSibling.textContent=r.value;render()};panel.append(l)
+}
+$('wave').onchange=e=>nodes[chosen].wave=e.target.value
+$('done').onclick=closeUI
+function hit(x,y){let best=23,i=-1;nodes.forEach((n,j)=>{let d=Math.hypot(n.x-x,n.y-y);if(d<best){best=d;i=j}});return i}
+board.onpointerdown=e=>{
+ if(drag||!e.isPrimary||e.button!==0)return
+ closeUI();run(false)
+ let x=e.clientX,y=e.clientY,i=hit(x,y)
+ if(moving&&i>=0&&nodes[i].pin){openGrid(i);return}
+ if(i<0&&moving)return
+ board.setPointerCapture(e.pointerId)
+ drag={edge:e.target.dataset.edge,id:e.pointerId,i,x:i<0?x:nodes[i].x,y:i<0?y:nodes[i].y,ex:x,ey:y,startX:x,startY:y,before:JSON.stringify([nodes,links])}
+}
+board.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return
+ drag.ex=e.clientX;drag.ey=e.clientY
+ if(moving){active.clear();let n=nodes[drag.i];n.x=n.X=drag.ex;n.y=n.Y=drag.ey;links=links.map(l=>({...l,...link(l.a,l.b)}))}
+ render()
+}
+board.onpointercancel=()=>{if(drag)[nodes,links]=JSON.parse(drag.before);drag=null;render()}
+board.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return
+ let d=drag;drag=null
+ let x=e.clientX,y=e.clientY,a=d.i,b=hit(x,y)
+ if(moving){historyList.push(d.before);render();return}
+ if(Math.hypot(x-d.startX,y-d.startY)<12){if(a>=0)menu(a);else if(d.edge!==undefined)openShape(+d.edge);render();return}
+ if((a>=0&&a===b)||Math.hypot(x-d.x,y-d.y)<24){render();return}
+ save()
+ if(a<0)a=nodes.push(node(d.x,d.y,'Fixed'))-1
+ let fresh=b<0
+ if(fresh)b=nodes.push(node(x,y))-1
+ if(!links.some(l=>l.a===a&&l.b===b||l.a===b&&l.b===a)){let l=link(a,b);let dx=nodes[b].x-nodes[a].x,dy=nodes[b].y-nodes[a].y;l.len=Math.hypot(dx,dy);l.angle=Math.atan2(dy,dx)-(nodes[a].type==='Motor'?turn(nodes[a]):0);links.push(l)}
+ render();if(fresh)menu(b)
+}
+$('play').onclick=()=>{ring.hidden=true;run(!running)}
+$('move').onclick=()=>{closeUI();rest();moving=!moving;$('move').classList.toggle('selected',moving);render()}
+$('undo').onclick=()=>{closeUI();if(historyList.length)[nodes,links]=JSON.parse(historyList.pop());rest();for(let n of nodes)if(n.pin)placePin(n);render()}
+function reset(){save();eraseInk();closeUI();rest();nodes=[];links=[];moving=false;$('move').classList.remove('selected');render()}
+$('clearAll').onclick=reset
+
+const picker=$('picker'),filesMenu=$('fileMenu'),viewer=$('viewer'),demoFrame=viewer.querySelector('iframe')
+$('files').onclick=()=>{closeUI();filesMenu.hidden=!filesMenu.hidden}
+document.addEventListener('pointerdown',e=>{if(!filesMenu.contains(e.target)&&e.target!==$('files'))filesMenu.hidden=true})
+$('openFile').onclick=()=>{filesMenu.hidden=true;picker.click()}
+picker.onchange=()=>{loadFile(picker.files[0]);picker.value=''}
+window.ondragover=e=>{e.preventDefault();document.documentElement.classList.add('dragging')}
+window.ondragleave=e=>{if(!e.relatedTarget)document.documentElement.classList.remove('dragging')}
+window.ondrop=e=>{e.preventDefault();document.documentElement.classList.remove('dragging');loadFile(e.dataTransfer.files[0])}
+window.addEventListener('message',e=>{if(e.source===demoFrame.contentWindow&&e.data==='close-demo')viewer.close()})
+viewer.onclose=()=>demoFrame.removeAttribute('srcdoc')
+$('saveFile').onclick=()=>{
+ filesMenu.hidden=true
+ if(!nodes.length)return alert('Draw a link first.')
+ const data={format:'DobblePlopper-1',width:innerWidth,height:innerHeight,
+ nodes:nodes.map(({X:x,Y:y,type,speed,amp,phase,wave,pen,pin})=>({x,y,type,speed,amp,phase,wave,pen,pin})),links:links.map(l=>[l.a,l.b]),shapes:links.map(l=>l.shape||null)}
+ const a=document.createElement('a')
+ a.download='DobblePlopper.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+async function loadFile(file){
+ filesMenu.hidden=true
+ if(!file)return
+ try{
+ if(file.size>1000000)throw Error()
+ const raw=(await file.text()).replaceAll('\r\n','\n')
+ if(raw.startsWith('<!doctype')){
+ // Only the packaged demo may execute. Keep it isolated from the sketch.
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))
+ if(Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')!=='cb4e7e5e4f4c1a2b2ef7a6fa5017d42b04d08c9106a3ed3fb5f9181da49885d0')throw Error()
+ run(false);closeUI();demoFrame.srcdoc=raw;viewer.showModal();return
+ }
+ const f=JSON.parse(raw)
+ function check(v){if(!v)throw Error()}
+ check(f.format==='DobblePlopper-1'&&[f.width,f.height].every(v=>Number.isFinite(v)&&v>=1&&v<=50000))
+ check(Array.isArray(f.nodes)&&f.nodes.length>0&&f.nodes.length<=1000&&Array.isArray(f.links)&&f.links.length<=2000)
+ const scale=Math.min(innerWidth/f.width,innerHeight/f.height)
+ const next=f.nodes.map(n=>{
+ check(['Motor','Hinge','Spring','Fixed','Slider','Ball'].includes(n.type))
+ check([n.x,n.y].every(v=>Number.isFinite(v)&&Math.abs(v)<100000))
+ const m=node(innerWidth/2+(n.x-f.width/2)*scale,innerHeight/2+(n.y-f.height/2)*scale,n.type)
+ for(const k of ['amp','speed','phase'])if(k in n){check(Number.isFinite(n[k])&&Math.abs(n[k])<=360);m[k]=n[k]}
+ if('wave' in n){check(['Rotation','Sine','Saw','Ping-pong'].includes(n.wave));m.wave=n.wave}
+ if(n.pin){check(Array.isArray(n.pin)&&n.pin.length===3&&n.pin.every(v=>Number.isInteger(v)&&v>=0&&v<=10));m.pin=n.pin;placePin(m)}
+ m.pen=n.pen===true;return m
+ })
+ for(const pair of f.links)check(Array.isArray(pair)&&pair.length===2&&pair[0]!==pair[1]&&pair.every(i=>Number.isInteger(i)&&i>=0&&i<next.length))
+ const shapes=f.shapes??[]
+ check(Array.isArray(shapes)&&shapes.length<=f.links.length)
+ for(const s of shapes){
+  if(s===null)continue
+  check(['plain','wave','coil'].includes(s.style)&&Number.isInteger(s.count)&&s.count>=1&&s.count<=40)
+  check(Number.isFinite(s.amp)&&s.amp>=0&&s.amp<=.6&&Number.isFinite(s.phase))
+  check(Array.isArray(s.pts)&&s.pts.length>=4&&s.pts.length<=49&&s.pts.length%3===1)
+  s.pts.forEach((p,i)=>{check(Array.isArray(p)&&(p.length===2||p.length===3&&i%3!==0&&Number.isInteger(p[2])&&p[2]>=0&&p[2]<next.length)&&p.slice(0,2).every(x=>Number.isFinite(x)&&Math.abs(x)<10000))})
+  check(s.pts[0][0]===0&&s.pts[0][1]===0&&s.pts.at(-1)[0]===1&&s.pts.at(-1)[1]===0)
+ }
+ if((nodes.length||hasInk)&&!confirm('Replace the current sketch and clear its ink?'))return
+ reset();nodes=next;links=f.links.map(([a,b],i)=>({...link(a,b),shape:shapes[i]||undefined}));render();run(true)
+ }catch{alert('Open a DobblePlopper JSON preset or the original Toilet Tank.html file.')}
+}
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('tip').textContent='Use browser full screen or Add to Home Screen';$('tip').hidden=false}}
+document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Exit':'⛶'
+document.oncontextmenu=e=>e.preventDefault()
+let w=innerWidth,h=innerHeight
+window.onresize=()=>{
+ let scale=Math.min(innerWidth/w,innerHeight/h)
+ for(let n of nodes){
+ for(let k of ['x','X'])n[k]=(n[k]-w/2)*scale+innerWidth/2
+ for(let k of ['y','Y'])n[k]=(n[k]-h/2)*scale+innerHeight/2
+ }
+ for(let n of nodes)if(n.pin)placePin(n)
+ for(let l of links)if(nodes[l.a].pin||nodes[l.b].pin)Object.assign(l,link(l.a,l.b));else l.len*=scale
+ if(!space.hidden)drawGrid();if(editing>=0)paintShape()
+ active.clear()
+ for(const pts of strokes)for(const p of pts){
+  p[0]=(p[0]-w/2)*scale+innerWidth/2
+  p[1]=(p[1]-h/2)*scale+innerHeight/2
+ }
+ fitPaper()
+ w=innerWidth;h=innerHeight;render();if(!ring.hidden)menu(chosen)
+}
+let last=0,acc=0
+function frame(t){if(running){acc+=Math.min(.05,(t-last)/1000);while(acc>=1/120){if(!active.size)trace();step(1/120);trace();acc-=1/120}render()}last=t;requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script>
+<style>
+#shapeUI{position:fixed;inset:0;z-index:6}
+#shapePad{position:absolute;inset:0;background:linear-gradient(#f6f4ebaa,transparent 23%,transparent 78%,#f6f4ebaa)}
+#shapeTop,#shapeDock,#shapeHelp{position:absolute;left:50%;transform:translateX(-50%);display:flex;white-space:nowrap;align-items:center;gap:4px}
+#shapeTop,#shapeDock{background:#fffef7;box-shadow:0 3px 18px #2829181a;border:1px solid #d3d3c9;border-radius:25px;padding:4px}
+#shapeTop{top:max(10px,env(safe-area-inset-top))}
+#shapeDock{bottom:max(10px,env(safe-area-inset-bottom))}
+#shapeHelp{top:max(72px,calc(env(safe-area-inset-top) + 62px));font:12px monospace;pointer-events:none;background:#f6f4ebdf;border-radius:15px;padding:6px}
+#shapeUI button{border:none;padding:0 12px}
+#shapeUI .selected{background:#09685c}
+#shapeUI #applyShape{background:#202922;color:white}
+#shapeUI button:disabled{opacity:.35}
+#shapeCount{font:13px monospace;min-width:42px;text-align:center}
+body.shaping header,body.shaping footer,body.shaping #inkTools{visibility:hidden}
+@media(max-width:430px){#shapeUI button{padding:0 8px;font-size:13px}}
+@media(max-width:355px){#shapeUI button{padding:0 6px;font-size:12px}}
+</style>
+<div id="shapeUI" hidden>
+<svg id="shapePad" aria-label="Drag anywhere to shape the selected link"></svg>
+<div id="shapeTop"><button id="cancelShape" aria-label="Cancel">✕</button><button id="bendMode">Bend</button><button id="editMode">Handles</button><button id="waveMode">Wave</button><button id="coilMode">Cord</button><button id="applyShape">Done</button></div>
+<div id="shapeHelp"></div>
+<div id="shapeDock"><button id="lessShape">−</button><span id="shapeCount"></span><button id="moreShape">+</button><button id="straight">Straight</button><button id="ride">▷ Ride</button></div>
+</div>
+<script>
+const shapeUI=$('shapeUI'),pad=$('shapePad')
+let editing=-1,mode='bend',beforeShape='',span=0,gesture=null,rideFrame=0
+const blankShape=()=>({pts:[[0,0],[1/3,0],[2/3,0],[1,0]],style:'plain',count:8,amp:.075,phase:0})
+const mixPt=(a,b,t=.5)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
+const pair=p=>p.map(x=>+x.toFixed(2)).join(',')
+function basis(e){
+ const a=nodes[e.a],b=nodes[e.b],x=b.x-a.x,y=b.y-a.y,d=x*x+y*y||1
+ return {world:p=>p.length===3?[nodes[p[2]].x,nodes[p[2]].y]:[a.x+p[0]*x-p[1]*y,a.y+p[0]*y+p[1]*x],
+ local:(u,v)=>[((u-a.x)*x+(v-a.y)*y)/d,((v-a.y)*x-(u-a.x)*y)/d],length:Math.sqrt(d)}
+}
+function cubicPath(p){
+ let path='M'+pair(p[0])
+ for(let i=1;i<p.length;i+=3)path+='C'+p.slice(i,i+3).map(pair).join(' ')
+ return path
+}
+// Sample the spine once, then interpolate by accumulated distance for even coils.
+function decoratedPath(p,s,len){
+ const samples=[[...p[0],0]]
+ let total=0
+ for(let i=0;i<p.length-1;i+=3){
+  for(let j=1;j<=32;j++){
+   const t=j/32,u=1-t,pt=[0,1].map(k=>u*u*u*p[i][k]+3*u*u*t*p[i+1][k]+3*u*t*t*p[i+2][k]+t*t*t*p[i+3][k])
+   const prev=samples.at(-1),d=Math.hypot(pt[0]-prev[0],pt[1]-prev[1])
+   if(d>.00001){total+=d;samples.push([...pt,total])}
+  }
+ }
+ if(!total)return cubicPath(p)
+ const n=s.count*24,rad=s.amp*len
+ let path='M'+pair(p[0]),j=1
+ for(let i=1;i<n;i++){
+  const t=i/n,dist=t*total
+  while(j<samples.length-1&&samples[j][2]<dist)j++
+  const a=samples[j-1],b=samples[j],d=b[2]-a[2],pt=mixPt(a,b,(dist-a[2])/d)
+  const tx=(b[0]-a[0])/d,ty=(b[1]-a[1])/d,angle=t*tau*s.count+s.phase
+  const r=rad*Math.min(1,i/10,(n-i)/10),across=Math.sin(angle)*r,along=s.style==='coil'?Math.cos(angle)*r*.62:0
+  path+='L'+pair([pt[0]+along*tx-across*ty,pt[1]+along*ty+across*tx])
+ }
+ return path+'L'+pair(p.at(-1))
+}
+function shapePath(e){
+ const f=basis(e),s=e.shape||blankShape(),p=s.pts.map(f.world)
+ return s.style==='plain'?cubicPath(p):decoratedPath(p,s,f.length)
+}
+function drawLink(e,i){
+ const isEdit=i===editing,d=e.shape?shapePath(e):'M'+pair([nodes[e.a].x,nodes[e.a].y])+'L'+pair([nodes[e.b].x,nodes[e.b].y])
+ let visible=e.shape?'<path fill="none" stroke="'+(isEdit?'#09685c':'#202922')+'" stroke-linejoin="round" stroke-width="'+(e.shape.style==='plain'?7:3.5)+'" d="'+d+'"/>':bar(nodes[e.a],nodes[e.b],nodes[e.b].type==='Spring')
+ return visible+'<path data-edge="'+i+'" fill="none" stroke="transparent" stroke-width="26" d="'+d+'"/>'
+}
+function openShape(i){
+ run(false);closeUI();editing=i;span=0
+ const e=links[i];beforeShape=JSON.stringify([nodes,links]);e.shape??=blankShape()
+ mode=e.shape.style==='plain'?'bend':e.shape.style
+ shapeUI.hidden=false;document.body.classList.add('shaping');paintShape()
+}
+function finishShape(keep){
+ stopRide();gesture=null
+ if(!keep)[nodes,links]=JSON.parse(beforeShape)
+ else if(beforeShape!==JSON.stringify([nodes,links])){historyList.push(beforeShape);if(historyList.length>60)historyList.shift()}
+ editing=-1;shapeUI.hidden=true;document.body.classList.remove('shaping');render()
+}
+function paintShape(){
+ stopRide();render()
+ const e=links[editing],s=e.shape,p=s.pts.map(basis(e).world),parts=(p.length-1)/3,edit=mode==='edit',repeat=mode==='wave'||mode==='coil'
+ for(const m of ['bend','edit','wave','coil'])$(m+'Mode').classList.toggle('selected',mode===m)
+ $('shapeHelp').textContent=edit?'Drag handles onto joints · Tap a span':repeat?'Drag ↕ width   ↔ phase   ± repeats':'Drag anywhere ↕ bend   ↔ skew'
+ $('shapeCount').textContent=repeat?s.count+'×':parts+(parts===1?' span':' spans')
+ $('lessShape').disabled=repeat?s.count<=1:parts<=1
+ $('moreShape').disabled=repeat?s.count>=40:parts>=16
+ let out='<path id="ridePath" fill="none" stroke="none" d="'+shapePath(e)+'"/>'
+ if(edit){
+  for(let i=0;i<parts;i++)out+='<path d="'+cubicPath(p.slice(i*3,i*3+4))+'" fill="none" stroke="'+(span===i?'#ff612f':'#09685c')+'" stroke-width="4"/><path data-span="'+i+'" d="'+cubicPath(p.slice(i*3,i*3+4))+'" stroke="transparent" stroke-width="25" fill="none"/>'
+  for(let i=1;i<p.length-1;i++)if(i%3)out+='<path d="M'+pair(p[i])+'L'+pair(p[i%3===1?i-1:i+1])+'" stroke="#202922" stroke-dasharray="4 3"/>'
+  for(let i=1;i<p.length-1;i++)out+='<g data-control="'+i+'" transform="translate('+pair(p[i])+')"><circle r="16" fill="transparent"/><circle r="'+(i%3?7:9)+'" stroke="#202922" stroke-width="2" fill="'+(s.pts[i].length===3?'#2958e7':i%3?'#fffef7':'#ffc43c')+'"/></g>'
+ }else if(repeat)out+='<path d="'+cubicPath(p)+'" fill="none" stroke="#09685c" stroke-dasharray="4 5"/>'
+ pad.innerHTML=out+'<circle id="rider" r="9" fill="#ff612f" stroke="white" stroke-width="3" visibility="hidden"/>'
+}
+function changeParts(dir){
+ const e=links[editing],s=e.shape,p=s.pts
+ if(mode==='wave'||mode==='coil')s.count+=dir
+ else if(dir>0){
+  const i=3*span
+  if(p[i+1].length===3||p[i+2].length===3){$('shapeHelp').textContent='Drag attached handles free to split';return}
+  const [a,b,c,d]=p.slice(i,i+4).map(q=>q.length===3?basis(e).local(...basis(e).world(q)):q)
+  const ab=mixPt(a,b),bc=mixPt(b,c),cd=mixPt(c,d),u=mixPt(ab,bc),v=mixPt(bc,cd)
+  p.splice(i+1,2,ab,u,mixPt(u,v),v,cd);mode='edit'
+ }else{
+  const i=3*Math.min(span,(p.length-1)/3-2)
+  if(p[i+2].length===3||p[i+4].length===3){$('shapeHelp').textContent='Free the inner handles to merge';return}
+  if(p[i+1].length===2)p[i+1]=mixPt(p[i],p[i+1],2)
+  if(p[i+5].length===2)p[i+5]=mixPt(p[i+6],p[i+5],2)
+  p.splice(i+2,3);span=i/3;mode='edit'
+ }
+ paintShape()
+}
+pad.onpointerdown=e=>{
+ if(gesture||!e.isPrimary)return
+ const s=links[editing].shape
+ const c=e.target.closest('[data-control]')
+ if(mode==='edit'&&!c){if(e.target.dataset.span!==undefined){span=+e.target.dataset.span;paintShape()}return}
+ pad.setPointerCapture(e.pointerId)
+ gesture={id:e.pointerId,x:e.clientX,y:e.clientY,control:c?+c.dataset.control:null,start:structuredClone(s)}
+}
+pad.onpointermove=e=>{
+ if(!gesture||gesture.id!==e.pointerId)return
+ const g=gesture,l=links[editing],s=l.shape,f=basis(l),dx=e.clientX-g.x,dy=e.clientY-g.y
+ if(mode==='edit'){
+  const k=g.control,i=hit(e.clientX,e.clientY),pt=f.local(e.clientX,e.clientY)
+  if(i>=0&&k%3)pt.push(i)
+  s.pts[k]=pt;span=Math.min(Math.floor(k/3),(s.pts.length-4)/3)
+ }else if(mode==='bend'){
+  const [u,v]=f.local(nodes[l.a].x+dx,nodes[l.a].y+dy)
+  s.pts=g.start.pts.map((q,i)=>{
+   if(q.length===3)return q
+   const w=4*i/(s.pts.length-1)*(1-i/(s.pts.length-1))
+   return [q[0]+w*u,q[1]+w*v]
+  })
+ }else{
+  s.amp=Math.max(.003,Math.min(.6,g.start.amp-dy/Math.max(180,f.length*2)))
+  s.phase=g.start.phase+dx/50
+ }
+ paintShape()
+}
+pad.onpointerup=pad.onpointercancel=()=>gesture=null
+for(const m of ['bend','edit','wave','coil'])$(m+'Mode').onclick=()=>{mode=m;if(m!=='edit')links[editing].shape.style=m==='bend'?'plain':m;paintShape()}
+$('moreShape').onclick=()=>changeParts(1)
+$('lessShape').onclick=()=>changeParts(-1)
+$('straight').onclick=()=>{links[editing].shape=blankShape();span=0;mode='bend';paintShape()}
+$('applyShape').onclick=()=>finishShape(true)
+$('cancelShape').onclick=()=>finishShape(false)
+function stopRide(){cancelAnimationFrame(rideFrame);rideFrame=0;$('ride').textContent='▷ Ride';if($('rider'))$('rider').setAttribute('visibility','hidden')}
+$('ride').onclick=()=>{
+ if(rideFrame){stopRide();return}
+ const path=$('ridePath'),length=path.getTotalLength(),r=$('rider'),start=performance.now()
+ r.setAttribute('visibility','visible');$('ride').textContent='Ⅱ Stop'
+ function advance(now){
+  const p=path.getPointAtLength(((now-start)/3500%1)*length)
+  r.setAttribute('cx',p.x);r.setAttribute('cy',p.y);rideFrame=requestAnimationFrame(advance)
+ }
+ rideFrame=requestAnimationFrame(advance)
+}
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&editing>=0)finishShape(false)})
+</script>
+<style>
+#routes{width:min(98vw,900px);max-width:none;max-height:96dvh;padding:15px;border:none;border-radius:20px;background:#f6f4eb;color:#202922;touch-action:pan-y}
+#routes::backdrop{background:#202922b0}
+#routes .row{display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0;touch-action:pan-y}
+#routes svg{position:static;display:block;width:100%;height:min(52dvh,64vw);cursor:default;touch-action:pan-y}
+#routes select,#routes button{font-size:13px;padding:0 10px;height:40px}
+#routes input{width:min(48%,360px);height:32px}
+#routes output{font:12px monospace;text-align:center;display:block;margin:8px 0}
+#routes small{display:block;text-align:center;line-height:1.5}
+#saveA3{background:#202922;color:white}
+</style>
+<dialog id="routes">
+<div class="row"><strong>A3 route</strong><button id="exitRoute">Back</button></div>
+<div class="row"><select id="sourceRoute" aria-label="Drawing source"><option value="ink">Pen trails</option><option value="links">Shaped links</option></select>
+<select id="orderRoute" aria-label="Path order"><option value="original">As drawn</option><option value="near">Shorter lifts</option></select>
+<select id="nib" aria-label="Tip width in millimetres"><option value=".3">0.3 mm</option><option value=".5" selected>0.5 mm</option><option value="1">1 mm</option><option value="2">2 mm</option><option value="3">3 mm</option></select></div>
+<svg id="sheet" viewBox="0 0 420 297"><rect width="420" height="297" fill="white"/><g id="printLines" stroke="#182c37" fill="none" stroke-linejoin="round" stroke-linecap="round"></g><path id="lifts" stroke="#ec652f" fill="none" stroke-width=".8" stroke-dasharray="3 3"/><circle id="traveller" r="4" stroke="white" stroke-width="1.2"/></svg>
+<output id="distances"></output><small id="comparison"></small>
+<div class="row"><button id="travel">▷ Play</button><input type="range" min="0" max="10000" value="0" id="scrub" aria-label="Travel along route"><button id="saveA3">A3 SVG ↓</button></div>
+<small>420 × 297 mm · 12 mm inset · One pass per path<br>Orange dashes show pen-up travel and stay out of the SVG.<br>Tip widths are previews. Check pen fit and driver order.</small>
+</dialog>
+<script>
+(()=>{
+ const box=$('routes'),source=$('sourceRoute'),order=$('orderRoute'),scrub=$('scrub'),nib=$('nib'),lines=$('printLines')
+ let original=[],suggested=[],steps=[],total=0,raf=0
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+ function pause(){cancelAnimationFrame(raf);raf=0;$('travel').textContent='▷ Play'}
+ function point(path,d){const p=path.getPointAtLength(d);return [p.x,p.y]}
+ function fit(){
+  const ds=source.value==='ink'?strokes.map(pts=>'M'+pts.map(pair).join('L')):links.filter(l=>l.shape).map(shapePath)
+  lines.innerHTML=ds.map(d=>'<path d="'+d+'"/>').join('')
+  const r=lines.getBBox(),k=Math.min(396/Math.max(.001,r.width),273/Math.max(.001,r.height)),tx=210-k*(r.x+r.width/2),ty=148.5-k*(r.y+r.height/2)
+  original=ds.map(d=>{
+   let i=0
+   const data=d.replace(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi,v=>(+v*k+(i++%2?ty:tx)).toFixed(3))
+   const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',data)
+   const len=path.getTotalLength()
+   return {path,len,start:point(path,0),end:point(path,len)}
+  })
+  const pending=original.slice();suggested=[]
+  if(pending.length<=1500){
+   let from=[0,0]
+   while(pending.length){
+    let nearest=0,best=Infinity
+    pending.forEach((l,i)=>{const d=dist(from,l.start);if(d<best){nearest=i;best=d}})
+    const item=pending.splice(nearest,1)[0];suggested.push(item);from=item.end
+   }
+  }else suggested=original
+  if(travel(suggested)>=travel(original))suggested=original
+  order.value='original';order.options[1].disabled=suggested===original
+  rebuild()
+ }
+ function travel(list){return list.reduce((sum,l,i)=>sum+dist(i?list[i-1].end:[0,0],l.start),0)}
+ function rebuild(){
+  pause();scrub.value=0;steps=[];total=0
+  const list=order.value==='near'?suggested:original
+  let last=[0,0],moves=''
+  lines.replaceChildren();lines.setAttribute('stroke-width',nib.value)
+  for(const l of list){
+   const gap=dist(last,l.start)
+   if(gap>.001){
+    steps.push({start:total,len:gap,from:last,to:l.start});total+=gap
+    moves+='M'+pair(last)+'L'+pair(l.start)
+   }
+   lines.append(l.path);steps.push({start:total,len:l.len,path:l.path});total+=l.len;last=l.end
+  }
+  $('lifts').setAttribute('d',moves)
+  $('distances').textContent=list.length+' paths · '+Math.round(total-travel(list))+' mm draw · '+Math.round(travel(list))+' mm up'
+  const saving=travel(original)-travel(suggested)
+  $('comparison').textContent=original.length>1500?'Original order only for large drawings':saving>.001?(list===original?'Shorter lifts can save ':'Shorter lifts save ')+saving.toFixed(1)+' mm · directions preserved':'Original order retained · directions preserved'
+  position()
+ }
+ function position(){
+  const d=total*scrub.value/10000,step=steps.find(s=>s.start+s.len>=d)||steps.at(-1)
+  const offset=d-step.start,p=step.path?point(step.path,offset):mixPt(step.from,step.to,offset/step.len)
+  const dot=$('traveller');dot.setAttribute('cx',p[0]);dot.setAttribute('cy',p[1]);dot.setAttribute('fill',step.path?'#09685c':'#ff612f')
+ }
+ $('routeBtn').onclick=()=>{
+  filesMenu.hidden=true;run(false);closeUI()
+  const shaped=links.some(l=>l.shape)
+  if(!shaped&&!hasInk)return alert('Tap a link and shape it, or record a pen trail first.')
+  source.options[0].disabled=!hasInk;source.options[1].disabled=!shaped
+  source.value=hasInk?'ink':'links';box.showModal();fit()
+ }
+ $('exitRoute').onclick=()=>box.close();box.onclose=pause
+ source.onchange=fit;order.onchange=rebuild;nib.onchange=()=>lines.setAttribute('stroke-width',nib.value)
+ scrub.oninput=()=>{pause();position()}
+ $('travel').onclick=()=>{
+  if(raf){pause();return}
+  if(+scrub.value>=10000)scrub.value=0
+  const duration=Math.min(60000,Math.max(6000,total*12)),start=performance.now()-duration*scrub.value/10000
+  $('travel').textContent='Ⅱ Pause'
+  function tick(t){scrub.value=(t-start)/duration*10000;position();if(+scrub.value>=10000)pause();else raf=requestAnimationFrame(tick)}
+  raf=requestAnimationFrame(tick)
+ }
+ $('saveA3').onclick=()=>{
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297">'+lines.outerHTML+'</svg>'
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download='DobblePlopper-A3.svg'
+  box.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ }
+})()
+</script>
+
+
+<style>
+#stageView{margin:0;padding:0;border:0;width:100%;max-width:none;height:100%;max-height:none;background:#f6f4eb}
+#stageView iframe{position:relative}
+#stageView #fallback{position:absolute;top:40%;text-align:center;width:100%}
+</style>
+<dialog id="stageView"><div id="fallback">Opening Motion Studio.html<br><br><button id="leaveStudio">Return to sketch</button></div><iframe title="Motion studio" hidden></iframe></dialog>
+<script>
+(()=>{
+ const view=$('stageView'),frame=view.querySelector('iframe')
+ let spine
+ function projectStroke(){
+  let points=[]
+  if(links.length){
+   const e=links.find(l=>l.shape)||links[0],a=nodes[e.a],b=nodes[e.b]
+   const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+   path.setAttribute('d',shapePath(e))
+   const len=path.getTotalLength()
+   if(len<.1)return null
+   for(let i=0;i<=160;i++){
+    const p=path.getPointAtLength(len*i/160)
+    points.push([p.x,p.y])
+   }
+  }else if(strokes.length)points=strokes.at(-1)
+  if(points.length<2)return null
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(const [x,y] of points){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const scale=6/Math.max(1,x1-x0,y1-y0)
+  return {format:'DP-spine-1',points:points.map(([x,y])=>[(x-(x0+x1)/2)*scale,1.15,(y-(y0+y1)/2)*scale])}
+ }
+ $('studioBtn').onclick=()=>{
+  filesMenu.hidden=true;run(false);closeUI();spine=projectStroke()
+  view.showModal();frame.src='Motion Studio.html'
+ }
+ window.addEventListener('message',e=>{
+  if(e.source!==frame.contentWindow||!view.open)return
+  if(e.data==='studio-ready'){frame.hidden=false;if(spine)frame.contentWindow.postMessage(spine,'*')}
+  if(e.data==='studio-close')view.close()
+ })
+ $('leaveStudio').onclick=()=>view.close()
+ view.onclose=()=>{frame.hidden=true;frame.src='about:blank'}
+})()
+</script>

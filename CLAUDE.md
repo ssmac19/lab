@@ -7,17 +7,16 @@ For anything beyond this folder, such as experiment sources, R2/busket, Cloudfla
 ## What controls the navigation
 | File | Controls | Edit it when |
 |---|---|---|
-| `experiments.js` | the thumbnail strip: which experiments, titles, thumbs, `#id` links, NEW tags | adding, renaming, re-thumbing or removing an experiment |
-| `index.html` | the shell: logo, strip look/behaviour, phone layout, the iframe | only to redesign the navigation itself |
-| `index.html` also has (2026-12-17) | **Hide bar** (white "web experiments ▾" tab at top-centre, remembered in localStorage `wx.navHidden`), **⛶ Full screen** of the experiment with a hold-to-exit button (falls back to hiding the bar if refused), and pen-safe CSS/events injected into same-site experiment pages on load | changing those |
-| `home.html` | what shows with no `#` in the URL | changing the landing view |
-| `_headers` | keeps `experiments.js` / `home.html` fresh after each push | rarely |
+| `experiments.js` | the grid of experiments: which ones, titles, thumbs, `#id` links, NEW tags | adding, renaming, re-thumbing or removing an experiment |
+| `index.html` | the whole shell (redesigned 2026-12-21): no `#` = grid of cards (newest first) with a `← smacadams.com` link; `#id` = the experiment full size under a slim white bar: `All` (back to grid), title, ‹ › prev/next, ⛶ full screen, Hide, smacadams.com (shows as `S` on phones). Browser Back works. | only to redesign the navigation itself |
+| `index.html` also has (2026-12-17) | **Hide** (white "web experiments ▾" tab at top-centre, remembered in localStorage `wx.navHidden`), **⛶ Full screen** of the experiment with a hold-to-exit button (falls back to hiding the bar if refused), and pen-safe CSS/events injected into same-site experiment pages on load | changing those |
+| `_headers` | keeps `experiments.js` fresh after each push | rarely |
 
 ## Rules
 - **Never change an `id`** once posted. `site/#id` is the public link, and people have bookmarked it.
 - **`url` must match the folder name exactly**, e.g. `mcrib/` for `lab/mcrib/`. A wrong path makes Pages serve this shell inside its own iframe: you get a second "web experiments" logo over a black page.
 - Add new experiments as one line at the **bottom** of `experiments.js`. The newest shows first, and numbers count from the top line.
-- Thumbs: about 256×232, under ~100 KB (tiles are 84×76, crop to fill, keep the subject centred). `.mp4` loops automatically.
+- Thumbs: about 256×232, under ~100 KB (grid cards are 11:10, crop to fill, keep the subject centred). `.mp4` loops automatically.
 - Experiment pages must be self-contained; there is no bundler.
 - Leave `.wrangler/` alone and never commit it.
 - **Touch counts as much as mouse.** Tablets often get the desktop layout, so don't detect touch by width or user agent (use Pointer Events / `pointerType`). Every hotkey and modifier key (Shift, Alt, Ctrl+Z, H, T…) needs an on-screen button or toggle near the canvas.
@@ -36,6 +35,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | makerlines | `makerlines/` | `E:\webExperiments\makerlines\makerlines_vNN.html` |
 | gearguys | `gearguys/` | `E:\webExperiments\gearguys\gearguys_vNN.html` (Houdini side: `E:\Houdini_labs\gearguys`, read HANDOFF.md) |
 | panoforms | `panoforms/` | `E:\webExperiments\panoforms\panoforms_vNN.html` (WIP, unreviewed; idea from `E:\Houdini_labs\gearguys\HANDOFF.md` §4) |
+| junction | `junction/` | `E:\webExperiments\junction mechanical sketchbook\junction\DobblePlopper_vNN.html` → `index.html`, **plus** `Motion Studio.html` copied as-is (built by `Studio/build.py`; v07 opens it in a dialog by that exact name). Gallery title: DobblePlopper |
 | tilt, krang, krang-drag | (on R2) | served from media.smacadams.com; see the shared notes before touching busket |
 
 Steps:
