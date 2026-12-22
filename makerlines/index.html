@@ -108,7 +108,7 @@ kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v11</div>
+<div id="ver" title="makerlines version">v12</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -119,7 +119,7 @@ kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0
       <div class="seg" id="modeSeg"><button data-m="sculpt" class="on">Sculpt</button><button data-m="plot">Plot</button></div>
       <button class="btn run" id="simBtn">❚❚ Sim running</button>
       <button class="btn" id="fitBtn" title="Fit cloth to the plot frame (F)">⤢ Fit</button><button class="btn" id="undoBtn" title="Ctrl+Z">↶</button><button class="btn" id="redoBtn" title="Ctrl+Y">↷</button>
-      <button class="btn" id="backBtn" style="display:none" title="Put the camera back on the pinned plot view">⌖ Back to plot</button><span id="pinTag" style="display:none"></span><button class="btn" id="unpinBtn" style="display:none" title="New drawing: forget the pinned view, next download starts fresh">New drawing</button>
+      <button class="btn" id="backBtn" style="display:none" title="Put the camera back on the pinned plot view">⌖ Back to plot</button><span id="pinTag" style="display:none"></span><button class="btn" id="unpinBtn" style="display:none" title="New drawing: forget the pinned view, next download starts fresh">New drawing</button><button class="btn ac" id="useViewBtn" style="display:none" title="Redraw the plot from the angle you have in Sculpt mode, and keep that as the print view">⌖ Use my 3D view</button><button class="btn" id="pinUndoBtn" style="display:none" title="Go back to the print view your earlier passes were drawn from">Undo view change</button>
       <button class="btn ac" id="svgBtn" style="display:none">Download SVG</button>
       <div id="status">ready</div>
       <button class="btn" id="zenBtn" title="Hide all controls (H)">Hide</button><button class="btn" id="panelBtn" title="Settings panel">☰</button>
@@ -135,6 +135,7 @@ kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0
       <span class="sep"></span>
       <button class="btn" id="tbFront" title="Straight-on front view">Front</button><button class="btn" id="tbSide" title="Straight-on side view">Side</button><button class="btn" id="tbTop" title="Look straight down (T)">Top</button><button class="btn" id="tbBack" title="Straight-on back view">Back</button>
       <button class="btn" id="tbPrint" title="The view the plot is drawn from (the pinned plot view, or the preset's own view) (P)">⌖ Print view</button>
+      <button class="btn" id="tbSetPrint" title="Make the angle you see now the print view: Plot and every download draw from it (Shift+P)">Set print view</button>
       <button class="btn on" id="tbSnap" title="Orbiting near straight down snaps to the top view (Alt skips it)">Snap</button>
     </div>
     <div id="pstats"></div>
@@ -928,7 +929,8 @@ function updateLiveLines() {
 
 /* ---------------- cameras / frame ---------------- */
 let vw = 1, vh = 1;
-function frameRect() {
+function frameRect(vw0 = vw, vh0 = vh) {
+  const vw = vw0, vh = vh0;
   const { W, H } = paperDims(), asp = W / H;
   let fw, fh;
   if (vw / vh > asp) { fh = vh * 0.86; fw = fh * asp; } else { fw = vw * 0.86; fh = fw / asp; }
@@ -1246,7 +1248,30 @@ function makePin() {
 }
 function pinPaper() { // paper is locked while pinned
   if (!pin) return;
+  if (!pin.pass) { for (const k in pin.paper) pin.paper[k] = P[k]; pin.r = frameRect(pin.vw, pin.vh); savePin(); return; }   // v12: nothing downloaded from this view yet, paper is still free
   if (Object.keys(pin.paper).some(k => P[k] !== pin.paper[k])) { Object.assign(P, pin.paper); refreshUI(); updateFrame(); sceneVersion++; setStatus('paper is locked while pinned'); }
+}
+// v12: change the print view. The old one is kept in pin.prev until the next download, so earlier passes aren't lost by a misclick
+function viewMoved() {
+  if (!pin) return false;
+  if (!!pin.ortho !== !!cam.isOrthographicCamera) return true;
+  const d = cam.position.distanceTo(controls.target) || 1;
+  if (cam.position.distanceTo(new THREE.Vector3().fromArray(pin.pos)) > d * 0.002 || cam.quaternion.angleTo(new THREE.Quaternion().fromArray(pin.quat)) > 0.002) return true;
+  return pin.ortho ? Math.abs((orthoCam.userData.h / cam.zoom) / (pin.h / pin.zoom) - 1) > 0.002 : Math.abs(persp.fov - pin.fov) > 0.01;
+}
+function setPrintView() {
+  let prev = null;
+  if (pin) { prev = pin.prev || (pin.pass > 0 ? pin : null); }
+  sceneVersion++;   // the old plot (and its line heights) no longer counts
+  controls.update(); cam.updateMatrixWorld(true);
+  makePin(); pin.prev = prev; savePin();
+  if (mode === 'plot') computePlot();
+  else setStatus('print view set: Plot and downloads now draw from this angle');
+}
+function undoPrintView() {
+  if (!pin || !pin.prev) return;
+  pin = pin.prev; savePin(); sceneVersion++;
+  if (mode === 'plot') computePlot(); else { backToPlot(); setStatus('back to the earlier print view'); }
 }
 // while pinned, keep each layer's line heights (start + spacing) so sculpting one spot doesn't shift every line
 function pinLevels(fi, f, F, lv) {
@@ -1266,7 +1291,9 @@ function updatePinUI() {
   const on = !!pin;
   $('#backBtn').style.display = on && mode === 'sculpt' ? 'inline-block' : 'none';
   $('#unpinBtn').style.display = $('#pinTag').style.display = on ? 'inline-block' : 'none';
-  if (on) $('#pinTag').textContent = `Pinned · pass ${Math.max(1, pin.pass)}`;
+  if (on) $('#pinTag').textContent = `${pin.pass ? 'Pinned · pass ' + pin.pass : 'Print view set'}`;
+  $('#useViewBtn').style.display = on && mode === 'plot' && viewMoved() ? 'inline-block' : 'none';
+  $('#pinUndoBtn').style.display = on && pin.prev ? 'inline-block' : 'none';
 }
 async function pinnedExport(fn) {
   if (!pin) makePin();
@@ -1274,7 +1301,7 @@ async function pinnedExport(fn) {
   if (P.running) setStatus('tip: freeze the sim (Space) between passes so the sheet stays put');
   const R = await ensurePlot(); if (!R) return;
   fn(R);
-  if (pin.ver !== sceneVersion) { pin.pass++; pin.ver = sceneVersion; savePin(); }
+  if (pin.ver !== sceneVersion) { pin.pass++; pin.ver = sceneVersion; delete pin.prev; savePin(); }
 }
 function backToPlot() {
   if (!pin) return;
@@ -1621,7 +1648,7 @@ async function computePlot() {
     plotResult = { layers, pd, stats: { draw, travel, nPaths, nPts, secs, ms: performance.now() - t0 } };
     plotVersion = sceneVersion; times.push(Math.round(performance.now() - tl)); console.log('plot timings ms', times.join(' / '));
     plotView.fit = true; drawPlot(); showStats();
-    setStatus(`plot ready · ${nPaths.toLocaleString()} strokes · ${(performance.now() - t0).toFixed(0)} ms`);
+    setStatus(`plot ready · ${nPaths.toLocaleString()} strokes · ${(performance.now() - t0).toFixed(0)} ms${viewMoved() ? ' · drawn from the pinned print view, not your current 3D view' : ''}`);
   } catch (err) {
     console.error(err); setStatus('plot failed: ' + err.message);
   } finally { busy.style.display = 'none'; }
@@ -2023,7 +2050,7 @@ function rebindFamUI() { /* fam UI reads P.fam[i] through accessors, nothing to 
   check(b, 'Show plot frame', P, 'showFrame');
   check(b, 'Orthographic camera (flat, technical look)', P, 'ortho', () => setOrtho(P.ortho));
   when(slider(b, 'Lens (field of view)', P, 'fov', 8, 75, 1, () => { persp.fov = P.fov; persp.updateProjectionMatrix(); markLines(); }, v => v + '°'), () => !P.ortho);
-  buttons(b, [['Front', () => { viewPreset('sqFront'); fitToFrame(); }], ['Side', () => { viewPreset('side'); fitToFrame(); }], ['Print view', printView]]);
+  buttons(b, [['Front', () => { viewPreset('sqFront'); fitToFrame(); }], ['Side', () => { viewPreset('side'); fitToFrame(); }], ['Print view', printView], ['Set print view', setPrintView]]);
   buttons(b, [['Front high', () => { viewPreset('front'); fitToFrame(); }], ['High', () => { viewPreset('high'); fitToFrame(); }], ['¾', () => { viewPreset('34'); fitToFrame(); }], ['Top', () => { viewPreset('top'); fitToFrame(); }], ['Low', () => { viewPreset('low'); fitToFrame(); }]]);
   buttons(b, [['Fit cloth to plot frame  (F)', () => fitToFrame()]]);
 }
@@ -2304,7 +2331,7 @@ $('#tbFront').onclick = () => { viewPreset('sqFront'); fitToFrame(); };
 $('#tbSide').onclick = () => { viewPreset('side'); fitToFrame(); };
 $('#tbBack').onclick = () => { viewPreset('back'); fitToFrame(); };
 function printView() { if (pin) { backToPlot(); setStatus('print view (pinned plot camera)'); } else { viewPreset(homeView); fitToFrame(); setStatus('print view (the preset\'s view; the first download pins it)'); } }
-$('#tbPrint').onclick = printView;
+$('#tbPrint').onclick = printView; $('#tbSetPrint').onclick = $('#useViewBtn').onclick = setPrintView; $('#pinUndoBtn').onclick = undoPrintView;
 $('#tbSnap').onclick = () => { TB.snap = !TB.snap; tbSync(); };
 function toggleSym() { P.sym = !P.sym; refreshUI(); tbSync(); setStatus(P.sym ? 'mirror on: strokes copy left ↔ right' : 'mirror off'); }
 $('#tbSym').onclick = toggleSym;
@@ -2340,7 +2367,7 @@ window.addEventListener('keydown', e => {
   else if (k === ']') { P.radius = clamp(P.radius * 1.15, 0.01, 0.6); refreshUI(); }
   else if (k === 'h' || k === 'H') toggleZen();
   else if (k === 't' || k === 'T') { viewPreset('top'); fitToFrame(); }
-  else if (k === 'p' || k === 'P') printView();
+  else if (k === 'p' || k === 'P') e.shiftKey ? setPrintView() : printView();
   else if (k === 'f' || k === 'F') fitToFrame();
   else if (k === 'm' || k === 'M') toggleSym();
   else { const t = TOOLS.find(t => t.key === k); if (t) setTool(t.id); }
@@ -2394,7 +2421,7 @@ try { const s = localStorage.getItem('makerlines.autosave'); if (s) { loadScene(
 if (!restored) { ensureNoise(512); applyPreset('silk'); undoStack = []; }
 setStatus(restored ? 'restored your last session' : 'grab the cloth and pull — then hit Plot');
 requestAnimationFrame(frame);
-window.__ml = { renderNow: () => { updateSheetIfDirty(); if (linesDirty) { updateLiveLines(); linesDirty = false; } controls.update(); renderer.render(scene, cam); }, fitToFrame, P, cloth, computePlot, get plotResult() { return plotResult; }, setMode, applyPreset, plotView, drawPlot, refreshUI, markSurf, markLines, viewPreset, exportSVG, sceneJSON };
+window.__ml = { renderNow: () => { updateSheetIfDirty(); if (linesDirty) { updateLiveLines(); linesDirty = false; } controls.update(); renderer.render(scene, cam); }, fitToFrame, P, cloth, computePlot, get plotResult() { return plotResult; }, setMode, applyPreset, plotView, drawPlot, refreshUI, markSurf, markLines, viewPreset, exportSVG, sceneJSON, plotCamera, setPrintView, printView, get pin() { return pin; }, get cam() { return cam; } };
 </script>
 </body>
 </html>
