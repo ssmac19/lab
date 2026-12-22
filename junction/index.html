@@ -46,7 +46,7 @@ iframe{width:100%;height:100%;border:none;display:block}
 <input type="file" hidden id="picker" accept=".html,.json,text/html,application/json">
 <dialog id="viewer"><iframe title="Machine demo" sandbox="allow-scripts"></iframe></dialog>
 <canvas id="paper"></canvas><svg id="board"></svg>
-<header><strong><span style="color:#ff5724">✳</span> DobblePlopper <small>v07</small></strong><button id="files">File ▾</button><button id="full" aria-label="Full screen">⛶</button></header>
+<header><strong><span style="color:#ff5724">✳</span> DobblePlopper <small>v09</small></strong><button id="files">File ▾</button><button id="full" aria-label="Full screen">⛶</button></header>
 <div id="hint"><b>Draw your first link</b><br>Lift to pick a joint. Tap a link to shape it.<br><small>Drop a preset here or use File</small></div>
 <aside id="tip" hidden></aside>
 <footer><button id="undo">Undo</button><button id="move">Move</button><button id="clearAll">Clear</button><button id="play">▶ Play</button></footer>
@@ -71,7 +71,7 @@ iframe{width:100%;height:100%;border:none;display:block}
 <div id="coords"></div>
 <div id="gridBase"><b id="heightLabel"></b><button id="downZ">−</button><input type="range" id="level" aria-label="Grid height" min="0" max="10" value="0"><button id="upZ">+</button></div>
 </div>
-<article id="panel" hidden><select id="wave"><option>Sine</option><option>Saw</option><option>Ping-pong</option><option>Rotation</option></select><button id="done">Done</button></article>
+<article id="panel" hidden><div id="trigger" hidden><button id="fire" style="background:#51dfbd">Fire</button> <button id="latch">Manual</button></div><select id="wave"><option>Sine</option><option>Saw</option><option>Ping-pong</option><option>Rotation</option></select><button id="done">Done</button></article>
 <script>
 const $=id=>document.getElementById(id),board=$('board'),ring=$('ring'),panel=$('panel'),tau=2*Math.PI
 let nodes=[],links=[],historyList=[],running=false,moving=false,drag=null,chosen=-1,time=0
@@ -91,17 +91,23 @@ function fitPaper(){
  }
 }
 fitPaper()
+const penPath=document.createElementNS('http://www.w3.org/2000/svg','path')
+function cordPoint(e,d=shapePath(e)){
+ penPath.setAttribute('d',d)
+ return penPath.getPointAtLength(e.shape.penAt*penPath.getTotalLength())
+}
 function trace(){
- for(const n of nodes){
-  if(!n.pen)continue
-  let pts=active.get(n)
-  if(!pts){pts=[[n.x,n.y]];active.set(n,pts);continue}
+ for(const n of nodes)if(n.pen)tracePoint(n,n)
+ for(const e of links)if(e.shape?.penAt!=null)tracePoint(e,cordPoint(e))
+}
+function tracePoint(key,n){
+  let pts=active.get(key)
+  if(!pts){pts=[[n.x,n.y]];active.set(key,pts);return}
   const [x,y]=pts[pts.length-1]
-  if(Math.hypot(n.x-x,n.y-y)<.35)continue
+  if(Math.hypot(n.x-x,n.y-y)<.35)return
   if(pts.length===1){strokes.push(pts);hasInk=true}
   pts.push([n.x,n.y])
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(n.x,n.y);ctx.stroke()
- }
 }
 function eraseInk(){active.clear();strokes=[];hasInk=false;fitPaper();render()}
 $('erase').onclick=eraseInk
@@ -130,8 +136,25 @@ function link(a,b){
 function save(){historyList.push(JSON.stringify([nodes,links]));if(historyList.length>60)historyList.shift()}
 function closeUI(){ring.hidden=panel.hidden=$('tip').hidden=true}
 function run(v){running=v;$('play').textContent=v?'Ⅱ Pause':'▶ Play'}
-function rest(){active.clear();run(false);time=0;for(let n of nodes){n.x=n.X;n.y=n.Y;n.vx=n.vy=0}}
+function rest(){for(const n of nodes)fired.delete(n);active.clear();run(false);time=0;for(let n of nodes){n.x=n.X;n.y=n.Y;n.vx=n.vy=0}}
+const driver=n=>n.type==='Motor'||n.type==='Mantis'
+const fired=new WeakMap(),rates=new WeakMap()
+function hammer(n){
+ const rate=Math.abs(n.speed)/60, elapsed=time-(fired.get(n)??-Infinity)
+ const period=1/(rate||.5), strike=Math.min(.075,period*.1)
+ const clock=(time+n.phase/360*period)%period
+ // Manual mode stays latched between shots. Automatic mode winds up from rest.
+ const cycle=Number.isFinite(elapsed)?elapsed%period:clock-period*.66
+ const t=!rate&&elapsed>=period?-.01:cycle>period*.34?cycle-period:cycle
+ const smooth=x=>x*x*(3-2*x)
+ let pull
+ if(t<0)pull=smooth(Math.min(1,(t/period+.66)/.44))
+ else if(t<strike)pull=1-(t/strike)**2
+ else {const x=(t-strike)/strike;pull=x<3?.17*Math.sin(x*Math.PI)*Math.exp(-1.35*x):0}
+ return {angle:-Math.sign(n.speed||rates.get(n)||1)*n.amp*tau/360*pull,pull,flash:n.amp&&t>=0?Math.max(0,1-Math.abs(t-strike)/.09):0}
+}
 function turn(n){
+ if(n.type==='Mantis')return hammer(n).angle
  let t=time*n.speed/60+n.phase/360,f=t-Math.floor(t)
  if(n.wave==='Rotation')return t*tau
  return n.amp*tau/360*(n.wave==='Sine'?Math.sin(t*tau):n.wave==='Saw'?2*f-1:1-4*Math.abs(f-.5))
@@ -140,16 +163,16 @@ function step(dt){
  time+=dt
  for(let n of nodes){
  n.px=n.x;n.py=n.y
- if(n.pin||['Fixed','Motor'].includes(n.type)){n.x=n.X;n.y=n.Y;continue}
+ if(n.pin||['Fixed','Motor','Mantis'].includes(n.type)){n.x=n.X;n.y=n.Y;continue}
  n.x+=(n.vx||0)*dt;n.y+=(n.vy||0)*dt+420*dt*dt
  }
  for(let k=0;k<14;k++){
  for(let e of links){
- let a=nodes[e.a],b=nodes[e.b],motor=a.type==='Motor'?a:b.type==='Motor'?b:null
+ let a=nodes[e.a],b=nodes[e.b],motor=driver(a)?a:driver(b)?b:null
  let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001
  let theta=motor?e.angle+turn(motor):Math.atan2(dy,dx)
  let strength=!motor&&b.type==='Spring'?.012:1
- let u=+!(a.pin||['Fixed','Motor'].includes(a.type)),v=+!(b.pin||['Fixed','Motor'].includes(b.type))
+ let u=+!(a.pin||['Fixed','Motor','Mantis'].includes(a.type)),v=+!(b.pin||['Fixed','Motor','Mantis'].includes(b.type))
  let cx=(dx-e.len*Math.cos(theta))*strength/(u+v||1),cy=(dy-e.len*Math.sin(theta))*strength/(u+v||1)
  a.x+=cx*u;a.y+=cy*u;b.x-=cx*v;b.y-=cy*v
  }
@@ -164,6 +187,14 @@ function bar(a,b,spring){
 }
 function joint(n){
  let t=n.type
+ if(t==='Mantis'){
+  const h=hammer(n),coil=[]
+  for(let i=0;i<=72;i++){
+   const a=i/72*(2.4+Math.abs(h.pull)*1.6)*tau,r=4+i/72*14
+   coil.push([r*Math.cos(a),r*Math.sin(a)].join(','))
+  }
+  return '<g transform="translate('+n.x+' '+n.y+')" stroke="#202922" stroke-width="2"><circle r="21" fill="#51dfbd"/><polyline points="'+coil.join(' ')+'" fill="none"/><path transform="rotate('+h.angle*360/tau+')" d="M-4 -16V-26H5V-16Z" fill="#ff602d"/></g>'
+ }
  return '<g transform="translate('+n.x+' '+n.y+')" stroke="#202922" stroke-width="2">'+
  (t==='Slider'?'<path d="M-55 0H55" stroke-dasharray="4 3"/>':t==='Fixed'?'<path d="M-18 16L0 -8L18 16Z" fill="#202922"/>':'')+
  '<circle r="'+(t==='Motor'?18:11)+'" fill="'+(t==='Motor'?'#ff602d':t==='Ball'?'#90bcfd':'#fffef7')+'"/><circle r="'+(t==='Ball'?7:4)+'" fill="#202922"/>'+
@@ -243,7 +274,11 @@ $('cancelGrid').onclick=$('snapOff').onclick=hideGrid
 $('detach').onclick=()=>attach(null)
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!space.hidden)hideGrid()})
 function render(){
- $('inkTools').hidden=!hasInk&&!nodes.some(n=>n.pen)
+ if(!panel.hidden&&nodes[chosen]?.type==='Mantis'){
+  const ready=hammer(nodes[chosen]).pull>=.99
+  $('fire').disabled=!ready;$('fire').textContent=ready?'Fire':'Loading'
+ }
+ $('inkTools').hidden=!hasInk&&!nodes.some(n=>n.pen)&&!links.some(e=>e.shape?.penAt!=null)
  $('export').disabled=$('erase').disabled=!hasInk
  $('hint').hidden=!!nodes.length
  board.innerHTML=nodes.filter(n=>n.pin).map(pinGuide).join('')+links.map(drawLink).join('')+nodes.map(joint).join('')+nodes.map(penMark).join('')+
@@ -251,8 +286,8 @@ function render(){
 }
 function menu(i){
  chosen=i;let n=nodes[i];closeUI();ring.hidden=false
- ring.style.left=Math.max(134,Math.min(innerWidth-134,n.x))+'px'
- ring.style.top=Math.max(110,Math.min(innerHeight-110,n.y))+'px'
+ ring.style.left=Math.max(154,Math.min(innerWidth-154,n.x))+'px'
+ ring.style.top=Math.max(132,Math.min(innerHeight-123,n.y))+'px'
  ring.replaceChildren()
  // Ignore the synthetic click from the same touch that opened the menu.
  ring.style.pointerEvents="none"
@@ -264,19 +299,33 @@ function menu(i){
  snap.className='snap';snap.textContent=n.pin?'Grid pin':'Snap'
  snap.onclick=()=>openGrid(i)
  ring.append(pen,snap)
- ;['Motor','Slider','Ball','Fixed','Spring','Hinge'].forEach((t,j)=>{
- let b=document.createElement('button');b.textContent=t;b.style.left=102*Math.sin(j*tau/6)+'px';b.style.top=-84*Math.cos(j*tau/6)+'px'
+ ;['Motor','Mantis','Slider','Ball','Fixed','Spring','Hinge'].forEach((t,j)=>{
+ let b=document.createElement('button');b.textContent=t;b.style.left=112*Math.sin(j*tau/7)+'px';b.style.top=-108*Math.cos(j*tau/7)+'px'
  b.classList.toggle('selected',n.type===t)
- b.onclick=()=>{save();if(t==='Motor'){for(let e of links)if(e.b===i&&nodes[e.a].type==='Fixed'&&links.filter(l=>l.a===e.a||l.b===e.a).length===1)nodes[e.a].type='Hinge'}n.type=t;closeUI();render()
- if(t==='Motor'){panel.hidden=false;$('wave').value=n.wave;for(let r of panel.querySelectorAll('input')){r.value=n[r.name];r.nextSibling.textContent=r.value}}
+ b.onclick=()=>{save();if(t==='Mantis'&&n.type!==t){n.amp=85;n.speed=30;n.phase=0}
+ if(t==='Motor'||t==='Mantis'){for(let e of links)if(e.b===i&&nodes[e.a].type==='Fixed'&&links.filter(l=>l.a===e.a||l.b===e.a).length===1)nodes[e.a].type='Hinge'}n.type=t;closeUI();render()
+ if(driver(n)){
+ const m=t==='Mantis'
+ panel.hidden=false;syncLatch();render();$('wave').hidden=m;$('trigger').hidden=!m
+ panel.querySelectorAll('label').forEach((l,j)=>l.firstChild.nodeValue=(m?['Hits/min','Wind °','Phase °']:['RPM','Amplitude °','Phase °'])[j])
+ $('wave').value=n.wave;for(let r of panel.querySelectorAll('input')){r.value=n[r.name];r.nextSibling.textContent=r.value}}
  };ring.append(b)
  })
 }
 for(let [key,title,min,max] of [['speed','RPM',-120,120],['amp','Amplitude °',0,180],['phase','Phase °',0,360]]){
  let l=document.createElement('label');l.innerHTML=title+'<input type=range name="'+key+'" min="'+min+'" max="'+max+'"><output></output>'
- let r=l.querySelector('input');r.oninput=()=>{nodes[chosen][key]=+r.value;r.nextSibling.textContent=r.value;render()};panel.append(l)
+ let r=l.querySelector('input');let changing=false;r.onchange=()=>changing=false;r.oninput=()=>{if(!changing){save();changing=true}nodes[chosen][key]=+r.value;syncLatch();r.nextSibling.textContent=r.value;render()};panel.append(l)
 }
 $('wave').onchange=e=>nodes[chosen].wave=e.target.value
+function syncLatch(){$('latch').textContent=nodes[chosen].speed?'Manual':'Auto'}
+$('latch').onclick=()=>{
+ const n=nodes[chosen];save();if(n.speed){rates.set(n,n.speed);n.speed=0;fired.set(n,time-.68)}
+ else{n.speed=rates.get(n)||30;fired.delete(n)}
+ const r=panel.querySelector('[name=speed]');r.value=n.speed;r.nextSibling.textContent=r.value;syncLatch();render();run(true)
+}
+$('fire').onclick=()=>{
+ const n=nodes[chosen];if(hammer(n).pull<.99)return;fired.set(n,time);run(true)
+}
 $('done').onclick=closeUI
 function hit(x,y){let best=23,i=-1;nodes.forEach((n,j)=>{let d=Math.hypot(n.x-x,n.y-y);if(d<best){best=d;i=j}});return i}
 board.onpointerdown=e=>{
@@ -306,7 +355,7 @@ board.onpointerup=e=>{
  if(a<0)a=nodes.push(node(d.x,d.y,'Fixed'))-1
  let fresh=b<0
  if(fresh)b=nodes.push(node(x,y))-1
- if(!links.some(l=>l.a===a&&l.b===b||l.a===b&&l.b===a)){let l=link(a,b);let dx=nodes[b].x-nodes[a].x,dy=nodes[b].y-nodes[a].y;l.len=Math.hypot(dx,dy);l.angle=Math.atan2(dy,dx)-(nodes[a].type==='Motor'?turn(nodes[a]):0);links.push(l)}
+ if(!links.some(l=>l.a===a&&l.b===b||l.a===b&&l.b===a)){let l=link(a,b);let dx=nodes[b].x-nodes[a].x,dy=nodes[b].y-nodes[a].y;l.len=Math.hypot(dx,dy);l.angle=Math.atan2(dy,dx)-(driver(nodes[a])?turn(nodes[a]):driver(nodes[b])?turn(nodes[b]):0);links.push(l)}
  render();if(fresh)menu(b)
 }
 $('play').onclick=()=>{ring.hidden=true;run(!running)}
@@ -352,7 +401,7 @@ async function loadFile(file){
  check(Array.isArray(f.nodes)&&f.nodes.length>0&&f.nodes.length<=1000&&Array.isArray(f.links)&&f.links.length<=2000)
  const scale=Math.min(innerWidth/f.width,innerHeight/f.height)
  const next=f.nodes.map(n=>{
- check(['Motor','Hinge','Spring','Fixed','Slider','Ball'].includes(n.type))
+ check(['Motor','Mantis','Hinge','Spring','Fixed','Slider','Ball'].includes(n.type))
  check([n.x,n.y].every(v=>Number.isFinite(v)&&Math.abs(v)<100000))
  const m=node(innerWidth/2+(n.x-f.width/2)*scale,innerHeight/2+(n.y-f.height/2)*scale,n.type)
  for(const k of ['amp','speed','phase'])if(k in n){check(Number.isFinite(n[k])&&Math.abs(n[k])<=360);m[k]=n[k]}
@@ -365,6 +414,7 @@ async function loadFile(file){
  check(Array.isArray(shapes)&&shapes.length<=f.links.length)
  for(const s of shapes){
   if(s===null)continue
+  check(s.penAt==null||Number.isFinite(s.penAt)&&s.penAt>=0&&s.penAt<=1)
   check(['plain','wave','coil'].includes(s.style)&&Number.isInteger(s.count)&&s.count>=1&&s.count<=40)
   check(Number.isFinite(s.amp)&&s.amp>=0&&s.amp<=.6&&Number.isFinite(s.phase))
   check(Array.isArray(s.pts)&&s.pts.length>=4&&s.pts.length<=49&&s.pts.length%3===1)
@@ -406,6 +456,10 @@ requestAnimationFrame(frame)
 #shapeTop,#shapeDock,#shapeHelp{position:absolute;left:50%;transform:translateX(-50%);display:flex;white-space:nowrap;align-items:center;gap:4px}
 #shapeTop,#shapeDock{background:#fffef7;box-shadow:0 3px 18px #2829181a;border:1px solid #d3d3c9;border-radius:25px;padding:4px}
 #shapeTop{top:max(10px,env(safe-area-inset-top))}
+#cordTools{position:absolute;bottom:calc(70px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px;background:#fffef7;border:1px solid #d3d3c9;border-radius:26px;white-space:nowrap;font:13px monospace}
+#cordTools input{width:min(36vw,180px);accent-color:#2958e7}
+#cordTools output{min-width:42px}
+#cordTools button[aria-pressed=true]{background:#2958e7;color:white}
 #shapeDock{bottom:max(10px,env(safe-area-inset-bottom))}
 #shapeHelp{top:max(72px,calc(env(safe-area-inset-top) + 62px));font:12px monospace;pointer-events:none;background:#f6f4ebdf;border-radius:15px;padding:6px}
 #shapeUI button{border:none;padding:0 12px}
@@ -421,6 +475,7 @@ body.shaping header,body.shaping footer,body.shaping #inkTools{visibility:hidden
 <svg id="shapePad" aria-label="Drag anywhere to shape the selected link"></svg>
 <div id="shapeTop"><button id="cancelShape" aria-label="Cancel">✕</button><button id="bendMode">Bend</button><button id="editMode">Handles</button><button id="waveMode">Wave</button><button id="coilMode">Cord</button><button id="applyShape">Done</button></div>
 <div id="shapeHelp"></div>
+<div id="cordTools"><button id="cordPen">✎ Pen</button><input id="cordAt" aria-label="Pen position along link" type="range" min="0" max="100" value="50"><output id="cordPct"></output></div>
 <div id="shapeDock"><button id="lessShape">−</button><span id="shapeCount"></span><button id="moreShape">+</button><button id="straight">Straight</button><button id="ride">▷ Ride</button></div>
 </div>
 <script>
@@ -470,6 +525,16 @@ function shapePath(e){
 function drawLink(e,i){
  const isEdit=i===editing,d=e.shape?shapePath(e):'M'+pair([nodes[e.a].x,nodes[e.a].y])+'L'+pair([nodes[e.b].x,nodes[e.b].y])
  let visible=e.shape?'<path fill="none" stroke="'+(isEdit?'#09685c':'#202922')+'" stroke-linejoin="round" stroke-width="'+(e.shape.style==='plain'?7:3.5)+'" d="'+d+'"/>':bar(nodes[e.a],nodes[e.b],nodes[e.b].type==='Spring')
+ if(e.shape?.penAt!=null){
+  const p=cordPoint(e,d)
+  visible+='<g pointer-events="none" transform="translate('+p.x+' '+p.y+')"><circle r="10" fill="#2958e7" stroke="white" stroke-width="2"/><circle r="3" fill="white"/></g>'
+ }
+ const pivot=[nodes[e.a],nodes[e.b]].find(n=>n.type==='Mantis')
+ if(pivot){
+  const tip=nodes[e.a]===pivot?nodes[e.b]:nodes[e.a],h=hammer(pivot)
+  const angle=Math.atan2(tip.y-pivot.y,tip.x-pivot.x)*360/tau
+  visible+='<g pointer-events="none" transform="translate('+tip.x+' '+tip.y+') rotate('+angle+')"><rect x="-17" y="-23" width="34" height="46" rx="9" stroke="#202922" stroke-width="3" fill="#ff723d"/><path d="M-10 -16H10" stroke="#ffca63" stroke-width="5"/><path opacity="'+h.flash+'" stroke="#ff602d" stroke-width="5" stroke-linecap="round" d="M-18 29L-32 45M0 32V59M18 29L32 45"/></g>'
+ }
  return visible+'<path data-edge="'+i+'" fill="none" stroke="transparent" stroke-width="26" d="'+d+'"/>'
 }
 function openShape(i){
@@ -479,15 +544,27 @@ function openShape(i){
  shapeUI.hidden=false;document.body.classList.add('shaping');paintShape()
 }
 function finishShape(keep){
- stopRide();gesture=null
+ active.clear();stopRide();gesture=null
  if(!keep)[nodes,links]=JSON.parse(beforeShape)
  else if(beforeShape!==JSON.stringify([nodes,links])){historyList.push(beforeShape);if(historyList.length>60)historyList.shift()}
  editing=-1;shapeUI.hidden=true;document.body.classList.remove('shaping');render()
 }
+$('cordPen').onclick=()=>{
+ const s=links[editing].shape
+ if(s.penAt==null)s.penAt=+$('cordAt').value/100
+ else delete s.penAt
+ paintShape()
+}
+$('cordAt').oninput=()=>{links[editing].shape.penAt=+$('cordAt').value/100;paintShape()}
 function paintShape(){
  stopRide();render()
  const e=links[editing],s=e.shape,p=s.pts.map(basis(e).world),parts=(p.length-1)/3,edit=mode==='edit',repeat=mode==='wave'||mode==='coil'
  for(const m of ['bend','edit','wave','coil'])$(m+'Mode').classList.toggle('selected',mode===m)
+ const on=s.penAt!=null
+ $('cordPen').setAttribute('aria-pressed',on)
+ $('cordPen').textContent=on?'Lift pen':'✎ Pen'
+ $('cordAt').value=Math.round(100*(s.penAt??.5))
+ $('cordPct').textContent=$('cordAt').value+'%'
  $('shapeHelp').textContent=edit?'Drag handles onto joints · Tap a span':repeat?'Drag ↕ width   ↔ phase   ± repeats':'Drag anywhere ↕ bend   ↔ skew'
  $('shapeCount').textContent=repeat?s.count+'×':parts+(parts===1?' span':' spans')
  $('lessShape').disabled=repeat?s.count<=1:parts<=1
@@ -550,7 +627,7 @@ pad.onpointerup=pad.onpointercancel=()=>gesture=null
 for(const m of ['bend','edit','wave','coil'])$(m+'Mode').onclick=()=>{mode=m;if(m!=='edit')links[editing].shape.style=m==='bend'?'plain':m;paintShape()}
 $('moreShape').onclick=()=>changeParts(1)
 $('lessShape').onclick=()=>changeParts(-1)
-$('straight').onclick=()=>{links[editing].shape=blankShape();span=0;mode='bend';paintShape()}
+$('straight').onclick=()=>{links[editing].shape={...blankShape(),penAt:links[editing].shape.penAt};span=0;mode='bend';paintShape()}
 $('applyShape').onclick=()=>finishShape(true)
 $('cancelShape').onclick=()=>finishShape(false)
 function stopRide(){cancelAnimationFrame(rideFrame);rideFrame=0;$('ride').textContent='▷ Ride';if($('rider'))$('rider').setAttribute('visibility','hidden')}
@@ -673,6 +750,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&editing>=0)finishShap
 <style>
 #stageView{margin:0;padding:0;border:0;width:100%;max-width:none;height:100%;max-height:none;background:#f6f4eb}
 #stageView iframe{position:relative}
+#stageView iframe[hidden]{display:block;visibility:hidden}
 #stageView #fallback{position:absolute;top:40%;text-align:center;width:100%}
 </style>
 <dialog id="stageView"><div id="fallback">Opening Motion Studio.html<br><br><button id="leaveStudio">Return to sketch</button></div><iframe title="Motion studio" hidden></iframe></dialog>
