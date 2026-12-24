@@ -38,7 +38,7 @@ window.EXPERIMENTS = [
     thumb: 'gearguys/thumb.jpg' },
   { id: 'panoforms', title: 'PanoForms (WIP)', version: 'v10', isNew: true,
     url: 'panoforms/',
-    thumb: 'panoforms/thumb.jpg' },
+    thumb: 'panoforms/thumb-v10.jpg' },
   { id: 'junction', title: 'DobblePlopper', version: 'v15', isNew: true,
     url: 'junction/',
     thumb: 'junction/thumb.png' },
