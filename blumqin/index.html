@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLUM QIN</title>
+<style>html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #050705; }</style>
+</head>
+<body>
+<!-- The embed is everything from here to its closing div. This is the readable version; (no compact version yet) is the same thing made small. -->
+<div class="doughpack" data-title='BLUM QIN' data-version='fluid v01' data-controls="on" data-config='{}'>
+<style>
+  /* The look. Change these here; anything you delete falls back to its default. */
+  .doughpack {
+    --dp-height: 100dvh;             /* how tall the embed is */
+    /* text */
+    --dp-font: system-ui, sans-serif;
+    --dp-size: 14px;
+    --dp-text: #e9ede8;
+    --dp-dim: #98a097;               /* version, notes */
+    --dp-title-font: Nunito, "Arial Rounded MT Bold", "Arial Black", system-ui, sans-serif;
+    --dp-title-size: 26px;
+    --dp-title: #00c400;
+    --dp-version-size: 12px;
+    /* panel */
+    --dp-panel: #050705;
+    --dp-panel-width: 264px;
+    --dp-line: #2c322b;
+    --dp-field: #141813;             /* the word box */
+    /* buttons */
+    --dp-button: transparent;
+    --dp-button-text: #e9ede8;
+    --dp-button-line: #4a5248;
+    --dp-button-hover: #e9ede8;
+    --dp-button-on: #e9ede8;         /* the picked one */
+    --dp-button-on-text: #050705;
+    --dp-button-weight: 400;
+    --dp-button-height: 36px;
+    --dp-radius: 7px;
+    /* sliders and ticks: add --dp-accent to stop them following the dough colour */
+  }
+</style>
+<template>
+<style>
+  :host { all: initial; display: block; position: relative; height: var(--dp-height, 100dvh); }
+  * { box-sizing: border-box; }
+  #liquid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #c { position: relative; }
+  #app { all: initial; --dough: #00c400; --accent: var(--dp-accent, var(--dough)); --ink: var(--dp-panel, #050705); --text: var(--dp-text, #e9ede8); --dim: var(--dp-dim, #98a097); --line: var(--dp-line, #2c322b); --edge: var(--dp-button-line, #4a5248);
+    height: 100%; position: relative; overflow: hidden; display: flex; color: var(--text); font: var(--dp-size, 14px)/1.35 var(--dp-font, system-ui, sans-serif); }
+  header { padding-bottom: 2px; }
+  h2 { margin: 0; font: 900 var(--dp-title-size, 26px)/1.05 var(--dp-title-font, Nunito, "Arial Rounded MT Bold", "Arial Black", system-ui, sans-serif); color: var(--dp-title, var(--accent)); overflow-wrap: anywhere; }
+  header p { margin: 4px 0 0; font-size: var(--dp-version-size, 12px); color: var(--dim); }
+  #stage { flex: 1; min-width: 0; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
+  #app:not(.bare) #stage.clear { background: repeating-conic-gradient(#2a2d2a 0 25%, #1d1f1d 0 50%) 0 0 / 24px 24px; }
+  canvas.held { cursor: grabbing; }
+  #panel { width: var(--dp-panel-width, 248px); background: var(--ink); flex: none; padding: 20px 18px; overflow-y: auto; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 15px; }
+  #panel > * { flex: none; }
+  .pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+  button { font: inherit; font-weight: var(--dp-button-weight, 400); color: var(--dp-button-text, var(--text)); background: var(--dp-button, transparent); border: 1px solid var(--edge); border-radius: var(--dp-radius, 7px); min-height: var(--dp-button-height, 36px); padding: 0 8px; cursor: pointer; }
+  button:hover { border-color: var(--dp-button-hover, var(--text)); }
+  button:disabled { opacity: .4; cursor: default; }
+  button[aria-pressed=true] { background: var(--dp-button-on, var(--text)); color: var(--dp-button-on-text, var(--ink)); border-color: var(--dp-button-on, var(--text)); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  label.row { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; }
+  label.row output { color: var(--dim); font-variant-numeric: tabular-nums; }
+  label.row input[type=range] { grid-column: 1 / -1; width: 100%; margin: 0; height: 22px; accent-color: var(--accent); }
+  label.inline { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+  input[type=color] { width: 52px; height: 30px; padding: 0; border: 1px solid var(--edge); border-radius: 6px; background: none; }
+  input[type=text] { font: inherit; font-size: 16px; width: 100%; height: 40px; padding: 0 10px; color: var(--text); background: var(--dp-field, #141813); border: 1px solid var(--edge); border-radius: var(--dp-radius, 7px); }
+  .note, #artNote { color: var(--dim); font-size: 13px; margin-top: 7px; }
+  #menu { position: absolute; right: 12px; bottom: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2; min-height: 44px; padding: 0 16px; background: var(--ink); }
+  #panel { margin-bottom: 68px; }
+  label.row input[type=number] { font: inherit; font-size: 16px; width: 64px; height: 28px; padding: 0 4px; text-align: right; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 5px; appearance: textfield; -moz-appearance: textfield; }
+  label.row input[type=number]:hover { border-color: var(--edge); }
+  label.row input[type=number]::-webkit-inner-spin-button { display: none; }
+  [hidden] { display: none !important; }
+  .quiet.bare #menu { min-height: 28px; width: 28px; padding: 0; border-radius: 50%; font-size: 0; opacity: .3; }      /* controls="off": a faint dot brings them back */
+  .quiet.bare #menu:hover, .quiet.bare #menu:focus-visible { opacity: 1; }
+  .narrow { flex-direction: column; }
+  .narrow:not(.bare) #stage { flex: none; height: 58%; }
+  .narrow #panel { width: 100%; flex: 1; min-height: 0; border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px; gap: 11px; }
+</style>
+<div id="app">
+<div id="stage"><canvas id="liquid" aria-hidden="true"></canvas><canvas id="c" aria-label="Soft shapes packed in a frame. Drag to push them around."></canvas></div>
+<button id="menu" aria-controls="panel" aria-expanded="true">Close</button>
+<div id="panel">
+  <header><h2 id="title"></h2><p id="version"></p></header>
+  <div class="pair" id="modes">
+    <button data-mode="blobs">Blobs</button>
+    <button data-mode="letters">Letters</button>
+    <button data-mode="art">Art</button>
+  </div>
+  <input type="text" id="text" maxlength="240" aria-label="Words, separated by commas" placeholder="Words, split by commas" autocomplete="off" spellcheck="false">
+  <div id="artRow"><button id="pick" style="width:100%">Choose a picture</button><input type="file" id="file" accept=".svg,image/*" hidden><div id="artNote" role="status"></div></div>
+  <div class="pair">
+    <button id="shuffle">Shuffle</button>
+    <button id="word">Shuffle word</button>
+  </div>
+  <button id="pause" aria-pressed="false">Pause</button>
+  <label class="row">Swell <input type="number" inputmode="decimal"><input type="range" id="swell" min="0" max="100"></label>
+  <label class="row">Softness <input type="number" inputmode="decimal"><input type="range" id="soft" min="0" max="100"></label>
+  <label class="row" id="countRow">Shapes <input type="number" inputmode="decimal"><input type="range" id="count" min="2" max="40"></label>
+  <label class="row" id="repeatRow">Repeat word <input type="number" inputmode="decimal"><input type="range" id="repeat" min="1" max="5"></label>
+  <label class="row">Seam width <input type="number" inputmode="decimal"><input type="range" id="seam" min="1.5" max="16" step="0.5"></label>
+  <label class="row">Return to place <input type="number" inputmode="decimal"><input type="range" id="memory" min="0" max="100"></label>
+  <label class="row">Return to form <input type="number" inputmode="decimal"><input type="range" id="form" min="0" max="100"></label>
+  <label class="row">Idle motion <input type="number" inputmode="decimal"><input type="range" id="idle" min="0" max="100"></label>
+  <label class="row">Liquid level <input type="number" inputmode="decimal"><input type="range" id="fill" min="0" max="90"></label>
+  <label class="row">Liquid thickness <input type="number" inputmode="decimal"><input type="range" id="thick" min="0" max="100"></label>
+  <label class="row">Colour mixing <input type="number" inputmode="decimal"><input type="range" id="mix" min="0" max="100"></label>
+  <label class="row">Rocking <input type="number" inputmode="decimal"><input type="range" id="rock" min="0" max="100"></label>
+  <label class="row">Gravity <input type="number" inputmode="decimal"><input type="range" id="grav" min="0" max="100"></label>
+  <div class="inline">Liquids <span><input type="color" id="ink1" aria-label="Liquid 1"><input type="color" id="ink2" aria-label="Liquid 2"><input type="color" id="ink3" aria-label="Liquid 3"><input type="color" id="ink4" aria-label="Liquid 4"></span></div>
+  <div class="pair"><button id="pour">Pour again</button><button id="tilt" hidden>Use phone tilt</button></div>
+  <label class="inline">Pusher ball <input type="checkbox" id="pusher"></label>
+  <label class="row" id="ballRow">Ball size <input type="number" inputmode="decimal"><input type="range" id="ball" min="25" max="140"></label>
+  <label class="inline">Highlights <input type="checkbox" id="hi"></label>
+  <label class="inline">Colour <input type="color" id="color"></label>
+  <label class="inline" id="bgRow">Background <input type="color" id="bg"></label>
+  <label class="inline">Transparent background <input type="checkbox" id="clear"></label>
+  <div class="pair" id="frames">
+    <button data-frame="tall">Tall</button>
+    <button data-frame="square">Square</button>
+    <button data-frame="wide">Wide</button>
+    <button data-frame="fit">Fit</button>
+  </div>
+  <div class="pair">
+    <button id="svg">Save SVG</button>
+    <button id="png">Save PNG</button>
+  </div>
+  <div class="pair">
+    <button id="copyOn">Copy embed</button>
+    <button id="copyOff">Copy, no controls</button>
+  </div>
+  <div class="note" id="note" role="status">Both keep your current settings.</div>
+</div>
+</div>
+</template>
+<script>
+(() => {
+'use strict';
+const host = document.currentScript?.closest('.doughpack') || [...document.querySelectorAll('.doughpack')].find(e => !e.shadowRoot);
+if (!host || host.shadowRoot) return;
+const INSIDE = host.innerHTML;          // kept for the copy buttons
+const root = host.attachShadow({ mode: 'open' });
+root.append(host.querySelector('template').content.cloneNode(true));
+/* BLUM QIN fluid v01, from doughpack v16. Every letter is a container of liquid: see "the liquid".
+   Every shape is one or more closed rings of points. Each step a ring is
+   pushed out by pressure, rounded by skin tension, pulled toward its remembered
+   shape, then kept off its neighbours, off itself and inside the frame.
+   Seams are not drawn: they are the gap left between shapes. */
+
+const $ = id => root.getElementById(id), app = $('app');
+const S = { mode: 'letters', text: 'BLUM QIN', words: 'BLUM QIN, DOH PAQ, PUD TUG, PUD TUGGER', swell: 95, soft: 100, count: 13, repeat: 1,
+            seam: 4, memory: 25, form: 50, bg: '#050705', clear: false, idle: 60, fill: 55, thick: 20, mix: 5, rock: 75, grav: 50, ink1: '#00c400', ink2: '#ff2f7d', ink3: '#ffd21f', ink4: '#2f6bff', pusher: false, ball: 70, hi: true, color: '#00c400', frame: 'wide', paused: false, seed: 7 };
+const START = { ...S };
+try { Object.assign(S, JSON.parse(host.dataset.config || '{}')); } catch (e) { console.warn('doughpack: data-config is not valid JSON, using the defaults', e); }
+const WHITE = '#f3fff0';
+const NARROW = () => host.clientWidth <= 720;
+if (NARROW() && host.clientHeight > host.clientWidth && S.frame === 'wide') S.frame = 'tall';      // a wide frame is tiny on a phone
+const LITE = NARROW() || matchMedia('(pointer: coarse)').matches;       // phones and tablets: fewer outline points
+let coarse = LITE ? 1.35 : 1, timed = 0, spent = 0;
+const FRAMES = { tall: [860, 1160], square: [1000, 1000], wide: [1160, 860] };
+const TUNE = { ink: 1.2, wide: 1.35 };      // T, Y and 7 are mostly empty box: they get a wider place and swell in proportion to their ink, or the stem balloons
+const EDGE = 9;               // dark border inside the frame
+const FONT = '"Arial Rounded MT Bold","Arial Black",Roboto,"Helvetica Neue",Arial,sans-serif';
+let W = 860, H = 1160;
+
+let seed = 1;
+const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const rr = (a, b) => a + (b - a) * rnd();
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+/* ---------- state: flat arrays over all points ---------- */
+let N = 0, X, Y, BX, BY, PX, PY, VX, VY, NX, NY, QX, QY, ARC, U, prev, next, bodyOf, ringOf;
+let bodies = [], rings = [];
+
+function build(defs) {
+  // defs: [{rings:[[x,y,...]...], cx, cy, share, start, creases}]  ring points relative to cx,cy
+  N = 0; for (const d of defs) for (const r of d.rings) N += r.length / 2;
+  const F = () => new Float64Array(N);
+  X = F(); Y = F(); BX = F(); BY = F(); PX = F(); PY = F(); VX = F(); VY = F(); NX = F(); NY = F(); QX = F(); QY = F(); ARC = F(); U = F();
+  prev = new Int32Array(N); next = new Int32Array(N); bodyOf = new Int32Array(N); ringOf = new Int32Array(N);
+  bodies = []; rings = [];
+  let k = 0;
+  defs.forEach((d, bi) => {
+    const b = { i0: k, i1: 0, share: d.share, ang: 0, rings: [], creases: d.creases || [], letter: !!d.letter,
+                hx: d.cx, hy: d.cy, h0x: d.cx, h0y: d.cy, cx: d.cx, cy: d.cy, area: 1, target: 1, c: 1, s: 0 };
+    for (const r of d.rings) {
+      const n = r.length / 2, i0 = k;
+      let a = 0;
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; a += r[2*i] * r[2*j+1] - r[2*j] * r[2*i+1]; }
+      a /= 2;
+      const ring = { i0, i1: i0 + n, hole: a < 0, rest: Math.abs(a), area: a, body: bi, table: r };
+      for (let i = 0; i < n; i++, k++) {
+        QX[k] = r[2*i]; QY[k] = r[2*i+1]; U[k] = i;
+        prev[k] = i0 + (i + n - 1) % n; next[k] = i0 + (i + 1) % n;
+        bodyOf[k] = bi; ringOf[k] = rings.length;
+      }
+      b.rings.push(ring); rings.push(ring);
+    }
+    b.i1 = k;
+    for (let i = b.i0; i < b.i1; i++) { X[i] = d.cx + QX[i] * d.start; Y[i] = d.cy + QY[i] * d.start; }
+    memory(b);
+    b.restArea = b.rings.reduce((t, r) => t + (r.hole ? 0 : r.rest), 0);
+    for (const c of b.creases) bindCrease(b, c);
+    bodies.push(b);
+  });
+  hold = null; ball.r = 0; ball.held = null; homed = false; quiet = 0; age = 0; good = older = null; heat = 0;
+}
+
+/* centre and spread of the remembered points, needed for fitting it to the squashed shape */
+function memory(b) {
+  let mx = 0, my = 0, xx = 0, xy = 0, yy = 0; const n = b.i1 - b.i0;
+  for (let i = b.i0; i < b.i1; i++) { mx += QX[i]; my += QY[i]; }
+  mx /= n; my /= n;
+  for (let i = b.i0; i < b.i1; i++) { const x = QX[i] - mx, y = QY[i] - my; xx += x * x; xy += x * y; yy += y * y; }
+  const det = xx * yy - xy * xy || 1; b.mx = mx; b.my = my; b.inv = [yy / det, -xy / det, xx / det];
+}
+/* Points drift and bunch up as shapes slide. Space them evenly again; each
+   point keeps its address (U) on the original outline, so memory is not worn down. */
+function respace() {
+  for (const r of rings) {
+    const n = r.i1 - r.i0;
+    // measure length with extra weight round inward folds, so tips keep enough points to stay smooth
+    if (bodies[r.body].letter) {
+      const w = new Float64Array(n);
+      for (let k = 0; k < n; k++) { const i = r.i0 + k, a = r.i0 + (k + n - 2) % n, c = r.i0 + (k + 2) % n; w[k] = smooth(0.3, 0.9, NX[c] * NY[a] - NY[c] * NX[a]) + (NX[a] * NX[c] + NY[a] * NY[c] < 0 && !r.hole && (X[a] + X[c] - 2 * X[i]) * NX[i] + (Y[a] + Y[c] - 2 * Y[i]) * NY[i] > 0 ? 1 : 0); }
+      let s = 0;
+      for (let k = 0; k < n; k++) { const i = r.i0 + k; let m = 0; for (let j = -3; j <= 4; j++) m = Math.max(m, Math.min(1, w[(k + j + n) % n]) * (1 - Math.abs(j - 0.5) / 5));
+        ARC[i] = s; s += Math.hypot(X[next[i]] - X[i], Y[next[i]] - Y[i]) * (1 + 2.5 * m); }
+      r.len = s;
+    }
+    const mean = r.len / n; let lo = 1e9, hi = 0;
+    for (let i = r.i0; i < r.i1; i++) { const l = (next[i] === r.i0 ? r.len : ARC[next[i]]) - ARC[i]; if (l < lo) lo = l; if (l > hi) hi = l; }
+    if (lo > mean * 0.35 && hi < mean * 1.8) continue;
+    const old = [X, Y, VX, VY, U].map(a => a.slice(r.i0, r.i1)), arc = ARC.slice(r.i0, r.i1), T = r.table;
+    for (let k = 0, i = 0; k < n; k++) {
+      const s = r.len * k / n; while (i < n - 1 && arc[i + 1] <= s) i++;
+      const j = (i + 1) % n, end = i === n - 1 ? r.len : arc[i + 1], t = clamp((s - arc[i]) / (end - arc[i] || 1), 0, 1), q = r.i0 + k;
+      X[q] = lerp(old[0][i], old[0][j], t); Y[q] = lerp(old[1][i], old[1][j], t);
+      VX[q] = lerp(old[2][i], old[2][j], t); VY[q] = lerp(old[3][i], old[3][j], t);
+      let du = old[4][j] - old[4][i]; du -= Math.round(du / n) * n;
+      const u = ((old[4][i] + du * t) % n + n) % n, a = Math.floor(u) % n, c = (a + 1) % n, f = u - Math.floor(u);
+      U[q] = u; QX[q] = lerp(T[2*a], T[2*c], f); QY[q] = lerp(T[2*a+1], T[2*c+1], f);
+    }
+    const b = bodies[r.body]; memory(b);
+    for (const c of b.creases) c.stale = true;       // re-pinned when next drawn
+  }
+}
+
+/* ---------- step ---------- */
+const CELL = 20;
+let gw = 0, gh = 0, heads = null, links = new Int32Array(0), items = new Int32Array(0), nItems = 0;
+
+function normals() {
+  for (let i = 0; i < N; i++) {
+    const p = prev[i], n = next[i];
+    let tx = X[n] - X[p], ty = Y[n] - Y[p]; const l = Math.hypot(tx, ty) || 1e-9;
+    NX[i] = ty / l; NY[i] = -tx / l;
+  }
+  for (const r of rings) { let s = 0; for (let i = r.i0; i < r.i1; i++) { ARC[i] = s; s += Math.hypot(X[next[i]] - X[i], Y[next[i]] - Y[i]); } r.len = s; }
+}
+
+function hash() {
+  gw = Math.ceil(W / CELL) + 1; gh = Math.ceil(H / CELL) + 1;
+  if (!heads || heads.length !== gw * gh) heads = new Int32Array(gw * gh);
+  heads.fill(-1); nItems = 0;
+  if (items.length < N * 12) { items = new Int32Array(N * 12); links = new Int32Array(N * 12); }
+  for (let i = 0; i < N; i++) {
+    const j = next[i];
+    const x0 = clamp(Math.min(X[i], X[j]) / CELL | 0, 0, gw - 1), x1 = clamp(Math.max(X[i], X[j]) / CELL | 0, 0, gw - 1);
+    const y0 = clamp(Math.min(Y[i], Y[j]) / CELL | 0, 0, gh - 1), y1 = clamp(Math.max(Y[i], Y[j]) / CELL | 0, 0, gh - 1);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (nItems >= items.length) return;
+      items[nItems] = i; links[nItems] = heads[y * gw + x]; heads[y * gw + x] = nItems++;
+    }
+  }
+}
+
+const nearB = new Int32Array(8), nearS = new Int32Array(8), nearD = new Float64Array(8), nearT = new Float64Array(8), nearF = new Float64Array(8);
+/* Who could touch whom during this step. Points move at most 3 units in the passes that follow, so
+   one search with some slack serves all of them; everything that can't change is settled here. */
+let holeOf = null, near0 = new Int32Array(0), nearA = new Int32Array(4096), nearW = new Float32Array(4096);       // want; for one's own folds, negative = -want - 1, plus 100 on tight corners
+function neighbours(h) {
+  if (near0.length !== N + 1) { near0 = new Int32Array(N + 1); holeOf = new Uint8Array(N); }
+  for (const q of rings) holeOf.fill(q.hole ? 1 : 0, q.i0, q.i1);
+  const R = h + 7 + 6.5, fold = Math.min(h, 7); let c = 0;
+  for (let i = 0; i < N; i++) {
+    near0[i] = c;
+    const px = X[i], py = Y[i], bi = bodyOf[i], ri = ringOf[i], nx = NX[i], ny = NY[i], hole = rings[ri].hole, solid = bodies[bi].letter && bodies[bi].small;
+    const x0 = clamp((px - R) / CELL | 0, 0, gw - 1), x1 = clamp((px + R) / CELL | 0, 0, gw - 1);
+    const y0 = clamp((py - R) / CELL | 0, 0, gh - 1), y1 = clamp((py + R) / CELL | 0, 0, gh - 1);
+    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++)
+      for (let e = heads[gy * gw + gx]; e >= 0; e = links[e]) {
+        const a = items[e], same = bodyOf[a] === bi;
+        if (same) { if (solid || NX[a] * nx + NY[a] * ny > -0.35) continue; }        // only the facing wall of a fold counts; the far side of a thin stroke does not
+        else if (hole || holeOf[a]) continue;
+        const b = next[a]; if (a === i || b === i) continue;
+        const ax = X[a], ay = Y[a], ex = X[b] - ax, ey = Y[b] - ay, qx = px - ax, qy = py - ay;
+        let t = (qx * ex + qy * ey) / (ex * ex + ey * ey + 1e-12); t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const dx = qx - ex * t, dy = qy - ey * t; if (dx * dx + dy * dy > R * R) continue;
+        let want = h;
+        if (same) {
+          want = fold; let corner = 0;
+          if (ringOf[a] === ri) {       // round the tip of a fold, points may sit as close as a small arc allows
+            let q = Math.abs(ARC[a] - ARC[i]); q = Math.min(q, rings[ri].len - q);
+            if (q < fold) continue;     // right at the tip of a fold: neighbours, not a collision
+            if (q < 30) corner = 100;
+            want = Math.min(fold, 0.6 * q);
+          }
+          want = -want - 1 - corner;
+        }
+        if (c === nearA.length) { const A = new Int32Array(c * 2), B = new Float32Array(c * 2); A.set(nearA); B.set(nearW); nearA = A; nearW = B; }
+        nearA[c] = a; nearW[c++] = want;
+      }
+  }
+  near0[N] = c;
+}
+function contacts(h) {
+  const R = h + 7, R2 = R * R, thin = S.mode !== 'blobs' ? 6 : Math.min(h, 5) / 2;
+  for (let i = 0; i < N; i++) {
+    const c0 = near0[i], c1 = near0[i + 1]; if (c0 === c1) continue;
+    const px = X[i], py = Y[i], nx = NX[i], ny = NY[i];
+    let m = 0;
+    for (let c = c0; c < c1; c++) {
+        const a = nearA[c], b = next[a], ax = X[a], ay = Y[a], ex = X[b] - ax, ey = Y[b] - ay;
+        let t = ((px - ax) * ex + (py - ay) * ey) / (ex * ex + ey * ey + 1e-12); t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const dx = px - ax - ex * t, dy = py - ay - ey * t, d2 = dx * dx + dy * dy;
+        if (d2 > R2) continue;
+        let want = nearW[c];
+        if (want < 0) {
+          const back = dx * nx + dy * ny; let corner = false; want = -want - 1; if (want >= 100) { want -= 100; corner = true; }
+          if (back > thin || (corner && back > 0)) continue;      // that wall is behind us: our own far side, or just a tight outer corner
+        }
+        const key = bodyOf[a]; let s = 0;
+        while (s < m && nearB[s] !== key) s++;
+        if (s === m) { if (m === 8) continue; nearB[m] = key; nearD[m++] = Infinity; }
+        const gap = Math.sqrt(d2) - want;
+        if (gap < nearD[s]) { nearD[s] = gap; nearS[s] = a; nearT[s] = t; nearF[s] = want; }
+    }
+    for (let s = 0; s < m; s++) {
+      const a = nearS[s], b = next[a], t = nearT[s];
+      const ex = X[b] - X[a], ey = Y[b] - Y[a], el = Math.hypot(ex, ey) || 1e-9;
+      let sx = ey / el, sy = -ex / el;
+      if (t === 0) { sx = NX[a]; sy = NY[a]; } else if (t === 1) { sx = NX[b]; sy = NY[b]; }
+      const dx = X[i] - X[a] - ex * t, dy = Y[i] - Y[a] - ey * t, d = Math.sqrt(dx * dx + dy * dy);
+      let sd = dx * sx + dy * sy >= 0 ? d : -d, ux, uy;
+      if (sd > 0.3) { ux = dx / d; uy = dy / d; } else { ux = sx; uy = sy; }
+      const c = nearF[s] - sd; if (c <= 0) continue;
+      const k = Math.min(c, 5) * 0.5, w0 = 1 - t, w1 = t, ww = k / (w0 * w0 + w1 * w1);
+      X[i] += ux * k; Y[i] += uy * k;
+      X[a] -= ux * ww * w0; Y[a] -= uy * ww * w0;
+      X[b] -= ux * ww * w1; Y[b] -= uy * ww * w1;
+    }
+  }
+  walls();
+}
+function walls() {
+  for (let i = 0; i < N; i++) { X[i] = clamp(X[i], EDGE, W - EDGE); Y[i] = clamp(Y[i], EDGE, H - EDGE); }
+}
+
+/* Remove point-to-point zigzag only; real curves, even tight ones, pass through untouched. */
+let zigX, zigY;
+function iron() {
+  const f = S.mode !== 'blobs' ? 0.15 : 0.35;
+  if (!zigX || zigX.length !== N) { zigX = new Float64Array(N); zigY = new Float64Array(N); }
+  for (let i = 0; i < N; i++) { const l = prev[i], m = next[i]; zigX[i] = (X[l] + X[m]) / 2 - X[i]; zigY[i] = (Y[l] + Y[m]) / 2 - Y[i]; }
+  for (let i = 0; i < N; i++) { const l = prev[i], m = next[i]; if (bodies[bodyOf[i]].letter && bodies[bodyOf[i]].small) continue;
+    X[i] += f * (zigX[i] - (zigX[l] + zigX[m]) / 2); Y[i] += f * (zigY[i] - (zigY[l] + zigY[m]) / 2); }
+}
+/* If a ring crosses itself within a few points, iron the little loop flat. */
+function unknot() {
+  for (const r of rings) {
+    const n = r.i1 - r.i0, at = k => r.i0 + k % n, reach = Math.min(14, n / 3 | 0);
+    for (let k = 0; k < n; k++) {
+      const a = at(k), b = next[a], ax = X[a], ay = Y[a], ux = X[b] - ax, uy = Y[b] - ay;
+      for (let j = reach; j >= 2; j--) {
+        const c = at(k + j), d = next[c], vx = X[d] - X[c], vy = Y[d] - Y[c], z = ux * vy - uy * vx;
+        if (Math.abs(z) < 1e-12) continue;
+        const wx = X[c] - ax, wy = Y[c] - ay, t = (wx * vy - wy * vx) / z, u = (wx * uy - wy * ux) / z;
+        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        for (let m = 1; m <= j; m++) { const q = at(k + m), f = m / (j + 1); X[q] = lerp(ax, X[d], f); Y[q] = lerp(ay, Y[d], f); PX[q] = X[q]; PY[q] = Y[q]; VX[q] = VY[q] = 0; }
+        break;
+      }
+    }
+  }
+}
+
+let idleT = 0, homed = false, since = 0;           // since: steps since the last touch
+let hold = null, quiet = 0, moved = 0, age = 0, calm = 1;       // calm: 1 = lively, eases to 0 when left alone
+/* The pusher: a hard ball that rolls through the dough on its own, or where you drag it.
+   It comes up in the widest gap, so it never starts inside a shape. */
+const ball = { x: 0, y: 0, r: 0, vx: 0, vy: 0, tx: 0, ty: 0, left: 0, rest: 0, turn: 0, grip: 1, held: null, press: 0, px: 0, py: 0, stuck: 0 };
+function widestGap() {
+  let best = null, bd = 5;
+  for (let gy = 1; gy < 48; gy++) for (let gx = 1; gx < 48; gx++) {
+    const x = W * gx / 48, y = H * gy / 48; let d = Math.min(x, y, W - x, H - y) - EDGE; if (d <= bd) continue;
+    for (let i = 0; i < N && d > bd; i++) d = Math.min(d, Math.hypot(X[i] - x, Y[i] - y));
+    if (d <= bd || bodies.some(b => b.rings.some(r => !r.hole && inside(X, Y, r.i0, r.i1, x, y)))) continue;
+    bd = d; best = [x, y, d];
+  }
+  return best;
+}
+function newTarget(blocked) {           // spread evenly over the frame, never the same tour twice
+  const m = EDGE + S.ball + 10, hx = ball.tx - ball.x, hy = ball.ty - ball.y, h = Math.hypot(hx, hy) || 1; let best = null, top = -9;
+  for (let k = 0; k < (blocked ? 8 : 1); k++) {
+    ball.turn++; const x = lerp(m, W - m, (ball.turn * 0.7549 + S.seed * 0.137) % 1), y = lerp(m, H - m, (ball.turn * 0.5698 + S.seed * 0.311) % 1);
+    const dx = x - ball.x, dy = y - ball.y, d = Math.hypot(dx, dy) || 1;
+    const v = (dx * ball.px + dy * ball.py) / d - (dx * hx + dy * hy) / d / h + Math.min(1, d / 200);      // away from the squeeze, and not the way it was already heading
+    if (v > top) { top = v; best = [x, y]; }
+  }
+  [ball.tx, ball.ty] = best; ball.left = 1600; if (blocked) { ball.vx = ball.px * 0.2; ball.vy = ball.py * 0.2; }
+}
+function moveBall() {
+  if (!S.pusher) { ball.r = Math.max(0, ball.r - 0.8); ball.held = null; if (!ball.r) return; }
+  else if (!ball.r) {
+    if (age < 240 || age % 20) return;
+    const g = widestGap(); if (!g) return;
+    ball.x = g[0]; ball.y = g[1]; ball.r = Math.min(5, Math.max(1, g[2] - S.seam)); ball.fit = 1; ball.gone = 0; ball.ox = ball.x; ball.oy = ball.y; ball.vx = ball.vy = ball.press = 0; ball.grip = 1; newTarget();
+  }
+  const ease = clamp(1 - ball.press / 1, 0, 1) * ball.grip;      // dough that has nowhere to go slows it down
+  if (S.pusher) ball.r += clamp(S.ball * ball.fit - ball.r, -0.25, 0.05 * ease);
+  let dx = ball.tx - ball.x, dy = ball.ty - ball.y; const d = Math.hypot(dx, dy) || 1;
+  let v = 0;
+  if (ball.held !== null) { v = Math.min(2, d * 0.1); ball.rest = 300; }
+  else if (ball.rest > 0) ball.rest--;
+  else { v = 0.3; if (d < 25 || --ball.left < 0) newTarget(); }
+  const k = ball.held !== null ? 0.25 : 0.015;
+  ball.vx += (dx / d * v - ball.vx) * k; ball.vy += (dy / d * v - ball.vy) * k;
+  const into = Math.min(0, ball.vx * ball.px + ball.vy * ball.py) * (1 - ease), mx = ball.vx - ball.px * into, my = ball.vy - ball.py * into;    // only the part that pushes into the squeeze is held back
+  const m = EDGE + S.seam + ball.r;
+  ball.x = clamp(ball.x + mx * ball.grip, m, W - m); ball.y = clamp(ball.y + my * ball.grip, m, H - m);
+  ball.fit = Math.min(1, ball.fit + 0.00025);
+  if (!v || ball.held !== null) { ball.gone = 0; ball.ox = ball.x; ball.oy = ball.y; }
+  else if (++ball.gone >= 100) {        // hardly got anywhere: turn away, and squeeze down a little to get out
+    if (Math.hypot(ball.x - ball.ox, ball.y - ball.oy) < 9) { ball.fit = Math.min(1, Math.max(0.4, 30 / S.ball, Math.min(ball.fit, ball.r / S.ball) * 0.86)); newTarget(true); }
+    ball.gone = 0; ball.ox = ball.x; ball.oy = ball.y;
+  }
+}
+function ballPush() {                   // nothing may sit inside the ball
+  const R = ball.r + S.seam;
+  for (let i = 0; i < N; i++) { const dx = X[i] - ball.x, dy = Y[i] - ball.y, d2 = dx * dx + dy * dy;
+    if (d2 < R * R) { const d = Math.sqrt(d2) || 1; X[i] = ball.x + dx * R / d; Y[i] = ball.y + dy * R / d; } }
+}
+function ballYield() {                  // what is still too close after a step pushes back
+  const R = ball.r + S.seam; let most = 0, sx = 0, sy = 0;
+  for (let i = 0; i < N; i++) { const dx = X[i] - ball.x, dy = Y[i] - ball.y, d = Math.hypot(dx, dy) || 1, p = R - d; if (p > 0) { most = Math.max(most, p); sx -= dx / d * p; sy -= dy / d * p; } }
+  const g = Math.hypot(sx, sy); if (g > 0) { ball.px = sx / g; ball.py = sy / g; }
+  ball.press += (most - ball.press) * 0.2;
+  if (most > 1 && g > 0) { ball.x += sx / g * Math.min(1, most * 0.3); ball.y += sy / g * Math.min(1, most * 0.3); }
+}
+function step() {
+  const sw = S.swell / 100, so = S.soft / 100, h = S.seam;
+  let form = S.form < 50 ? lerp(0.12, 1, S.form / 50) : lerp(1, 3, S.form / 50 - 1);
+  if (S.mode === 'art') form *= 1.8;
+  const mem = S.memory / 100;           // 0: shapes stay where you leave them, 1: they spring back
+  if ((hold || ball.r || (S.idle && age > 500)) && !homed) { homed = true; for (const b of bodies) if (!b.letter) { b.h0x = b.hx = b.cx; b.h0y = b.hy = b.cy; } }     // a blob's place is where it was before the first touch
+  const inner = (W - 2 * EDGE) * (H - 2 * EDGE) - 3.6 * ball.r * ball.r;      // the ball needs its own room
+  const fill = lerp(0.42, 1.06, Math.pow(sw, 0.65));
+  const push = lerp(0.55, 1.0, sw), damp = lerp(0.45, 0.7, so);
+  const tension = lerp(0.42, 0.16, so), lim = clamp(h * 0.4 + 0.8, 1.2, 2.6) * Math.min(1, 0.3 + age++ / 80);     // gentle first moments
+  normals(); if (age % 3 === 0) { respace(); normals(); }
+  const idle = S.idle / 100 * smooth(200, 900, age); idleT++;
+  bodies.forEach((b, i) => { b.p = i * 2.4 + S.seed; });
+  for (const b of bodies) {
+    const n = b.i1 - b.i0;
+    let cx = 0, cy = 0, area = 0;
+    for (let i = b.i0; i < b.i1; i++) { cx += X[i]; cy += Y[i]; }
+    cx /= n; cy /= n; b.cx = cx; b.cy = cy;
+    for (const r of b.rings) {
+      let a = 0; for (let i = r.i0; i < r.i1; i++) { const j = next[i]; a += (X[i]-cx) * (Y[j]-cy) - (X[j]-cx) * (Y[i]-cy); }
+      r.area = a / 2; if (!r.hole) area += r.area;
+    }
+    b.area = area; b.target = Math.min(b.share * inner * fill, S.mode === 'art' ? b.restArea * 1.9 : 1e9) * (1 + 0.1 * idle * Math.sin(idleT / 230 + b.p));      // idle: each shape breathes, sways and leans on its own slow beat
+    // best linear fit of the remembered shape, part rigid and part stretch
+    let a = 0, c = 0, d = 0, e = 0;
+    for (let i = b.i0; i < b.i1; i++) {
+      const x = X[i] - cx, y = Y[i] - cy; const qx = QX[i] - b.mx, qy = QY[i] - b.my;
+      a += x * qx; c += x * qy; d += y * qx; e += y * qy;
+    }
+    const ang = Math.atan2(d - c, a + e) * (b.letter ? 0.75 : 1) + 0.07 * idle * Math.sin(idleT / 370 + b.p * 0.9), co = Math.cos(ang), si = Math.sin(ang);
+    b.c = co; b.s = si;
+    const I = b.inv;
+    let A = a * I[0] + c * I[1], B = a * I[1] + c * I[2], C = d * I[0] + e * I[1], D = d * I[1] + e * I[2];
+    const det = Math.abs(A * D - B * C) || 1;
+    let grow = b.letter ? clamp(Math.sqrt(b.target / b.restArea), 0.6, S.mode === 'art' ? 1.4 : 1.0) : Math.sqrt(b.target / b.restArea);
+    if (b.small && !b.letter) {         // a re-formed blob swells back up gradually
+      b.small = Math.max(b.small, area / b.target * 0.5); grow = Math.min(grow, Math.sqrt(Math.max(area, 1) / b.restArea) * 1.15);
+      if (area > b.target * 0.6) b.small = 0;
+    }
+    const q = grow / Math.sqrt(det), mix = det > 0.02 ? lerp(0.25, 0.7, so) : 0;
+    A = lerp(co * grow, A * q, mix); B = lerp(-si * grow, B * q, mix);
+    C = lerp(si * grow, C * q, mix); D = lerp(co * grow, D * q, mix);
+    const ks = form * (b.letter ? lerp(0.05, 0.012, Math.sqrt(so)) : lerp(0.02, 0.0025, Math.sqrt(so))), most = Math.sqrt(form) * push * (b.letter ? lerp(0.75, 0.4, so) : 1);
+    const rate = b.was ? (area - b.was) / b.target : 0; b.was = area;
+    const p = push * clamp((b.target - area) / b.target * 6 - rate * 18, -1, area < b.target * 0.7 ? 1.8 : 1);
+    let gx = 0, gy = 0, held = hold && hold.b === b;
+    if (held) {
+      gx = hold.x - (cx + co * hold.lx - si * hold.ly); gy = hold.y - (cy + si * hold.lx + co * hold.ly);
+      const g = Math.hypot(gx, gy), m = hold.grip * 0.06 / (1 + g * 0.06 / 1.5); gx *= m; gy *= m;       // a firm push, never enough to crush
+    }
+    let ox = 0, oy = 0;                 // letters lean back to their place in the word; a dragged one stays where it is dropped
+    if (ball.r && !mem) { b.hx += (cx - b.hx) * 0.01; b.hy += (cy - b.hy) * 0.01; }       // no memory: stay where the ball left you
+    if (held) { b.hx = cx; b.hy = cy; b.away = 0; } else if (b.letter || (homed && (mem || S.idle))) {
+      const back = 0.03 * mem * mem; b.hx += (b.h0x - b.hx) * back; b.hy += (b.h0y - b.hy) * back;
+      b.away = mem && !ball.r && Math.hypot(b.h0x - cx, b.h0y - cy) > 20 ? (b.away || 0) + 1 : 0;        // kept from home for long: pull harder
+      ox = b.hx - cx; oy = b.hy - cy; const g = Math.hypot(ox, oy), top = (b.letter ? 0.35 : S.idle ? 0.45 : 0) + 1.4 * mem * mem + Math.min(1.2, b.away / 1500), ease = ball.r ? 0.5 : 1, m = 0.02 / (1 + g * 0.02 / top); ox *= m * ease; oy *= m * ease;
+    }
+    if (b.small && b.letter) {          // recovering: solid until it has grown back, see swell_back()
+      b.full = grow; if (held) { gx *= 8; gy *= 8; const g = Math.hypot(gx, gy); if (g > 1.5) { gx *= 1.5 / g; gy *= 1.5 / g; } } else gx = gy = 0;
+      for (let i = b.i0; i < b.i1; i++) { PX[i] = X[i]; PY[i] = Y[i]; X[i] += gx; Y[i] += gy; VX[i] = VY[i] = 0; }
+      continue;
+    }
+    ox += 0.05 * idle * Math.sin(idleT / 310 + b.p * 1.7); oy += 0.05 * idle * Math.cos(idleT / 270 + b.p * 1.3);
+    const sig = b.target * 0.24;
+    for (const r of b.rings) {
+      // counters keep some opening so letters stay readable
+      const pr = r.hole ? 0.8 * clamp((-r.area / r.rest - lerp(1, 0.3, sw)) * 4, -1, 1) : p;
+      for (let i = r.i0; i < r.i1; i++) {
+        const l = prev[i], m = next[i], nx = NX[i], ny = NY[i];
+        const lx = (X[l] + X[m]) / 2 - X[i], ly = (Y[l] + Y[m]) / 2 - Y[i];
+        const ln = lx * nx + ly * ny, lt = -lx * ny + ly * nx;
+        // stop pushing into a fold once its tip is as tight as the seam
+        const hx = X[m] - X[l], hy = Y[m] - Y[l], bow = 8 * ln / (hx * hx + hy * hy + 0.5);
+        const tight = bow > 0 ? smooth(0.4, 1.3, bow * h * 0.8) : 0, pp = pr * (1 - tight), pull = b.letter && ln > 0 ? Math.min(2 * tension * ln, 0.15) : 2 * lerp(tension, 0.45, tight) * ln;   // capped, or tension unzips the folds that make a letter readable
+        const kf = r.hole ? ks * 2.5 : ks; let kx = kf * (cx + A * (QX[i] - b.mx) + B * (QY[i] - b.my) - X[i]), ky = kf * (cy + C * (QX[i] - b.mx) + D * (QY[i] - b.my) - Y[i]);
+        const kk = 1 / (1 + Math.hypot(kx, ky) / (r.hole ? most * 2 : most)); kx *= kk; ky *= kk;      // memory has a limited grip, so pressure can still fill gaps
+        let dx = VX[i] * damp + nx * (pp + pull) - ny * lt * 0.5 + kx + ox;
+        let dy = VY[i] * damp + ny * (pp + pull) + nx * lt * 0.5 + ky + oy;
+        if (held) { const u = X[i] - hold.x, v = Y[i] - hold.y, w = 0.45 + 0.8 * Math.exp(-(u*u + v*v) / sig); dx += gx * w; dy += gy * w; }
+        dx *= calm; dy *= calm;
+        const s = Math.hypot(dx, dy); if (s > lim) { dx *= lim / s; dy *= lim / s; }
+        PX[i] = X[i]; PY[i] = Y[i]; X[i] += dx; Y[i] += dy; VX[i] = dx; VY[i] = dy;
+      }
+    }
+  }
+  walls(); hash(); normals();
+  moveBall();
+  BX.set(X); BY.set(Y); const far = 3; neighbours(h);
+  for (let k = 0; k < 4; k++) {
+    contacts(h);                        // many points leaning on one spot add up, and used to fling it clean through its neighbour
+    if (ball.r) ballPush();
+    for (let i = 0; i < N; i++) { const dx = X[i] - BX[i], dy = Y[i] - BY[i], m = Math.hypot(dx, dy); if (m > far) { X[i] = BX[i] + dx * far / m; Y[i] = BY[i] + dy * far / m; } }
+  }
+  swell_back(); iron(); unknot(); if (ball.r) ballYield();
+  moved = 0;
+  for (let i = 0; i < N; i++) {
+    const v = Math.hypot(VX[i], VY[i]); let dx = X[i] - PX[i], dy = Y[i] - PY[i], m = Math.hypot(dx, dy);
+    if (m > v) { dx *= v / m; dy *= v / m; }           // contact may stop or turn a point, never speed it up
+    VX[i] = dx; VY[i] = dy; if (m > moved) moved = m;
+  }
+  if (++tick % 4 === 0) guard();
+}
+
+/* Safety net: every few steps, look for shapes that crossed. If any did, step
+   back to the last clean moment and ease off the finger. */
+let good = null, older = null, tick = 0, total = 0;
+const trouble = new Set();
+const crossed = () => {
+  trouble.clear();
+  for (const b of bodies) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = b.i0; i < b.i1; i++) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); }
+    b.box = [x0, x1, y0, y1];
+    if (!(b.area > b.target * (b.small ? (b.letter ? 0 : Math.min(0.12, b.small)) : 0.12))) trouble.add(b);
+  }
+  for (const b of bodies) for (const r of b.rings) if (!r.hole) for (let i = 0; i < N; i++) {
+    if (bodyOf[i] === r.body || X[i] <= b.box[0] || X[i] >= b.box[1] || Y[i] <= b.box[2] || Y[i] >= b.box[3] || rings[ringOf[i]].hole) continue;
+    if (inside(X, Y, r.i0, r.i1, X[i], Y[i])) { trouble.add(b); trouble.add(bodies[bodyOf[i]]); }
+  }
+  if (ball.r) { const deep = ball.r - Math.max(4, ball.r * 0.35);
+    for (const b of bodies) { if (b.rings.some(r => !r.hole && inside(X, Y, r.i0, r.i1, ball.x, ball.y))) trouble.add(b);
+      else for (let i = b.i0; i < b.i1; i++) if (Math.hypot(X[i] - ball.x, Y[i] - ball.y) < deep) { trouble.add(b); break; } } }
+  if (S.mode === 'blobs' && !ball.r) return trouble.size > 0;
+  hash();                               // a fold that slipped through itself
+  for (let c = 0; c < heads.length; c++) for (let e = heads[c]; e >= 0; e = links[e]) for (let f = links[e]; f >= 0; f = links[f]) {
+    const i = items[e], j = items[f], a = next[i], b = next[j];
+    if (bodyOf[i] !== bodyOf[j] || i === j || a === j || b === i) continue;
+    const ux = X[a] - X[i], uy = Y[a] - Y[i], vx = X[b] - X[j], vy = Y[b] - Y[j], wx = X[j] - X[i], wy = Y[j] - Y[i], z = ux * vy - uy * vx;
+    if (Math.abs(z) < 1e-9) continue;
+    const t = (wx * vy - wy * vx) / z, u = (wx * uy - wy * ux) / z;
+    if (t > 0 && t < 1 && u > 0 && u < 1) trouble.add(bodies[bodyOf[i]]);
+  }
+  return trouble.size > 0;
+};
+const snap = () => [...[X, Y, QX, QY, U].map(a => a.slice()), [ball.x, ball.y, ball.r]];
+let heat = 0, reforms = 0;              // rises with every step back, cools while things are clean
+const letGo = () => { hold = null; cv.classList.remove('held'); };
+function guard() {
+  if (crossed()) {
+    total++; heat++;
+    const who = [...trouble], from = heat > 4 && older ? older : good;
+    if (from) { [X, Y, QX, QY, U].forEach((a, k) => a.set(from[k])); VX.fill(0); VY.fill(0);
+      if (ball.r) { [ball.x, ball.y, ball.r] = from[5]; ball.grip *= 0.6; if (heat > 3 && ball.held === null) newTarget(); }
+      for (const b of bodies) { memory(b); b.was = 0; for (const c of b.creases) c.stale = true; } }
+    if (hold && who.includes(hold.b)) hold.grip *= 0.6;
+    const two = who.filter(b => b.small && b.letter).sort((a, b) => a.area - b.area);
+    if (from && two.length > 1) {       // two letters growing into each other: the smaller steps back and waits its turn
+      const b = two[0], n = b.i1 - b.i0; let cx = 0, cy = 0; for (let i = b.i0; i < b.i1; i++) { cx += X[i] / n; cy += Y[i] / n; }
+      if (b.area > b.restArea * 0.02) for (let i = b.i0; i < b.i1; i++) { X[i] = cx + (X[i] - cx) * 0.85; Y[i] = cy + (Y[i] - cy) * 0.85; }
+      b.turn = tick + 150; if (!crossed()) { good = snap(); heat = Math.min(heat, 3); }
+    }
+    if (heat > 4 && hold && who.includes(hold.b)) { letGo(); heat = 2; }     // forced where it can't go: it slips the hand and heads home
+    if (heat > 6 && from) {             // going round in circles: the most squashed one starts over
+      const size = b => { let s = 0; const r = b.rings[0]; for (let i = r.i0; i < r.i1; i++) { const j = next[i]; s += X[i] * Y[j] - X[j] * Y[i]; } return Math.abs(s) / 2 / b.target; };
+      who.sort((a, b) => (a.redone || 0) - (b.redone || 0) || size(a) - size(b));
+      let done = false; for (const least of [0.4, 0.2, 0.05]) for (const b of who) if (!done && reform(b, least)) { done = true; b.redone = tick; reforms++; if (hold && hold.b === b) letGo(); }
+      heat = 2; good = older = snap();
+    }
+  } else {
+    heat = Math.max(0, heat - 0.1);
+    if (tick % 40 === 0) older = good;
+    ball.grip = Math.min(1, ball.grip + 0.02);
+    good = snap(); if (hold) hold.grip = Math.min(1, hold.grip + 0.02);
+  }
+}
+/* A re-formed letter is a solid copy of its remembered outline. It grows, drifting
+   away from whatever leans on it, and goes soft again once it is near full size. */
+function swell_back() {
+  for (const b of bodies) if (b.small && b.letter) {
+    const n = b.i1 - b.i0; let ux = 0, uy = 0, squeeze = 0, cx = 0, cy = 0, touched = 0;
+    for (let i = b.i0; i < b.i1; i++) { const dx = X[i] - PX[i], dy = Y[i] - PY[i]; ux += dx; uy += dy; if (dx * dx + dy * dy > 0.01) touched++; squeeze -= dx * NX[i] + dy * NY[i]; cx += PX[i]; cy += PY[i]; }
+    ux /= touched || 1; uy /= touched || 1; squeeze /= n; const g = Math.hypot(ux, uy), m = Math.min(1, 1.5 / (g + 1e-9)) * 1.5; cx = cx / n + ux * m; cy = cy / n + uy * m;
+    let s = Math.sqrt(Math.max(b.area, 1) / b.restArea); if (!(tick < b.turn)) s += b.full * 0.006 * clamp(1 - squeeze / (0.8 + b.wait / 400), -0.3, 1); b.wait++;
+    for (let i = b.i0; i < b.i1; i++) { const u = QX[i] - b.mx, v = QY[i] - b.my; X[i] = cx + s * (b.c0 * u - b.s0 * v); Y[i] = cy + s * (b.s0 * u + b.c0 * v); VX[i] = VY[i] = 0; }
+    if (s > b.full * 0.7 || (b.wait > 500 && s > b.full * 0.55)) { b.small = 0; b.was = 0; }
+  }
+}
+/* Put a shape back to its remembered outline, as large as fits inside the space it has now. */
+function reform(b, least) {
+  const r = b.rings[0], n = r.i1 - r.i0, PX0 = X.slice(b.i0, b.i1), PY0 = Y.slice(b.i0, b.i1), was = [X, Y, QX, QY, U].map(a => a.slice(b.i0, b.i1));
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { x0 = Math.min(x0, PX0[i]); x1 = Math.max(x1, PX0[i]); y0 = Math.min(y0, PY0[i]); y1 = Math.max(y1, PY0[i]); }
+  const spots = []; for (let a = 1; a < 16; a++) for (let c = 1; c < 16; c++) { const x = lerp(x0, x1, a / 16), y = lerp(y0, y1, c / 16); if (!inside(PX0, PY0, 0, n, x, y)) continue;
+    let m = 1e9; for (let i = 0; i < n; i += 2) m = Math.min(m, (PX0[i] - x) ** 2 + (PY0[i] - y) ** 2); spots.push([m, x, y]); }
+  spots.sort((a, b) => b[0] - a[0]);
+  for (const q of b.rings) for (let i = q.i0; i < q.i1; i++) { const k = i - q.i0; U[i] = k; QX[i] = q.table[2 * k]; QY[i] = q.table[2 * k + 1]; }
+  memory(b); let best = null; const co = b.c, si = b.s;
+  for (const [, x, y] of spots.slice(0, 24)) for (let s = 0.9; s > (best ? best[0] : least); s *= 0.88) {
+    let ok = true; for (let i = r.i0; i < r.i1 && ok; i += 2) { const u = QX[i] - b.mx, v = QY[i] - b.my; ok = inside(PX0, PY0, 0, n, x + s * (co * u - si * v), y + s * (si * u + co * v)); }
+    if (ok) { best = [s, x, y]; break; } }
+  if (!best) { [X, Y, QX, QY, U].forEach((a, k) => a.set(was[k], b.i0)); memory(b); return false; }
+  const s = best[0] * 0.94;
+  for (let i = b.i0; i < b.i1; i++) { const u = QX[i] - b.mx, v = QY[i] - b.my; X[i] = best[1] + s * (co * u - si * v); Y[i] = best[2] + s * (si * u + co * v); VX[i] = VY[i] = 0; }
+  b.was = 0; b.hx = best[1]; b.hy = best[2]; for (const c of b.creases) c.stale = true; 
+  b.turn = 0; b.small = b.letter ? 1 : Math.max(1e-4, s * s * b.restArea / b.target * 0.3); b.wait = 0; b.c0 = co; b.s0 = si; b.full = b.full || 1;
+  return true;
+}
+
+/* ---------- making blobs ---------- */
+function resample(P, spacing, min) {
+  const n = P.length / 2, L = [0];
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; L.push(L[i] + Math.hypot(P[2*j] - P[2*i], P[2*j+1] - P[2*i+1])); }
+  const m = Math.max(min || 12, Math.round(L[n] / spacing)), out = [];
+  for (let k = 0, i = 0; k < m; k++) {
+    const s = L[n] * k / m; while (L[i + 1] < s) i++;
+    const t = (s - L[i]) / (L[i+1] - L[i] || 1), j = (i + 1) % n;
+    out.push(lerp(P[2*i], P[2*j], t), lerp(P[2*i+1], P[2*j+1], t));
+  }
+  return out;
+}
+
+function makeBlobs() {
+  const n = S.count, inner = W * H, defs = [], w = [];
+  for (let i = 0; i < n; i++) w.push(Math.exp(rr(-1.15, 1.0)));
+  w.sort((a, b) => b - a);
+  const sum = w.reduce((a, b) => a + b);
+  const seeds = [];
+  for (let i = 0; i < n; i++) {
+    const share = w[i] / sum, r = Math.sqrt(share * inner / Math.PI);
+    let best = null, bs = -1e9;
+    for (let k = 0; k < 500; k++) {
+      const e = Math.max(r * 0.55, 34), x = rr(e, W - e), y = rr(e, H - e); let m = 1e9;
+      for (const q of seeds) m = Math.min(m, (Math.hypot(q.x - x, q.y - y)) / (q.r + r));
+      m = Math.min(m, 1.0) + rnd() * 0.03;
+      if (m > bs) { bs = m; best = { x, y, r, share }; }
+    }
+    seeds.push(best);
+  }
+  const spacing = clamp(Math.sqrt(n / 13) * 6.5, 5, 9) * coarse;
+  for (const q of seeds) {
+    // a lumpy bean, mostly lying down
+    const asp = Math.exp(rr(0, 0.55)), ang = rr(-0.7, 0.7) + (rnd() < 0.25 ? 1.4 : 0), bend = rr(-0.5, 0.5);
+    const h2 = rr(0, 0.12), p2 = rr(0, 6.28), h3 = rr(0.03, 0.12), p3 = rr(0, 6.28), P = [], ca = Math.cos(ang), sa = Math.sin(ang);
+    for (let i = 0; i < 400; i++) {
+      const t = i / 400 * Math.PI * 2, f = q.r * (1 + h2 * Math.cos(2 * t + p2) + h3 * Math.cos(3 * t + p3));
+      let x = Math.cos(t) * f * asp, y = Math.sin(t) * f / asp; y += bend * (x * x / (q.r * asp * asp) - q.r * 0.35) / asp;
+      P.push(x * ca - y * sa, x * sa + y * ca);
+    }
+    // start small enough not to touch anyone
+    let gap = 1e9; for (const o of seeds) if (o !== q) gap = Math.min(gap, Math.hypot(o.x - q.x, o.y - q.y) * q.r / (q.r + o.r));
+    let far = 0; for (let i = 0; i < 400; i++) far = Math.max(far, Math.hypot(P[2*i], P[2*i+1]));
+    const start = clamp(Math.min(gap * 0.92, q.x - 12, q.y - 12, W - q.x - 12, H - q.y - 12) / far, 0.03, 0.62);
+    defs.push({ rings: [resample(P, spacing, 40)], cx: q.x, cy: q.y, share: q.share, start, creases: makeCreases(q.r, asp, ang) });
+  }
+  build(defs);
+}
+
+/* Loose creases ride inside a blob, placed relative to its outline. */
+function makeCreases(r, asp, ang) {
+  const out = [], big = r / Math.sqrt(W * H);
+  if (big < 0.09) return out;
+  const slits = big > 0.13 && rnd() < 0.5;
+  if (!slits && rnd() < 0.8) out.push({ kind: 'in', at: rnd(), len: r * rr(0.8, 1.35), turn: rr(-0.6, 0.6), curl: rr(-1.3, 1.3) });
+  if (slits) {
+    const k = big > 0.17 ? 2 + (rnd() * 2 | 0) : 1, a = -ang * 0.3 + rr(-0.15, 0.15), len = r * rr(0.65, 0.9), ox = r * rr(-0.2, 0.2);
+    for (let i = 0; i < k; i++) out.push({ kind: 'slit', x: ox + rr(-0.06, 0.06) * r, y: (i - (k - 1) / 2) * r * 0.4 / Math.sqrt(asp),
+      a: a + rr(-0.06, 0.06), len: len * rr(0.8, 1.1), curl: rr(-0.3, 0.3) });
+  }
+  return out;
+}
+function bindCrease(b, c) {
+  const M = 16, pts = [];
+  if (c.kind === 'in') {
+    const n = b.i1 - b.i0, want = c.at * n; let i = b.i0, bd = 1e9;
+    for (let k = b.i0; k < b.i1; k++) { let d = Math.abs(U[k] - want); d = Math.min(d, n - d); if (d < bd) { bd = d; i = k; } }
+    c.vert = i;
+    const p = prev[i], q = next[i], tx = QX[q] - QX[p], ty = QY[q] - QY[p], l = Math.hypot(tx, ty);
+    let a = Math.atan2(tx / l, -ty / l) + c.turn, x = QX[i], y = QY[i];
+    for (let k = 0; k < M; k++) { const s = c.len / M; x += Math.cos(a) * s; y += Math.sin(a) * s; a += c.curl / M; pts.push([x, y]); }
+  } else {
+    for (let k = 0; k < M; k++) { const t = k / (M - 1) - 0.5, u = t * c.len, v = c.curl * c.len * 0.28 * Math.sin(t * 6.28);
+      pts.push([c.x + u * Math.cos(c.a) - v * Math.sin(c.a), c.y + u * Math.sin(c.a) + v * Math.cos(c.a)]); }
+  }
+  c.w = [];
+  for (const [x, y] of pts) {
+    if (!inside(QX, QY, b.i0, b.i1, x, y)) break;
+    // mean value coordinates
+    const w = new Float64Array(b.i1 - b.i0); let sum = 0, near = 1e9;
+    for (let i = b.i0; i < b.i1; i++) {
+      const T = (i, j) => { const ax = QX[i]-x, ay = QY[i]-y, bx = QX[j]-x, by = QY[j]-y; return Math.tan(Math.atan2(ax*by - ay*bx, ax*bx + ay*by) / 2); };
+      const d = Math.hypot(QX[i] - x, QY[i] - y) || 1e-6; near = Math.min(near, d);
+      sum += w[i - b.i0] = (T(prev[i], i) + T(i, next[i])) / d;
+    }
+    if (near < c.len * 0.14 && c.w.length > 4) break;       // stop before the far side
+    for (let i = 0; i < w.length; i++) w[i] /= sum;
+    c.w.push(w);
+  }
+  c.ok = c.w.length > 7;
+}
+function inside(XX, YY, i0, i1, x, y) {
+  let r = false;
+  for (let i = i0, j = i1 - 1; i < i1; j = i++)
+    if ((YY[i] > y) !== (YY[j] > y) && x < (XX[j] - XX[i]) * (y - YY[i]) / (YY[j] - YY[i]) + XX[i]) r = !r;
+  return r;
+}
+
+/* ---------- making letters ---------- */
+/* Letter shapes: Nunito Black (SIL Open Font License) with a redrawn Q, so every device draws the same ones.
+   Each number is two characters: the step from the point before, in thirds of a pixel. Anything not in here uses a system font. */
+const LETTERS = 'AlTjcgSf_gSgFgMgLgKgOh1j8gCgSf-gJfzgMf0gEfxgAf0f9f3f6f2fzfsfTf9f_d2gAfpgxf2gLf6gFf0gDfxgAfxf6f2f2f9f3gAf0gGfuhvcTgNfsgGf7.ldk7fXhggEgChRgAgCf-f_f9fZejf8f7 BjwjgiTgAgbgGgPgHgMgIgQgQgJgSgDgPgAgVf9gPf3gSf2gLf3gIfzgIgWgLgSgTgKgVgDgPgAgSf8gSf5gSf0gPfvgNflgMfxgDfrgCd_gAfuf7f3f5f8f6f6fxgAf3gAcQgDf0gIf0gIf6.kgkggAg5gDgEg_gAgPf9gMf6gHf2gDfxf9fxf5f4f3f7fuf9fBgAf9gB.kgmegAg_gDgChRf_gPf6gHf5gDf6gCf3f-frf5f2f3f6fuf9e4gAf9gB ClfjaghgAgSgDgSgDgSgGgSgJgGgFgGgIgEgMgAgMf9gMf6gJf2gHf3gDf6gAflf1flf6fogAfugDfxgGfxgMfzgQf6gPf9gMf-gSgCgkgDgMgGgPgIgMgOgNgVgJgMgDgSgBgef8gbf2gPf-gMgEgNgNgDgGgCgPf9gMf3gNf3gGfrgJfrgGfugDfWgBflf8fif3fffufxfzfqflfxfff6fif-fTgFffgMffgPfogZfngYfxghf0 Djwjghvf_gVgBgegGgVgGgYgMgYgSgQgTgMgVgJgbgFghgAghf7gef3gbf0gVfqgYfugNfxgJflgJflgGfogCeUgAfuf7f3f5f5f0f9fugAcWgDfugEf5gJf3.kkkmgAixgCgCg_f_gYf6gMf5gPfzgKfygGfugDfxgAfcf8fuf3frf3f1f3f4fuf3f3f9frf9fKgAf-gB Ejwjgiof_gPgEgKgKgDgJgAgVf9gGf7gGf1gGf6gCeIgAf9gBgAg5gDgChvgAgJgDgGgDgHgKgDgJgAgMf9gMf4gJf4gEf0gCeXgAf9gDgAg8gDgCh4gAgJgDgGgDgHgHgEgMf_gSf8gJf6gGf6gEf0gCdegAfuf7f3f5f8f6f6fxgAf3gAcQgDf0gIf0gIf6 FjwjgirgAgJgDgHgEgGgMgBgGf_gPf9gJf5gIf3gEf6gCeOgAf-gBgAg8gCgChjgAgPgDgJgGgEgHgDgMgAgMf9gJf4gJf7gDf0gDeagAf-gDgAhXf9gSf6gJf5gHfugGfxgAf0f9f3f6f2fzf9fugAcKgDf0gIf0gIf6 GlljagkgAgYgDgbgHgbgLgLgKgFgMgAgMf9gMf6gJf5gHf0gEf0f_fif1flf8fcgBfxgEfugIftgTf3gSf9gMf9gPgAgYgBgPgFgVgJgSgLgMgOgKgPgGgPgDgbgBgkf6gCf-f_fQfYf_f1f7f4f3f9f6gAf0gDf0gKf2gMf9hOgAgPgEgHgGgDgGgDgMgAhpf9gPf9gGf7gGf1gHfTgMffgEfTf_frf9frf6fffxfrfxfrfnfwfif3fff-fugAfigCfrgGfogGfxgJfugQfrgJf2gPf0gPf3gVf3gSf6 HjtjcgVf_gJgCgMgGgKgQgDgPgAhUgCgDh-gAgCf9gAesgDfxgGf0gKf5gPf7gYgCgMgGgEgEgFgJgEgPgAj8f9gPf6gJf5gHfugGfxgAfuf5f5f6f9f6f9f6f9fxgAepf-f8eCgAf-gEgAhXf8gSf7gJf5gHf6gDf0gDfxgAfuf6f2f2f7fxf_f0gAcHgDf0gGf3gKf5 IjtjcgVf_gJgCgMgGgKgQgDgPgAj2f8gSf7gJf5gHfugGfxgAfuf6f2f2f9f6f9fugAcEgDf0gGf3gKf5 JkOjdgYf-gPgFgMgLgFgLgBgJgAjGf-gSf6gSf3gSfzgNf3gGfugJfogGfWgDf0f9f2f5f5f0f-f3gAf3gEf0gJf2gGf9gef9gJf9gHf7gGf0gBcxgDf3gGf3gHf6 KjtjcgVf_gJgCgMgGgGgHgEgJgDgPgAhggCgDhgeWgYfogPf5gSf_gMgCgMgKgEgGgCgMf-gMf9gGf0gPethXf9gGhihvgHgJgEgMgAgJf-gJf9gGf5gHfxgGfugAf0f8f3f6f2f3ePeBf-gEgAhpf9gMf8gJf3gKfugGfxgAf0f9f6f9f2f2f7fxf_f3gAcEgDf0gGf3gHf6 LjtjggPf-gPgCgLgHgHgHgEgIgDgPgAjPgCgDhvgAgSgFgKgKgCgGgCgMf_gMf9gJf2gKf6gDf0gCdhgAfuf7f3f5f8f6f6fxgAf3gAcNgEf0gFf3gKf5 MjqjdgVf-gMgCgLgHgIgJhbiigEgEhTdpgMfugHf5gJf6gMf-gVgCgNgHgJgPgBgMgAj_f9gPf4gLf3gFf3gDfuf_f3f-f3f5f5f0f9f0gAd8f-f6fChsfzgNf3gEf0gAf3f_f6f8f2f3e_eQf_iOf-gJf8gJf4gHfxgGfxgAf3f-f0f3f5f1f-f3gAb4gFfxgKf2 NjqjcgSf_gJgCgGgDgMgLiHiogCf8gAdtgDfxgKf0gJf8gJf-gMgAgMgCgGgDgHgHgFgJgDgPgAj_f7gSf2gLf0gFfxgAf0f9fxf0d5dYf-gFgAiQf9gMf5gNf3gGf0gDfxgAf3f-f3f7f6f6f7f3f-fxgAcHgAf3gGfxgKf2 OlZjaghgAgkgGgbgLgVgNgVgUgQgUgPghgHgbgCgVgAgYf9gbf3gefughfqgZfrgPf0gGfrgIfigHfWgBflf7flf4flfwfofqftfmf0flf6fif-fTgFffgMffgPfogWfpgYfwgef0.lZkhfxgEf1gHf2gJf2gPf3gVf9gSgAgkgDgSgGgPgGgMgKgNgMgJgMgGgSgEgVf_gMf9gSf3gKf2gJf0gIfrgEfugAfWf8fuf7fxf2fxf3f2f3f6fxf6fxf9fxgA PjwjgiNgAgVgDgPgGgSgJgLgKgLgMgMgYgFgbgAgYf-gPf6gSf0gVfwgQf3gGfrgJflgGepgBf-gBgAhIf9gPf6gMf5gHfugGfxgAfuf6f2f2f9f6f9fugAcHgEf0gGf4gJf4.kkkjgAhLgCgCg_f_gVf6gNfzgEfxf_frf5f0f3f5frf6fBgAf-gB QlZjaghgAgVgDgYgGgYgMgPgJgYgXgNgRgMgYgJgegDgbgAgYf9gbf6gVf5gSfxgbgugtgBgDfLg3fHfJfogHfugDfWgBfcf5fif0fuf0fmfnfyfrf4fuf2fff-frgAfigFffgGfugJfrgMfugKf1gbfpgYf0gPf7.lZkhfxgEf1gHf2gJf2gPf3gVf9gSgAgkgDgSgGgPgGgMgJgMgNgKgMgGgMgDgPgBgEf-fifif-f9g0fLgDgAgnglgDf7gEfugAfWf8fuf7fxf2fxf3f2f3f6fxf6fxf9fxgA RjwjgiTgAgYgGgVgJgPgMgNgQgJgSgFgbgAgVf7gYf6gPfygSfsgQftgIgBgDgPgIgKgKgIgMgcgzgDgMgAgJf9gJf2gLfxgFfxgAfxf9f3f7f3f3f2fyfYe1fzfzfxf9flgAf-gBgAhUf8gPf6gKf0gJf0gDfxgAfuf6f2f2f7fxf_f3gAcHgEf0gGf4gJf4.kkkjgAhFgCgDg8gAgMf-gPf6gKf2gEf0f_frf6f0f2f5frf6fBgAf-gB SlBjaghgAgYgDgYgGgVgJgLgHgIgJgEgPf_gMf8gJf6gHfxgHf0f_fif1fuf9fif_f0gBf0gDf3gGf5gHf9gGf-gJgDgJgGgHgMgGhUgTgYgJgJgGgMgIgNgOgJgSgEgVf_gbf6gSf0gVf0gMfzgKfogMfrgGflgEfTf_fof9fcf3frf3f3f6f5f2f9f0gAf0gHfygJf4gMf7gPgCgSgIgVgGgkgFghf-gMf9gGf9gJf2gCf3f_f3f7f6f1f5fuf6fBfzfrf6fuf3fxf0f5f5f3fxf6fuf-frgCfrgJfogNfvgSfwgYfzgbf4 TjJjgjwf_gPgEgGgEgGgJgDgMf-gSf8gIf3gIfxgEe2gBf_jbf-gJf6gMfzgKf0gDfxgAf0f9f6f9f2f2f6fxf_cie0f_f6f_f0f6f6f5f9f3f_frgHfzgGf7 UjqjcgVf_gMgDgJgFgKgNgEgSgAifgDgVgGgMgKgNgPgJgSgEgVf_gSf5gIf6gIf3gIfugEfogAdkgBf3gDf3gHf4gGf7gGf9gMf-gMgAgMgCgJgGgHgHgGgSgAiof9gYf6gYf0gYf0gPftgQfogMfrgGflgEfTf_fif5frf4fpfwfvfuf3fxf6fxf6fof-fuf_degDfugGf0gKf5 VjVjcgVf_gJgCgIgEgNgPhUjAgHf0hMdPgGf3gKf2gSf7gMgAgJgCgJgFgHgIgDgGgCgMf-gMf9gJeRjzf3gPfzgJfxgEfxgAf0f9f6f9f1f2f4fxeQcKf-fxgDfxgLf0 WjejdgVf-gMgCgLgHgHgJgHgPg4ing7dcgJfugLf0gIf8gJf-gMgAgJgCgGgEgKgMgGgMg7iugHfxg0dkgJfugKf2gPf7gVgCgMgGgHgKgDgGgBgJf8gPemj5f3gPf8gEf0gHf3gCfxgAfuf6f2f2f3fufIdhf8gGfJiZf3gSf2gKfugGfxgAf0f9f3f6fzftemcEf-fxgFfxgKf2 XjkjcgSf_gJgCgMgGgNgNg4hOgHf6g0e4gQfxgPf6gPgAgPgFgNgNgEgPf8gPezhmf5gMhXh1gDgMf-gMf4gLf6gFfxgGfxgAf0f8f0f4fzfwfPe7f5f6fLhLf2gLf0gLfxgGfxgAfxf7fzfyf9fxgAf6gGf0hTeRgAf9eweXf7f0f_f0gDf0gNfz YjYjcgSf_gJgCgPgIgKgLg3hRgEgEg1exgQftgMf6gJf-gPgAgPgGgHgGgEgGgDgJgAgJf5gSeph-f_hvf-gJf6gMf5gHf6gDfxgDf0gAf0f9f1f5f4f0f9fxf_eUeteIf4fxf_fxgDf0gLf0 Zjejgi9f_gJgBgJgDgNgKgGgMgBgPf8gPf6gMdyi0h7gBgMgBgJgDgLgKgEgPgAgMf-gJf5gKf0gGf3gCdAgAf0f-f6f-f6f8f5f5f6fxgAfxgDf0gJfxiKdSf-f9eOgAf0f-f3f9f2f2f9f3gAfrgEf3gGf5 akgk6gkgAgVgDgSgGgMgGgMgJgHgHgKgPgFgPgEgYgAhvf_gJf8gJf6gIf6gEf0gEfxgAf0f8fzf0f7fwfwgTfvgKfxgEfif_frf6f0f6fwfzf1fxf5frgAfogHfugPfwgVf3gef6gbf-gqgAgCf9f_f0f9f3f5f5f6f9f0f-fugAflgFfrgHf0gCf3f9f2f1f9f3gAfxgGf3gHf5gMf6gSf6.kmnAfxgEf5gHf9gMgFgMgIgHgMgDgJgAgJf-gMf5gHf5gGf0gBfuf-f_fogA bjkjdgVf-gMgCgLgHgIgMgEgPgAhUgBgEgGf4gMf3gSf4gPf8gbgAgYgHgPgIgNgKgPgVgIgSgHgbgBgVf_gbf5gbf1gYf2gNfugPf0gGfrgGffgAfuf7f0f5f3f6f0fzf-gJf4gMf1gHf3gDfxgAf0f9f5f8f3f3f6frgAcEgDfxgGf3gHf6.k1l3f3gFf5gHf4gSf9gSgCgegGgPgNgNgGgDgMgCgPf-gJf8gHf6gJfxgEfrf_fif9f3f6f0fzf2fxf8 cksk6gegAgegGgVgJgHgHgDgJgAgSf6gMf8gEf6gEf3gBfuf5fxf9fxgAfxgDf3gGf2gKf6gMf9gPgAgSgDgPgGgMgNgNgPgGgSgBgSf8gMf7gJf_gGgBgFgEgIgJgDgGgBgMf-gJf7gJf2gHfogJfrgEfcf_flf6fxf6fuf0ftftf0frf6fuf9fugAfcgGfogMfogLf0gUfwgbf0 dl9jdgVf-gMgCgGgEgKgJgGgSgAkCf9gMf8gIf3gJfxgFfxgAfuf6f3f2f6fwf0gOf3gGf0gHfugFffgAfrf6fxf3fxfzfzfuf3frf6flf_fogEffgGfrgMfrgWfqgSf3gVf6gbgAgPgEgSgIgMgJgGgIgBf_gBemgGfugKf2.ksl4fzgIf3gPf8gVgBgegHgSgJgKgJgFgMgDgPf-gJf9gFf8gIf3gDf6gDf0gCfxf-fif5fxf0f0f3f8f6f_fxgB ekpk6gbgAgSgDgYgKgJgFgSgRgKgOgGgMgGgSgDgSgBgSf9gJf4gGf6gCd_gAf9gBgFgPgGgJgKgIgMgFgegCgPf-gkf2gMgCgGgDgGgHgEgJf_gPf-gGf6gJfzgHflgJfogEfff_fof9flf3fofwfzf0fxfof3fif_fogEfigJfogPfrgWftgYf0.kvlvf0gEf3gHf3gPf9gOgDgBhOgAgCf9f_f6f9f0f2fzf3f6f0f9 flNjdgSgAgGgDgIgHgGgMf_gSf5gLf3gFfigEf0gGf5gKf9gSgBgDgDgBgbgAgJgCgGgDgGgGgEgJf_gSf7gMf2gHfZgCf-iNf6gMf5gHf6gDf0gDfuf_f3f-f3f6f8f8f6f0f-fxf_eCfpf-f1f5f7f0gAfrgHf1gJf7gYf-gCfugGfrgKfugPfwgJf6gVf3gVf6 gkXk6gYgAgYgGgPgJgSgQgFfxgKf3gPf6gJf_gJgBgJgCgJgGgGgHgEgJgCgJgAiuf7gef2gYfygSfwgNflgMflgGfogBfogAfif8fxf9fof3f3f4f5fygAf3gEf0gMfzgMf-gegKgPgDgVgCgYf_gMf8gLf5gIf3gDf3gDfuf_fvfxgPfxgJf3gDfrgFfugAfxf-fuf6frfyftfpf3fuf6flgAfcgDfrgKfogPfrgPfzgSf3.ksl4f3gEf5gHf4gSf-gbgEgSgKgOgMgIgPgEgSf8gGf9gJf4gHf1gDf3gBflf8fuf2fzfxf3fuf_ hjkjdgVf-gMgCgLgHgIgMgEgPgAhUgBgFgPfxgPf4gMf8gVf9gSgAgYgGgSgMgHgKgJgSgGgbgBh7f8gPfzgOfxgFfugAfxf6f2f2f9f3f9fxf_eUf9f3f7f6f7f8f3f-f3gAfxgFf2gHf6gJf9gPf_hjf9gPf6gJfzgHf0gDf0gAfuf6f2f2f6frgAcEgDfxgGf3gHf6 ijqjOgVgAgMgEgKgGgHgJgDgMf_gVf5gMf3gHfogGfrf9f3f9fzfzf9f3f_f3gBf0gDf3gHf3gGf8.jzk6gSgDgKgHgJgMgEgSf_iff6gPf5gIf3gFf0gDfxgAf3f9f3f6f6f5f8f3f9fxgAdqgDfxgGf0gHf6gJf8 jjtjOgSgAgMgDgLgHgIgJgEgMf_gSf7gMf1gKf3gDfxgDfxf_f3f-f0f6f2fzf-f0gAf0gFfxgHf5gJf6.j2k6gSgDgJgGgHgHgDgGgDgMgAjAf9gVf6gSf5gMf3gKf0gJf0gGfrgGfugCfof-f4f8f4f3f9f6gAf0gDf3gHf2gGf9gVf8gJf4gEf4gBc0gGfxgKf2gJf8 kjkjdgVf-gMgCgLgHgIgMgEgPgAiTgBgFg4e8gTfugJf8gSf9gPgDgGgDgKgKgDgJgBgJf7gMfMg_gAgDg7hLgEgMf-gJf-gGf2gKf6gDf0gDfxgAfuf6ftfwfFe3f_gEf_g_f9gJf6gJfzgHf0gDf0gAfuf6f2f2f6frgAcEgDfxgGf3gHf6 ljkjdgVf-gSgFgKgKgGgPgBjPgDgMgHgJgJgEgVf-gGgDgEgHgCgbf-gJf7gJf1gHfrgEfof_fuf9f3f9f6f9fwfzf3f0f6fxf9f0f9fogAc0gDfxgGf3gHf6 mjzk6gPgDgJgDgJgKgGgQgSfvgPf3gYf6gbgBgPgFgMgGgKgKgLgRgOfvgNf2gSf4gPf8gbgAgPgDgSgKgKgJgJgPgFgPgEgSgBh4f_gMf9gJf5gJf6gFfxgFfxgAf0f9fzf2f7f3f9f0gAeaf-fxf5fzf0f7f3gAf3gCf3gGf5gKf9gJf_hmf-gPf8gJf2gKfxgGfugAfxf7fzfyf9fxgAeaf9fuf7f4f6f7fxf-f3gCf3gFf8gFf6gMf9gSgAhdf_gJf8gJf3gJf6gEf0gDfxgAf0f9f6f8f5f6f9f6f9f6f-fxgAdqgCfxgGf0gNf3 njzk6gPgDgMgGgHgKgFgOgNfygLf5gSf3gPf9gbgAgPgDgPgGgNgKgMgSgDgJgHgkgAhyf8gPf1gMf4gEf3gDfugAfxf6f2f2f9f3f9fxf_eUf9f3f7f6f7f8f3f-f3gAfxgFf2gHf6gJf9gPf_hjf9gPf6gJfzgHf0gDf0gAfuf6f2f2f6frgAdkgDfxgIf0gLf5 oksk6ghgAgSgDgSgGgSgJgPgLgQgRgJgPgGgSgEgSgAgkf7gVf4gVfzgSfugQfxgJfogJfogEfcf_fuf9fof3fuf0ftftf3fxf3fof8figBfogGfogNfogSfsgPf2gYf2.ksl4fzgIf3gPf8gVgBgegHgSgJgKgJgFgMgDgPf-gJf9gFf8gIf3gDf6gDf0gCfxf-fif5fxf0f0f3f8f6f_fxgB pjzk6gSgDgJgGgIgKgEgNgJf1gMf3gSf4gPf8gbgAgPgDgPgGgVgPgQgWgGgMgGgSgDgPgBgVf_gbf9gPf6gSf3gSf3gMftgQf0gGfrgGffgAf0f9fuf3f0f3f6f5f_gDf_hIf-gMf7gIf3gIfugGfxgAfxf6f2f2f6frgAcTgDfxgIf0gLf5.k1l3f3gFf5gHf4gSf9gSgCgegGgPgNgNgGgDgMgCgPf-gJf8gHf6gJfxgEfrf_fif9f3f6f0fzf2fxf8 qkXk6gYgAgVgGgMgGgMgJgJgLgGfwgGf5gMf6gPf9gPgCgJgEgJgJgEgHgDgMgAjzf9gMf9gGf4gJf4gEf0gDfxgAfxf6f2f2f6fugAe4f_f9ftgQfugJfugEflf_f0f9fxf6fufzfzfxf0frf6frf8ffgBflgDfxgGfugMfrgWfqgSf3.ksl4fzgIf3gPf8gVgBgegHgSgJgKgJgFgMgDgPf-gJf9gFf8gIf3gDf6gDf0gCfxf-fif5fxf0f0f3f8f6f_fxgB rjzk6gPgDgMgGgHgKgFgUgMfvgMf2gSf3gMf9gPgAgMgDgHgKgDgMgAgPf-gJf4gNf0gFfogDfugFf0gHf5gJf7gSgAhUf-gMf6gMf8gEf3gGf0gDfxgAfuf6f2f2f9f6f9fxgBdegFfxgKf2gGf9 skdk6gkgAgegGgSgHgJgFgHgKgBgGf_gMf8gJf6gHf6gDfugAfrf5frf8fogAf3gDf5gHf-gGgBgGgFgGgMgEgtgHgYgGgVgMgKgKgGgMgDgPf_gSf7gSf3gPf2gKfxgJfxgGfogGfrgBfif_fff6flf0f6f5f8f0gAf3gGf0gHf6gJf8gGgAgkgLgPgDgSgBgSf-gGf-gHf5gAf0f5f5f0f9fEf2frf2fwfxf6f0f-f3f_fugDfxgDf3gKfygPfygSf3gSf6 tj8j7gVgAgMgFgJgJgEgIgDgMgAgegCgEgngAgJgBgJgGgHgKgBgJf_gPf9gGf5gHf0gEfWgAf-gEgAhIgEgPgHgIgGgCgSgDgYf9gFgCgFgGgDgMgAgJf9gPf5gMf0gHfigEfof_fxf9fof3f3f6f2f2f6f3f6f0f6flf_emfkf-f2f5f7f3f-f0gBf3gEf3gGf5gGf9gcf-gBffgDfxgKf0gGf8 ujzk6gSgDgGgEgHgGgFgJgDgMgAhpgCgMgHgNgPgGgJgAgPf6gKf2gDf6gDf3gBf0gAejgDf0gDf6gKf2gGf9gSf9gSgDgGgDgJgJgEgHgDgMgAiif8gPf6gKf3gGf0gDfxgAf3f-f3f7f5f6f4fvfugSfugJfxgEfogAfuf8fxf6f3f6f2f2f0frf6flgAeCgDf0gLf0gIf8 vjkk6gPgDgGgDgHgHgGgJgphqgEf8goedgKfwgMf6gPf9gJgBgMgFgHgHgDgGgCgPf-gMfBiNf0gYf2gLf3gFf0gDfxgAf0f9f3f6f2f2f3fufBdwf9f0gAf3gGfxgNf2 wjkk6gPgDgGgEgKgMgGgMgmhkgEf8goeUgGf3gKf5gPf9gMgCgIgFgIgJgsh0gEf-gleagJfxgNf2gPf9gPgDgGgDgHgHgDgGgCgPf-gMfBiZf3gPf2gJfugHfxgAf3f-fxf3f5f4f6f0fgexf8gEfkhLf6gMf4gJf1gHf0gDf0gAf0f9f0f6f5f5f7f3e9def_fugFf1gHf5gIf8 xjwk6gSgDgMgGgKgKgdglggfYgNf2gPf7gMf_gMgDgGgDgHgHgGgPf9gPf6gJfQg8g2hCgGgJgCgJf-gPf9gGf5gHf6gDfugDfxf9f3f8fwfxfgfYfdgrf2gKf6gEf6gCfrgDf0f9f3f6f8f8f8f0gBfxgDf6g5e4fQfEf6f3f-f3gCfxgEf5gMf3 yjkk6gPgDgGgDgHgHgGgJgphqgJftghevgFf3gHf2gJf6gJf-gJf_gPgDgKgHgGgMgCgJf_gJf8gMebjkf5gMf5gKf3gGf0gDfxgAf3f9f2f5f6f3f-f0gCfxgZfKe9dnf6frgBfxgJfzgJf6 zjYlAiNf_gPgEgJgJgEgHgCgPf-gJf6gMekhphMgBgJgBgJgDgKgKgCgJgAgMf-gJf4gJf7gEf0gCdzgAfxf8f2f1f9f3gAf0gGfuhZeagEf6ezf_f0f9f2f1f-frgCf3gFf6gFf8 0kvjagbgAgbgGgYgMgQgNgPgVgMgYgJgkgDgegAgnf9gef3gkf0gbfzgRfugRfogMflgGfigAfrf8frf4f3f6fxfyf2f1f3fxf3frf3fcf9figAfZgDfigJffgMflgTfngVfxgYf3.kvkef3gEf6gHf5gMf9gJf9gPf9gegAghgDghgGgYgDgGgGgJgHgGgJgEgMgBgJf-gJf7gNftgHfigCflgAfff9fif9fxf9f3f5f0f6f5f0f6f0gA 1k-jdgbf-gJgCgGgDgGgGgHgNgBjkgBgCgqgAgPgGgHgHgDgJgCgMf-gMf6gMfzgHf3gCdYgAf3f-f4f8f5f5f8f4gAfogDf3gHf5gPf6gtgAgDf-gAdkf9f_ffgTfugBf1f5f4f3f8fxgBf0gGf0gNf2g_fZ 2kjjaghgAgVgDgbgJgPgJgLgKgIgJgJgSgDgMgCgSf-gYf8gSf2gYfqgee7hFgCgCgDgAhagAgMgDgIgHgEgGgEgMgAgJf9gMf9gGf8gEf3gGf0gCdbgAf0f-f6f9f6f7f5f1f_f3gBfugGfxgSfrhVemgQfogDf3gCfxf-f0f6f3f2f5f0f9figAf0gDflgLf0gBf3f-f3f6f5f3f9f0gBf0gCf6gHf2gVf0gYf3 3kjjaghgAgVgDgVgGgSgJgQgNgMgSgFgPgDgSf-gYf6gSfygSfrgPgQgIgLgHgLgMgIgPgEgMgDgSgAgMf6gbf6gMf3gMfwgNfxgJfxgFffgHflgBfof_fff6fuf6f0f6fzf2f6f0f-f3gCf0gDf6gHf3gMf5gPgAgVgIgVgGghgCgYf7gKf5gGf3gCf3f-fxf5f2f0f6f0f9fZgAfxf8f6f8f5f3f9f0gDfugDf6gHf5gSf6gkf_gJf9gJf6gHf2gBf3f_f0f7f3f7f8f0f7flf-flgFflgKf0gAf0f6f2fwf-fxgCf3gDf6gHf5gPf4gSf5gYf6 4lfjcgVf_gJgCgLgHgIgMgCgMgAirgDgCgVgBgMgFgHgKgDgMf9gSf4gJf7gEf0gDfxgAf9gCgAgVf-gMf9gGf2gKf6gDf0gDfxgAf3f9f0f4f6f4f8f0gAfof-f-eggAf0f9f3f8f5f6f6f0gAf6gAfxgGfugefThdd5gQfw.k-lYfMhMf_gDgCgCg2gAgCf-f_evf_f9 5jtjgicf_gPgFgHgGgEgGgCgJgAgSf6gMf2gHf0gEeagAf-gBgAgzgCgCgSf6gYf9gSgAgYgGgSgJgPgLgKgLgMgVgGgVgCgSf-gbf8gPf4gSfygSfygMfugLfogIfugDflgBfrf_fif6fff0f0f4f5f1f9fxgCf0gHf0gKf5gPf9gkgOgegFgPgAgMf-gPf5gJf3gFf0f_fuf9f3fzfzfxf6fugAfugDflgOfugFfuf-f6f9f5f5f8f0gAdtgCf3gFf3gHf6 6lHjagegAgSgDgVgGgVgJgKgHgGgMgAgVf6gMf8gEf3gGf3gCf0f-fuf4flf8fogBf3gDf0gGfzgNf3gPf6gbgAgSgQftgMf4gPf5gYf9gPgAgPgDgYgMgLgKgLgMgJgPgGgPgEgbf_gbf9gSf3gVfzgRfugRfxgJfugGfigEfof_flf5fuf4fofsfwfsf1fof2fcf9figAfigGfWgJflgNfogRfrgZftgbf0.k1mNfzgIf3gPf9gPgDgVgJgPgKgHgJgDgSgAgOf5gLfxgDf0gAfrf6fxf2f2fxf6f0gA 7jbjgi9gAgJgDgJgFgHgIgDgJgAgVf3gYeHjhf4gMf2gHfugGfugAfvf5f4f3f-f6gAfxgGfxhqdAgEf3eMf_f3f_f3f8f5f6f6f0gAfrgEf3gGf5 8ksjagegAgYgDgVgGgSgJgPgMgLgNgIgSgDgPgAgVf6gYfzgUftgQgBgDgJgFgNgKgMgPgGgMgGgbgAgMf6gbfzgVfugQf3gGfrgIfigHfigBfof_flf6fof3fuf0fwftf3frf9fugAf0gDfugJfrgNfwgXfvfyf2f2f1f6f3f6fxf9fxgAf0gDfrgDf0gMfugTfwgbf0.kpkbf3gEf5gHf7gMf_gPgDgJgEgFgJgIgSgFgYf-gMf6gHf2gEf0f_f0f6f0f5f5f0f6fuf_.kvmcf3gBf3gDf3gGf6gHf8gMgAgMgGgPgNgKgJgDgSgCgYf-gJf9gJf6gHf2gDf3f_fxf7f0f5f5fxf6f0f- 9kjjaghgBgegIgbgPgTgTgPgYgMghgGgtgAgef9gbf3gkfxgefwgUfrgRfogMfugGfugDfogBfuf_flf6fxf6fuf3f8f8f6f0gAfugDf3gDf6gHf6gGf9gJf-gJgBgegLgSgCgYf-gSf6gNf2gMfrgGflgAfxf_f9f4gMf2gKf3gGfxgGfxgEfugAf0f_fuf6fxf3f0f2fwfrf6f0f6frf_ffgBf0gGfrgJfugLfxgOfzgVf0gSf6.kmkbf0gGf2gOf9gMgAgVgGgPgNgMgJgEgVgAgPf3gKfwgDfxf9frf3fxf2f5fxf9 !jkjcgVf_gJgCgJgEgHgGgGgJgEgPf_gbfxiEf4gPf7gEf3gDf3gAf3f9f2f2f9f3fudtgAf3gDf0gGf0gHf5.jwnHgSgDgMgGgJgKgEgJgCgJgAgMf-gMf3gPfwgKfxgCfuf-fxf3f5f2f6fugAf0gCf3gJfxgOf3 ?kUjagbgAgSgDgVgGgSgKgPgNgKgOgGgPgCgPf9gYf7gPf6gJfvgSfcgef3gPf8gPf6gJf5gEf3gCfxf-f2f2f9f3gAfugGfrgGf0gafigJfxgCf0f-f3f5f5f6f9f3f_frgBfugDfogLfxgDf3f9f6f8f5f3f9f0gAf0gDf3gHf4gJf4gSf3gSf6.kdnHgVgDgMgIgKgOgDgPgAgJf9gMf6gMfzgKf6gDfxgCfuf-fxf3f5f2f6fugAf0gCf3gJfxgOf3 &lBjagbgAgSgEgPgFgVgQgNgSgGgbgAgMf6gYf6gMf2gOfxgOfwgLgrgpgDgCgBf_gJfogHfigKfwgMf6gSgAgMgEgJgJgDgPf7gef0ghfwgegBgDgjgigEgIgCgGf_gMf9gGf4gIfxgFfxgAf0f9f3f6fofqflgQffgMfrgEfZf_flf6frf3fuf0f3f2f2fxf6fxf9fxgAfugGfogGf0gJf0gNfzgZfvfvfof3frf-flgFfogJfxgTftgYf0.lHkPf6gBf3gIf8gIf_gGgBgPgDgGgFgJgLgLgWfygGf3gEfxf_f0f5f2f6f9f3f-.ksmafzgQf7gSgCgSgKgNgJgFgMgEgVgBgSf7gRf3e_fAf9gA .jwnHgSgDgMgGgJgKgEgJgCgJgAgMf-gMf3gPfwgKfxgCfuf-fxf3f5f2f6fugAf0gCf3gJfxgOf3 ,jwnHgSgDgGgDgNgNgHgPgCgMgAgPf6ghf0gYfqgcf6gDf3gBf6f_f4f5f-f9gAf3gDf3gPfrgDf0fvf7f0f2f5f0f9f0gAf3gDfxgIf0gOf3 -jkmFhjf_gJgBgGgDgKgKgEgMf_gPf8gIf5gHf7gEf0gDemgAfxf9f3f6f9f7f8f4f-f3gCf0gDf6gKf2 +k1krgMgAgJgCgHgFgDgGgDgJgAg8gCgDg5gAgMgCgKgHgDgGgCgJf-gPf8gHf3gGf3gBfDgBf_hCf9gJf8gFf6gFf3gDf0gAf3f9f2f2f9f0f_fBfDf_f3f_f2f5f9f6f-f3gCfxgEf5gJf6gMf-g5gAgCf9gAfEgDf3gEf6gGf8 #kgjcgPf_gJgCgHgHgDgGgAgJf3gtgCgDgkf_gLfLgDf6gHf5gMf7gMgAgIgDgIgJgAgPf4gqgBgDgMgCgIgHgEgMgAgGf9gJf6gHf3gEfwgBfwhOgAgDgCgBgVgBgJgEgHgJgBgPf8gJf2gHf0gDfrgAf8gCf2g2f8gIf3gIf3gDf0gAf0f5f8f6gAf0gIfTf_f7ffgAf8gCfzg8f2gKf3gDf0gAf3f9f8f8f9f6f_f6gBfxgIfZf_f-f0f9f6f7f8f7f-f0gDf0gGf5gGf9gTf-gMfKgEflfpf-f3f8f5f0gAfxgEf5gJf6gJf-gYgAgDf-gLfMgHf1.kvlWfyhOgjgBgEf5gNe1fdf_ @mGjagngAgkgGghgMgegSgcgcgPgYgMgegGgkgAgef-gVf8gSf6gPfxgbf1gMfygKfxgGfxgDfxgAfxf9f3f9f1f5ftfqfxgRfugMfrgGfugAfof6f0f6f6f7f2f1f6f3f3fof-fugAfugCfugJflgGf0gKfygNfzgOf2gPf6gPf9gVgAgPgDgPgJgMgOgHfzgLf5gPf-gPgEgHgIgCgMfzhIf9gkgDgMgEgEgGgDgJgAgJf9gNfzgGf0gGfogCflf-fif9fxf5fuf4fxf4f3f0f0fyf2fif0fZf6frgAflgDfigJfugJfxgJfygNfvgVf0gVf3gef8gegBgkgDgVgJgbgMgVgQgTgPgMgVgMgYgJgVgDgbgCgbf-gSf9gSf6ghfygJgAgGgEgFgGgCgGgAgMf-gGf3gJfmgNfugGflgGfogCfigAfcf7frf6fof3fofxfifmfqfjfyfif5frf9frf-fQgFfcgMfZgMfrgMfugffhghfrgVf4gVf5.mGlsf3gEf6gGf2gNf6gSf-gSgCgVgGgMgKgIgMgDgJf_gJf9gMf2gHf3gGfxgEfof_frf9f3f7f6f7f8f3f9f0gA';
+const glyphs = {}, drawn = new Map(LETTERS.split(' ').map(s => [s[0], s.slice(1)]));
+const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const unpack = t => t.split('.').map(s => { const P = [], at = [0, 0]; for (let i = 0; i < s.length; i += 2) P.push((at[i >> 1 & 1] += A64.indexOf(s[i]) * 64 + A64.indexOf(s[i+1]) - 2048) / 3); return P; });
+const areaOf = P => { let a = 0; const n = P.length / 2; for (let i = 0; i < n; i++) { const j = (i+1) % n; a += P[2*i]*P[2*j+1] - P[2*j]*P[2*i+1]; } return a / 2; };
+const backwards = P => { const o = []; for (let i = P.length - 2; i >= 0; i -= 2) o.push(P[i], P[i+1]); return o; };
+function traceLoops(v, gw, gh, least) {        // outlines of everything where v > 0
+  // marching squares, ink kept on the same side so holes come out reversed
+  const seg = new Map(), pt = (i, j, e) => {
+    let a, b;
+    if (e === 0) { a = v(i, j); b = v(i+1, j); return [i + a / (a - b), j]; }
+    if (e === 1) { a = v(i+1, j); b = v(i+1, j+1); return [i + 1, j + a / (a - b)]; }
+    if (e === 2) { a = v(i, j+1); b = v(i+1, j+1); return [i + a / (a - b), j + 1]; }
+    a = v(i, j); b = v(i, j+1); return [i, j + a / (a - b)];
+  };
+  const id = (i, j, e) => e === 0 ? `h${i},${j}` : e === 2 ? `h${i},${j+1}` : e === 3 ? `v${i},${j}` : `v${i+1},${j}`;
+  const T = [[],[3,0],[0,1],[3,1],[1,2],[3,0,1,2],[0,2],[3,2],[2,3],[2,0],[0,1,2,3],[2,1],[1,3],[1,0],[0,3],[]];
+  for (let j = 0; j < gh - 1; j++) for (let i = 0; i < gw - 1; i++) {
+    const c = (v(i,j) > 0) | (v(i+1,j) > 0) << 1 | (v(i+1,j+1) > 0) << 2 | (v(i,j+1) > 0) << 3, t = T[c];
+    for (let k = 0; k < t.length; k += 2) seg.set(id(i, j, t[k]), [id(i, j, t[k+1]), pt(i, j, t[k])]);
+  }
+  const loops = [];
+  while (seg.size) {
+    let k = seg.keys().next().value; const P = [];
+    while (seg.has(k)) { const s = seg.get(k); seg.delete(k); P.push(s[1][0], s[1][1]); k = s[0]; }
+    if (P.length > least) loops.push(P);
+  }
+  return loops;
+}
+function glyph(ch) {
+  if (glyphs[ch]) return glyphs[ch];
+  let loops;
+  if (drawn.has(ch)) loops = unpack(drawn.get(ch));
+  else {
+    const G = 260, cv = document.createElement('canvas'); cv.width = cv.height = G;
+    const x = cv.getContext('2d', { willReadFrequently: true });
+    x.font = '700 150px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(ch, G / 2, 180);
+    const d = x.getImageData(0, 0, G, G).data;
+    loops = traceLoops((i, j) => d[(j * G + i) * 4 + 3] / 255 - 0.5, G, G, 30);
+  }
+  if (!loops.length) return glyphs[ch] = null;
+  const big = loops.reduce((a, b) => Math.abs(areaOf(a)) > Math.abs(areaOf(b)) ? a : b);
+  if (areaOf(big) < 0) loops = loops.map(backwards);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const P of loops) for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i+1]); y1 = Math.max(y1, P[i+1]); }
+  return glyphs[ch] = { loops, x0, y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/* Break the phrase into rows that suit the frame; splitting inside a word costs extra. */
+function rowsOf(text, rep) {
+  const L = []; let gap = false;
+  for (let r = 0; r < rep; r++) { gap = 'rep';
+    for (const ch of text) { if (/\s/.test(ch)) { gap = gap || 'word'; continue; }
+      const g = glyph(ch); if (g) { L.push({ ch, g, gap, w: Math.max(g.w, 42) * (/[TY7]/i.test(ch) ? TUNE.wide : 1) + 14 }); gap = false; } } }
+  if (!L.length) return [];
+  const n = L.length, sum = [0]; L.forEach((l, i) => sum.push(sum[i] + l.w));
+  let best = null, bc = 1e9;
+  for (let k = 1; k <= Math.min(n, 12); k++) {
+    const rh = H / k, cost = Array.from({ length: k + 1 }, () => Array(n + 1).fill(1e9)), from = cost.map(r => r.slice());
+    cost[0][0] = 0;
+    for (let r = 1; r <= k; r++) for (let j = r; j <= n; j++) for (let i = r - 1; i < j; i++) {
+      if (cost[r-1][i] > 1e8) continue;
+      const stretch = Math.log(rh / 122 / (W / (sum[j] - sum[i])) / 1.15);     // 0 = natural proportions, a bit tall
+      const brk = i === 0 || L[i].gap ? 0 : 1.5;
+      const c = cost[r-1][i] + stretch * stretch * (j - i) / n * (stretch < 0 ? 2.2 : 1) + brk;
+      if (c < cost[r][j]) { cost[r][j] = c; from[r][j] = i; }
+    }
+    if (cost[k][n] < bc) { bc = cost[k][n]; best = []; for (let r = k, j = n; r > 0; r--) { const i = from[r][j]; best.unshift(L.slice(i, j)); j = i; } }
+  }
+  return best;
+}
+
+function makeLetters() {
+  const rows = rowsOf(S.text, S.repeat), defs = [], iw = W - 2 * EDGE, ih = H - 2 * EDGE;
+  const n = rows.reduce((t, r) => t + r.length, 0);
+  const spacing = clamp(Math.sqrt(n / 10) * 6.5, 5.5, 8.5) * coarse;
+  // rows with wider letters come out a little shorter
+  const natural = rows.map(r => Math.pow(1 / r.reduce((t, l) => t + l.w, 0), 0.4)), ns = natural.reduce((a, b) => a + b, 0);
+  let y = EDGE;
+  rows.forEach((row, ri) => {
+    const h = ih * natural[ri] / ns, sum = row.reduce((t, l) => t + l.w, 0); let x = EDGE;
+    for (const l of row) {
+      const w = iw * l.w / sum, g = l.g, small = g.h < 55;
+      const pad = Math.min(w, h) * 0.07;
+      let sx = (w - 2 * pad) / g.w, sy = (h - 2 * pad) / g.h, oy = 0;
+      if (small) { sx = sy = Math.min(sx, h / 150); oy = ((g.y0 + g.h / 2) - 126) * h / 150; }   // . , - ' stay put
+      if (sx > sy * 1.5) sx = sy * 1.5;
+      const cx = x + w / 2, cy = clamp(y + h / 2 + oy, y + pad + g.h * sy / 2, y + h - pad - g.h * sy / 2);
+      const tilt = S.seed === 7 ? 0 : rr(-0.1, 0.1), ca = Math.cos(tilt), sa = Math.sin(tilt), fit = S.seed === 7 ? 1 : rr(0.86, 1);
+      const R = g.loops.map(P => { const o = []; for (let i = 0; i < P.length; i += 2) {
+        const u = (P[i] - g.x0 - g.w / 2) * sx * fit, v = (P[i+1] - g.y0 - g.h / 2) * sy * fit; o.push(u * ca - v * sa, u * sa + v * ca); }
+        return resample(o, spacing, 16); });
+      const ink = Math.abs(R.reduce((t, P) => t + areaOf(P), 0)), box = w * h * 0.62;
+      defs.push({ rings: R, cx, cy, thin: /[TY7]/i.test(l.ch) ? Math.pow(Math.min(1, ink / box), TUNE.ink) : 1, share: w * h / (iw * ih) * (S.seed === 7 ? 1 : rr(0.8, 1.25)), start: 0.7, letter: true });
+      x += w;
+    }
+    y += h;
+  });
+  const t = defs.reduce((a, d) => a + d.share, 0); for (const d of defs) d.share *= d.thin / t;
+  build(defs);
+}
+
+/* ---------- your own art ---------- */
+/* Any picture: each separate solid piece becomes one lump of dough. See-through parts are empty;
+   if nothing is see-through, whatever matches the corners is. */
+const SAMPLE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><path d="M150 30l36 78 86 10-63 59 17 85-76-42-76 42 17-85-63-59 86-10z"/><path d="M440 270C250 160 330 20 440 90 550 20 630 160 440 270z"/><path fill-rule="evenodd" d="M150 320a125 125 0 1 0 .1 0zM150 395a50 50 0 1 1-.1 0z"/><path d="M345 540a50 50 0 0 1 0-100 70 70 0 0 1 130-40 55 55 0 0 1 60 140z"/><circle cx="300" cy="300" r="34"/></svg>`;
+let art = null;                         // { name, pieces: [{ loops, area, cx, cy }], x0, y0, w, h, frame }
+const within = (P, x, y) => { let c = false; for (let a = 0, b = P.length - 2; a < P.length; b = a, a += 2) if ((P[a+1] > y) !== (P[b+1] > y) && x < (P[b] - P[a]) * (y - P[a+1]) / (P[b+1] - P[a+1]) + P[a]) c = !c; return c; };
+function traceArt(img, name) {
+  const iw = img.naturalWidth || 600, ih = img.naturalHeight || 600, k = 760 / Math.max(iw, ih), w = Math.max(8, Math.round(iw * k)), h = Math.max(8, Math.round(ih * k)), G = w + 4, K = h + 4;
+  const c = document.createElement('canvas'); c.width = G; c.height = K; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 2, 2, w, h);
+  const d = x.getImageData(0, 0, G, K).data, val = new Float32Array(G * K); let clear = 0;
+  for (let j = 2; j < h + 2; j++) for (let i = 2; i < w + 2; i++) if (d[(j * G + i) * 4 + 3] < 128) clear++;
+  if (clear > w * h * 0.01) for (let i = 0; i < G * K; i++) val[i] = d[i * 4 + 3] / 255 - 0.5;
+  else {                                // no transparency: the corners say what is background
+    const at = (i, j) => { const o = (j * G + i) * 4; return [d[o], d[o+1], d[o+2]]; }, cs = [at(4, 4), at(w - 1, 4), at(4, h - 1), at(w - 1, h - 1)];
+    const far = (p, q) => Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]), bg = cs.reduce((a, b) => cs.reduce((t, q) => t + far(a, q), 0) <= cs.reduce((t, q) => t + far(b, q), 0) ? a : b);
+    let top = 0; const D = new Float32Array(G * K); for (let j = 3; j < h + 1; j++) for (let i = 3; i < w + 1; i++) top = Math.max(top, D[j * G + i] = far(at(i, j), bg));
+    if (top < 25) return null;
+    for (let i = 0; i < G * K; i++) val[i] = D[i] / top - 0.35;
+  }
+  let loops = traceLoops((i, j) => val[j * G + i] || -1e-6, G, K, 12); if (!loops.length) return null;
+  const big = loops.reduce((a, b) => Math.abs(areaOf(a)) > Math.abs(areaOf(b)) ? a : b); if (areaOf(big) < 0) loops = loops.map(backwards);
+  let P = loops.filter(l => areaOf(l) > 0).map(l => ({ loops: [l], out: areaOf(l), kids: 0 })).sort((a, b) => a.out - b.out);
+  for (const l of loops) if (areaOf(l) < 0) { const p = P.find(q => q.out > -areaOf(l) && within(q.loops[0], l[0], l[1])); if (p) p.loops.push(l); }
+  for (const p of P) p.area = p.loops.reduce((t, l) => t + areaOf(l), 0);
+  const all = P.reduce((t, p) => t + p.area, 0); P = P.filter(p => p.area > all * 0.0008);
+  // dough can't sit inside dough: keep an outline or what it surrounds, whichever has more in it
+  for (const p of [...P].reverse()) { if (!P.includes(p)) continue; const kids = P.filter(q => q !== p && q.out < p.out && within(p.loops[0], q.loops[0][0], q.loops[0][1]));
+    if (kids.length) P = kids.reduce((t, q) => t + q.area, 0) > p.area ? P.filter(q => q !== p) : P.filter(q => !kids.includes(q)); }
+  P = P.sort((a, b) => b.area - a.area).slice(0, 60);
+  for (const p of P) p.loops = p.loops.filter((l, i) => !i || -areaOf(l) > p.out * 0.004);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const p of P) { let a = 1e9, b = -1e9, e = 1e9, f = -1e9; const l = p.loops[0]; for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]); b = Math.max(b, l[i]); e = Math.min(e, l[i+1]); f = Math.max(f, l[i+1]); }
+    p.cx = (a + b) / 2; p.cy = (e + f) / 2; x0 = Math.min(x0, a); x1 = Math.max(x1, b); y0 = Math.min(y0, e); y1 = Math.max(y1, f); }
+  const aw = x1 - x0, ah = y1 - y0, q = clamp((aw + 12) / (ah + 12), 1 / 8, 8);
+  return { name, pieces: P, x0, y0, w: aw, h: ah, frame: [Math.round(Math.sqrt(1e6 * q)), Math.round(Math.sqrt(1e6 / q))] };
+}
+function loadArt(blob, name) {
+  const url = URL.createObjectURL(blob), img = new Image();
+  const fail = m => { URL.revokeObjectURL(url); $('artNote').textContent = m; };
+  img.onerror = () => fail("Couldn't open that file. Try an SVG, PNG or JPG.");
+  img.onload = () => {
+    const a = traceArt(img, name); if (!a) return fail('No shapes found. Solid shapes on a plain or see-through background work best.');
+    URL.revokeObjectURL(url); art = a; S.mode = 'art'; S.frame = 'fit'; sync(); remake();
+  };
+  img.src = url;
+}
+function makeArt() {
+  if (!art) { build([]); return loadArt(new Blob([SAMPLE], { type: 'image/svg+xml' }), 'sample'); }
+  const iw = W - 2 * EDGE - 10, ih = H - 2 * EDGE - 10, k = Math.min(iw / art.w, ih / art.h), kx = Math.min(iw / art.w, k * 1.3), ky = Math.min(ih / art.h, k * 1.3);
+  const size = P => P.map((v, i) => v * (i % 2 ? ky : kx));
+  let len = 0; for (const p of art.pieces) for (const l of p.loops) { const q = size(l), n = q.length; for (let i = 0; i < n; i += 2) len += Math.hypot(q[(i+2)%n] - q[i], q[(i+3)%n] - q[i+1]); }
+  const spacing = clamp(len / 2600, 5.5, 8.5) * coarse, jig = S.seed === 7 ? 0 : 0.12;
+  const defs = art.pieces.map(p => { const t = rr(-jig, jig), ca = Math.cos(t), sa = Math.sin(t);
+    const rings = p.loops.map(l => { const o = size(l), cx = p.cx * kx, cy = p.cy * ky; for (let i = 0; i < o.length; i += 2) { const u = o[i] - cx, v = o[i+1] - cy; o[i] = u * ca - v * sa; o[i+1] = u * sa + v * ca; } return resample(o, spacing, 16); });
+    return { rings, cx: W / 2 + (p.cx - art.x0 - art.w / 2) * kx, cy: H / 2 + (p.cy - art.y0 - art.h / 2) * ky, share: Math.pow(p.area, 0.9) * (jig ? rr(0.8, 1.25) : 1), start: 0.8, letter: true }; });
+  const t = defs.reduce((a, d) => a + d.share, 0); for (const d of defs) d.share /= t;
+  build(defs);
+}
+
+function remake() { remake_(); pour(); }
+function remake_() {
+  seed = S.seed * 7919; [W, H] = S.frame === 'fit' ? (S.mode === 'art' && art ? art.frame : FRAMES.tall) : FRAMES[S.frame];
+  S.mode === 'letters' ? makeLetters() : S.mode === 'art' ? makeArt() : makeBlobs();
+  fit(); wake();
+}
+
+/* ---------- outlines ---------- */
+function outline(r) {               // smoothed ring as [x,y,...]
+  const o = new Array(2 * (r.i1 - r.i0)); let k = 0;
+  for (let i = r.i0; i < r.i1; i++) { const p = prev[i], n = next[i];
+    o[k++] = (X[p] + 6 * X[i] + X[n]) / 8; o[k++] = (Y[p] + 6 * Y[i] + Y[n]) / 8; }
+  return o;
+}
+const LX = -0.66, LY = -0.75;       // light from the upper left
+const hlSeen = new WeakMap();
+function highlightsOf(r, size) {
+  const n = r.i1 - r.i0; if (r.hole || n < 20) return [];
+  const O = outline(r), sx = new Float64Array(n), sy = new Float64Array(n), wd = new Float64Array(n);
+  const ds = (() => { let l = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; l += Math.hypot(O[2*j]-O[2*i], O[2*j+1]-O[2*i+1]); } return l / n; })();
+  const k = Math.max(2, Math.round(16 / ds)), at = i => ((i % n) + n) % n;
+  // a fold (sharp inward turn) ends a stroke: nothing reaches across it
+  const fq = Math.max(1, Math.round(5 / ds)), fold = new Uint8Array(n), L = new Int32Array(n).fill(999), R = new Int32Array(n).fill(999);
+  for (let i = 0; i < n; i++) { const a = r.i0 + at(i - fq), b = r.i0 + at(i + fq); if (NX[a] * NY[b] - NY[a] * NX[b] < -0.45 || NX[a] * NX[b] + NY[a] * NY[b] < 0) fold[i] = 1; }
+  for (let c = 0, l = 999, m = 999; c < 2 * n; c++) { const i = at(c), j = at(-c); l = fold[i] ? 0 : l + 1; m = fold[j] ? 0 : m + 1; L[i] = l; R[j] = m; }
+  const room = i => Math.min(L[i], R[i]);
+  for (let i = 0; i < n; i++) {
+    const q = Math.min(k, Math.max(1, room(i))); let x = 0, y = 0; for (let j = -q; j <= q; j++) { x += NX[r.i0 + at(i + j)]; y += NY[r.i0 + at(i + j)]; }
+    const l = Math.hypot(x, y) || 1; sx[i] = x / l; sy[i] = y / l;
+  }
+  const max = clamp(size * 0.052, 3.5, 11), inset = clamp(size * 0.036, 4, 9), kc = Math.max(3, Math.round(26 / ds));
+  for (let i = 0; i < n; i++) {
+    const a = at(i - Math.min(kc, L[i])), b = at(i + Math.min(kc, R[i]));
+    const turn = Math.asin(clamp(sx[a] * sy[b] - sy[a] * sx[b], -1, 1));       // + = convex
+    const lit = smooth(0.5, 1.0, sx[i] * LX + sy[i] * LY);
+    wd[i] = max * lit * smooth(0.1, 1.0, turn);
+  }
+  // widen each stroke along the edge so it trails off instead of stopping
+  const tr = Math.max(3, Math.round(size * 0.13 / ds)), w2 = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let m = 0, t = 0; for (let j = -Math.min(tr, L[i]); j <= tr && j <= R[i]; j++) { const f = 1 - Math.abs(j) / (tr + 1); m += wd[at(i + j)] * f; t += f; } w2[i] = m / t * 1.5 * smooth(3, 15, room(i) * ds); }
+  const born = hlSeen.get(r), dt = born ? tick - born[0] : 1e9;        // widths ease from one drawing to the next, so nothing blinks
+  if (born && born[1].length === n && dt < 600) { const f = 1 - Math.pow(0.96, dt); for (let i = 0; i < n; i++) w2[i] = lerp(born[1][i], w2[i], f); }
+  hlSeen.set(r, [tick, w2.slice()]);
+  for (let i = 0; i < n; i++) if (fold[i]) w2[i] = 0;
+  const FROM = max * 0.2, bridge = Math.round(20 / ds), out = []; let s0 = 0; while (s0 < n && w2[s0] > FROM) s0++;
+  if (s0 === n) return out;
+  for (let c = 0, last = -1e9; c <= n; c++) if (w2[at(s0 + c)] > FROM) { const gap = c - last - 1; let cut = false; for (let q = last + 1; q < c && gap <= bridge; q++) if (room(at(s0 + q)) < 2) cut = true; if (gap > 0 && gap <= bridge && !cut) for (let q = last + 1; q < c; q++) w2[at(s0 + q)] = FROM * 1.05; last = c; }      // one stroke, not two with a nick between
+  for (let c = 1; c <= n; c++) {
+    let i = s0 + c; if (w2[at(i)] <= FROM) continue;
+    const run = []; let len = 0, top = 0;
+    for (; c <= n && w2[at(i)] > FROM; c++, i++) { const j = at(i), w = Math.min(w2[j], max); top = Math.max(top, w); len += ds; run.push([j, w]); }
+    if (run.length < 4) continue;
+    const grown = smooth(26, 58, len) * smooth(0.8, 2.2, top); if (grown < 0.15) continue;
+    // a stroke with full, round ends
+    const L = run.map(([j, w]) => { const h = lerp(top, w, 0.55) / 2 * grown, o = inset + max / 2; return [O[2*j] - sx[j] * o, O[2*j+1] - sy[j] * o, sx[j], sy[j], h]; });
+    for (let pass = 0; pass < Math.round(60 / ds / ds) + 3; pass++) for (let m = 1, ax = L[0][0], ay = L[0][1]; m < L.length - 1; m++) { const q = L[m], u = L[m + 1], bx = q[0], by = q[1]; q[0] = (ax + 2 * bx + u[0]) / 4; q[1] = (ay + 2 * by + u[1]) / 4; ax = bx; ay = by; }      // one clean curve, also round a sharp corner
+    for (let m = 0; m < L.length; m++) { const u = L[Math.max(0, m - 1)], v = L[Math.min(L.length - 1, m + 1)], q = L[m], dx = v[0] - u[0], dy = v[1] - u[1], l = Math.hypot(dx, dy); if (l < 1e-6) continue; const s = dy * q[2] - dx * q[3] < 0 ? -1 : 1; q[2] = s * dy / l; q[3] = -s * dx / l; }
+    const P = [], cap = (q, back) => { const a0 = Math.atan2(q[3], q[2]); for (let m = 1; m < 8; m++) { const a = a0 + (back ? Math.PI : 0) + turnTo * Math.PI * m / 8; P.push(q[0] + Math.cos(a) * q[4], q[1] + Math.sin(a) * q[4]); } };
+    const p0 = L[0], p1 = L[1], turnTo = p0[2] * (p1[1] - p0[1]) - p0[3] * (p1[0] - p0[0]) > 0 ? 1 : -1;
+    for (const q of L) P.push(q[0] + q[2] * q[4], q[1] + q[3] * q[4]);
+    cap(L[L.length - 1], false);
+    for (let m = L.length - 1; m >= 0; m--) { const q = L[m]; P.push(q[0] - q[2] * q[4], q[1] - q[3] * q[4]); }
+    cap(p0, true);
+    out.push(P);
+  }
+  return out;
+}
+/* A crease is a closed sliver: flared where it leaves the edge, thin along the run, blunt drop at the tip. */
+function creaseShapes(b, c) {
+  if (c.stale) { bindCrease(b, c); c.stale = false; }
+  if (!c.ok) return null;
+  const P = [], h = S.seam, big = Math.sqrt(b.area);
+  if (c.kind === 'in') { const i = c.vert; P.push([X[i] + NX[i] * h * 0.6, Y[i] + NY[i] * h * 0.6], [X[i] - NX[i] * 2, Y[i] - NY[i] * 2]); }
+  for (const w of c.w) { let x = 0, y = 0; for (let i = 0; i < w.length; i++) { x += w[i] * X[b.i0 + i]; y += w[i] * Y[b.i0 + i]; } P.push([x, y]); }
+  // even, dense centre line
+  let Q = []; for (let k = 0; k < P.length - 1; k++) for (let s = 0; s < 3; s++) {
+    const p0 = P[Math.max(0, k-1)], p1 = P[k], p2 = P[k+1], p3 = P[Math.min(P.length-1, k+2)], t = s / 3;
+    Q.push([0, 1].map(d => 0.5 * (2*p1[d] + (p2[d]-p0[d])*t + (2*p0[d]-5*p1[d]+4*p2[d]-p3[d])*t*t + (3*p1[d]-p0[d]-3*p2[d]+p3[d])*t*t*t)));
+  }
+  Q.push(P[P.length-1]);
+  // a badly bent shape can throw its crease outside itself: keep only the part that is inside
+  { let from = 0, best = [0, 0]; const skip = c.kind === 'in' ? 6 : 0;
+    for (let i = 0; i <= Q.length; i++) if (i === Q.length || (i >= skip && !inside(X, Y, b.i0, b.i1, Q[i][0], Q[i][1]))) { if (i - from > best[1] - best[0]) best = [from, i]; from = i + 1; if (skip) break; }
+    Q = Q.slice(best[0], best[1]); if (Q.length < 8) return null; }
+  const n = Q.length, L = [0]; for (let i = 1; i < n; i++) L.push(L[i-1] + Math.hypot(Q[i][0]-Q[i-1][0], Q[i][1]-Q[i-1][1]));
+  const len = L[n-1], drop = clamp(h * 0.45 + big * 0.01, 2, 8), thinW = Math.max(h * 0.42, 0.9), A = [], B = [], hiA = [], hiB = [];
+  const tip = d => { const u = d / (drop * 5); return u < 0.16 ? Math.sqrt(1 - (1 - u / 0.16) ** 2) : 1 - smooth(0.16, 1, u); };
+  const dir = i => { const p = Q[Math.max(0, i-1)], q = Q[Math.min(n-1, i+1)], l = Math.hypot(q[0]-p[0], q[1]-p[1]) || 1; return [(q[0]-p[0])/l, (q[1]-p[1])/l]; };
+  for (let i = 0; i < n; i++) {
+    const [tx, ty] = dir(i), end = len - L[i];
+    const cap = d => { const u = clamp(d / drop, 0, 1); return Math.sqrt(1 - (1 - u) * (1 - u)); };
+    let w = thinW * cap(end) + (drop - thinW) * tip(end);
+    if (c.kind === 'in') w += Math.exp(-L[i] / (drop * 1.6)) * drop * 1.5; else w = Math.max(w * cap(L[i]), (thinW + (drop * 0.75 - thinW) * tip(L[i])) * cap(L[i]));
+    w = Math.max(w, 0.05);
+    A.push(Q[i][0] + ty * w, Q[i][1] - tx * w); B.push(Q[i][0] - ty * w, Q[i][1] + tx * w);
+    const u = L[i] / len;
+    if (u > 0.5) { const k = Math.pow(Math.max(0, Math.sin(Math.PI * (u - 0.5) / 0.5)), 0.4) * drop * 0.6, o = w + 2.5 + drop * 0.35;
+      let nx = ty, ny = -tx; if (nx * LX + ny * LY > 0) { nx = -nx; ny = -ny; }
+      hiA.push(Q[i][0] + nx * o, Q[i][1] + ny * o); hiB.push(Q[i][0] + nx * (o + k), Q[i][1] + ny * (o + k)); }
+  }
+  const rev = (a, b) => { const o = a.slice(); for (let j = b.length - 2; j >= 0; j -= 2) o.push(b[j], b[j+1]); return o; };
+  return { dark: rev(A, B), light: hiA.length > 6 ? rev(hiA, hiB) : null };
+}
+
+/* ---------- drawing ---------- */
+const cv = $('c'), ctx = cv.getContext('2d');
+let view = { k: 1, x: 0, y: 0, d: 1 }, dirty = true;
+function fit() {
+  const r = $('stage').getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, LITE ? 2 : 2.5);
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  const pad = r.width < 500 ? 8 : 22, k = Math.min((r.width - 2 * pad) / W, (r.height - 2 * pad) / H);
+  view = { k, x: (r.width - W * k) / 2, y: (r.height - H * k) / 2, d };
+}
+function trace(g, P) {              // closed quadratic through the midpoints
+  const n = P.length; let mx = (P[n-2] + P[0]) / 2, my = (P[n-1] + P[1]) / 2; g.moveTo(mx, my);
+  for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; g.quadraticCurveTo(P[i], P[i+1], (P[i] + P[j]) / 2, (P[i+1] + P[j+1]) / 2); }
+  g.closePath();
+}
+function poly(g, P) { g.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) g.lineTo(P[i], P[i+1]); g.closePath(); }
+function paint(g) {
+  normals();
+  g.beginPath(); for (const b of bodies) for (const r of b.rings) trace(g, outline(r));
+  g.strokeStyle = S.color; g.lineWidth = S.clear ? 4 : 9; g.lineJoin = 'round'; g.stroke();      // the container wall
+  if (!S.clear) { g.rect(-4000, -4000, 9000, 9000); g.fillStyle = S.bg; g.fill('evenodd'); }     // the page, with the letters cut out of it
+  const cr = []; for (const b of bodies) for (const c of b.creases) { const s = creaseShapes(b, c); if (s) cr.push(s); }
+  g.fillStyle = S.bg; if (S.clear) g.globalCompositeOperation = 'destination-out';
+  for (const s of cr) { g.beginPath(); poly(g, s.dark); g.fill(); }
+  g.globalCompositeOperation = 'source-over';
+  if (S.hi) {
+    g.fillStyle = WHITE; g.beginPath();
+    for (const b of bodies) for (const r of b.rings) for (const P of highlightsOf(r, Math.sqrt(b.area))) poly(g, P);
+    for (const s of cr) if (s.light) poly(g, s.light);
+    g.fill();
+  }
+  if (ball.r) { g.fillStyle = WHITE; g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill(); }
+}
+function draw() {
+  glDraw(cv.width, cv.height, view.k * view.d, view.x * view.d, view.y * view.d);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(view.k * view.d, 0, 0, view.k * view.d, view.x * view.d, view.y * view.d);
+  paint(ctx);
+}
+
+/* ---------- the liquid ----------
+   Each letter is a sealed container. Loose particles push each other apart (double density relaxation),
+   fall with gravity and are kept inside their own letter's outline, which moves as the dough moves.
+   The letters push the liquid; the liquid does not push back on the letters. */
+const DROP = LITE ? 19 : 15, REACH = DROP * 2, SKIN = 5.5, MOST = LITE ? 2200 : 3500;
+const F32 = () => new Float32Array(MOST);
+const fx = F32(), fy = F32(), fu = F32(), fv = F32(), ox_ = F32(), oy_ = F32(), fr = F32(), fg = F32(), fb = F32(), fden = F32(), fnear = F32(), fb_ = new Int16Array(MOST);
+let nf = 0, fAge = 0, rockT = 0, tiltG = null, stir = null, gdx = 0, gdy = 1;
+const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.pow(v / 255, 2.2)); };
+const inks = () => [S.ink1, S.ink2, S.ink3, S.ink4].map(hexRGB);
+function pour() { nf = 0; fAge = 0; for (const b of bodies) { b.poured = 0; b.spout = -1; } wake(); }
+function inBody(b, x, y) { let c = false; for (const r of b.rings) if (inside(X, Y, r.i0, r.i1, x, y)) c = !c; return c; }
+function drop(i) { const j = --nf; if (i === j) return; for (const a of [fx, fy, fu, fv, ox_, oy_, fr, fg, fb, fb_]) a[i] = a[j]; }
+/* nearest wall of the letter a point belongs to: how far outside it is, and the way out */
+const wall = { d: -99, x: 0, y: 0 };
+function nearestWall(bi, px, py) {
+  const cx = clamp(px / CELL | 0, 0, gw - 1), cy = clamp(py / CELL | 0, 0, gh - 1); let best = 1e9;
+  for (let gy = Math.max(0, cy - 1); gy <= Math.min(gh - 1, cy + 1); gy++) for (let gx = Math.max(0, cx - 1); gx <= Math.min(gw - 1, cx + 1); gx++)
+    for (let e = heads[gy * gw + gx]; e >= 0; e = links[e]) {
+      const a = items[e]; if (bodyOf[a] !== bi) continue;
+      const b = next[a], ex = X[b] - X[a], ey = Y[b] - Y[a]; let t = ((px - X[a]) * ex + (py - Y[a]) * ey) / (ex * ex + ey * ey + 1e-9); t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const dx = px - X[a] - ex * t, dy = py - Y[a] - ey * t, d2 = dx * dx + dy * dy; if (d2 >= best) continue;
+      best = d2; const mx = NX[a] * (1 - t) + NX[b] * t, my = NY[a] * (1 - t) + NY[b] * t, d = Math.sqrt(d2), s = dx * mx + dy * my >= 0 ? 1 : -1;
+      wall.d = d * s; if (d > 0.2) { wall.x = dx / d * s; wall.y = dy / d * s; } else { const l = Math.hypot(mx, my) || 1; wall.x = mx / l; wall.y = my / l; }
+    }
+  return best < 1e9;
+}
+function supply() {                     // keep every letter filled to the slider: pour in at the top, take away what is too much
+  const per = DROP * DROP * 0.72, C = inks(), have = new Int32Array(bodies.length); for (let i = 0; i < nf; i++) have[fb_[i]]++;
+  let all = 0; for (const b of bodies) all += Math.max(0, b.rings.reduce((t, r) => t + r.area, 0));
+  const room = Math.min(1, MOST * 0.97 / Math.max(1, S.fill / 100 * all / per));
+  bodies.forEach((b, bi) => {
+    const area = b.rings.reduce((t, r) => t + r.area, 0), want = Math.round(S.fill / 100 * area / per * room);
+    if (have[bi] < want && nf < MOST - 4) {
+      if (b.spout < 0 || fAge % 90 === 0) { let top = 1e9; const r = b.rings.find(r => !r.hole) || b.rings[0]; for (let i = r.i0; i < r.i1; i++) { const h = X[i] * gdx + Y[i] * gdy; if (NX[i] * gdx + NY[i] * gdy < -0.6 && h < top) { top = h; b.spout = i; } } }
+      for (let q = 0; q < 3 && have[bi] < want && nf < MOST; q++) {
+        const s = b.spout < 0 ? b.i0 : b.spout, x = X[s] - NX[s] * 12 + (Math.random() - 0.5) * 16, y = Y[s] - NY[s] * 12 + (Math.random() - 0.5) * 12; if (!inBody(b, x, y)) continue;
+        const layer = Math.floor((b.poured || 0) / Math.max(1, want) * 2), c = C[(bi + (layer % 2) * (1 + bi % 3)) % 4]; b.poured = (b.poured || 0) + 1;
+        const i = nf++; fx[i] = ox_[i] = x; fy[i] = oy_[i] = y; fu[i] = gdx * 2; fv[i] = gdy * 2; [fr[i], fg[i], fb[i]] = c; fb_[i] = bi; have[bi]++;
+      }
+    } else if (have[bi] > want + 6) { for (let q = 0; q < 3; q++) { const s = Math.random() * nf | 0; if (fb_[s] === bi) { drop(s); } } }
+  });
+}
+let cellHead = null, cellNext = new Int32Array(MOST), fw = 0, fh = 0, pairs = new Int32Array(MOST * 40), pairQ = new Float32Array(MOST * 20), np = 0;
+function findPairs() {
+  fw = Math.ceil(W / REACH) + 1; fh = Math.ceil(H / REACH) + 1; if (!cellHead || cellHead.length !== fw * fh) cellHead = new Int32Array(fw * fh); cellHead.fill(-1); np = 0;
+  for (let i = 0; i < nf; i++) {
+    const cx = clamp(fx[i] / REACH | 0, 0, fw - 1), cy = clamp(fy[i] / REACH | 0, 0, fh - 1);
+    for (let y = Math.max(0, cy - 1); y <= Math.min(fh - 1, cy + 1); y++) for (let x = Math.max(0, cx - 1); x <= Math.min(fw - 1, cx + 1); x++)
+      for (let j = cellHead[y * fw + x]; j >= 0; j = cellNext[j]) { if (fb_[j] !== fb_[i]) continue; const dx = fx[j] - fx[i], dy = fy[j] - fy[i], d2 = dx * dx + dy * dy; if (d2 >= REACH * REACH || np >= pairQ.length) continue; pairs[np * 2] = i; pairs[np * 2 + 1] = j; pairQ[np++] = 1 - Math.sqrt(d2) / REACH; }
+    const c = cy * fw + cx; cellNext[i] = cellHead[c]; cellHead[c] = i;
+  }
+}
+function fluidStep() {
+  const G = 0.2 * S.grav / 50, thick = S.thick / 100, mixing = Math.pow(S.mix / 100, 2) * 0.12, top = REACH * 0.42;
+  for (let i = 0; i < nf; i++) {
+    fu[i] += gdx * G; fv[i] += gdy * G;
+    if (stir) { const dx = fx[i] - stir.x, dy = fy[i] - stir.y, w = Math.exp(-(dx * dx + dy * dy) / 3600) * 0.25; fu[i] += (stir.u - fu[i]) * w; fv[i] += (stir.v - fv[i]) * w; }
+  }
+  // neighbours drag each other along (thickness) and share colour (mixing)
+  const drag = 0.01 + 0.3 * thick * thick;
+  for (let p = 0; p < np; p++) { const i = pairs[p * 2], j = pairs[p * 2 + 1], q = pairQ[p]; if (i >= nf || j >= nf) continue; const k = drag * q, du = (fu[j] - fu[i]) * k, dv = (fv[j] - fv[i]) * k; fu[i] += du; fv[i] += dv; fu[j] -= du; fv[j] -= dv;
+    if (mixing) { const m = mixing * q, a = (fr[j] - fr[i]) * m, b = (fg[j] - fg[i]) * m, c = (fb[j] - fb[i]) * m; fr[i] += a; fg[i] += b; fb[i] += c; fr[j] -= a; fg[j] -= b; fb[j] -= c; } }
+  for (let i = 0; i < nf; i++) { const s = Math.hypot(fu[i], fv[i]); if (s > top) { fu[i] *= top / s; fv[i] *= top / s; } ox_[i] = fx[i]; oy_[i] = fy[i]; fx[i] += fu[i]; fy[i] += fv[i]; }
+  findPairs();
+  for (let pass = 0; pass < 2; pass++) {
+    fden.fill(0, 0, nf); fnear.fill(0, 0, nf);
+    for (let p = 0; p < np; p++) { const i = pairs[p * 2], j = pairs[p * 2 + 1]; if (pass) { const d = Math.hypot(fx[j] - fx[i], fy[j] - fy[i]); pairQ[p] = Math.max(0, 1 - d / REACH); } const q = pairQ[p], q2 = q * q; fden[i] += q2; fden[j] += q2; fnear[i] += q2 * q; fnear[j] += q2 * q; }
+    for (let p = 0; p < np; p++) {
+      const i = pairs[p * 2], j = pairs[p * 2 + 1], q = pairQ[p]; if (q <= 0) continue;
+      const press = (fden[i] + fden[j] - 3.2) * 0.22, near = (fnear[i] + fnear[j]) * 0.55; let m = clamp(press * q + near * q * q, -0.35, 2.2);
+      let dx = fx[j] - fx[i], dy = fy[j] - fy[i], d = Math.hypot(dx, dy); if (d < 1e-4) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = 1; }
+      m = m * 0.5 / d; dx *= m; dy *= m; fx[i] -= dx; fy[i] -= dy; fx[j] += dx; fy[j] += dy;
+    }
+    for (let i = 0; i < nf; i++) if (nearestWall(fb_[i], fx[i], fy[i]) && wall.d > -SKIN) { const m = wall.d + SKIN; fx[i] -= wall.x * m; fy[i] -= wall.y * m; }
+  }
+  for (let i = 0; i < nf; i++) { fu[i] = (fx[i] - ox_[i]) * 0.997; fv[i] = (fy[i] - oy_[i]) * 0.997; }
+}
+function fluidFrame() {
+  if (!N) return; fAge++; hash(); normals();
+  rockT += 0.013; const a = S.rock / 100 * 0.9 * Math.sin(rockT) * Math.sin(rockT * 0.37 + 1);
+  let tx = Math.sin(a), ty = Math.cos(a); if (tiltG) { tx = tiltG[0]; ty = tiltG[1]; } gdx += (tx - gdx) * 0.15; gdy += (ty - gdy) * 0.15;
+  supply(); fluidStep(); fluidStep();
+  if (stir) { stir.u *= 0.8; stir.v *= 0.8; if (Math.hypot(stir.u, stir.v) < 0.1) stir = null; }
+  // a drop that slipped out of its letter goes back in at a random place in the same liquid
+  for (let i = fAge % 8; i < nf; i += 8) { const b = bodies[fb_[i]]; if (!b) { drop(i); continue; } if (!isFinite(fx[i] + fy[i]) || !inBody(b, fx[i], fy[i])) { slips++; let to = -1; for (let q = 0; q < 40 && to < 0; q++) { const j = Math.random() * nf | 0; if (j !== i && fb_[j] === fb_[i] && inBody(b, fx[j], fy[j])) to = j; } if (to < 0) { drop(i); continue; } fx[i] = fx[to] + Math.random() - 0.5; fy[i] = fy[to] + Math.random() - 0.5; fu[i] = fv[i] = 0; } }
+}
+let slips = 0;
+
+/* drawing the liquid: soft blobs added up on the graphics card, cut where they are thick enough, each kept to its own letter */
+const glc = $('liquid'), gl = glc.getContext('webgl2', { alpha: true, antialias: false, stencil: false });
+let GL = null;
+function glInit() {
+  if (!gl || !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return;
+  gl.getExtension('EXT_float_blend');
+  const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n' + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; };
+  const flat = 'layout(location=0) in vec2 p; uniform vec4 V; void main(){ gl_Position = vec4((p * V.xy + V.zw) * vec2(2, -2) + vec2(-1, 1), 0, 1); }', full = 'out vec2 uv; void main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; uv = q; gl_Position = vec4(q * 2. - 1., 0, 1); }';
+  GL = {
+    mask: prog(flat, 'uniform float id; out vec4 o; void main(){ o = vec4(id / 255., 0, 0, 1); }'),
+    cover: prog(full, 'uniform float id; out vec4 o; void main(){ o = vec4(id / 255., 0, 0, 1); }'),
+    blob: prog('layout(location=0) in vec2 p; layout(location=1) in vec4 c; uniform vec4 V; uniform float size; flat out vec4 k; void main(){ k = c; gl_Position = vec4((p * V.xy + V.zw) * vec2(2, -2) + vec2(-1, 1), 0, 1); gl_PointSize = size; }',
+      'flat in vec4 k; uniform sampler2D M; uniform vec2 res; out vec4 o; void main(){ if (abs(texture(M, gl_FragCoord.xy / res).r * 255. - k.a) > .5) discard; vec2 q = gl_PointCoord * 2. - 1.; float w = max(0., 1. - dot(q, q)); w *= w; o = vec4(k.rgb * w, w); }'),
+    show: prog(full, `in vec2 uv; uniform sampler2D F, M; uniform vec2 px; uniform vec3 glass; uniform vec2 g; uniform float clear; out vec4 o;
+      float hgt(float a){ return 1. - exp(-a * .9); }
+      void main(){ float id = texture(M, uv).r; if (id == 0. && clear > .5) { o = vec4(0); return; }
+        vec4 f = texture(F, uv); float a = f.a; vec3 base = mix(glass * .10, glass * .2, uv.y);
+        vec2 s = px * 2.; float l = hgt(texture(F, uv - vec2(s.x, 0)).a), r = hgt(texture(F, uv + vec2(s.x, 0)).a), d = hgt(texture(F, uv - vec2(0, s.y)).a), u = hgt(texture(F, uv + vec2(0, s.y)).a);
+        float w = max(fwidth(a), .02), on = smoothstep(.62 - w, .62 + w, a);
+        vec3 n = normalize(vec3((l - r) * 2.2, (d - u) * 2.2, 1.)), c = f.rgb / max(a, 1e-4);
+        float lit = .62 + .5 * max(0., dot(n, normalize(vec3(-.5, .7, .8)))), sp = pow(max(0., dot(n, normalize(vec3(-.35, .55, .75)))), 60.);
+        float rim = on * (1. - smoothstep(.62, 1.5, a));            // the bright skin where liquid meets air
+        vec3 liq = c * lit + c * rim * .55 + vec3(sp * .55 + rim * .10);
+        vec3 k = mix(base, liq, on); o = vec4(pow(clamp(k, 0., 1.), vec3(1. / 2.2)), 1.); }`),
+    poly: gl.createBuffer(), dots: gl.createBuffer(), va: gl.createVertexArray(), vb: gl.createVertexArray(), none: gl.createVertexArray(), w: 0, h: 0 };
+  gl.bindVertexArray(GL.va); gl.bindBuffer(gl.ARRAY_BUFFER, GL.poly); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(GL.vb); gl.bindBuffer(gl.ARRAY_BUFFER, GL.dots); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 8);
+}
+function glSize(w, h) {
+  if (GL.w === w && GL.h === h) return; GL.w = w; GL.h = h; glc.width = w; glc.height = h; for (const k of ['M', 'F']) if (GL[k]) gl.deleteTexture(GL[k]); if (GL.S) gl.deleteRenderbuffer(GL.S); GL.fm ||= gl.createFramebuffer(); GL.ff ||= gl.createFramebuffer();
+  const tex = (inner, w, h, type, filt) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, inner, w, h, 0, gl.RGBA, type, null); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, filt], [gl.TEXTURE_MAG_FILTER, filt], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };
+  GL.fw = Math.max(2, w >> 1); GL.fh = Math.max(2, h >> 1); GL.M = tex(gl.RGBA8, w, h, gl.UNSIGNED_BYTE, gl.NEAREST); GL.F = tex(gl.RGBA16F, GL.fw, GL.fh, gl.HALF_FLOAT, gl.LINEAR);
+  GL.S = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, GL.S); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, GL.fm); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, GL.M, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, GL.S);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, GL.ff); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, GL.F, 0);
+}
+let dotData = new Float32Array(MOST * 6), polyData = new Float32Array(0);
+function glDraw(w, h, k, ox, oy) {      // k, ox, oy: page units to pixels
+  if (!GL || gl.isContextLost()) return; glSize(w, h); const V = [k / w, k / h, ox / w, oy / h];
+  if (polyData.length < N * 2) polyData = new Float32Array(N * 2); for (let i = 0; i < N; i++) { polyData[i * 2] = X[i]; polyData[i * 2 + 1] = Y[i]; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, GL.fm); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.stencilMask(255); gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.enable(gl.STENCIL_TEST);
+  gl.bindBuffer(gl.ARRAY_BUFFER, GL.poly); gl.bufferData(gl.ARRAY_BUFFER, polyData.subarray(0, N * 2), gl.DYNAMIC_DRAW);
+  bodies.forEach((b, bi) => {
+    gl.bindVertexArray(GL.va); gl.useProgram(GL.mask.p); gl.uniform4f(GL.mask.u.V, ...V); gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 0, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT); gl.stencilMask(1);
+    for (const r of b.rings) gl.drawArrays(gl.TRIANGLE_FAN, r.i0, r.i1 - r.i0);
+    gl.colorMask(true, true, true, true); gl.bindVertexArray(GL.none); gl.useProgram(GL.cover.p); gl.uniform1f(GL.cover.u.id, bi + 1); gl.stencilFunc(gl.EQUAL, 1, 1); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO); gl.drawArrays(gl.TRIANGLES, 0, 3); });
+  gl.disable(gl.STENCIL_TEST);
+  for (let i = 0; i < nf; i++) { const o = i * 6; dotData[o] = fx[i]; dotData[o + 1] = fy[i]; dotData[o + 2] = fr[i]; dotData[o + 3] = fg[i]; dotData[o + 4] = fb[i]; dotData[o + 5] = fb_[i] + 1; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, GL.ff); gl.viewport(0, 0, GL.fw, GL.fh); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(GL.blob.p); gl.uniform4f(GL.blob.u.V, ...V); gl.uniform2f(GL.blob.u.res, GL.fw, GL.fh); gl.uniform1f(GL.blob.u.size, DROP * 3.3 * k * GL.fw / w);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, GL.M); gl.uniform1i(GL.blob.u.M, 0); gl.bindVertexArray(GL.vb); gl.bindBuffer(gl.ARRAY_BUFFER, GL.dots); gl.bufferData(gl.ARRAY_BUFFER, dotData.subarray(0, nf * 6), gl.DYNAMIC_DRAW); gl.drawArrays(gl.POINTS, 0, nf); gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); const q = GL.show; gl.useProgram(q.p); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, GL.F); gl.uniform1i(q.u.F, 1); gl.uniform1i(q.u.M, 0); gl.uniform2f(q.u.px, 1 / GL.fw, 1 / GL.fh); gl.uniform3f(q.u.glass, ...hexRGB(S.color)); gl.uniform1f(q.u.clear, S.clear ? 1 : 0); gl.bindVertexArray(GL.none); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+try { glInit(); } catch (e) { console.warn('blumqin: ' + e.message); GL = null; }
+if (!GL) setTimeout(() => { $('note').textContent = 'This browser cannot draw the liquid (it needs WebGL 2).'; }, 0);
+glc.addEventListener('webglcontextlost', e => e.preventDefault()); glc.addEventListener('webglcontextrestored', () => { GL = null; glInit(); dirty = true; });
+
+let seen = true;
+new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; }).observe(host);
+function wake() { quiet = 0; since = 0; dirty = true; calm = 1; }
+let last = 0, restUntil = 0;            // a slow device rests between frames, or touches never get through
+function loop(t) {
+  requestAnimationFrame(loop);
+  if (!seen) return;                    // scrolled out of view: no work
+  if (t - last < 12 || performance.now() < restUntil) return; const turns = t - last > 25 && t - last < 70 ? 8 : 4; last = t; const began = performance.now();            // don't run double speed on fast screens
+  if (!S.paused && calm > 0 && N) {
+    if (quiet > 1900 && bodies.some(b => b.small && b.wait < 4000)) quiet = 1900;     // not while something is still growing back
+    if (quiet > 1900 && S.memory && homed && since < 9000 && bodies.some(b => Math.hypot(b.h0x - b.cx, b.h0y - b.cy) > 25)) quiet = 1900;     // nor on its way home
+    calm = 1 - smooth(2000, 2900, quiet);     // about 8 s after the last touch it settles and stops working
+    const t0 = performance.now();
+    for (let i = 0; i < turns && performance.now() - t0 < (turns > 4 ? 10 : 6); i++) { const a0 = performance.now(); step(); spent += performance.now() - a0; timed++; quiet = hold || ball.r || S.pusher || S.idle ? 0 : quiet + 1; since++; }
+    dirty = true;
+  }
+  if (!S.paused && N) { fluidFrame(); dirty = true; }
+  if (timed >= 40 && timed < 400 && !hold && coarse < 1.8 && spent / timed > 7) { coarse = 1.9; remake(); }      // struggling: fewer points still
+  if (dirty) { draw(); dirty = false; }
+  const cost = performance.now() - began; restUntil = cost > 14 ? performance.now() + Math.min(cost * 0.6, 40) : 0;
+}
+
+/* ---------- export ---------- */
+/* Schneider curve fit: a few smooth bezier nodes per shape instead of hundreds. */
+function fitClosed(P, tol, sharp) {
+  const n = P.length / 2, pts = []; for (let i = 0; i <= n; i++) { const j = i % n; pts.push([P[2*j], P[2*j+1]]); }
+  const sub = (a, b) => [a[0]-b[0], a[1]-b[1]], add = (a, b, k) => [a[0]+b[0]*k, a[1]+b[1]*k], dot = (a, b) => a[0]*b[0]+a[1]*b[1];
+  const unit = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0]/l, a[1]/l]; }, out = [];
+  const bez = (c, t) => { const m = 1 - t; return [0,1].map(d => m*m*m*c[0][d] + 3*m*m*t*c[1][d] + 3*m*t*t*c[2][d] + t*t*t*c[3][d]); };
+  const cubic = (a, b, t1, t2) => {
+    const L = Math.hypot(pts[b][0]-pts[a][0], pts[b][1]-pts[a][1]);
+    if (b - a === 1) { out.push([pts[a], add(pts[a], t1, L/3), add(pts[b], t2, L/3), pts[b]]); return; }
+    let u = [0]; for (let i = a + 1; i <= b; i++) u.push(u[u.length-1] + Math.hypot(...sub(pts[i], pts[i-1]))); u = u.map(v => v / u[u.length-1]);
+    let split = (a + b) >> 1;
+    for (let it = 0; it < 5; it++) {
+      let c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0;
+      u.forEach((t, i) => { const m = 1-t, b1 = 3*m*m*t, b2 = 3*m*t*t, A1 = [t1[0]*b1, t1[1]*b1], A2 = [t2[0]*b2, t2[1]*b2];
+        const q = sub(pts[a+i], [0,1].map(d => pts[a][d]*(m*m*m+b1) + pts[b][d]*(t*t*t+b2)));
+        c00 += dot(A1,A1); c01 += dot(A1,A2); c11 += dot(A2,A2); x0 += dot(A1,q); x1 += dot(A2,q); });
+      const det = c00*c11 - c01*c01; let al = det ? (x0*c11 - x1*c01)/det : 0, ar = det ? (c00*x1 - c01*x0)/det : 0;
+      if (al < L*0.01 || ar < L*0.01) al = ar = L/3;
+      const c = [pts[a], add(pts[a], t1, al), add(pts[b], t2, ar), pts[b]]; let worst = 0;
+      u.forEach((t, i) => { const e = sub(bez(c, t), pts[a+i]), d = dot(e, e); if (d > worst) { worst = d; if (i > 0 && i < b - a) split = a + i; } });
+      if (worst < tol*tol) { out.push(c); return; }
+      if (worst > tol*tol*30) break;
+      u = u.map((t, i) => { const m = 1-t, e = sub(bez(c, t), pts[a+i]);
+        const d1 = [0,1].map(d => 3*(m*m*(c[1][d]-c[0][d]) + 2*m*t*(c[2][d]-c[1][d]) + t*t*(c[3][d]-c[2][d])));
+        const d2 = [0,1].map(d => 6*(m*(c[2][d]-2*c[1][d]+c[0][d]) + t*(c[3][d]-2*c[2][d]+c[1][d])));
+        const q = dot(d1,d1) + dot(e,d2); return q ? clamp(t - dot(e,d1)/q, 0, 1) : t; });
+    }
+    const tc = unit(sub(pts[split-1], pts[split+1])); cubic(a, split, t1, tc); cubic(split, b, [-tc[0], -tc[1]], t2);
+  };
+  if (sharp) { const m = n >> 1;       // slivers: two pointed or blunt ends, two long sides
+    cubic(0, m - 1, unit(sub(pts[1], pts[0])), unit(sub(pts[m-2], pts[m-1]))); cubic(m - 1, m, unit(sub(pts[m], pts[m-1])), unit(sub(pts[m-1], pts[m])));
+    cubic(m, n - 1, unit(sub(pts[m+1], pts[m])), unit(sub(pts[n-2], pts[n-1]))); cubic(n - 1, n, unit(sub(pts[n], pts[n-1])), unit(sub(pts[n-1], pts[n])));
+  } else { const t = unit(sub(pts[1], pts[n-1])); cubic(0, n >> 1, t, unit(sub(pts[(n>>1)-1], pts[(n>>1)+1])));
+    cubic(n >> 1, n, unit(sub(pts[(n>>1)+1], pts[(n>>1)-1])), [-t[0], -t[1]]); }
+  const f = v => +v.toFixed(2);
+  return `M${f(out[0][0][0])} ${f(out[0][0][1])}` + out.map(c => `C${c.slice(1).map(p => f(p[0]) + ' ' + f(p[1])).join(' ')}`).join('') + 'Z';
+}
+function svgText() {
+  if (good && crossed()) guard();
+  normals();
+  const mm = 200 / Math.min(W, H), dark = [], light = [], shapes = [];
+  bodies.forEach((b, i) => {
+    shapes.push(`<path id="shape-${i + 1}" d="${b.rings.map(r => fitClosed(outline(r), 0.3)).join('')}"/>`);
+    for (const c of b.creases) { const s = creaseShapes(b, c); if (s) { dark.push(`<path d="${fitClosed(s.dark, 0.2, true)}"/>`); if (s.light) light.push(`<path d="${fitClosed(s.light, 0.2, true)}"/>`); } }
+    for (const r of b.rings) for (const P of highlightsOf(r, Math.sqrt(b.area))) light.push(`<path d="${fitClosed(P, 0.2, true)}"/>`);
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${(W*mm).toFixed(1)}mm" height="${(H*mm).toFixed(1)}mm" viewBox="0 0 ${W} ${H}">
+${S.clear ? (dark.length ? `<mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/>${dark.join('')}</mask>` : '') : `<rect id="frame" width="${W}" height="${H}" fill="${S.bg}"/>`}
+<g id="shapes"${S.clear && dark.length ? ' mask="url(#cut)"' : ''} fill="${S.color}" fill-rule="evenodd">
+${shapes.join('\n')}
+</g>
+${dark.length && !S.clear ? `<g id="creases" fill="${S.bg}">\n${dark.join('\n')}\n</g>\n` : ''}${S.hi ? `<g id="highlights" fill="${WHITE}">\n${light.join('\n')}\n</g>\n` : ''}${ball.r ? `<circle id="pusher" cx="${ball.x.toFixed(1)}" cy="${ball.y.toFixed(1)}" r="${ball.r.toFixed(1)}" fill="${WHITE}"/>\n` : ''}</svg>`;
+}
+const slug = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+function save(blob, ext) {
+  const a = document.createElement('a'), name = S.mode === 'letters' ? S.text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'letters' : S.mode === 'art' && art ? art.name.replace(/\.\w+$/, '') : 'blobs';
+  a.href = URL.createObjectURL(blob); a.download = `${slug(TITLE) || 'dough'}_${name}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$('svg').onclick = () => save(new Blob([svgText()], { type: 'image/svg+xml' }), 'svg');
+$('png').onclick = () => { if (good && crossed()) guard(); const c = document.createElement('canvas'), k = 3; c.width = W * k; c.height = H * k;
+  const g = c.getContext('2d'); glDraw(c.width, c.height, k, 0, 0); g.drawImage(glc, 0, 0); g.scale(k, k); paint(g); dirty = true; c.toBlob(b => save(b, 'png')); };
+
+/* ---------- controls ---------- */
+const TITLE = host.dataset.title || 'BLUM QIN', VERSION = host.dataset.version || '';
+$('title').textContent = TITLE; $('version').textContent = VERSION; $('version').hidden = !VERSION;
+const list = () => S.words.split(',').map(w => w.trim().slice(0, 28)).filter(Boolean);
+function sync() {
+  for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav']) { const e = $(id); e.value = S[id]; const q = e.parentElement.querySelector('[type=number]'); if (q !== root.activeElement || !q.value) q.value = S[id]; }
+  for (const id of ['ink1', 'ink2', 'ink3', 'ink4']) $(id).value = S[id];
+  $('pusher').checked = S.pusher; $('ballRow').hidden = !S.pusher; $('hi').checked = S.hi; $('color').value = S.color; $('bg').value = S.bg; $('clear').checked = S.clear; $('bgRow').hidden = S.clear; $('stage').classList.toggle('clear', S.clear); if ($('text').value !== S.words) $('text').value = S.words; $('word').hidden = S.mode !== 'letters'; $('word').disabled = list().length < 2;
+  app.style.setProperty('--dough', S.color);
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === S.mode);
+  for (const b of $('frames').children) b.setAttribute('aria-pressed', b.dataset.frame === S.frame);
+  $('artRow').hidden = S.mode !== 'art'; root.querySelector('[data-frame=fit]').hidden = S.mode !== 'art';
+  if (art) $('artNote').textContent = art.name === 'sample' ? 'Sample shapes. SVG, PNG or JPG; you can also drop one on the page.' : `${art.name}: ${art.pieces.length} piece${art.pieces.length === 1 ? '' : 's'}`;
+  $('text').hidden = $('repeatRow').hidden = S.mode !== 'letters'; $('countRow').hidden = S.mode !== 'blobs';
+  $('pause').setAttribute('aria-pressed', S.paused); $('pause').textContent = S.paused ? 'Play' : 'Pause';
+}
+const REMAKE = new Set(['count', 'repeat']);
+for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav']) $(id).oninput = e => { S[id] = +e.target.value; sync(); REMAKE.has(id) ? remake() : wake(); };
+for (const id of ['ink1', 'ink2', 'ink3', 'ink4']) $(id).oninput = e => { const was = hexRGB(S[id]), now = hexRGB(e.target.value); S[id] = e.target.value; for (let i = 0; i < nf; i++) if (Math.abs(fr[i] - was[0]) + Math.abs(fg[i] - was[1]) + Math.abs(fb[i] - was[2]) < 0.12) { fr[i] = now[0]; fg[i] = now[1]; fb[i] = now[2]; } dirty = true; };
+$('pour').onclick = pour;
+$('pusher').onchange = e => { S.pusher = e.target.checked; sync(); wake(); };
+$('hi').onchange = e => { S.hi = e.target.checked; wake(); };
+$('color').oninput = e => { S.color = e.target.value; sync(); wake(); };
+$('bg').oninput = e => { S.bg = e.target.value; dirty = true; };
+$('clear').onchange = e => { S.clear = e.target.checked; sync(); dirty = true; };
+$('pick').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files[0]; if (f) loadArt(f, f.name); e.target.value = ''; };
+host.addEventListener('dragover', e => e.preventDefault());
+host.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadArt(f, f.name); });
+$('text').oninput = e => {              // show the word being typed
+  const t = e.target, all = t.value.split(','), at = t.value.slice(0, t.selectionStart ?? t.value.length).split(',').length - 1;
+  S.words = t.value; S.text = (all[at] || '').trim().slice(0, 28) || list()[0] || ''; sync(); remake(); };
+$('word').onclick = () => { const L = list().filter(w => w !== S.text); if (!L.length) return; S.text = L[Math.random() * L.length | 0]; S.paused = false; sync(); remake(); };
+for (const b of $('modes').children) b.onclick = () => { S.mode = b.dataset.mode; if (S.mode !== 'art' && S.frame === 'fit') S.frame = 'tall'; else if (S.mode === 'art' && art) S.frame = 'fit'; sync(); remake(); };
+for (const b of $('frames').children) b.onclick = () => { S.frame = b.dataset.frame; sync(); remake(); };
+$('shuffle').onclick = () => { S.seed = 8 + Math.random() * 1e6 | 0; if (S.paused) { S.paused = false; sync(); } remake(); };
+$('pause').onclick = () => { S.paused = !S.paused; sync(); wake(); };
+
+const world = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - view.x) / view.k, (e.clientY - r.top - view.y) / view.k]; };
+const grab = e => { try { cv.setPointerCapture(e.pointerId); } catch {} };
+for (const q of root.querySelectorAll('label.row [type=number]')) {      // type a value, or arrows (Shift: ten steps)
+  const e = q.parentElement.querySelector('[type=range]'); q.min = e.min; q.max = e.max; q.setAttribute('aria-label', q.parentElement.textContent.trim() + ' value');
+  const use = v => { e.value = clamp(v, +e.min, +e.max); q.value = e.value; if (+e.value !== S[e.id]) e.oninput({ target: e }); };
+  q.onchange = () => use(q.value === '' || isNaN(q.value) ? S[e.id] : +q.value); q.onfocus = () => q.select();
+  q.onkeydown = e.onkeydown = k => { const d = { ArrowUp: 1, ArrowDown: -1 }[k.key] || (k.target === e && { ArrowRight: 1, ArrowLeft: -1 }[k.key]); if (d) { k.preventDefault(); use((+q.value || 0) + d * (k.shiftKey ? 10 : 1) * (+e.step || 1)); } else if (k.key === 'Enter') q.blur(); };
+}
+const menu = open => { $('panel').hidden = !open; app.classList.toggle('bare', !open); $('menu').textContent = open ? 'Close' : 'Controls'; $('menu').setAttribute('aria-expanded', open); };
+$('menu').onclick = () => menu($('panel').hidden);
+const narrow = () => app.classList.toggle('narrow', NARROW()); narrow();
+if (host.dataset.controls === 'off') { app.classList.add('quiet'); menu(false); }
+if (NARROW()) menu(false);      // on a phone the dough gets the whole screen first
+cv.onpointerdown = e => {
+  if (hold || !N) return;
+  const [x, y] = world(e); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) return;
+  if (ball.held !== null) return;
+  if (ball.r && Math.hypot(x - ball.x, y - ball.y) < ball.r + 14) {
+    ball.held = e.pointerId; ball.gx = ball.x - x; ball.gy = ball.y - y; ball.tx = ball.x; ball.ty = ball.y;
+    grab(e); cv.classList.add('held'); wake(); return;
+  }
+  let best = null, bd = 1e18;
+  for (const b of bodies) for (const r of b.rings) { if (r.hole) continue;
+    if (inside(X, Y, r.i0, r.i1, x, y)) { best = b; bd = -1; }
+    if (bd >= 0) for (let i = r.i0; i < r.i1; i++) { const d = (X[i]-x) ** 2 + (Y[i]-y) ** 2; if (d < bd) { bd = d; best = b; } } }
+  if (bd > 900) return;                 // empty space: let the page have the touch
+  const u = x - best.cx, v = y - best.cy;
+  hold = { b: best, x, y, lx: u * best.c + v * best.s, ly: -u * best.s + v * best.c, id: e.pointerId, grip: 1 };
+  grab(e); cv.classList.add('held'); wake();
+};
+let lastPt = null;
+cv.onpointermove = e => { { const [x, y] = world(e), t = performance.now(); if (lastPt && t - lastPt[2] < 90) { const d = Math.max(8, t - lastPt[2]) / 8; stir = { x, y, u: clamp((x - lastPt[0]) / d, -9, 9), v: clamp((y - lastPt[1]) / d, -9, 9) }; } lastPt = [x, y, t]; }
+   if (ball.held === e.pointerId) { const [x, y] = world(e); ball.tx = clamp(x + ball.gx, 0, W); ball.ty = clamp(y + ball.gy, 0, H); wake(); return; } if (hold && e.pointerId === hold.id) { const [x, y] = world(e); hold.x = clamp(x, 0, W); hold.y = clamp(y, 0, H); wake(); } };
+cv.onpointerup = cv.onpointercancel = e => { if (ball.held === e.pointerId) { ball.held = null; cv.classList.remove('held'); wake(); return; } if (hold && e.pointerId === hold.id) { letGo(); wake(); } };
+// some phones hand over raw touches instead of pointers: take whichever arrives
+{ const asPointer = (t, f) => f({ clientX: t.clientX, clientY: t.clientY, pointerId: 'touch' + t.identifier });
+  const on = (type, f) => cv.addEventListener(type, e => { for (const t of e.changedTouches) asPointer(t, f); if (type !== 'touchstart' || hold || ball.held !== null) e.preventDefault(); }, { passive: false });
+  on('touchstart', p => { if (!hold && ball.held === null) cv.onpointerdown(p); }); on('touchmove', p => cv.onpointermove(p)); on('touchend', p => cv.onpointerup(p)); on('touchcancel', p => cv.onpointerup(p)); }
+// phone tilt: iPhones only allow it after a tap
+if (window.DeviceOrientationEvent && matchMedia('(pointer: coarse)').matches) { $('tilt').hidden = false; $('tilt').onclick = async () => {
+  if (tiltG) { tiltG = null; removeEventListener('deviceorientation', onTilt); $('tilt').textContent = 'Use phone tilt'; return; }
+  try { if (DeviceOrientationEvent.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') throw 0; addEventListener('deviceorientation', onTilt); $('tilt').textContent = 'Stop phone tilt'; } catch { $('note').textContent = 'The phone did not allow tilt.'; } }; }
+function onTilt(e) { if (e.beta === null) return; const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, x = Math.sin(g) * Math.cos(b), y = Math.sin(b), a = -(screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180; tiltG = [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; }
+new ResizeObserver(() => { narrow(); fit(); dirty = true; draw(); }).observe($('stage'));
+
+/* ---------- copy as an embed ---------- */
+function embed(controls) {
+  const now = {}; for (const k in START) if (S[k] !== START[k] && k !== 'paused') now[k] = S[k];
+  if (now.mode === 'art' && art && art.name !== 'sample') { delete now.mode; delete now.frame; }      // your own picture isn't carried along yet
+  const q = s => s.replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+  return `<div class="doughpack" data-title='${q(TITLE)}' data-version='${q(VERSION)}' data-controls="${controls}" data-config='${q(JSON.stringify(now))}'>${INSIDE}</div>`;
+}
+async function copy(controls) {
+  const t = embed(controls), size = t.length.toLocaleString('en-US') + ' characters';
+  try { await navigator.clipboard.writeText(t); }
+  catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); const ok = document.execCommand('copy'); a.remove(); if (!ok) { $('note').textContent = 'The browser blocked copying. Open the page over https and try again.'; return; } }
+  $('note').textContent = `Copied, ${size}.` + (t.length > 50000 ? ' Too long for Webstudio: copy from the compact version instead.' : '') + (S.mode === 'art' && art && art.name !== 'sample' ? ' Your picture is not included.' : '');
+}
+$('copyOn').onclick = () => copy('on'); $('copyOff').onclick = () => copy('off');
+
+/* console helper: dough.run(600), dough.check() */
+host.dough = window.dough = {
+  glyph,
+  ball, get fails() { return total; }, pour, fluidFrame, get liquid() { let out = 0, sp = 0; for (let i = 0; i < nf; i++) { if (!inBody(bodies[fb_[i]], fx[i], fy[i])) out++; sp += Math.hypot(fu[i], fv[i]); } return { drops: nf, out, slips, speed: +(sp / nf).toFixed(2), gl: !!GL }; },
+  get _() { return { X, Y, VX, VY, PX, PY, bodies, rings, bodyOf, ringOf, prev, next }; }, step,
+  S, remake, sync, svgText, draw, run(n) { for (let i = 0; i < n; i++) step(); draw(); return moved; },
+  check() {                          // drawn outlines: overlap, filled share, broken numbers
+    let over = 0, deep = 0, bad = 0, fill = 0; const O = bodies.map(b => b.rings.filter(r => !r.hole).map(outline));
+    for (const b of bodies) for (const r of b.rings) fill += r.area;
+    O.forEach((A, i) => { for (const P of A) for (let k = 0; k < P.length; k += 2) { if (!isFinite(P[k] + P[k+1])) { bad++; continue; }
+      O.forEach((B, j) => { if (i !== j) for (const Q of B) { let r = false, m = 1e9; const n = Q.length;
+        for (let a = 0, c = n - 2; a < n; c = a, a += 2) { if ((Q[a+1] > P[k+1]) !== (Q[c+1] > P[k+1]) && P[k] < (Q[c]-Q[a]) * (P[k+1]-Q[a+1]) / (Q[c+1]-Q[a+1]) + Q[a]) r = !r; m = Math.min(m, Math.hypot(Q[a]-P[k], Q[a+1]-P[k+1])); }
+        if (r) { over++; deep = Math.max(deep, m); } } }); } });
+    let self = 0;                    // a ring crossing itself
+    for (const r of rings) { const Q = outline(r), n = Q.length / 2, P = i => [Q[2 * (i % n)], Q[2 * (i % n) + 1]], o = (a, b, c) => (b[0]-a[0]) * (c[1]-a[1]) - (b[1]-a[1]) * (c[0]-a[0]);
+      for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; const a = P(i), b = P(i+1), c = P(j), d = P(j+1);
+        if (o(a,b,c) * o(a,b,d) < 0 && o(c,d,a) * o(c,d,b) < 0) self++; } }
+    return { points: N, over, self, deep: +deep.toFixed(2), bad, fill: +(fill / (W * H)).toFixed(3), moved: +moved.toFixed(3) };
+  }
+};
+sync(); remake(); requestAnimationFrame(loop);
+})();
+</script>
+</div>
+</body>
+</html>

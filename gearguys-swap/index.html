@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Gear Guys Swap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2b1620;--pill:#ffffffe6;--line:#2b162022;--hot:#ef476f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#dfe9f7;font:16px/1.3 Fredoka,system-ui,sans-serif;color:var(--ink);
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#gl{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;cursor:grab}
+button{touch-action:manipulation}
+#gl.drag{cursor:grabbing}
+.top{position:fixed;left:12px;right:12px;top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.top > *{pointer-events:auto}
+h1{color:var(--title,var(--ink));margin:0 8px 0 4px;font-size:26px;font-weight:700;letter-spacing:.5px}
+.grp{display:flex;gap:4px;background:var(--pill);border-radius:999px;padding:4px;box-shadow:0 2px 10px #0001}
+button{font:inherit;font-size:15px;min-height:40px;min-width:40px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--ink);cursor:pointer;font-weight:600}
+button.on{background:var(--hot);color:#fff}
+button:focus-visible{outline:3px solid #ffb703;outline-offset:1px}
+.bot{position:fixed;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;pointer-events:none}
+.bot > *{pointer-events:auto}
+#stat{background:var(--pill);border-radius:999px;padding:6px 14px;font-weight:600;box-shadow:0 2px 10px #0001}
+#stat.bad{color:#b3261e}
+#hint{background:var(--pill);border-radius:999px;padding:6px 14px;font-size:14px;box-shadow:0 2px 10px #0001}
+#ver{color:var(--title,var(--ink));position:fixed;left:14px;bottom:62px;font-size:12px;opacity:.55;pointer-events:none}
+#exitfs{position:fixed;right:12px;top:10px;display:none;background:var(--hot);color:#fff;box-shadow:0 2px 10px #0003;z-index:5}
+body.fs .top,body.fs .bot{display:none}
+body.fs #exitfs{display:block}
+@media (max-width:1300px){body.panel #hint{display:none}}
+#panel{position:fixed;right:12px;top:64px;bottom:68px;width:322px;display:none;background:#fffffff2;border-radius:16px;padding:10px;box-shadow:0 4px 24px #0002}
+#panel .st{height:100%}
+body.panel #panel{display:block}
+#peel{width:12px;height:12px;border-radius:50%;background:var(--hot);opacity:.25;transition:opacity .15s,transform .15s;flex:none;margin:0 10px 0 4px;align-self:center}
+body.fs #panel,body.clean #panel{display:none!important}
+body.clean .top,body.clean .bot,body.clean #ver{color:var(--title,var(--ink));display:none}
+@media (max-width:700px){#panel{left:8px;right:8px;width:auto;top:auto;bottom:112px;height:38vh}}
+@media (max-width:700px){h1{font-size:20px;width:100%}button{font-size:14px;padding:0 10px}#hint,#ver{display:none}#looks{max-width:100%;overflow-x:auto}#looks button{flex:none;padding:0 9px;min-width:0}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<body>
+<canvas id="gl" aria-label="Two heart gears rolling. Drag the pink one's edge to reshape it."></canvas>
+<div class="top">
+ <h1>Gear Guys</h1>
+ <div class="grp" id="looks"></div>
+ <div class="grp">
+  <button id="heart" title="Click again for the next heart">Heart</button><button id="shuffle">Shuffle</button><button id="reset">Undo shape</button>
+ </div>
+ <div class="grp" id="ratios">
+  <button data-k="1" class="on">1:1</button><button data-k="2">1:2</button><button data-k="3">1:3</button>
+ </div>
+</div>
+<div class="bot">
+ <span id="stat">rolls cleanly</span>
+ <span id="hint">Every touch passes their colour across. Scroll to zoom in, zoom out to reshape. H hides everything.</span>
+ <div class="grp"><i id="peel" title="Flashes when the skin lets go: where a peel sound would hit"></i><button id="fresh">Start clean</button><button id="play">Pause</button><button id="tilt">Tilt</button><button id="sliders" class="on">Studio</button><button id="fs">Full screen</button></div>
+</div>
+<div id="panel"></div>
+<div id="ver">gearguys swap v01</div>
+<button id="exitfs">Exit full screen</button>
+
+<script src="studio-tex.js"></script>
+<script src="studio.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const N = 720, TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
+
+// ---------------- gear math (same as the Houdini setup's idea, polar form) ----------------
+function rng(s) { return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function normalize(r) { let m = 0; for (const v of r) m += v; m /= r.length; for (let i = 0; i < r.length; i++) r[i] /= m; return r; }
+// sx/sy stretch it, lean skews the lobes, cy moves the spin centre
+function heart(sx = 1, sy = 1, lean = 0, cy = -1.5) {
+  const P = [];
+  for (let i = 0; i < 400; i++) { const t = i / 400 * TAU; const x = 16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t); P.push([x * sx + lean * (y + 5), y * sy]); }
+  const r = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = i / N * TAU, dx = Math.cos(a), dy = Math.sin(a); let best = 0;
+    for (let j = 0; j < P.length; j++) {
+      const A = P[j], B = P[(j + 1) % P.length], ex = B[0] - A[0], ey = B[1] - A[1], ax = A[0], ay = A[1] - cy;
+      const det = -dx * ey + ex * dy; if (Math.abs(det) < 1e-12) continue;
+      const t = (ex * ay - ax * ey) / det, u = (dx * ay - dy * ax) / det;
+      if (t > 0 && u >= 0 && u <= 1 && t > best) best = t;
+    }
+    r[i] = best;
+  }
+  // soften the cusp a touch so the bevel stays clean
+  const s = Float64Array.from(r);
+  for (let i = 0; i < N; i++) { let v = 0; for (let k = -6; k <= 6; k++) v += r[(i + k + N) % N]; s[i] = v / 13; }
+  return normalize(s);
+}
+function randomShape(rand) {
+  const L = 1 + Math.floor(rand() * 5);
+  const H = [[L, (0.12 + rand() * 0.2) / Math.sqrt(L) * 1.3, rand() * TAU]];
+  for (let k = 0; k < 2; k++) H.push([1 + Math.floor(rand() * 6), rand() * 0.06, rand() * TAU]);
+  const r = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const p = i / N * TAU; let v = 1; for (const [k, a, ph] of H) v += a * Math.cos(k * p + ph); r[i] = Math.max(0.3, v); }
+  return normalize(r);
+}
+function solve(r, k) {
+  let rmax = 0; for (const v of r) rmax = Math.max(rmax, v);
+  const target = TAU / k, dt = TAU / N;
+  const F = a => { let s = 0; for (let i = 0; i < N; i++) s += r[i] / (a - r[i]); return s * dt; };
+  let lo = rmax * 1.000001, hi = rmax * 2 + 1;
+  while (F(hi) > target) hi *= 2;
+  for (let j = 0; j < 46; j++) { const m = (lo + hi) / 2; if (F(m) > target) lo = m; else hi = m; }
+  const a = (lo + hi) / 2, phi = new Float64Array(N + 1);
+  let wmin = Infinity, wmax = 0;
+  for (let i = 0; i < N; i++) {
+    const r0 = r[(N - i) % N], r1 = r[(N - i - 1 + N) % N], w0 = r0 / (a - r0), w1 = r1 / (a - r1);
+    wmin = Math.min(wmin, w0); wmax = Math.max(wmax, w0); phi[i + 1] = phi[i] + (w0 + w1) / 2 * dt;
+  }
+  const sc = target / phi[N]; for (let i = 0; i <= N; i++) phi[i] *= sc;
+  const out = []; let smax = 0;
+  for (let j = 0; j < k; j++) for (let i = 0; i < N; i++) {
+    const rs = a - r[(N - i) % N], ang = Math.PI + phi[i] + TAU * j / k;
+    smax = Math.max(smax, rs); out.push([rs * Math.cos(ang), rs * Math.sin(ang)]);
+  }
+  return { a, phi, out, k, target, rmax, smax, tangled: selfCross(out), lurch: wmax / wmin > 7 };
+}
+function selfCross(P) {
+  const s = [], step = Math.max(1, Math.floor(P.length / 200)); for (let i = 0; i < P.length; i += step) s.push(P[i]);
+  const n = s.length, d = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const p = s[i], q = s[(i + 1) % n], u = s[j], t = s[(j + 1) % n];
+    if (d(p, q, u) * d(p, q, t) < 0 && d(u, t, p) * d(u, t, q) < 0) return true;
+  }
+  return false;
+}
+function phiAt(g, th) {
+  const turns = Math.floor(th / TAU), f = (th - turns * TAU) / TAU * N, i = Math.floor(f), t = f - i;
+  return turns * g.target + g.phi[i] * (1 - t) + g.phi[Math.min(i + 1, N)] * t;
+}
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrapA = a => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
+
+// ================= LOOKS: every look is the same soft body with different settings =================
+// This page's own settings. Surface, light, floor and finish settings live in studio.js (BASE there).
+const BASE = {
+  colA: '#f0587f', colB: '#ffb422',
+  tips: .35, thick: .2, round: .3, dome: .1, lift: 0, cut: 0, halo: 0, haloTint: 0, bubbles: 0,
+  press: .035, bulge: .5, soft: .34, melt: .5, tack: .14, strands: .3, snap: .3, memory: .9,
+  face: 'Drawn', faceCol: '#1d1014', raise: 1, faceSize: 1, faceX: 0, faceY: 0, faceTurn: 0, eyeSize: 1, eyeGap: 1, eyeHigh: 0, smile: 1, mouthWide: 1, mouthThick: 1, nose: 1, cheeks: 0, cheekCol: '#ff9fb8', facePicA: '', facePicB: '',
+  grow: .7, reach: 1, heal: .25, hold: 1, flow: .55, swirl: .5, lip: .6, wet: .7, veins: .5,
+  zoom: .42, angle: 48, blur: .3, look: 0, speed: .5,
+};
+const PAPERY = { press: 0, bulge: 0, tack: 0, melt: 0, dome: 0, skin: 0, pores: 0, lumps: 0, sheen: 0, rough: 1, thick: .0045, round: .008, raise: 0 };
+const PRESETS = {
+  Putty: {},
+  Valentine: { ...PAPERY, colA: '#ff3661', colB: '#ffbb06', tips: .08, lift: .068, cut: 1, halo: 1, faceCol: '#202021', tex: 'Paper', texSize: 2.2, texCol: 2.2, texBump: .8, fibre: .7, fibreSize: 2.85,
+    floor: '#44162b', floorTex: 'Paper', floorSize: 2.75, floorCol: 5, floorBump: .4, floorFibre: .22, tone: 'None', expo: .9, sky: 'Plain room', fill: .5, sun: 2.1, sunCol: '#fffaf4', sunDir: 248, sunHigh: 52, sunSoft: 9, shade: .85, vig: .5, grain: .01, ao: .4 },
+  Gummy: { colA: '#ff2f6f', colB: '#ffc21a', see: .62, tint: 1.6, rough: .12, coat: .8, coatRough: .12, sheen: 0, skin: 0, pores: 0, lumps: .25, tex: 'Smudge', texSize: 2.8, texCol: 0, texBump: .25, thick: .19, round: .36, dome: .14, press: .02, bulge: .35, tack: .08, strands: 0, bubbles: 24, halo: .55, haloTint: 1, faceCol: '#3a1a24', raise: 1, tips: .5,
+    floor: '#d3e0f5', floorRough: .5, floorTex: 'Smudge', floorSize: 1.2, floorCol: .15, floorBump: .1, sky: 'Soft studio', fill: .9, sun: 1.8, shade: .3, expo: 1 },
+  Paper: { ...PAPERY, colA: '#ff5c82', colB: '#ffd23a', tips: .12, lift: .035, thick: .011, round: .012, faceCol: '#1e1016', tex: 'Paper', texCol: 1.6, texBump: 1.3, floor: '#4a2440', floorTex: 'Felt', floorSize: 1.6, floorCol: .8, floorBump: .6, sky: 'Plain room', fill: .5, sun: 2.6, sunDir: 220, sunHigh: 60, shade: .75, tone: 'None', expo: .8 },
+  Riso: { ...PAPERY, colA: '#ff6fa3', colB: '#ffd23a', tips: .15, flat: 1, line: .05, lineWob: .7, misreg: .035, speck: .55, faceCol: '#141014', floor: '#f3ead8', floorTex: 'Gesso', floorSize: 1.6, floorCol: .1, floorBump: 0, tone: 'None', expo: 1, ao: 0, shade: 0, vig: .15, sky: 'Plain room' },
+  Clay: { colA: '#e3566e', colB: '#efb53e', rough: .7, sheen: .1, skin: 0, pores: .25, lumps: .8, tex: 'Clay', texSize: 1.7, texCol: .35, texBump: 1.1, thick: .15, round: .2, dome: .05, press: .02, bulge: .3, tack: .05, strands: 0, melt: .6, faceCol: '#2b1620',
+    floor: '#e9dcc6', floorTex: 'Gesso', floorSize: 2, floorCol: .15, floorBump: .5, sky: 'Big window', fill: .6, sun: 2.4, shade: .7 },
+};
+const SECTIONS = {
+  Swap: [['grow', 'Growth', 0, 1], ['reach', 'Falloff', 0, 1], ['heal', 'Heal', 0, 1], ['hold', 'Turns per trade', .25, 4], ['flow', 'Fluid push', 0, 1.5], ['swirl', 'Swirl', 0, 1.5], ['lip', 'Raised edge', 0, 1.5], ['wet', 'Wet edge', 0, 1], ['veins', 'Fingers', 0, 1]],
+  Colour: [['colA', 'Pink'], ['colB', 'Yellow']],
+  Surface: true, Texture: true, Print: true,
+  Face: [['face', 'Face', ['Drawn', 'My picture', 'None']], ['faceCol', 'Colour'], ['faceSize', 'Size', .3, 1.8], ['raise', 'Raised', 0, 1.5], ['smile', 'Smile', -1.2, 1.8], ['mouthWide', 'Mouth width', .2, 2], ['mouthThick', 'Mouth thick', .3, 2.5], ['eyeSize', 'Eye size', .3, 2.5], ['eyeGap', 'Eye spacing', .3, 1.8], ['eyeHigh', 'Eye height', -.25, .3], ['nose', 'Nose', 0, 3], ['cheeks', 'Cheeks', 0, 1], ['cheekCol', 'Cheek colour'],
+    ['faceX', 'Left / right', -.6, .6], ['faceY', 'Up / down', -.6, .6], ['faceTurn', 'Turn', -180, 180], ['facePicA', 'Pink picture', 'pic'], ['facePicB', 'Yellow picture', 'pic']],
+  Body: [['tips', 'Soften points', 0, 1], ['thick', 'Thickness', .003, .35], ['round', 'Round edge', .005, .45], ['dome', 'Puff', 0, .35], ['lift', 'Off the floor', 0, .2], ['cut', 'Scissor edge', 0, 3], ['halo', 'Under-shadow', 0, 1.5], ['haloTint', 'Shadow tint', 0, 1], ['bubbles', 'Bubbles', 0, 60]],
+  Squish: [['press', 'Press', 0, .09], ['bulge', 'Bulge', 0, 1.5], ['soft', 'Squash depth', .12, .7], ['melt', 'Melt (no spikes)', 0, 1], ['tack', 'Stick', 0, .6], ['strands', 'Uneven peel', 0, 1], ['snap', 'Snap back', .05, 1], ['memory', 'Slow recover', .05, 3]],
+  Light: true, Floor: true, Finish: true,
+  Camera: [['zoom', 'Zoom', 0, 1], ['angle', 'Close angle', 20, 89.9], ['blur', 'Blur', 0, 1.5], ['look', 'Press to peel', 0, 1], ['speed', 'Speed', 0, 1.5]],
+};
+const SWATCHES = [{ colA: '#f0587f', colB: '#ffb422', floor: '#f6cdbd' }, { colA: '#ff5c82', colB: '#e8203a', floor: '#4a2440' }, { colA: '#ff3661', colB: '#ffbb06', floor: '#44162b' }, { colA: '#e8203a', colB: '#ffb3c6', floor: '#efe0cc' }, { colA: '#c59bff', colB: '#ff8fb1', floor: '#2e3c55' }, { colA: '#ffffff', colB: '#e8203a', floor: '#a3243a' }];
+
+// ---------------- scene ----------------
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, .1, 200);
+
+// photo pipeline: AO, depth of field, grain + vignette
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: innerWidth > 700 ? 4 : 0 }));
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.addPass(new RenderPass(scene, cam));
+const ao = new GTAOPass(scene, cam, innerWidth, innerHeight); composer.addPass(ao);
+{ const f = ao.overrideVisibility.bind(ao); ao.overrideVisibility = () => { f(); scene.traverse(o => { if (o.userData.noAO) o.visible = false; }); }; } // light pools and face pictures aren't solid, so they get no contact shade
+const bokeh = new BokehPass(scene, cam, { focus: 8, aperture: .0018, maxblur: .005 }); composer.addPass(bokeh);
+composer.addPass(new OutputPass());
+const film = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, t: { value: 0 }, vig: { value: .55 }, grain: { value: .035 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float t, vig, grain; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + t) * 43758.5453); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - .5;
+      c.rgb *= 1. - dot(d, d) * vig; c.rgb += (h(vUv * 1000.) - .5) * grain; gl_FragColor = c; }` });
+composer.addPass(film);
+
+// plane space: gear math in XY, thickness along +Z; root rotates it so Z points up
+const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
+const pDrv = new THREE.Group(), pPar = new THREE.Group(), hDrv = new THREE.Group(), hPar = new THREE.Group(); root.add(hDrv, hPar, pDrv, pPar);
+
+// ---------------- state ----------------
+let k = 1, seed = 11, theta = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, tilt = false, dirty = true, g = null, rr = null, A = null, B = null;
+const HEARTS = [['Classic', () => heart()], ['Chubby', () => heart(1.18, .9, 0, -1.2)], ['Tall', () => heart(.84, 1.12, 0, -2)], ['Lean', () => heart(1, 1, .28, -1.5)]]; let heartNo = 0;
+let r = heart(); const undo = [];
+const shapeKeys = new Set(['thick', 'round', 'dome', 'press', 'soft', 'cut', 'halo', 'bubbles']), faceKeys = new Set(SECTIONS.Face.map(q => q[0]));
+
+const ST = Studio.open({ id: 'gearguys-swap', THREE, RGBELoader, RoomEnvironment, renderer, scene, base: BASE, presets: PRESETS, sections: SECTIONS, keep: ['zoom', 'angle', 'look', 'speed'], open: ['Swap', 'Colour', 'Squish', 'Camera'], swatches: SWATCHES, mount: $('panel'),
+  onChange(keys) {
+    if (keys.includes('tips')) remesh();
+    if (keys.some(q => shapeKeys.has(q))) dirty = true; else if (A && keys.some(q => faceKeys.has(q))) { makeFace(A); makeFace(B); }
+    finish(); tabs();
+  } });
+const P = ST.P;
+function finish() { // the settings that belong to this page's own passes
+  film.uniforms.vig.value = P.vig; film.uniforms.grain.value = P.grain; ao.enabled = P.ao > 0 && P.flat < 1; ao.blendIntensity = P.ao; pDrv.position.z = pPar.position.z = P.lift;
+  for (const b of [A, B]) b?.halo.colour();
+  const c = new THREE.Color(P.floor), lum = c.r * .3 + c.g * .6 + c.b * .1; document.body.style.setProperty('--title', lum < .22 ? '#fff3f6' : '#2b1620');
+}
+function tabs() { $('looks').innerHTML = ''; for (const n in PRESETS) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', n === ST.current); b.onclick = () => ST.use(n); $('looks').append(b); } }
+
+function soften(src) { const w = Math.round(P.tips * 34), a = Float64Array.from(src); if (w) for (let pass = 0; pass < 2; pass++) { const s = Float64Array.from(a); let v = 0; for (let i = -w; i <= w; i++) v += s[(i + N) % N]; for (let i = 0; i < N; i++) { a[i] = v / (2 * w + 1); v += s[(i + w + 1) % N] - s[(i - w + N) % N]; } } return a; }
+function remesh() { rr = soften(r); g = solve(rr, k); dirty = true; }
+function frameView() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h; }
+
+// small inward wobble, like it was cut with scissors
+const snips = {};
+function snip(i, n, key) { const id = key + n; if (!snips[id]) { const q = rng(key === 'colA' ? 3 : 7), ph = [q() * TAU, q() * TAU, q() * TAU]; snips[id] = Float32Array.from({ length: n }, (_, j) => { const u = j / n * TAU; return .002 + .003 * (Math.sin(u * 7 + ph[0]) * .5 + Math.sin(u * 19 + ph[1]) * .3 + Math.sin(u * 41 + ph[2]) * .2 + 1) + q() * .003; }); } return snips[id][i]; }
+
+// ---------------- under-shadow / coloured light pool on the floor ----------------
+const RINGS = 10;
+class Halo {
+  constructor(n, G, key) { this.n = n; this.key = key; this.G = G; const geo = new THREE.BufferGeometry(), V = n * RINGS + 1; this.p = new THREE.BufferAttribute(new Float32Array(V * 3), 3); this.c = new THREE.BufferAttribute(new Float32Array(V * 4), 4); geo.setAttribute('position', this.p); geo.setAttribute('color', this.c);
+    const ix = []; for (let i = 0; i < n; i++) { const j = (i + 1) % n; ix.push(V - 1, i, j); for (let q = 0; q < RINGS - 1; q++) { const a = q * n; ix.push(a + i, a + n + i, a + n + j, a + i, a + n + j, a + j); } } geo.setIndex(ix);
+    const m = this.m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true })); m.position.z = .002; m.frustumCulled = false; m.userData.noAO = true; G.add(m); }
+  shape(b) { this.b = b; this.colour(); }
+  colour() { const b = this.b, on = P.halo > 0, n = this.n; this.G.visible = on; if (!on || !b) return; const c = new THREE.Color('#10000a').lerp(new THREE.Color(P[this.key]), P.haloTint), X = this.p.array, K = this.c.array;
+    const put = (v, x, y, a) => { X[v * 3] = x; X[v * 3 + 1] = y; K[v * 4] = c.r; K[v * 4 + 1] = c.g; K[v * 4 + 2] = c.b; K[v * 4 + 3] = Math.min(1, a * P.halo); }, top = mix(.72, .8, P.haloTint);
+    for (let q = 0; q < RINGS; q++) { const f = q / (RINGS - 1), g = mix(-.02 - .2 * P.haloTint, .1, f), a = top * (1 - smooth(0, 1, f)) ** mix(1.6, 1, P.haloTint); for (let i = 0; i < n; i++) put(q * n + i, (b.R[i] + g) * b.c[i], (b.R[i] + g) * b.s[i], a); }
+    put(n * RINGS, 0, 0, top); this.p.needsUpdate = this.c.needsUpdate = true; }
+}
+
+// ---------------- face: drawn from sliders, or your own picture ----------------
+const sph = new THREE.SphereGeometry(1, 40, 24), picLoader = new THREE.TextureLoader(), pics = {};
+function makeFace(b) {
+  const F = b.face, one = b.key === 'colA', pic = one ? P.facePicA : P.facePicB, R0 = b.R0;
+  for (const o of [...F.children]) { F.remove(o); if (o.geometry !== sph) o.geometry.dispose(); if (o.material.userData.own) o.material.dispose(); }
+  F.scale.setScalar(R0); F.visible = P.face !== 'None';
+  const spin = P.faceTurn * TAU / 360, cs = Math.cos(spin) * P.faceSize, sn = Math.sin(spin) * P.faceSize, at = (x, y) => [x * cs - y * sn + P.faceX, x * sn + y * cs + P.faceY], z = (x, y) => b.surf(x * R0, y * R0) / R0 + .003, own = m => { m.userData.own = 1; return m; };
+  if (P.face === 'My picture' && pic) {
+    const t = pics[pic] ||= picLoader.load(pic, () => makeFace(b)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const w = t.image?.width || 1, h = t.image?.height || 1;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * Math.min(1, w / h), 1.2 * Math.min(1, h / w), 24, 24), own(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }))), p = m.geometry.attributes.position; m.userData.noAO = true;
+    for (let i = 0; i < p.count; i++) { const [x, y] = at(p.getX(i), p.getY(i)); p.setXYZ(i, x, y, z(x, y) + .004); } F.add(m); return;
+  }
+  const flat = P.raise < .03 || P.flat > .5, fm = own(flat ? new THREE.MeshBasicMaterial({ color: P.faceCol }) : new THREE.MeshPhysicalMaterial({ color: P.faceCol, roughness: .32, clearcoat: .6, clearcoatRoughness: .25 })), up = flat ? .02 : P.raise * .55;
+  const dot = (x0, y0, q, m = fm, zs = up) => { const [x, y] = at(x0, y0), o = new THREE.Mesh(sph, m); q *= P.faceSize; o.scale.set(q, q, q * zs); o.position.set(x, y, z(x, y)); o.castShadow = o.receiveShadow = !flat; F.add(o); };
+  for (const s of [-1, 1]) dot(.3 * s * P.eyeGap, .22 + P.eyeHigh, .085 * P.eyeSize);
+  if (P.nose > 0) dot(0, .06, .032 * P.nose);
+  const mw = .217 * P.mouthWide, sag = .11 * P.smile, th = .033 * P.mouthThick, pts = []; for (let i = 0; i <= 24; i++) { const u = i / 12 - 1, [x, y] = at(u * mw, -.1275 - sag * (1 - u * u) + Math.max(0, -sag) * -.6); pts.push(new THREE.Vector3(x, y, 0)); }
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, th * P.faceSize, 14), fm), tp = tube.geometry.attributes.position; for (let i = 0; i < tp.count; i++) tp.setZ(i, tp.getZ(i) * up + z(tp.getX(i), tp.getY(i))); tube.castShadow = tube.receiveShadow = !flat; F.add(tube);
+  for (const u of [-1, 1]) dot(u * mw, -.1275 + Math.max(0, -sag) * -.6, th);
+  if (P.cheeks > 0) { const cm = own(new THREE.MeshBasicMaterial({ color: P.cheekCol, transparent: true, opacity: P.cheeks, depthWrite: false })); for (const s of [-1, 1]) dot(.46 * s, .02, .09, cm, .02); }
+}
+const bubMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .05, envMapIntensity: 2 });
+function makeBubbles(b) { if (b.bub) b.bub.removeFromParent(); b.bub = null; const n = Math.round(P.bubbles); if (!n) return; const q = rng(b.key === 'colA' ? 3 : 7), G = b.bub = new THREE.Group(); for (let i = 0; i < n; i++) { const j = Math.floor(q() * b.n), f = Math.sqrt(q()) * .75 * b.R[j], s = .008 + q() * .022, m = new THREE.Mesh(sph, bubMat); m.scale.setScalar(s); m.position.set(b.c[j] * f, b.s[j] * f, P.thick * (.5 + q())); G.add(m); } b.mesh.parent.add(G); }
+
+// ---------------- liquify drag ----------------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+let drag = false, brushW = .38;
+function brush(e) {
+  const rc = canvas.getBoundingClientRect();
+  ndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+  ray.setFromCamera(ndc, cam); if (!ray.ray.intersectPlane(plane, hit)) return;
+  const x = hit.x - root.position.x, y = -hit.z, d = Math.hypot(x, y);
+  if (d > g.rmax * 1.9 || Math.hypot(x - g.a, y) < d * .8) return;
+  const ang = Math.atan2(y, x) - theta;
+  for (let i = 0; i < N; i++) {
+    let dp = (i / N * TAU - ang) % TAU; if (dp > Math.PI) dp -= TAU; if (dp < -Math.PI) dp += TAU;
+    const f = Math.exp(-((dp / brushW) ** 2)); if (f > .002) r[i] = Math.min(2.2, Math.max(.25, r[i] + (d - r[i]) * f * .4));
+  }
+  remesh();
+}
+canvas.addEventListener('pointerdown', e => { if (!e.isPrimary || drag || P.zoom > .2) return; undo.push(Float64Array.from(r)); if (undo.length > 30) undo.shift(); drag = true; canvas.classList.add('drag'); canvas.setPointerCapture(e.pointerId); brush(e); });
+canvas.addEventListener('pointermove', e => { if (drag && e.isPrimary) brush(e); });
+const up = () => { if (!drag) return; drag = false; canvas.classList.remove('drag'); normalize(r); remesh(); };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------------- controls ----------------
+const setShape = nr => { undo.push(Float64Array.from(r)); r = Float64Array.from(nr); remesh(); };
+$('ratios').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; k = +b.dataset.k; document.querySelectorAll('#ratios button').forEach(x => x.classList.toggle('on', x === b)); remesh(); });
+$('heart').onclick = () => { const [n, f] = HEARTS[heartNo++ % 4]; $('heart').textContent = 'Heart: ' + n; setShape(f()); };
+$('shuffle').onclick = () => { seed = (seed * 7919 + 13) % 1000003; setShape(randomShape(rng(seed))); };
+$('reset').onclick = () => { if (!undo.length) return; r = undo.pop(); remesh(); };
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
+$('tilt').onclick = () => { tilt = !tilt; $('tilt').classList.toggle('on', tilt); };
+function enterFs() { document.body.classList.add('fs'); document.documentElement.requestFullscreen?.().catch(() => {}); }
+function exitFs() { document.body.classList.remove('fs'); if (document.fullscreenElement) document.exitFullscreen?.(); }
+$('fs').onclick = enterFs; $('exitfs').onclick = exitFs;
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('fs'); });
+addEventListener('resize', frameView); window.visualViewport?.addEventListener('resize', frameView);
+const typing = () => /^(INPUT|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'range';
+addEventListener('keydown', e => { if (e.key === 'Escape') exitFs(); if (e.key.toLowerCase() === 'h' && !typing()) document.body.classList.toggle('clean'); });
+$('sliders').onclick = () => { const on = document.body.classList.toggle('panel'); $('sliders').classList.toggle('on', on); };
+const zoomTo = v => ST.set('zoom', clamp(v, 0, 1), true);
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoomTo(P.zoom - e.deltaY * (e.deltaMode ? .02 : .0006)); }, { passive: false });
+const fingers = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+canvas.addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomTo(P.zoom + Math.log(d / pinch) * .28); pinch = d; } });
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { fingers.delete(e.pointerId); pinch = 0; });
+
+// ================= the soft body: contact and close-up camera =================
+// Each heart is a polar grid (columns = outline points, rows = rim profile then top). The gear solve still does the rolling;
+// contact is added on top. Outline point m of the partner always meets point (N - m) of the driver, so the two sides share a midpoint:
+// overlapping points are pushed to it (squash), sticky ones are held on it after they part (stretch), then let go (peel).
+const RIM = 17, TOP = 16, ROWN = RIM + TOP;
+// per-row numbers that never change, plus falloff tables, so the per-frame loop is only adds and multiplies
+const RC = [], RS = [], RA = [], TF = [], T3 = [], TD = [], TW = [], LG = new Float32Array(512), LE = new Float32Array(512);
+for (let j = 0; j < RIM; j++) { const al = -Math.PI / 2 + Math.PI * j / (RIM - 1); RC.push(1 - Math.cos(al)); RS.push(1 + Math.sin(al)); RA.push(Math.PI / 2 - al); }
+for (let q = 0; q < TOP; q++) { const f = 1 - (q + 1) / TOP; TF.push(f); T3.push(f ** 3); TD.push((1 - f * f) ** 2); TW.push(smooth(1, .45, f)); }
+class Body {
+  constructor(n, G, colourKey, H) {
+    this.n = n; this.key = colourKey; this.halo = new Halo(n, H, colourKey); const V = n * ROWN;
+    for (const k of ['R', 'Rs', 'Rw', 'ks', 'c', 's', 'nx', 'ny', 'dx', 'dy', 'vx', 'vy', 'L', 'Z', 'px', 'py', 'cap', 'ox', 'oy', 'tx', 'ty', 'ex', 'ey']) this[k] = new Float32Array(n);
+    // offsets blurred across neighbouring columns: sharp at the rim, wider further in, so a torn edge never folds the surface behind it
+    this.lv = [2, 6, 18].map(w => ({ w, X: new Float32Array(n), Y: new Float32Array(n), S: new Float32Array(n), Z: new Float32Array(n) })); this.tmp = new Float32Array(n);
+    this.active = new Uint8Array(n).fill(1); this.held = new Uint8Array(n);
+    const geo = this.geo = new THREE.BufferGeometry(), at = (k, s) => { const b = new THREE.BufferAttribute(new Float32Array(V * s), s); b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, b); return b; };
+    this.pos = at('position', 3); this.nor = at('normal', 3); this.skin = at('aSkin', 2); this.tens = at('aTens', 1); this.edge = at('aEdge', 1);
+    const ix = []; for (let j = 0; j < ROWN - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; ix.push(a, b, b + n, a, b + n, a + n); }
+    geo.setIndex(ix); this.mat = ST.material(colourKey, 'attributes'); this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; G.add(this.mesh);
+    this.face = new THREE.Group(); G.add(this.face); this.R0 = 1;
+  }
+  shape(rad, ang, faceR) {
+    const n = this.n, w = Math.round(n * .035);
+    for (let i = 0; i < n; i++) { const a = ang(i); this.R[i] = rad(i) - (P.cut ? P.cut * snip(i, n, this.key) : 0); this.c[i] = Math.cos(a); this.s[i] = Math.sin(a); }
+    let sum = 0; for (let q = -w; q <= w; q++) sum += this.R[(q + n) % n];
+    for (let i = 0; i < n; i++) { this.Rs[i] = sum / (2 * w + 1); sum += this.R[(i + w + 1) % n] - this.R[(i - w + n) % n]; }
+    this.blur(this.R, this.Rw, Math.round(n * .09 / Math.max(1, k * .7))); // the deeper into the top, the rounder the outline it follows, so a cleft fades out instead of creasing to the middle
+    for (let i = 0; i < n; i++) { const a = (i - 5 + n) % n, b = (i + 5) % n, tx = this.R[b] * this.c[b] - this.R[a] * this.c[a], ty = this.R[b] * this.s[b] - this.R[a] * this.s[a], l = Math.hypot(tx, ty) || 1; this.nx[i] = ty / l; this.ny[i] = -tx / l; }
+    // a cleft can only swell as far as it has room, or its two sides would push through each other
+    for (let i = 0; i < n; i++) { const a = (i - 6 + n) % n, b = (i + 6) % n, tu = this.nx[a] * this.ny[b] - this.ny[a] * this.nx[b], ds = Math.hypot(this.R[b] * this.c[b] - this.R[a] * this.c[a], this.R[b] * this.s[b] - this.R[a] * this.s[a]) || 1; this.cap[i] = tu < 0 ? .45 * ds / -tu : 1; }
+    this.blur(Float32Array.from(this.cap, (v, i) => { let m = 9; for (let q = -8; q <= 8; q++) m = Math.min(m, this.cap[(i + q + n) % n]); return Math.min(m, .4); }), this.cap, 5);
+    // never let an inner row overtake the one outside it (that folds the skin over itself in a deep cleft)
+    const lim = new Float32Array(n); for (let i = 0; i < n; i++) { const b = this.R[i] - Math.min(P.round, this.R[i] * .6), k3 = this.Rs[i] - this.R[i], k4 = this.Rw[i] - this.Rs[i]; let m = 1, was = 0; for (let q = 0; q < TOP; q++) { const v = TF[q] * (k3 * (1 - T3[q]) + k4 * TW[q]), up = v - was; if (up > 0) m = Math.min(m, .7 * b / TOP / up); was = v; } lim[i] = m; }
+    const lo = Float32Array.from(lim, (v, i) => { let m = v; for (let q = -14; q <= 14; q++) m = Math.min(m, lim[(i + q + n) % n]); return m; }); this.blur(lo, this.ks, 7);
+    this.active.fill(2); this.R0 = faceR; if (!P.press && !P.bulge && !P.tack) for (const q of ['dx', 'dy', 'L', 'Z', 'ox', 'oy']) this[q].fill(0); // stiff looks drop any squish left over from a soft one
+    makeFace(this); this.halo.shape(this);
+  }
+  top(x, y, rot) { // rough surface height under a point, for autofocus
+    const d = Math.hypot(x, y); let a = Math.atan2(y, x) - rot, best = 0, bd = 9; { const ca = Math.cos(a), sa = Math.sin(a); for (let i = 0; i < this.n; i += 6) { const q = 1 - (this.c[i] * ca + this.s[i] * sa); if (q < bd) { bd = q; best = i; } } }
+    const R0 = this.R[best], w = Math.min(P.round, R0 * .6), e = R0 + P.press - d; if (e < 0) return -1; if (e < w) return P.lift + P.thick * (1 + Math.sqrt(1 - ((w - e) / w) ** 2)); const f = d / R0; return P.lift + 2 * P.thick + P.dome * (1 - f * f) ** 2; }
+  surf(x, y) { // height of the resting top at a point, so faces sit on the surface
+    const d = Math.hypot(x, y), ca = x / (d || 1), sa = y / (d || 1); let bd = -9, i = 0; for (let q = 0; q < this.n; q += 2) { const c = this.c[q] * ca + this.s[q] * sa; if (c > bd) { bd = c; i = q; } }
+    const R0 = this.R[i], w = Math.min(P.round, R0 * .6), base = R0 - w; let r1 = base, z1 = 2 * P.thick + P.dome * 0;
+    for (let q = 0; q < TOP; q++) { const r2 = TF[q] * (base + this.ks[i] * ((this.Rs[i] - R0) * (1 - T3[q]) + (this.Rw[i] - this.Rs[i]) * TW[q])), z2 = 2 * P.thick + P.dome * TD[q]; if (d >= r2) return mix(z2, z1, clamp((d - r2) / (r1 - r2 || 1), 0, 1)); r1 = r2; z1 = z2; }
+    return z1;
+  }
+  column(i, first) {
+    const n = this.n, X = this.pos.array, K = this.skin.array, Q = this.tens.array, E = this.edge.array, [a0, a1, a2] = this.lv, inv = 256;
+    const R0 = this.R[i], w = Math.min(P.round, R0 * .6), c = this.c[i], s = this.s[i], nx = this.nx[i], ny = this.ny[i], h = P.thick, k3 = (this.Rs[i] - R0) * this.ks[i], k4 = (this.Rw[i] - this.Rs[i]) * this.ks[i];
+    const x0 = a0.X[i], x1 = a1.X[i], x2 = a2.X[i], y0 = a0.Y[i], y1 = a1.Y[i], y2 = a2.Y[i], s0 = a0.S[i], s1 = a1.S[i], s2 = a2.S[i], z0 = a0.Z[i], z1 = a1.Z[i], z2 = a2.Z[i];
+    const last = first ? ROWN : ROWN - 1;
+    for (let j = 0; j < last; j++) {
+      let rad, z, arc = 0;
+      if (j < RIM) { rad = R0 - w * RC[j]; z = h * RS[j]; if (first) arc = R0 - w + (w + h) * .5 * RA[j]; }
+      else { const q = j - RIM; rad = TF[q] * (R0 - w + k3 * (1 - T3[q]) + k4 * TW[q]); z = 2 * h + P.dome * TD[q]; arc = rad; }
+      const e = R0 - rad > 0 ? R0 - rad : 0; if (!first && e > P.soft * 2.6) break; // further in than this nothing moves
+      const u = e < .07 ? e / .07 : 1, v = e < .07 ? 0 : e < .23 ? (e - .07) / .16 : 1, le = Math.min(511, e * inv) | 0, g2 = LG[le], ed = LE[le];
+      const ox = v > 0 ? x1 + (x2 - x1) * v : x0 + (x1 - x0) * u, oy = v > 0 ? y1 + (y2 - y1) * v : y0 + (y1 - y0) * u, st = v > 0 ? s1 + (s2 - s1) * v : s0 + (s1 - s0) * u, oz = v > 0 ? z1 + (z2 - z1) * v : z0 + (z1 - z0) * u;
+      const wd = g2 + (ed - g2) * st, o = j * n + i, t = o * 3;
+      X[t] = c * rad + ox * wd; X[t + 1] = s * rad + oy * wd;
+      z += oz * g2 * (z / (2 * h)); z += (h * .9 + (z - h) * .3 - z) * st * ed; X[t + 2] = z;
+      const inn = (ox * nx + oy * ny) * -6; Q[o] = st * ed - (inn < 0 ? 0 : inn > 1 ? 1 : inn) * wd;
+      if (first) { K[o * 2] = c * arc; K[o * 2 + 1] = s * arc; E[o] = e; }
+    }
+  }
+  blur(a, b, w) { // two box passes
+    const n = this.n, t = this.tmp, q = 1 / (2 * w + 1);
+    for (const [s, d] of [[a, t], [t, b]]) { let v = 0; for (let i = -w; i <= w; i++) v += s[(i + n) % n]; for (let i = 0; i < n; i++) { d[i] = v * q; v += s[(i + w + 1) % n] - s[(i - w + n) % n]; } }
+  }
+  normals(i, first) {
+    const n = this.n, X = this.pos.array, M = this.nor.array, a = (i + n - 1) % n, b = (i + 1) % n;
+    const lim = first ? 9 : P.soft * 2.8, R0 = this.R[i];
+    for (let j = 0; j < ROWN; j++) {
+      if (j > RIM && R0 - TF[j - RIM] * R0 > lim) break;
+      const t = (j * n + i) * 3; if (j === ROWN - 1) { M[t] = M[t + 1] = 0; M[t + 2] = 1; continue; }
+      const u = Math.max(0, j - 1) * n, v = (j + 1) * n, A = (j * n + a) * 3, B = (j * n + b) * 3, U = (u + i) * 3, V = (v + i) * 3;
+      const ax = X[B] - X[A], ay = X[B + 1] - X[A + 1], az = X[B + 2] - X[A + 2], bx = X[V] - X[U], by = X[V + 1] - X[U + 1], bz = X[V + 2] - X[U + 2];
+      const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.sqrt(x * x + y * y + z * z) || 1; M[t] = x / l; M[t + 1] = y / l; M[t + 2] = z / l;
+    }
+  }
+  // Melt: where skin is being pulled outward, spread the pull over its neighbours and ease it in, so a few stuck points make a soft bulge and never a spike.
+  // Where it's being pressed in, keep it crisp, or the two bodies would poke through each other.
+  melt(dt) {
+    const n = this.n, q = P.melt > 0 ? 1 - Math.exp(-dt * mix(120, 16, P.melt)) : 1, w = Math.round(P.melt * 26);
+    for (let i = 0; i < n; i++) { const out = this.dx[i] * this.nx[i] + this.dy[i] * this.ny[i], s = smooth(-.004, .012, out); this.ex[i] = this.dx[i] * s; this.ey[i] = this.dy[i] * s; }
+    if (w) { this.blur(this.ex, this.ex, w); this.blur(this.ey, this.ey, w); }
+    for (let i = 0; i < n; i++) { const out = this.dx[i] * this.nx[i] + this.dy[i] * this.ny[i], s = 1 - smooth(-.004, .012, out); this.ox[i] += (this.ex[i] - this.ox[i]) * q; this.oy[i] += (this.ey[i] - this.oy[i]) * q; this.tx[i] = this.dx[i] * s + this.ox[i]; this.ty[i] = this.dy[i] * s + this.oy[i]; }
+  }
+  write(dt) {
+    this.melt(dt);
+    for (let q = 0; q < 512; q++) { const e = q / 256; LG[q] = Math.exp(-((e / P.soft) ** 2)); LE[q] = Math.exp(-e / .12); }
+    const n = this.n, A = this.active, skin = A[0] === 2, l0 = this.lv[0], l2 = this.lv[2]; let any = false;
+    for (let i = 0; i < n; i++) { const inf = Math.min(P.press + this.L[i], this.cap[i]), out = this.tx[i] * this.nx[i] + this.ty[i] * this.ny[i];
+      l0.X[i] = this.nx[i] * inf + this.tx[i]; l0.Y[i] = this.ny[i] * inf + this.ty[i]; l0.S[i] = smooth(.015, .16, out + this.L[i] * .3 * (out > 0)); l0.Z[i] = this.Z[i]; }
+    for (const K of ['X', 'Y', 'S', 'Z']) { this.blur(l0[K], this.lv[1][K], this.lv[1].w); this.blur(l0[K], l2[K], l2.w); this.blur(l0[K], l0[K], l0.w + Math.round(P.melt * 5)); }
+    for (let i = 0; i < n; i++) {
+      const now = Math.abs(l2.X[i] - this.nx[i] * P.press) + Math.abs(l2.Y[i] - this.ny[i] * P.press) + l2.Z[i] + l2.S[i] > 1.5e-3;
+      if (now || A[i]) { this.column(i, skin); any = true; } A[i] = A[i] || now ? (now ? 3 : 4) : 0;
+    }
+    for (let i = 0; i < n; i++) if (A[i] || A[(i + 1) % n] || A[(i + n - 1) % n]) this.normals(i, skin);
+    for (let i = 0; i < n; i++) A[i] = A[i] === 3 ? 1 : 0;
+    if (any) { this.pos.needsUpdate = this.nor.needsUpdate = this.tens.needsUpdate = true; if (skin) this.skin.needsUpdate = this.edge.needsUpdate = true; }
+  }
+  // springy when it was stretched outward, slow and doughy when it was dented inward
+  relax(i, dt) {
+    const out = this.dx[i] * this.nx[i] + this.dy[i] * this.ny[i];
+    if (out > .001) { const f = 14 + 50 * P.snap, kk = f * f, d = .5 * f; const h = dt / 4; for (let q = 0; q < 4; q++) { this.vx[i] += (-kk * this.dx[i] - d * this.vx[i]) * h; this.vy[i] += (-kk * this.dy[i] - d * this.vy[i]) * h; this.dx[i] += this.vx[i] * h; this.dy[i] += this.vy[i] * h; } }
+    else { const q = Math.exp(-dt / P.memory); this.dx[i] *= q; this.dy[i] *= q; this.vx[i] = this.vy[i] = 0; }
+  }
+}
+
+
+// ================= the swap: infection + fluid, on the graphics card =================
+// Each heart carries a square map of its own skin (a small simulation, 384 x 384, run every frame on the GPU):
+//   r = material now (0 = pink's, 1 = yellow's)   g = material it has settled on   b = how strong the infection is here   a = wet
+// Where they press together each picks up the other's material at the mirrored point. It grows outward while it is strong (growth),
+// weakens with distance (falloff) and creeps back where it never got a hold (heal). Held for 2 seconds it becomes the new normal.
+// One turn trades the two materials, the next turn trades them back ('Turns per trade'); left to themselves one colour slowly wins. A second small map is the flow (velocity + pressure) that smears the two together.
+const SIM = innerWidth > 700 ? 384 : 256, FLO = innerWidth > 700 ? 128 : 96, EXT = { value: 1.6 };
+const simCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), simQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), simScene = new THREE.Scene(); simQuad.frustumCulled = false; simScene.add(simQuad);
+const target = n => new THREE.WebGLRenderTarget(n, n, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+const pass = (frag, u) => new THREE.ShaderMaterial({ uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `varying vec2 vUv; uniform float dt, ext;
+    float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float vns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
+    float fbm(vec2 p){ return vns(p) * .55 + vns(p * 2.1 + 7.) * .3 + vns(p * 4.3 + 3.) * .15; }
+    ${frag}` });
+function run(mat, to) { simQuad.material = mat; renderer.setRenderTarget(to); renderer.render(simScene, simCam); }
+const mInit = pass('uniform float m; void main(){ gl_FragColor = vec4(m, m, 0., 0.); }', { dt: 0, ext: 1, m: 0 });
+const mVel = pass(`uniform sampler2D V, F; uniform vec2 at, dir, px; uniform float push, swirl, t, touch;
+    void main(){ vec2 p = (vUv * 2. - 1.) * ext; vec2 v = texture2D(V, vUv).xy; v = texture2D(V, vUv - v * dt / (2. * ext)).xy;
+      vec2 d = p - at; float w = exp(-dot(d, d) / .05) * touch; vec2 side = vec2(-dir.y, dir.x);
+      v += (dir * push * 1.1 + side * sin(dot(d, side) * 16. + t * 1.7) * push * .9) * w * dt * 5.;       // pressed in, squeezed out sideways
+      float e = .02, n0 = fbm(p * 2.6 + t * .13), nx = fbm((p + vec2(e, 0.)) * 2.6 + t * .13), ny = fbm((p + vec2(0., e)) * 2.6 + t * .13); vec4 f = texture2D(F, vUv);
+      v += vec2(ny - n0, n0 - nx) / e * swirl * .35 * clamp(f.b * 1.6, 0., 1.) * dt * 4.;                    // it only churns where the infection is alive
+      v *= exp(-dt * 2.2); gl_FragColor = vec4(v, texture2D(V, vUv).z * .8, 1.); }`, { dt: 0, ext: 1, V: null, F: null, at: new THREE.Vector2(), dir: new THREE.Vector2(), px: new THREE.Vector2(), push: 0, swirl: 0, t: 0, touch: 1 });
+const mPre = pass(`uniform sampler2D V; uniform vec2 px; void main(){ vec4 c = texture2D(V, vUv), l = texture2D(V, vUv - vec2(px.x, 0.)), r = texture2D(V, vUv + vec2(px.x, 0.)), d = texture2D(V, vUv - vec2(0., px.y)), u = texture2D(V, vUv + vec2(0., px.y));
+      float div = (r.x - l.x + u.y - d.y) * .5; gl_FragColor = vec4(c.xy, (l.z + r.z + d.z + u.z - div) * .25, 1.); }`, { dt: 0, ext: 1, V: null, px: new THREE.Vector2() });
+const mFix = pass(`uniform sampler2D V; uniform vec2 px; void main(){ vec4 c = texture2D(V, vUv); c.xy -= .5 * vec2(texture2D(V, vUv + vec2(px.x, 0.)).z - texture2D(V, vUv - vec2(px.x, 0.)).z, texture2D(V, vUv + vec2(0., px.y)).z - texture2D(V, vUv - vec2(0., px.y)).z); gl_FragColor = c; }`, { dt: 0, ext: 1, V: null, px: new THREE.Vector2() });
+const mGrow = pass(`uniform sampler2D F, O, V; uniform vec2 at, atO, px; uniform mat2 toO; uniform float grow, reach, heal, want, veins, touch, t, flip;
+    void main(){ vec2 p = (vUv * 2. - 1.) * ext, v = texture2D(V, vUv).xy, q = vUv - v * dt / (2. * ext);
+      vec4 f = texture2D(F, q); vec2 a = px * 1.5; vec4 n = (texture2D(F, q + vec2(a.x, 0.)) + texture2D(F, q - vec2(a.x, 0.)) + texture2D(F, q + vec2(0., a.y)) + texture2D(F, q - vec2(0., a.y))) * .25;
+      float m = f.r, home = f.g, s = f.b, wet = f.a; if (flip > .5) { home = step(.5, m); s = 0.; n.b = 0.; } float moving = clamp(length(v) * 3., 0., 1.);
+      // touch: the other heart's material at the mirrored point
+      vec2 d = p - at; float w = exp(-dot(d, d) / .022) * touch * (.35 + .9 * fbm(p * 14. + 3.)); vec4 o = texture2D(O, ((atO + toO * d) / ext) * .5 + .5);
+      float alien = abs(want - home), give = mix(want, o.r, .5 * (1. - step(.5, abs(want - o.r)))); m = mix(m, give, clamp(w * dt * 9., 0., 1.)); s = max(s, clamp(w * 1.9, 0., 1.) * smoothstep(.25, .7, alien)); wet = max(wet, clamp(w, 0., 1.) * .9);
+      // growth: strength spreads to its neighbours and thins out as it goes; noise makes it finger
+      float other = want, got = abs(m - home), gotN = abs(n.r - home), rough = mix(1., smoothstep(.28, .72, fbm(p * 9. + home * 5.)) * 1.7, veins);
+      float feed = max(n.b, s); s = max(s, feed - dt * mix(3.2, .12, sqrt(reach)) * .35 / max(rough, .15) ) ; s *= exp(-dt * mix(1.1, .06, reach));
+      m += (n.r - m) * clamp(dt * 7. * (s + moving * .4), 0., .8);
+      float strong = smoothstep(.12, .42, s) * smoothstep(.02, .2, max(got, gotN));
+      m += (other - m) * clamp(strong * grow * rough * dt * 7., 0., 1.);
+      m += (home - m) * clamp((1. - smoothstep(.04, .22, s)) * heal * (1. - smoothstep(.75, .95, got)) * dt * 2.2, 0., 1.);       // never got a hold: heals
+      home += (m - home) * clamp(smoothstep(.8, .95, got) * dt / 2., 0., 1.); if (abs(m - home) < .22 && got > .5) home = m;       // held long enough: the new normal
+      if (home > .02 && home < .98 && abs(m - home) < .3) home += (step(.5, home) - home) * clamp(dt * 1.5, 0., 1.);
+      wet = max(wet * exp(-dt * .55), strong * (1. - got * .7) * 1.6);
+      gl_FragColor = clamp(vec4(m, home, s, wet), 0., 1.); }`, { dt: 0, ext: 1, F: null, O: null, V: null, at: new THREE.Vector2(), atO: new THREE.Vector2(), px: new THREE.Vector2(1 / SIM, 1 / SIM), toO: new THREE.Matrix3(), grow: 0, reach: 0, heal: 0, want: 0, flip: 0, veins: 0, touch: 1, t: 0 });
+mGrow.fragmentShader = mGrow.fragmentShader.replace('uniform mat2 toO;', 'uniform mat3 toO;').replace('toO * d', '(toO * vec3(d, 0.)).xy');
+const swap = [0, 1].map(m => ({ start: m, f: [target(SIM), target(SIM)], v: [target(FLO), target(FLO)], tex: { value: null } })); let simT = 0;
+function startClean() { swap.from = theta; for (const q of swap) { mInit.uniforms.m.value = q.start; run(mInit, q.f[0]); run(mInit, q.f[1]); mInit.uniforms.m.value = 0; run(mInit, q.v[0]); run(mInit, q.v[1]); q.tex.value = q.f[0].texture; } renderer.setRenderTarget(null); }
+const rimSkin = R0 => { const w = Math.min(P.round, R0 * .6); return R0 - w + (w + P.thick) * .5 * RA[(RIM - 1) / 2]; };       // where the outermost edge sits on the skin map
+function infect(dt) {
+  if (dt <= 0) return; dt = Math.min(dt, .033); simT += dt; const ph = -phiAt(g, theta), th = [theta, ph], c = [rimSkin(seamX), rimSkin(g.a - seamX)];
+  const at = [new THREE.Vector2(Math.cos(-theta) * c[0], Math.sin(-theta) * c[0]), new THREE.Vector2(Math.cos(Math.PI - ph) * c[1], Math.sin(Math.PI - ph) * c[1])];
+  const inn = [new THREE.Vector2(-Math.cos(-theta), -Math.sin(-theta)), new THREE.Vector2(-Math.cos(Math.PI - ph), -Math.sin(Math.PI - ph))];
+  swap.forEach((q, i) => {
+    let U = mVel.uniforms; U.dt.value = dt; U.ext.value = EXT.value; U.V.value = q.v[0].texture; U.F.value = q.f[0].texture; U.at.value = at[i]; U.dir.value = inn[i]; U.push.value = P.flow * (playing ? 1 : .15); U.swirl.value = P.swirl; U.t.value = simT + i * 40; run(mVel, q.v[1]); q.v.reverse();
+    U = mPre.uniforms; U.px.value.set(1 / FLO, 1 / FLO); for (let k = 0; k < 10; k++) { U.V.value = q.v[0].texture; run(mPre, q.v[1]); q.v.reverse(); }
+    U = mFix.uniforms; U.px.value.set(1 / FLO, 1 / FLO); U.V.value = q.v[0].texture; run(mFix, q.v[1]); q.v.reverse(); });
+  const lap = Math.floor(Math.abs(theta - swap.from) / TAU / P.hold + 1e-6), flip = lap !== swap.lap ? 1 : 0; swap.lap = lap;       // a new trade starts from the seam, not everywhere at once
+  swap.forEach((q, i) => { const o = swap[1 - i], U = mGrow.uniforms; U.dt.value = dt; U.ext.value = EXT.value; U.F.value = q.f[0].texture; U.O.value = o.f[0].texture; U.V.value = q.v[0].texture; U.at.value = at[i]; U.atO.value = at[1 - i]; U.t.value = simT;
+    const a = th[i], b = -th[1 - i], ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); // own skin -> world -> mirrored across the seam -> the other's skin
+    U.toO.value.set(-cb * ca - sb * sa, cb * sa - sb * ca, 0, -sb * ca + cb * sa, sb * sa + cb * ca, 0, 0, 0, 1);
+    U.grow.value = P.grow; U.reach.value = P.reach; U.heal.value = P.heal; U.flip.value = flip; U.want.value = Math.floor(Math.abs(theta - swap.from) / TAU / P.hold + 1e-6) % 2 ? q.start : 1 - q.start; U.veins.value = P.veins; run(mGrow, q.f[1]); });
+  swap.forEach(q => { q.f.reverse(); q.tex.value = q.f[0].texture; }); renderer.setRenderTarget(null);
+}
+// paint the map onto a heart: colour, a raised lip along the moving edge, and a wet shine
+const swapCol = [{ value: new THREE.Color() }, { value: new THREE.Color() }], uLip = { value: 0 }, uWet = { value: 0 };
+function wearSwap(mat, i) {
+  const was = mat.onBeforeCompile; mat.customProgramCacheKey = () => 'swap';
+  mat.onBeforeCompile = (s, r) => { was(s, r); Object.assign(s.uniforms, { swF: swap[i].tex, swA: swapCol[0], swB: swapCol[1], swExt: EXT, swLip: uLip, swWet: uWet });
+    s.fragmentShader = 'uniform sampler2D swF; uniform vec3 swA, swB; uniform float swExt, swLip, swWet; vec4 swV; float swEdge;\nfloat swH(vec2 k){ vec4 f = texture2D(swF, k / swExt * .5 + .5); float g = abs(f.r - f.g); return smoothstep(.25, .6, g) * .5 + 2.6 * g * (1. - g) + f.a * .35; }\n' + s.fragmentShader
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `swV = texture2D(swF, vSkin / swExt * .5 + .5); swEdge = 4. * swV.r * (1. - swV.r); float swM = smoothstep(.36, .64, swV.r);
+        vec3 swC = mix(swA, swB, swM); swC = mix(swC, swC * swC * 1.15, swEdge * .45 + swV.a * .22 * swWet); vec4 diffuseColor = vec4(swC, opacity);`)
+      .replace('#include <roughnessmap_fragment>\n', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .12, clamp(swV.a * swWet, 0., .95));\n')
+      .replace('#include <normal_fragment_maps>', `{ float e = swExt * 2. / ${SIM}.; slope += swLip * .075 / e * vec2(swH(vSkin + vec2(e, 0.)) - swH(vSkin - vec2(e, 0.)), swH(vSkin + vec2(0., e)) - swH(vSkin - vec2(0., e))) * .5; }\n#include <normal_fragment_maps>`)
+      .replace('#include <clearcoat_normal_fragment_begin>', '#include <clearcoat_normal_fragment_begin>');
+    if (!s.fragmentShader.includes('swC = mix')) console.warn('swap: could not hook the colour'); };
+  mat.needsUpdate = true;
+}
+$('fresh').onclick = startClean;
+
+let stuck = null, grip = null, popT = 0, seamX = 1, peelX = 1, peelY = 0; // seamX = where they press, peelX/Y = where the skin is letting go
+const holdNoise = (() => { const q = rng(29), v = Array.from({ length: 48 }, q), o = new Float32Array(N); for (let i = 0; i < N; i++) { const f = i / N * 48, a = Math.floor(f), t = f - a, u = t * t * (3 - 2 * t); o[i] = mix(v[a], v[(a + 1) % 48], u); } return o; })();
+
+function rebuild() {
+  if (!A) { A = new Body(N, pDrv, 'colA', hDrv); wearSwap(A.mat, 0); }
+  if (!B || B.n !== N * k) { if (B) { pPar.clear(); hPar.clear(); B.geo.dispose(); ST.forget(B.mat); } B = new Body(N * k, pPar, 'colB', hPar); wearSwap(B.mat, 1); stuck = new Uint8Array(N * k); }
+  A.shape(i => rr[i], i => i / N * TAU, .75);
+  B.shape(m => g.a - rr[(N - m % N) % N], m => Math.PI + g.phi[m % N] + TAU * Math.floor(m / N) / k, Math.min(.75, g.smax * .55));
+  { let m = 0; for (const b of [A, B]) for (const v of b.R) m = Math.max(m, v); EXT.value = (m + P.thick * 3.2) * 1.06; }
+  makeBubbles(A); makeBubbles(B); pPar.position.x = hPar.position.x = g.a; finish();
+  const st = $('stat'); st.textContent = g.tangled ? 'partner tangles' : g.lurch ? 'spin lurches' : 'rolls cleanly'; st.className = g.tangled || g.lurch ? 'bad' : ''; dirty = false;
+}
+
+// one step of contact: squash, bulge, stick, peel
+function contact(dt) {
+  const th = theta, ph = -phiAt(g, theta), n = B.n, ct = Math.cos(th), sn = Math.sin(th), cp = Math.cos(ph), sp = Math.sin(ph);
+  const fi = ((-th / TAU * N) % N + N) % N, i0 = Math.floor(fi) % N, i1 = (i0 + 1) % N, f = fi - Math.floor(fi), cx = mix(rr[i0], rr[i1], f);
+  seamX = cx; const upR = 1 - Math.exp(-dt * 14), dnR = 1 - Math.exp(-dt / P.memory);
+  for (const [b, c, s, ox] of [[A, ct, sn, 0], [B, cp, sp, g.a]]) for (let i = 0; i < b.n; i++) {
+    const x = b.R[i] * b.c[i], y = b.R[i] * b.s[i]; b.px[i] = x * c - y * s + ox; b.py[i] = x * s + y * c; b.held[i] = 0;
+    const d2 = (b.px[i] - cx) ** 2 + b.py[i] ** 2, q = d2 < 1.2 ? Math.exp(-d2 / .15) : 0, L = P.bulge * .13 * q, Z = P.bulge * .17 * Math.exp(-d2 / .1) * (q > 0);
+    b.L[i] += (L - b.L[i]) * (L > b.L[i] ? upR : dnR); b.Z[i] += (Z - b.Z[i]) * (Z > b.Z[i] ? upR : dnR);
+  }
+  let pops = 0, force = 0, far = 0, fx = cx, fy = 0; if (!grip) grip = new Float32Array(N); grip.fill(9);
+  for (let m = 0; m < n; m++) {
+    const d = (N - m % N) % N;
+    if (Math.abs(wrapA(d / N * TAU + th)) > 1.5 || (B.px[m] - cx) ** 2 + B.py[m] ** 2 > 1.4) { stuck[m] = 0; continue; }
+    const ax = A.nx[d] * ct - A.ny[d] * sn, ay = A.nx[d] * sn + A.ny[d] * ct, bx = B.nx[m] * cp - B.ny[m] * sp, by = B.nx[m] * sp + B.ny[m] * cp;
+    const ia = Math.min(P.press + A.L[d], A.cap[d]), ib = Math.min(P.press + B.L[m], B.cap[m]), qx = A.px[d] + ax * ia, qy = A.py[d] + ay * ia, wx = B.px[m] + bx * ib, wy = B.py[m] + by * ib;
+    const gap = Math.hypot(B.px[m] - A.px[d], B.py[m] - A.py[d]), over = gap < ia + ib; // distance only: the seam's direction swings round when a tip sits in the cleft, so it can't be trusted here
+    const hold = ia + ib + P.tack * mix(1, 2.1 * holdNoise[d] ** 2, P.strands);
+    if (over) stuck[m] = 1; else if (stuck[m] && gap > hold) { stuck[m] = 0; pops++; force += gap - ia - ib; }
+    if (!stuck[m]) continue;
+    const mx = (A.px[d] + B.px[m]) / 2, my = (A.py[d] + B.py[m]) / 2;
+    if (gap > far) { far = gap; fx = mx; fy = my; }
+    if (gap < grip[d]) { grip[d] = gap; const ex = mx - qx, ey = my - qy; A.dx[d] = ex * ct + ey * sn; A.dy[d] = -ex * sn + ey * ct; A.vx[d] = A.vy[d] = 0; A.held[d] = 1; }
+    const ex = mx - wx, ey = my - wy; B.dx[m] = ex * cp + ey * sp; B.dy[m] = -ex * sp + ey * cp; B.vx[m] = B.vy[m] = 0; B.held[m] = 1;
+  }
+  for (const b of [A, B]) for (let i = 0; i < b.n; i++) if (!b.held[i] && (b.dx[i] || b.dy[i])) b.relax(i, dt);
+  { const q = 1 - Math.exp(-dt * 5); peelX += (fx - peelX) * q; peelY += (fy - peelY) * q; }
+  A.write(dt); B.write(dt);
+  popT -= dt; if (pops > 2 && force > .05 && popT <= 0) { popT = .1; peel(clamp(force, 0, 1)); }
+}
+// the moment a peel sound should hit. Listen with: addEventListener('gearpeel', e => e.detail.strength)
+function peel(strength) { dispatchEvent(new CustomEvent('gearpeel', { detail: { strength } })); const d = $('peel'); d.style.opacity = 1; d.style.transform = `scale(${1 + strength})`; clearTimeout(peel.t); peel.t = setTimeout(() => { d.style.opacity = .2; d.style.transform = 'none'; }, 90); }
+
+// wide = flat top-down like before; zooming slides in on the seam and leans over to the close angle
+const camF = new THREE.Vector3(); let zoomNow = 0;
+function puttyCam(dt) {
+  const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; if (cam.aspect !== w / h) cam.aspect = w / h;
+  const shown = document.body.classList.contains('panel') && !document.body.classList.contains('clean') && !document.body.classList.contains('fs'), pad = shown && w > 700 ? 304 : 0, padY = shown && w <= 700 ? h * .14 : 0; // keep both hearts clear of the sliders
+  zoomNow += (P.zoom - zoomNow) * (1 - Math.exp(-dt * 7)); if (Math.abs(P.zoom - zoomNow) < 1e-4) zoomNow = P.zoom;
+  const z = zoomNow, span = g.a + g.smax + g.rmax, tall = Math.max(g.rmax, g.smax) * 2, wide = Math.max(tall * 1.4, span * 1.2 / ((w - pad) / h)), view = wide * (.15 / wide) ** z;
+  root.position.x = -(g.a + g.smax - g.rmax) / 2;
+  const lean = smooth(.12, .65, z), el = mix(tilt ? 56 : 89.95, P.angle, lean) * Math.PI / 180; cam.fov = mix(tilt ? 22 : 3, 20, lean);
+  const goal = root.position.x + mix(seamX, peelX, P.look), on = smooth(0, .35, z);
+  camF.set(mix(0, goal, on), mix(0, P.lift + 2 * P.thick * mix(mix(.85, .6, smooth(.5, 1, z)), .5, P.look), on), -peelY * P.look * on); puttyCam.x = puttyCam.x === undefined || z !== P.zoom ? camF.x : puttyCam.x + (camF.x - puttyCam.x) * (1 - Math.exp(-dt * 9)); camF.x = puttyCam.x;
+  const D = view / 2 / Math.tan(cam.fov * Math.PI / 360); cam.near = D * .3; cam.far = D * 4 + 3;
+  cam.position.set(camF.x, camF.y + D * Math.sin(el), camF.z + D * Math.cos(el)); cam.lookAt(camF); cam.setViewOffset(w, h, pad / 2, padY, w, h);
+  bokeh.enabled = P.blur > 0 && lean > .02 || tilt; 
+  // autofocus on whatever is in the middle of the frame, checked a few times a second
+  puttyCam.wait = (puttyCam.wait || 0) - dt; if (lean > .02 && puttyCam.wait <= 0) { puttyCam.wait = .12; cam.updateMatrixWorld(); root.updateMatrixWorld(true); ray.setFromCamera(ndc.set(-pad / w, padY * 2 / h), cam);
+    const top = P.lift + 2 * P.thick + P.dome + .1, o = ray.ray.origin, v = ray.ray.direction; let hitD = 0;
+    for (let q = 0; q <= 40 && !hitD; q++) { const y = top * (1 - q / 40), t = (y - o.y) / v.y, x = o.x + v.x * t - root.position.x, yy = -(o.z + v.z * t); if (y <= Math.max(A.top(x, yy, theta), B.top(x - g.a, yy, -phiAt(g, theta)))) hitD = t; }
+    puttyCam.off = hitD ? hitD - D : 0; }
+  puttyCam.f = mix(puttyCam.f || 0, puttyCam.off || 0, 1 - Math.exp(-dt * 10)); bokeh.uniforms.focus.value = D + puttyCam.f; bokeh.uniforms.aperture.value = P.blur * .011 / view * Math.max(lean, tilt ? .3 : 0); bokeh.uniforms.maxblur.value = .011;
+  const rad = Math.min(.3, view * .16); if (Math.abs(rad - puttyCam.ao) > 1e-3 || !puttyCam.ao) { puttyCam.ao = rad; ao.updateGtaoMaterial({ radius: rad, distanceExponent: 1.5, thickness: rad * 2.5, scale: 1.1 }); }
+  ST.aim(camF, clamp(view * 2.2, 1.1, 5));
+}
+
+// ---------------- loop ----------------
+if (innerWidth > 700) document.body.classList.add('panel'); else $('sliders').classList.remove('on');
+remesh(); tabs(); finish(); frameView(); startClean();
+let last = performance.now(), n0 = last, frames = 0, slow = 0;
+function pace(now) { // frame rate next to the version number; two slow seconds in a row lowers the resolution a step
+  frames++; if (now - n0 < 1000) return; const gap = now - last > 250, fps = Math.round(frames * 1000 / (now - n0)); n0 = now; frames = 0; if (gap || document.hidden) return;
+  const pr = renderer.getPixelRatio(); $('ver').textContent = `gearguys swap v01 · ${fps} fps`;
+  slow = fps < 40 && fps > 5 ? slow + 1 : 0; if (slow > 1 && pr > .7) { slow = 0; renderer.setPixelRatio(pr * .8); composer.setPixelRatio(pr * .8); frameView(); }
+}
+function frame(dt) {
+  if (dirty) rebuild();
+  const ph = -phiAt(g, theta), a = P.sunDir * TAU / 360, away = .16 * P.haloTint; pDrv.rotation.z = hDrv.rotation.z = theta; pPar.rotation.z = hPar.rotation.z = ph;
+  hDrv.position.set(-Math.cos(a) * away, Math.sin(a) * away, 0); hPar.position.set(g.a - Math.cos(a) * away, Math.sin(a) * away, 0); // a coloured pool falls away from the light
+  contact(dt); swapCol[0].value.set(P.colA); swapCol[1].value.set(P.colB); uLip.value = P.lip; uWet.value = P.wet; infect(dt); puttyCam(dt); composer.render();
+}
+renderer.setAnimationLoop(now => {
+  const dt = clamp((now - last) / 1000, 0, .05); pace(now); last = now;
+  if (playing && !drag) theta += dt * P.speed * (1 - .8 * zoomNow);
+  film.uniforms.t.value = now * .001 % 100; frame(dt);
+});
+window.__gg = { swap, infect, startClean, composer, ST, P, frame, contact, puttyCam, renderer, scene, cam, get theta() { return theta; }, set theta(v) { theta = v; }, set playing(v) { playing = v; }, get A() { return A; }, get B() { return B; }, get g() { return g; } };
+</script>
+</body>
+</html>

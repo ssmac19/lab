@@ -44,6 +44,10 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | krang | `krang/` | `E:\webExperiments\wbxp_krang_interactive_arms\publish\standalone\` |
 | krang-drag | `krang-drag/` | `E:\webExperiments\krang_draggable\publish\krang_draggable\` plus `krang-field.js` from `wbxp_krang_interactive_arms\publish\`; its loader points at the file beside it |
 | gearvalentine | `gearvalentine/` | `E:\webExperiments\gearguys web\gearvalentine\gearvalentine_vNN.html` |
+| gearguys-swap | `gearguys-swap/` | `E:\webExperiments\gearguys web\gearguys_swap_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` from the same folder |
+| gearguys-slide | `gearguys-slide/` | `E:\webExperiments\gearguys web\gearguys_slide_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` |
+| blumqin | `blumqin/` | `E:\webExperiments\doughpack\blumqin\blumqin_vNN.html` |
+| ripfoam | `ripfoam/` | `E:\webExperiments\ripfoam\ripfoam_vNN.html` |
 | puffpack | `puffpack/` | `E:\webExperiments\puffpack\puffpack_vNN.html` |
 | renderlab | `renderlab/` | `E:\webExperiments\renderlab\renderlab_vNN.html`, with an empty `assets/assets.json` (origin of the teeth models not confirmed) |
 

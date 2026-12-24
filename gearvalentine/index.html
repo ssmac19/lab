@@ -32,13 +32,18 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:1px}
 #exitfs{position:fixed;right:12px;top:10px;display:none;background:var(--hot);color:#fff;box-shadow:0 2px 10px #0003;z-index:5}
 body.fs .top,body.fs .bot,body.fs #ver{display:none}
 body.fs #exitfs{display:block}
-@media (max-width:700px){h1{font-size:20px;width:100%}button{font-size:14px;padding:0 10px}.sw{padding:0}#hint{display:none}}
+@media (max-width:700px){h1{font-size:20px;width:100%}button{font-size:14px;padding:0 10px}.sw{padding:0}#hint{display:none}#fs{display:none}}
+.say{position:fixed;left:0;top:0;max-width:min(250px,44vw);padding:9px 15px;border-radius:18px;background:#fff8f2;color:#2b1620;font-weight:600;font-size:clamp(15px,2vw,20px);line-height:1.15;text-align:center;pointer-events:none;opacity:0;box-shadow:0 3px 0 #0003,0 6px 16px #0003;transition:opacity .18s;will-change:transform;z-index:2}
+.say:after{content:"";position:absolute;left:50%;bottom:-8px;width:16px;height:16px;margin-left:-8px;background:inherit;transform:rotate(45deg);border-radius:0 0 4px 0}
+.say.on{opacity:1}
+body.fs .say{display:block}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="gl" aria-label="Two paper hearts rolling against each other like gears. Drag the left heart's edge to squish it."></canvas>
 <div id="vig"></div>
+<div class="say" id="sayA"></div><div class="say" id="sayB"></div>
 <div class="top">
  <h1><span id="title">Gear Guys</span> <span id="mark">♥</span></h1>
  <div class="grp" id="styles">
@@ -48,9 +53,9 @@ body.fs #exitfs{display:block}
 </div>
 <div class="bot">
  <span id="hint">Drag the left heart's edge to squish it. Its partner re-cuts itself to fit.</span>
- <div class="grp"><button id="undo">Undo</button><button id="play">Pause</button><button id="snap">Save picture</button><button id="fs">Full screen</button></div>
+ <div class="grp"><button id="undo">Undo</button><button id="play">Pause</button><button id="words" class="on" aria-pressed="true">Words</button><button id="sound" aria-pressed="false">Sound</button><button id="snap">Save picture</button><button id="fs">Full screen</button></div>
 </div>
-<div id="ver">gearvalentine v04</div>
+<div id="ver">gearvalentine v05</div>
 <button id="exitfs">Exit full screen</button>
 
 <script type="module">
@@ -438,7 +443,7 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
 
 const root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);
 const drvG = new THREE.Group(), parG = new THREE.Group(), deco = new THREE.Group();
-root.add(drvG, parG, deco);
+const bumpA = new THREE.Group(), bumpB = new THREE.Group(); bumpA.add(drvG); bumpB.add(parG); root.add(bumpA, bumpB, deco);
 
 let style = 'classic', pair = 1, theta = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let base = HEARTS.classic(), r = Float64Array.from(base), g = solve(r), dirty = true;
@@ -450,6 +455,109 @@ const paperMat = c => {
 };
 function disposeGroup(G) { for (const o of [...G.children]) { G.remove(o); o.traverse(m => { m.geometry?.dispose(); m.material?.dispose?.(); }); } }
 
+// ---------------- live faces ----------------
+// Every number eases toward the current expression, so faces melt from one to the next.
+// open = eyelids (0 shut, 1 round, 1.4 wide), lid = heavy eyelid, look = where the eyes go, happy = shut in a smile curve,
+// brow/tilt = eyebrow height and angle, smile, wide, side (smirk), gape (open mouth), pucker, bite, tongue, blush, sweat, love (heart eyes)
+const REST = { openL: 1, openR: 1, lid: 0, lookX: 0, lookY: 0, happyL: 0, happyR: 0, browL: 0, browR: 0, tiltL: 0, tiltR: 0, brows: 0, smile: 1, wide: 1, side: 0, gape: 0, pucker: 0, bite: 0, tongue: 0, blush: .55, sweat: 0, love: 0 };
+const GIVES = { // the one doing the poking
+  smirk: { lid: .45, side: 1, smile: .7, brows: 1, browR: .8, tiltR: .3, blush: .6 },
+  wink: { openR: 0, happyR: 1, side: -.8, smile: 1.1, brows: 1, browL: .7, blush: .7 },
+  innocent: { lookX: .8, lookY: .8, pucker: .9, brows: 1, browL: .8, browR: .8, blush: .8 },
+  smooth: { lid: .55, smile: .8, wide: .8, brows: 1, browL: .9, browR: .2, tiltL: -.25, blush: .5 },
+  cheeky: { happyL: 1, happyR: 1, smile: 1.3, tongue: 1, blush: .8 },
+  concentrate: { lid: .3, smile: .1, side: .7, tongue: .8, brows: 1, tiltL: .5, tiltR: .5, blush: .5, sweat: .6 },
+};
+const GETS = { // coy, just after the 'oh!'
+  shy: { lookX: -.9, lookY: -.7, smile: .8, wide: .6, blush: 1.5, brows: 1, browL: .5, browR: .5, tiltL: -.5, tiltR: -.5 },
+  biteLip: { lid: .5, bite: 1, smile: .8, blush: 1.4, brows: 1, browL: .5, browR: .8 },
+  flutter: { happyL: 1, happyR: 1, smile: 1, wide: .8, blush: 1.5 },
+  sideEye: { lookX: 1, lid: .4, side: .9, smile: .6, brows: 1, browR: 1, blush: 1.1 },
+  smitten: { love: 1, smile: 1.3, gape: .35, blush: 1.4 },
+  scandal: { openL: 1.35, openR: 1.35, lookX: .9, pucker: .7, brows: 1, browL: 1.1, browR: 1.1, blush: 1.3, sweat: 1 },
+  comeOn: { lid: .55, openL: 0, happyL: 1, side: .8, smile: 1, brows: 1, browR: 1, blush: 1 },
+};
+const OH = { openL: 1.45, openR: 1.45, gape: 1, smile: 0, wide: .5, brows: 1, browL: 1.3, browR: 1.3, blush: 1 };
+class Face {
+  constructor() { this.c = document.createElement('canvas'); this.c.width = this.c.height = 640; this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8; this.v = { ...REST }; this.to = { ...REST }; this.speed = 12; this.blink = 2 + Math.random() * 3; this.last = ''; }
+  set(e, speed = 12) { this.to = { ...REST, ...e }; this.speed = speed; }
+  step(dt) { const q = 1 - Math.exp(-dt * this.speed); for (const k in REST) this.v[k] += (this.to[k] - this.v[k]) * q; this.blink -= dt; if (this.blink < -.13) this.blink = 1.5 + Math.random() * 4; this.draw(); }
+  draw(force) {
+    const v = this.v, shut = this.blink < 0 && v.love < .5 ? .08 : 1, key = Object.values(v).map(n => n.toFixed(2)).join() + shut; if (!force && key === this.last) return; this.last = key;
+    const x = this.c.getContext('2d'), n = this.c.width, k = n / 1.7, fc = SK.faces || {}, ink = fc.ink || '#1e1016'; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, n, n); x.setTransform(k, 0, 0, -k, n / 2, n / 2); x.lineCap = x.lineJoin = 'round';
+    const oval = (a, b, rx, ry) => { x.beginPath(); x.ellipse(a, b, Math.max(.001, rx), Math.max(.001, ry), 0, 0, TAU); x.fill(); };
+    for (const s of [-1, 1]) { x.globalAlpha = Math.min(1, (fc.cheekOpacity ?? .55) * v.blush / .55); x.fillStyle = fc.cheeks || '#ff9fb8'; oval(.46 * s, .02, .09 * (1 + .22 * (v.blush - .55)), .09 * (1 + .1 * (v.blush - .55))); if (v.blush > .6) { x.globalAlpha = Math.min(.5, (v.blush - .6) * .7); x.fillStyle = '#f0104f'; oval(.46 * s, .02, .125, .095); }
+      if (v.blush > .9) { x.globalAlpha = Math.min(1, (v.blush - .9) * 2.5); x.strokeStyle = '#c2184f'; x.lineWidth = .014; for (const d of [-.035, 0, .035]) { x.beginPath(); x.moveTo(.46 * s + d - .012, -.012); x.lineTo(.46 * s + d + .012, .045); x.stroke(); } } }
+    x.globalAlpha = 1; x.fillStyle = x.strokeStyle = ink;
+    for (const s of [-1, 1]) {
+      const L = s < 0, open = (L ? v.openL : v.openR) * shut, happy = L ? v.happyL : v.happyR, ex = .3 * s + v.lookX * .035, ey = .22 + v.lookY * .03, r = .085;
+      if (v.love > .5) { const h = .15 * v.love; x.fillStyle = '#e0245e'; x.beginPath(); x.moveTo(ex, ey - h * .8); x.bezierCurveTo(ex - h * 1.5, ey + h * .2, ex - h * .7, ey + h * 1.1, ex, ey + h * .35); x.bezierCurveTo(ex + h * .7, ey + h * 1.1, ex + h * 1.5, ey + h * .2, ex, ey - h * .8); x.fill(); x.fillStyle = ink; }
+      else if (happy > .5) { x.lineWidth = .036; x.beginPath(); x.arc(.3 * s, ey - .05, .085, .18 * Math.PI, .82 * Math.PI); x.stroke(); }
+      else { x.save(); if (v.lid > .05) { x.beginPath(); x.rect(ex - .2, ey - .3, .4, .3 + r * (1 - 1.55 * v.lid)); x.clip(); } oval(ex, ey, r * (.75 + .25 * Math.min(1.45, open + .1)), r * Math.max(.12, open)); x.fillStyle = '#fff'; const big = Math.max(Math.hypot(v.lookX, v.lookY), open - 1, v.lid); if (open > .5 && big > .15) oval(ex + r * (.3 + .25 * v.lookX), ey + r * (.3 * open + .25 * v.lookY), r * .3 * Math.min(1, big * 1.6), r * .3 * Math.min(1, big * 1.6)); x.fillStyle = ink; x.restore();
+        if (v.lid > .15) { x.lineWidth = .026; const ly = ey + r * (1 - 1.55 * v.lid); x.beginPath(); x.moveTo(ex - .105, ly); x.lineTo(ex + .105, ly); x.stroke(); for (const d of [.0, .05]) { x.lineWidth = .016; x.beginPath(); x.moveTo(ex + s * (.07 + d * .6), ly); x.lineTo(ex + s * (.11 + d), ly + .035 - d * .4); x.stroke(); } } }
+      if (v.brows > .05) { const by = .37 + .055 * (L ? v.browL : v.browR), t = (L ? v.tiltL : v.tiltR) * .12; x.globalAlpha = v.brows; x.lineWidth = .034; x.beginPath(); x.moveTo(.3 * s - s * .085, by - t); x.quadraticCurveTo(.3 * s, by + .035, .3 * s + s * .085, by + t); x.stroke(); x.globalAlpha = 1; }
+    }
+    oval(0, .06, .032, .032);
+    const mw = .217 * v.wide * (1 - .75 * v.pucker), my = -.1275, sag = .11 * v.smile, sx = v.side * .06;
+    if (v.gape > .08) { x.beginPath(); x.ellipse(sx * .5, my - .07, .05 + .05 * v.wide * v.gape, .1 * v.gape + .01, 0, 0, TAU); x.fill(); if (v.gape > .5) { x.save(); x.clip(); x.fillStyle = '#e8506f'; oval(0, my - .07 - .09 * v.gape, .07, .05); x.restore(); x.fillStyle = ink; } }
+    else if (v.pucker > .5) { x.lineWidth = .036; x.beginPath(); x.arc(0, my - .035, .034, -.5 * Math.PI, .5 * Math.PI); x.stroke(); x.beginPath(); x.arc(0, my - .1, .03, -.5 * Math.PI, .5 * Math.PI); x.stroke(); }
+    else { const up = sx * 1.1; x.lineWidth = .066; x.beginPath(); for (let i = 0; i <= 20; i++) { const u = i / 10 - 1, px = u * mw + sx, py = my - sag * (1 - u * u) + up * u; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke();
+      if (v.tongue > .3) { x.fillStyle = '#ef5b7d'; x.beginPath(); x.ellipse(.07 + sx, my - sag * .95 - .045 * v.tongue, .045, .06 * v.tongue, 0, 0, TAU); x.fill(); x.fillStyle = ink; }
+      if (v.bite > .3) { x.fillStyle = '#fff'; for (const d of [-.028, .028]) x.fillRect(d - .024 + .03, my - sag - .035, .046, .058 * v.bite); x.fillStyle = ink; } }
+    if (v.sweat > .2) { x.globalAlpha = Math.min(1, v.sweat); x.fillStyle = '#8fd8ff'; x.beginPath(); x.moveTo(.56, .43); x.quadraticCurveTo(.63, .3, .56, .29); x.quadraticCurveTo(.49, .3, .56, .43); x.fill(); x.globalAlpha = 1; }
+    this.tex.needsUpdate = true;
+  }
+}
+const live = [new Face(), new Face()];
+
+// ---------------- the flirting ----------------
+// Twice a turn a heart's point lands between the other one's cheeks. First the left one does it, then the right one gets even.
+const LINES = [ // [the one poking, the one poked]
+  ["Is this seat taken?", "It is now."], ["Knock knock.", "Ooh. Come in."], ["Pardon my point.", "No, no. You've made it."],
+  ["Just the tip of the heart.", "That's what they all say."], ["Tight parking.", "You'll fit."], ["Sorry, was that your cleft?", "Was. It's ours now."],
+  ["I felt a click.", "I felt more than that."], ["Too deep?", "I like deep conversations."], ["Mind the gap.", "Fill the gap."], ["Am I in your way?", "You're in my everything."],
+  ["We really mesh.", "Shh. Keep rolling."], ["Same time next turn?", "Don't be late."], ["I've been going in circles for you.", "Worth the trip."], ["Is it hot in here?", "It is where you are."],
+  ["Bump.", "Do that again. For science."], ["I brought a point.", "I brought a place to put it."], ["Your cheeks are warm.", "Which ones?"], ["Nice paper. Is it recycled?", "Honey, I've been around."],
+  ["Was it good for you?", "Ask me in half a turn."], ["Need a hand back there?", "You don't have hands. Improvise."], ["Steady...", "Not too steady."], ["I'm more of a bottom-first guy.", "I noticed."],
+];
+const deck = list => { let d = [], was; return () => { if (!d.length) { d = [...list].sort(() => Math.random() - .5); if (d.length > 1 && d[d.length - 1] === was) d.unshift(d.pop()); } return was = d.pop(); }; };
+const nextLine = deck(LINES), nextGive = deck(Object.values(GIVES)), nextGet = deck(Object.values(GETS)), nextIdle = deck([{}, { lookX: .7 }, { lookX: -.7 }, { lookY: .6, pucker: .8 }, { smile: .7, lid: .25 }]);
+let spots = [Math.PI / 2, -Math.PI / 2], words = true, sound = false, audio = null, later = [], pace = 1;
+const push = { a: 0, va: 0, b: 0, vb: 0, sq: 0, vs: 0, wa: 0, wb: 0 }, near01 = [1, 1];
+function findSpots() { // where the point and the cleft really are, even after a squish
+  let tip = 0, cleft = 0, hi = -1, lo = 9; for (let i = 0; i < N; i++) { const a = i / N * TAU; if (Math.abs(a - Math.PI * 1.5) < .6 && r[i] > hi) { hi = r[i]; tip = a; } if (Math.abs(a - Math.PI / 2) < .6 && r[i] < lo) { lo = r[i]; cleft = a; } } spots = [-tip, -cleft]; }
+const after = (t, f) => later.push([t, f]);
+const say = (who, text, hold = 2) => { const e = $(who ? 'sayB' : 'sayA'); e.textContent = text; e.classList.toggle('on', words); e.dataset.n = +(e.dataset.n || 0) + 1; const n = e.dataset.n; after(hold, () => { if (e.dataset.n === n) e.classList.remove('on'); }); };
+function squeak(f0, f1, len, vol = .12, type = 'sine') { if (!sound || !audio) return; const t = audio.currentTime, o = audio.createOscillator(), v = audio.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(vol, t + .012); v.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(v).connect(audio.destination); o.start(t); o.stop(t + len + .02); }
+function poke(who) { // who = the one with the point: 0 left, 1 right
+  const other = 1 - who, line = nextLine(), dir = who ? -1 : 1, just = Math.random() < .4;       // now and then it lands just right: a second, happier bump
+  live[who].set(nextGive(), 14); live[other].set(OH, 40);
+  const hit = f => { f *= 1.45; push.va += dir * (who ? .35 : 1) * f; push.vb += dir * (who ? 1 : .35) * f; push.vs += 2.6 * f; push.wa += (Math.random() - .5) * .8 * f; push.wb += (Math.random() - .5) * .8 * f; squeak(190, 95, .11, .2); squeak(520, 940, .13, .07, 'triangle'); };
+  hit(1); say(who, line[0], 2); burst(just ? 9 : 4);
+  if (just) after(.36, () => { hit(.75); burst(5); live[other].set({ ...OH, happyL: 1, happyR: 1, gape: .6 }, 30); });
+  after(just ? .75 : .42, () => live[other].set(nextGet(), 9)); after(.95, () => { say(other, line[1], 2.2); squeak(420, 610, .1, .05); });
+  after(2.5, () => live[who].set(nextIdle(), 5)); after(3.2, () => live[other].set(nextIdle(), 5));
+}
+const puffs = [], puffShape = (() => { const h = heart(), s = new THREE.Shape(); for (let i = 0; i < N; i += 6) { const a = i / N * TAU, x = h[i] * Math.cos(a), y = h[i] * Math.sin(a); i ? s.lineTo(x, y) : s.moveTo(x, y); } return new THREE.ShapeGeometry(s); })();
+function burst(n) { const x = r[Math.round(((-theta % TAU) + TAU) % TAU / TAU * N) % N]; for (let i = 0; i < n; i++) { const p = PAIRS[pair], m = new THREE.Mesh(puffShape, new THREE.MeshBasicMaterial({ color: [p.a, p.b, '#ffffff'][i % 3], transparent: true, depthWrite: false })), a = Math.PI / 2 + (Math.random() - .5) * 2.4; m.position.set(x, .25, .3); m.rotation.z = (Math.random() - .5); m.userData = { vx: Math.cos(a) * (.5 + Math.random() * .6), vy: Math.sin(a) * (.8 + Math.random() * .8), t: 0, s: .035 + Math.random() * .05 }; root.add(m); puffs.push(m); } }
+function flirt(dt) {
+  for (const q of later) q[0] -= dt; const due = later.filter(q => q[0] <= 0); later = later.filter(q => q[0] > 0); due.forEach(q => q[1]());
+  // slow down for the approach, then a quick one-two through the spot
+  let slow = 1; spots.forEach((s, i) => { let d = (theta - s) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; if (near01[i] < 0 && d >= 0 && d < 1 && playing && !drag) poke(i); near01[i] = d; slow = Math.min(slow, d < 0 ? 1 - .5 * Math.exp(-((d + .3) ** 2) / .03) : 1 - .6 * Math.exp(-(d ** 2) / .012));
+    if (playing && d < -.05 && d > -.55 && !live[i].ready) { live[i].ready = 1; live[i].set({ lid: .35, lookX: i ? -.6 : .6, side: i ? -.5 : .5, smile: .7, brows: 1, browR: .5 }, 6); live[1 - i].set({ lookX: i ? .8 : -.8, smile: .5, wide: .7, blush: .9 }, 6); } if (d > .5) live[i].ready = 0; });
+  pace += (slow - pace) * (1 - Math.exp(-dt * 12));
+  const h = dt / 4; for (let q = 0; q < 4; q++) { push.va += (-190 * push.a - 13 * push.va) * h; push.a += push.va * h; push.vb += (-190 * push.b - 13 * push.vb) * h; push.b += push.vb * h; push.vs += (-260 * push.sq - 11 * push.vs) * h; push.sq += push.vs * h; }
+  push.wa *= Math.exp(-dt * 7); push.wb *= Math.exp(-dt * 7);
+  const wob = performance.now() * .03; bumpA.position.x = push.a; bumpB.position.x = g.a + push.b; bumpA.rotation.z = push.wa * .1 * Math.sin(wob); bumpB.rotation.z = push.wb * .1 * Math.sin(wob + 1);
+  bumpA.scale.set(1 - push.sq * .35, 1 + push.sq * .3, 1); bumpB.scale.set(1 - push.sq * .35, 1 + push.sq * .3, 1); bumpA.position.z = push.a > .002 || push.b < -.002 ? .026 : 0;       // the two sheets never share a height while they overlap
+  for (let i = puffs.length; i--;) { const m = puffs[i], u = m.userData; u.t += dt; u.vy -= .5 * dt; m.position.x += (u.vx + Math.sin(u.t * 7 + i) * .15) * dt; m.position.y += u.vy * dt; m.scale.setScalar(u.s * Math.min(1, u.t * 9)); m.material.opacity = Math.min(1, (1.6 - u.t) * 2); if (u.t > 1.6) { root.remove(m); m.material.dispose(); puffs.splice(i, 1); } }
+  live.forEach(f => f.step(dt));
+  const w = canvas.clientWidth || innerWidth, H = canvas.clientHeight || innerHeight; for (const [e, x, y] of [[$('sayA'), 0, g.rmax], [$('sayB'), g.a, g.smax]]) { spot.set(root.position.x + x, 0, -y * .93).project(cam); const px = (spot.x + 1) / 2 * w, py = (1 - spot.y) / 2 * H, half = e.offsetWidth / 2 + 8; e.style.transform = `translate(${clampN(px, half, w - half)}px,${Math.max(e.offsetHeight + (w < 700 ? 150 : 70), py)}px) translate(-50%,-100%)`; }
+}
+const spot = new THREE.Vector3(), clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+$('words').onclick = () => { words = !words; $('words').classList.toggle('on', words); $('words').setAttribute('aria-pressed', words); if (!words) document.querySelectorAll('.say').forEach(e => e.classList.remove('on')); };
+$('sound').onclick = () => { sound = !sound; if (sound) { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); squeak(420, 610, .12, .1); } $('sound').classList.toggle('on', sound); $('sound').setAttribute('aria-pressed', sound); };
+
 // a face: drawn (dots + smile + cheeks) or the skin's own picture. cfg = { image, x, y, rot, scale }
 function face(R0, top, cfg = {}) {
   const fc = SK.faces || {}, F = new THREE.Group();
@@ -459,14 +567,8 @@ function face(R0, top, cfg = {}) {
       new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
     F.add(m);
   } else {
-    const m = new THREE.MeshBasicMaterial({ color: fc.ink || '#1e1016' });
-    const disc = (x, y, rad) => { const s = new THREE.Shape(); s.absarc(x, y, rad, 0, TAU); return s; };
-    const arc = new THREE.Shape(), a0 = Math.PI * 1.2, a1 = Math.PI * 1.8, ro = .3, ri = .235, cy = .03;
-    arc.absarc(0, cy, ro, a0, a1, false); arc.absarc(0, cy, ri, a1, a0, true); arc.closePath();
-    const cheek = new THREE.MeshBasicMaterial({ color: fc.cheeks || '#ff9fb8', transparent: true, opacity: fc.cheekOpacity ?? .55 });
-    const me = new THREE.Mesh(new THREE.ShapeGeometry([disc(-.3, .22, .085), disc(.3, .22, .085), disc(0, .06, .032), arc], 24), m);
-    const ck = new THREE.Mesh(new THREE.ShapeGeometry([disc(-.46, .02, .09), disc(.46, .02, .09)], 20), cheek);
-    ck.position.z = -.001; F.add(ck, me);
+    const L = live[cfg.who]; L.draw(true);
+    F.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: L.tex, transparent: true, depthWrite: false, toneMapped: false })));
   }
   F.scale.setScalar(R0 * (cfg.scale ?? 1)); F.rotation.z = (cfg.rot || 0) * Math.PI / 180;
   F.position.set((cfg.x || 0) * R0, (cfg.y || 0) * R0, top + .002);
@@ -489,9 +591,9 @@ function paperPiece(P, colr, G, faceR, seed, faceCfg) {
 function rebuild() {
   const p = PAIRS[pair], fc = SK.faces || {};
   disposeGroup(drvG); disposeGroup(parG);
-  paperPiece(polarPts(r), p.a, drvG, .75, 3, fc.ms);
-  paperPiece(g.out, p.b, parG, Math.min(.75, g.smax * .55), 7, fc.mr);
-  parG.position.x = g.a;
+  paperPiece(polarPts(r), p.a, drvG, .75, 3, { ...fc.ms, who: 0 });
+  paperPiece(g.out, p.b, parG, Math.min(.75, g.smax * .55), 7, { ...fc.mr, who: 1 });
+  findSpots();
   dirty = false;
 }
 // little cut-out hearts lying around the table
@@ -605,12 +707,12 @@ frameView();
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (playing && !drag) theta += dt * .55;
+  if (playing && !drag) theta += dt * .55 * pace;
   if (dirty) rebuild();
-  drvG.rotation.z = theta; parG.rotation.z = -phiAt(g, theta);
+  drvG.rotation.z = theta; parG.rotation.z = -phiAt(g, theta); flirt(dt);
   renderer.render(scene, cam);
 });
-window.__gv = { renderer, scene, cam, get g() { return g; } };
+window.__gv = { renderer, scene, cam, live, GIVES, GETS, OH, poke, flirt, push, get spots() { return spots; }, get theta() { return theta; }, set theta(v) { theta = v; }, set playing(v) { playing = v; }, draw(dt = .016) { if (dirty) rebuild(); drvG.rotation.z = theta; parG.rotation.z = -phiAt(g, theta); flirt(dt); renderer.render(scene, cam); }, get g() { return g; } };
 </script>
 </body>
 </html>

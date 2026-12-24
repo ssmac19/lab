@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rip Foam</title>
+<style>
+:root{--ink:#2b1a22;--pill:#fffffff0;--hot:#e8386d}
+*{box-sizing:border-box}
+html,body{-webkit-touch-callout:none;margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#d9cfd0;font:15px/1.35 system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#gl.on{cursor:grabbing}
+#ui{position:fixed;right:12px;top:12px;width:290px;max-height:calc(100dvh - 24px);overflow:auto;background:var(--pill);border-radius:16px;padding:14px;box-shadow:0 4px 20px #0002}
+body.shut #ui>*:not(.head){display:none}body.shut #ui{width:auto}body.clean #ui,body.clean #msg{display:none}
+.head{display:flex;align-items:center;gap:8px}h1{font-size:20px;margin:0;flex:1}small{opacity:.6}
+.b{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}button{font:inherit;font-weight:600;border:0;border-radius:99px;background:#00000010;color:inherit;min-height:38px;padding:0 13px;cursor:pointer}button[aria-pressed=true]{background:var(--hot);color:#fff}
+label{display:grid;grid-template-columns:1fr 62px;gap:2px 8px;align-items:center;margin:7px 0}label input[type=range]{grid-column:1/3;width:100%;accent-color:var(--hot);margin:0}label input[type=number]{font:inherit;width:62px;border:1px solid #0003;border-radius:7px;padding:3px 5px;background:#fff;color:inherit}label.c{grid-template-columns:1fr 44px}input[type=color]{width:44px;height:28px;border:0;padding:0;background:none}
+#back{display:none;position:fixed;right:12px;top:12px;opacity:.35}body.clean #back{display:block}
+#msg{position:fixed;left:14px;bottom:12px;background:var(--pill);border-radius:99px;padding:7px 14px;font-size:14px}
+@media (max-width:700px){body:not(.shut) #msg{display:none}}
+:focus-visible{outline:3px solid #ffb703;outline-offset:1px}
+</style>
+</head>
+<body class="">
+<canvas id="gl" aria-label="A block of foam being pulled apart. Drag it to stretch and rip it."></canvas>
+<div id="ui"><div class="head"><h1>Rip Foam <small>v03</small></h1><button id="menu" aria-expanded="true">Close</button></div>
+<div class="b" id="looks"></div><div class="b"><button id="auto" aria-pressed="true">Auto pull</button><button id="shove">Push together</button><button id="heal">Heal</button><button id="pause" aria-pressed="false">Pause</button><button id="hide">Hide all</button></div><div id="rows"></div><div class="b" id="sizes"></div></div>
+<button id="back" aria-label="Show the controls again">Show</button>
+<div id="msg" role="status">Drag the foam to rip it. H hides everything.</div>
+<script>
+'use strict';
+/* Rip Foam: the Houdini "grains with breaking constraints" idea, run on the graphics card.
+   Every grain sits in a 3D lattice and is tied to 18 neighbours. A tie resists stretching, gives a little for good once it is
+   pulled far enough (yield), and snaps past its own limit. Limits vary by clump, so it tears along ragged lines and leaves strings.
+   No machine learning: positions and ties are pictures, and small shaders update all of them at once, several times a frame. */
+const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const cv = $('gl'), gl = cv.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' }), phone = innerWidth < 700 || matchMedia('(pointer: coarse)').matches;
+const LOOKS = { Foam: {}, Taffy: { stiff: .75, yield_: .06, creep: 1, tough: .54, clump: .8, neck: 1, fuzz: .25, skin: '#ff9ec4', core: '#fff0c9', pull: 4.2, sag: .4 }, Cake: { stiff: .7, yield_: .1, creep: .1, tough: .16, clump: .8, fuzz: 1, skin: '#8a4b2a', core: '#f3cf86', pull: 1.8, sag: .55 }, Sponge: { stiff: .9, yield_: .4, creep: .15, tough: .4, clump: .9, fuzz: .8, skin: '#ffd23a', core: '#ffe98f', sag: .15 } };
+const BASE = { stiff: .85, yield_: .14, creep: .45, tough: .42, clump: .9, sag: .25, pull: 3.2, time: 6, fuzz: .6, melt: 1.5, neck: .15, bump: .9, skin: '#f0587f', core: '#ffe3d0', floor: '#d9cfd0' }, S = { ...BASE };
+const ROWS = [['stiff', 'Stiffness', .1, 1, .01], ['tough', 'Toughness', .1, 2, .01], ['yield_', 'Stretch before it gives', .02, .8, .01], ['creep', 'Stays stretched', 0, 1, .01], ['clump', 'Stringy tears', 0, 1, .01], ['neck', 'Thins as it stretches', 0, 1, .01], ['bump', 'Pieces collide (0 = off)', 0, 1, .01], ['sag', 'Gravity', 0, 1.5, .01], ['pull', 'Pull distance', .3, 5, .05], ['time', 'Pull time (s)', 1, 20, .1], ['fuzz', 'Pores', 0, 1, .01], ['melt', 'Beads to smooth', 0, 5, .05]];
+const SIZES = { Light: [48, 30, 9], Normal: [72, 44, 13], Heavy: [104, 62, 18] }; let size = phone ? 'Light' : 'Heavy';
+const FB = new Map(), R = {}; let tick = 0, closing = 0, from = 0, nx, ny, nz, n, TW = 256, TH, L, T = {}, auto = true, paused = false, clock = 0, cycle = 0, healing = 0, grab = null, spin = [.42, .16];
+if (!gl || !gl.getExtension('EXT_color_buffer_float')) { $('msg').textContent = 'This device cannot run it: it needs WebGL 2 with float textures.'; throw new Error('no float textures'); }
+
+const LIB = `precision highp float; precision highp int; precision highp sampler2D; uniform ivec3 N; uniform float L; const int TW = 256;
+ivec2 at(ivec3 c){ int i = c.x + N.x * (c.y + N.y * c.z); return ivec2(i % TW, i / TW); } ivec3 cell(int i){ return ivec3(i % N.x, (i / N.x) % N.y, i / (N.x * N.y)); }
+bool ok(ivec3 c){ return all(greaterThanEqual(c, ivec3(0))) && all(lessThan(c, N)); } vec3 rest(ivec3 c){ return (vec3(c) - vec3(N - 1) * .5) * L; }
+float h31(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y), mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + 1.), f.x), f.y), f.z); }
+// where a grain starts: the lattice, well shaken, so no rows show. Ties remember the shaken distances.
+vec3 jr(ivec3 c){ vec3 q = vec3(c); return rest(c) + (vec3(h31(q), h31(q + 7.3), h31(q + 19.1)) - .5) * L * .85; }
+float cut(int m){ float k = 0.; for (int i = 0; i < 9; i++) if ((m >> i & 1) == 0) k += 1.; return k / 9.; }
+// 0 across the wavy weak line in the middle, 1 toward the grips
+float firm(vec3 q){ return smoothstep(.02, .34, abs(q.x / float(N.x) - .5 + .16 * (vn(vec3(7., q.yz * .11)) - .5))); }
+// loose lookup: which grain is in this bit of space
+const ivec2 HS = ivec2(1024, 512); ivec2 slot(ivec3 k){ uvec3 u = uvec3(k + 4096); uint h = u.x * 73856093u ^ u.y * 19349663u ^ u.z * 83492791u; h ^= h >> 13; h *= 1540483477u; h ^= h >> 15; return ivec2(int(h & 1023u), int(h >> 10 & 511u)); }
+// nine ties belong to each grain, the other nine to the neighbour on the far side
+const ivec3 D[9] = ivec3[9](ivec3(1,0,0), ivec3(0,1,0), ivec3(0,0,1), ivec3(1,1,0), ivec3(1,-1,0), ivec3(1,0,1), ivec3(1,0,-1), ivec3(0,1,1), ivec3(0,1,-1));\n`;
+const FULL = `#version 300 es\nvoid main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(q, 0, 1); }`;
+function prog(v, f) { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(t); gl.shaderSource(o, s.startsWith('#') ? s : '#version 300 es\n' + LIB + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const q = gl.getActiveUniform(p, i), l = gl.getUniformLocation(p, q.name); u[q.name] = v => { const F = { [gl.FLOAT]: () => gl.uniform1f(l, v), [gl.INT]: () => gl.uniform1i(l, v), [gl.SAMPLER_2D]: () => gl.uniform1i(l, v), [gl.FLOAT_VEC2]: () => gl.uniform2fv(l, v), [gl.FLOAT_VEC3]: () => gl.uniform3fv(l, v), [gl.FLOAT_VEC4]: () => gl.uniform4fv(l, v), [gl.INT_VEC3]: () => gl.uniform3iv(l, v), [gl.FLOAT_MAT4]: () => gl.uniformMatrix4fv(l, false, v) }; F[q.type](); }; } return { p, u }; }
+const HEAD = 'uniform sampler2D P, Q, B; ', ME = 'int id = int(gl_FragCoord.x) + int(gl_FragCoord.y) * TW; if (id >= N.x * N.y * N.z) discard; ivec3 c = cell(id); ivec2 me = ivec2(gl_FragCoord.xy); ';
+const pr = {
+  start: prog(FULL, `layout(location=0) out vec4 a; layout(location=1) out vec4 b; layout(location=2) out vec4 d; void main(){ ${ME} vec3 p = jr(c); a = vec4(p, 0); b = vec4(p, 0); d = vec4(511., 0, 0, 0); }`),
+  // move: speed carried over, gravity, the two grips, your finger
+  move: prog(FULL, HEAD + `uniform float dt, sag, open, damp, heal; uniform vec3 hold, holdC; uniform float holdR; layout(location=0) out vec4 a; layout(location=1) out vec4 b; void main(){ ${ME} vec3 p = texelFetch(P, me, 0).xyz, q = texelFetch(Q, me, 0).xyz, v = (p - q) * damp; float lim = L * .45; float s = length(v); if (s > lim) v *= lim / s; vec3 r = p + v + vec3(0, -sag, 0) * dt * dt * 6.;
+      vec3 r0 = jr(c); int g = max(2, N.x / 18); if (c.x < g) r = r0 - vec3(open, 0, 0); if (c.x >= N.x - g) r = r0 + vec3(open, 0, 0);
+      if (holdR > 0.) { vec3 o = vec3(c) - holdC; float w = smoothstep(holdR, holdR * .5, length(o)); vec3 want = hold + o * L; r = mix(r, p + clamp(want - p, -L * .35, L * .35), w); }
+      if (heal > 0.) { r = mix(p, r0, heal); p = r; }
+      float ground = -float(N.y) * L * .5 - L * 14.; if (r.y < ground) { r.y = ground; p.xz = mix(p.xz, r.xz, .6); }
+      a = vec4(r, 0); b = vec4(p, 0); }`),
+  // ties: pull every grain toward the right distance from each neighbour it is still tied to; never let grains sit inside each other
+  tie: prog(FULL, HEAD + `uniform float stiff, open; out vec4 a; void main(){ ${ME} vec4 p0 = texelFetch(P, me, 0); vec3 p = p0.xyz, sum = vec3(0); vec4 bm = texelFetch(B, me, 0); int mine = int(bm.r + .5); vec3 j0 = jr(c); float k = 0.; int g = max(2, N.x / 18); if (c.x < g || c.x >= N.x - g) { a = p0; return; }
+      for (int i = 0; i < 9; i++) for (int s = -1; s <= 1; s += 2) { ivec3 o = c + D[i] * s; if (!ok(o)) continue; ivec2 t = at(o); vec4 bo = texelFetch(B, t, 0); bool tied = ((s > 0 ? mine : int(bo.r + .5)) >> i & 1) == 1;
+        vec3 d = texelFetch(P, t, 0).xyz - p; float l = length(d) + 1e-6, want = max(L * .4, length((j0 - jr(o)) * (1. + .5 * (bm.gba + bo.gba))));
+        if (tied) { float w = i < 3 ? 1. : .6; sum += d * ((l - want) / l) * w * (l < want ? 1. : stiff); k += w; } else if (l < L * .7) { sum += d * ((l - L * .7) / l); k += 1.; } }
+      a = vec4(p + sum * .5 * min(1., 1.7 / max(k, 1.) * 1.0) * (k > 4. ? 1. : .8), 0); }`),
+  // file: every grain writes its number into the lookup; when two want one slot, a different one wins each time
+  file: prog(HEAD + 'uniform float tick; flat out float id; void main(){ vec3 p = texelFetch(P, at(cell(gl_VertexID)), 0).xyz; id = float(gl_VertexID); gl_Position = vec4((vec2(slot(ivec3(floor(p / L)))) + .5) / vec2(HS) * 2. - 1., h31(vec3(id * .013, tick, 3.)) * 1.8 - .9, 1); gl_PointSize = 1.; }', 'flat in float id; out vec4 a; void main(){ a = vec4(id, 0, 0, 1); }'),
+  // bump: grains from anywhere push apart, lose bounce and rub. Shaken neighbours that started closer than a grain keep their own spacing.
+  bump: prog(FULL, HEAD + `uniform sampler2D H; uniform float bump; layout(location=0) out vec4 a; layout(location=1) out vec4 b; void main(){ ${ME} vec3 p = texelFetch(P, me, 0).xyz, q = texelFetch(Q, me, 0).xyz, sum = vec3(0), rub = vec3(0); a = vec4(p, 0); b = vec4(q, 0); int g = max(2, N.x / 18); if (c.x < g || c.x >= N.x - g) return;
+      vec3 s0 = texelFetch(B, me, 0).gba, j0 = jr(c); ivec3 k = ivec3(floor(p / L)); float hits = 0.;
+      for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float o = texelFetch(H, slot(k + ivec3(x, y, z)), 0).r; int i = int(o + .5); if (o < 0. || i == id) continue; ivec3 oc = cell(i); ivec3 far = abs(oc - c); if (max(far.x, max(far.y, far.z)) < 2) continue; ivec2 t = at(oc); vec3 op = texelFetch(P, t, 0).xyz, d = p - op; float l = length(d) + 1e-6, R = min(L * bump, .85 * length((j0 - jr(oc)) * (1. + .5 * (s0 + texelFetch(B, t, 0).gba)))); if (l >= R) continue;
+        sum += d / l * (R - l); rub += (op - texelFetch(Q, t, 0).xyz) - (p - q); hits += 1.; }
+      if (hits > 0.) { sum *= .5 / max(1., hits * .5); float sl = length(sum); if (sl > L * .3) sum *= L * .3 / sl; p += sum; q += sum * .85 - rub / hits * .35; } a = vec4(p, 0); b = vec4(q, 0); }`),
+  // wear: stretch that stays, ties that snap. r = which of my nine ties are left, g = lasting stretch, b = how torn it is here
+  wear: prog(FULL, HEAD + `uniform float tough, yield_, creep, clump, dt, heal, neck; out vec4 a; void main(){ ${ME} vec4 bm = texelFetch(B, me, 0); if (heal >= 1.) { a = vec4(511., 0, 0, 0); return; } int m = int(bm.r + .5); vec3 p = texelFetch(P, me, 0).xyz; 
+      vec3 grow = vec3(0); for (int i = 0; i < 9; i++) { ivec3 o = c + D[i]; if (!ok(o)) continue; if ((m >> i & 1) == 0) continue; ivec2 t = at(o); vec3 rv = jr(c) - jr(o), mine = 1. + .5 * (bm.gba + texelFetch(B, t, 0).gba), ax = vec3(D[i] * D[i]); ax /= ax.x + ax.y + ax.z; float l = length(texelFetch(P, t, 0).xyz - p), L0 = max(L * .45, length(rv)), e = l / max(L * .4, length(rv * mine)) - 1.;
+        vec3 q = vec3(c) + vec3(D[i]) * .5; float fm = firm(q), cl = vn(q * vec3(.07, .30, .30) + 5.) * .65 + vn(q * .5) * .35, lim = tough * mix(1., .35 + 2.1 * smoothstep(.32, .72, cl), clump) * (.75 + .5 * h31(q + float(i))) * mix(.55, 1.7, fm);
+        grow += ax * max(0., e - yield_ * mix(.6, 1.6, fm * neck)) * mix(1., .35, fm * neck);       // the middle gives first
+        lim *= mix(1., mix(1., .3, smoothstep(.5, 1.7, dot(ax, bm.gba))), neck);       // and gets weaker the further it has gone
+        if (e > lim || l / L0 > 1. + lim * mix(3.2, 6., neck)) m &= ~(1 << i); }
+      vec3 g = bm.gba, d = grow * creep * dt * 6.; float all = d.x + d.y + d.z; g += d - (all - d) * mix(0., .38, neck); g = clamp(g, vec3(-.45), vec3(mix(1.6, 3.5, neck))); a = vec4(float(m), g); }`),
+};
+const PV = HEAD + `uniform mat4 V, J; uniform float px, big, fuzz; out vec3 vc; flat out vec3 vn_; flat out vec4 vk; flat out float vr; flat out vec3 vq;
+  void main(){ int id = gl_VertexID; ivec3 c = cell(id); ivec2 me = at(c); vec3 p = texelFetch(P, me, 0).xyz; vec4 bm = texelFetch(B, me, 0); int mine = int(bm.r + .5); vec3 g = vec3(0); float ties = 0.;
+    for (int i = 0; i < 9; i++) for (int s = -1; s <= 1; s += 2) { ivec3 o = c + D[i] * s; if (!ok(o)) continue; ivec2 t = at(o); if (((s > 0 ? mine : int(texelFetch(B, t, 0).r + .5)) >> i & 1) == 0) continue; g += normalize(texelFetch(P, t, 0).xyz - p + 1e-6); ties += 1.; }
+    ivec3 e = min(c, N - 1 - c); float depth = float(min(e.y, e.z)); float inside = smoothstep(1.4, 2.6, depth + (h31(vec3(c)) - .5) * .8);
+    vec3 q = (V * vec4(p, 1)).xyz; vc = q; vq = jr(c); vn_ = length(g) > .6 ? normalize(mat3(V) * -g) : vec3(0, 0, 1); vk = vec4(inside, cut(mine), h31(vec3(c) + 3.), clamp(length(g) / 5., 0., 1.));
+    vr = L * big * (.96 + .3 * fuzz * (h31(vec3(c) + 11.) - .5)) * (1. + .42 * clamp(max(bm.g, max(bm.b, bm.a)), 0., 1.2)) * (ties < 1. ? .55 : ties < 5. ? .8 : 1.); if (ties > 17.5) { gl_Position = vec4(2, 2, 2, 1); gl_PointSize = 0.; return; }       // buried grains can't be seen
+    gl_Position = J * vec4(q, 1); gl_PointSize = max(1.5, 2.1 * vr * px / gl_Position.w); }`;
+pr.dots = prog(PV, `uniform mat4 J; uniform float fuzz; in vec3 vc; flat in vec3 vn_; flat in vec4 vk; flat in float vr; flat in vec3 vq; uniform mat4 iV; layout(location=0) out vec4 a; layout(location=1) out vec4 b; layout(location=2) out vec4 d;
+  void main(){ vec2 q = (gl_PointCoord * 2. - 1.) * vec2(1, -1) * 1.05; float r2 = dot(q, q); if (r2 > 1.) discard; vec3 s = vec3(q, sqrt(1. - r2)), p = vc + s * vr; vec4 h = J * vec4(p, 1); gl_FragDepth = h.z / h.w * .5 + .5;
+    vec3 nn = normalize(mix(vn_ * vk.w, s, mix(.35, .75, fuzz) + .25 * (1. - vk.w))); a = vec4(nn, -p.z); b = vec4(vk.x, vk.y, vk.z, 1); d = vec4(vq + mat3(iV) * s * vr * .7, 1); }`);
+pr.melt = prog(FULL, `uniform sampler2D G, W, K; uniform vec2 res; uniform vec4 lens; uniform float wide, turn; layout(location=0) out vec4 a; layout(location=1) out vec4 b; layout(location=2) out vec4 d;
+  // melts the grains into one skin: averages facing, depth and colour over a couple of grains, never across an edge
+  void main(){ ivec2 me = ivec2(gl_FragCoord.xy); vec2 uv = gl_FragCoord.xy / res; vec4 g = texelFetch(G, me, 0); if (g.w <= 0.) { a = vec4(0); b = vec4(0); d = vec4(0); return; } vec3 n = vec3(0), q = vec3(0); vec4 kk = vec4(0); float z = 0., k = 0., r0 = turn + 6.28 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))));
+    for (int i = 0; i < 24; i++) { float f = sqrt((float(i) + .5) / 24.), t = float(i) * 2.4 + r0; vec2 o = uv + vec2(cos(t), sin(t)) * f * L * wide / g.w / lens.xy * .5; vec4 h = texture(G, o); if (h.w <= 0.) continue; float w = exp(-2. * f * f) * smoothstep(L * 3., L * .8, abs(h.w - g.w)); n += h.xyz * w; z += h.w * w; q += texture(W, o).xyz * w; kk += texture(K, o) * w; k += w; }
+    if (k < .01) { a = g; b = texelFetch(W, me, 0); d = texelFetch(K, me, 0); return; } a = vec4(normalize(n + g.xyz * .01), z / k); b = vec4(q / k, 1); d = kk / k; }`);
+pr.shade = prog(PV, `uniform mat4 J; in vec3 vc; flat in float vr; flat in vec3 vn_; flat in vec4 vk; out vec4 a; void main(){ vec2 q = gl_PointCoord * 2. - 1.; if (dot(q, q) > 1.) discard; a = vec4(gl_FragCoord.z, 0, 0, 1); }`);
+pr.light = prog(FULL, `uniform sampler2D G, K, Z, W; uniform vec2 res; uniform vec4 lens; uniform mat4 iV, SM; uniform vec3 sun, skin, core, wallc; uniform float ground, fuzz; out vec4 o;
+  float shadow(vec3 w, float bias){ vec4 q = SM * vec4(w, 1); vec3 s = q.xyz / q.w * .5 + .5; if (any(lessThan(s.xy, vec2(0))) || any(greaterThan(s.xy, vec2(1)))) return 1.; float a = 0., r = fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) * 6.28; for (int i = 0; i < 16; i++) { float t = float(i) * 2.4 + r, d = sqrt((float(i) + .5) / 16.) * .008; a += texture(Z, s.xy + vec2(cos(t), sin(t)) * d).r > s.z - bias ? 1. : 0.; } return a / 16.; }
+  void main(){ vec2 uv = gl_FragCoord.xy / res; vec4 g = texture(G, uv); vec3 ray = vec3((uv * 2. - 1.) * lens.xy, -1.), n, c; float z = g.w, sss = 0.; vec3 eye = (iV * vec4(0, 0, 0, 1)).xyz, dir = mat3(iV) * ray;
+    if (z <= 0.) { float t = (ground - eye.y) / dir.y; vec3 w = eye + dir * t; bool fl = t > 0. && t < 60.; vec3 k = wallc; if (fl) { float sh = shadow(w, .003); k *= mix(.55, 1., sh); float d = length(w.xz * vec2(.35, .8)); k *= 1. - .22 * exp(-d * d * .8); } k = mix(k, wallc * 1.04, fl ? smoothstep(5., 16., t) : 1.); k *= 1. - .22 * dot(uv - .5, uv - .5) * 2.; o = vec4(pow(k, vec3(1. / 2.2)), 1); return; }
+    vec4 k = texture(K, uv); vec3 p = ray * z, w = (iV * vec4(p, 1)).xyz; vec3 gn = g.xyz, gn_ = normalize(mat3(iV) * gn); float pf = 1.15 / L, fade = 1. - smoothstep(.25, .9, z * lens.y / res.y * 2. * pf), e1 = .35 / pf; vec3 bq = texture(W, uv).xyz * pf; float b0 = vn(bq) + .5 * vn(bq * 2.3);
+    vec3 grad = vec3(vn(bq + vec3(.35,0,0)) + .5 * vn(bq * 2.3 + vec3(.8,0,0)), vn(bq + vec3(0,.35,0)) + .5 * vn(bq * 2.3 + vec3(0,.8,0)), vn(bq + vec3(0,0,.35)) + .5 * vn(bq * 2.3 + vec3(0,0,.8))) - b0; n = normalize(mat3(iV) * gn - grad * fuzz * fade * mix(1.1, 2., k.x)); float pore = fade * fuzz * smoothstep(.62, .3, b0);
+    float ao = 0., r0 = 6.28 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); for (int i = 0; i < 20; i++) { float f = (float(i) + .5) / 20., t = float(i) * 2.4 + r0; vec2 d = vec2(cos(t), sin(t)) * f * L * 7. / z / lens.xy * .5; float zz = texture(G, uv + d).w; if (zz <= 0.) continue; vec3 q = vec3(((uv + d) * 2. - 1.) * lens.xy, -1.) * zz - p; float l = length(q); ao += max(0., dot(q / l, g.xyz) - .12) * smoothstep(L * 11., L * 2., l); } ao = pow(clamp(1. - ao / 20. * 2.1, 0., 1.), 1.5);
+    vec3 A = skin * (.93 + .14 * k.z), C = core * (.88 + .2 * k.z); c = mix(A, C, k.x); c = mix(c, core * 1.04, .4 * k.x * smoothstep(.1, .7, k.y));
+    float nl = dot(n, sun), sh = shadow(w + gn_ * L * 1.6, .005), wrap = clamp((nl + .35) / 1.35, 0., 1.); vec3 bleed = c * c * .55 * (1. - sh * clamp(nl, 0., 1.)) * .55;       // light soaking through the foam
+    vec3 v = -normalize(dir); float rim = pow(1. - clamp(dot(n, v), 0., 1.), 3.), sky = .5 + .5 * n.y;
+    vec3 col = c * (vec3(1.28, 1.2, 1.1) * wrap * mix(.12, 1., sh) + mix(vec3(.26, .21, .23), vec3(.42, .46, .54), sky) * ao) + bleed * ao + c * rim * .3 * ao; col *= mix(.62, 1., ao) * (1. - .55 * pore);
+    col = col * (2.51 * col + .03) / (col * (2.43 * col + .59) + .14) * 1.08; o = vec4(pow(clamp(col, 0., 1.), vec3(1. / 2.2)), 1); }`);
+
+const tex = (w, h, f = gl.RGBA32F, fmt = gl.RGBA, ty = gl.FLOAT, fl = gl.NEAREST) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, fl], [gl.TEXTURE_MAG_FILTER, fl], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; };
+const fbo = (list, z) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); list.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers(list.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); if (z) { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, z[0], z[1]); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); f.r = r; } return f; };
+const none = gl.createVertexArray(); gl.bindVertexArray(none);
+const bind = (o, u) => { gl.useProgram(o.p); if (o.u.N) o.u.N([nx, ny, nz]); if (o.u.L) o.u.L(L); let i = 0; for (const k in u) { const v = u[k]; if (!o.u[k]) continue; if (v instanceof WebGLTexture) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, v); o.u[k](i++); } else o.u[k](v); } };
+const pass = (o, u, f, w, h) => { bind(o, u); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+function make() { FB.forEach(f => gl.deleteFramebuffer(f)); FB.clear(); for (const k in T) if (T[k] instanceof WebGLTexture) gl.deleteTexture(T[k]); else gl.deleteFramebuffer(T[k]); [nx, ny, nz] = SIZES[size]; n = nx * ny * nz; TH = Math.ceil(n / TW); L = 3.1 / nx; if (!R.grid) { R.grid = tex(1024, 512, gl.R32F, gl.RED); R.gridF = fbo([R.grid], [1024, 512]); }
+  T = { p0: tex(TW, TH), p1: tex(TW, TH), q0: tex(TW, TH), q1: tex(TW, TH), b0: tex(TW, TH), b1: tex(TW, TH) }; fresh(); }
+const fb = (...l) => { const k = l.map(t => t.k ||= Math.random()).join(); if (!FB.has(k)) FB.set(k, fbo(l)); return FB.get(k); };
+const swap = (a, b) => { [T[a], T[b]] = [T[b], T[a]]; };
+function fresh() { gl.disable(gl.DEPTH_TEST); pass(pr.start, {}, fb(T.p0, T.q0, T.b0), TW, TH); cycle = 0; healing = 0; closing = 0; opened = 0; }
+let opened = 0;
+function sim(dt) {
+  gl.disable(gl.DEPTH_TEST); clock += dt;
+  if (healing > 0) { healing -= dt; opened += (0 - opened) * .12; if (healing <= 0) { pass(pr.wear, { P: T.p0, B: T.b0, heal: 1 }, fb(T.b1), TW, TH); swap('b0', 'b1'); cycle = 0; opened = 0; } }
+  else if (closing > 0) { closing -= dt; const t = clamp((3.4 - closing) / 2, 0, 1); opened = from * (1 - t * t * (3 - 2 * t)); if (closing <= 0) { cycle = 0; if (auto) healing = 1.3; } }
+  else if (auto && !grab) { cycle += dt; const t = cycle / S.time, e = t < 1 ? t * t * (3 - 2 * t) : 1; opened = S.pull / 2 * e; if (cycle > S.time + 2.2) healing = 1.3; }
+  const sub = phone ? 5 : 7, h = dt / sub, heal = healing > 0 ? .02 + .10 * (1 - healing / 1.3) : 0;
+  for (let i = 0; i < sub; i++) {
+    pass(pr.move, { P: T.p0, Q: T.q0, dt: h, sag: S.sag, open: opened, damp: .994, heal, hold: grab ? grab.to : [0, 0, 0], holdC: grab ? grab.c : [0, 0, 0], holdR: grab ? Math.max(3, nz * .55) : 0 }, fb(T.p1, T.q1), TW, TH); swap('p0', 'p1'); swap('q0', 'q1');
+    if (heal) continue;
+    for (let k = 0; k < 2; k++) { pass(pr.tie, { P: T.p0, B: T.b0, stiff: S.stiff }, fb(T.p1), TW, TH); swap('p0', 'p1'); }
+    if (S.bump > 0) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.bindFramebuffer(gl.FRAMEBUFFER, R.gridF); gl.viewport(0, 0, 1024, 512); gl.clearBufferfv(gl.COLOR, 0, [-1, 0, 0, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]); bind(pr.file, { P: T.p0, tick: tick = (tick + 1) % 97 }); gl.drawArrays(gl.POINTS, 0, n); gl.disable(gl.DEPTH_TEST);
+      pass(pr.bump, { P: T.p0, Q: T.q0, B: T.b0, H: R.grid, bump: S.bump }, fb(T.p1, T.q1), TW, TH); swap('p0', 'p1'); swap('q0', 'q1'); }
+    pass(pr.wear, { P: T.p0, B: T.b0, tough: S.tough, yield_: S.yield_, neck: S.neck, creep: S.creep, clump: S.clump, dt: h, heal: 0 }, fb(T.b1), TW, TH); swap('b0', 'b1'); }
+}
+// ---- camera and drawing ----
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const view = (e, t) => { const z = norm(e.map((v, i) => v - t[i])), x = norm(cross([0, 1, 0], z)), y = cross(z, x); return { V: new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]), I: new Float32Array([...x, 0, ...y, 0, ...z, 0, ...e, 1]), x, y, z, e }; };
+const SUN = norm([-.45, .85, .55]), SH = phone ? 1024 : 2048; let zoom = 1, cam = null, lens = [1, 1], scale = phone ? .75 : 1; const lin = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
+R.z = tex(SH, SH, gl.R32F, gl.RED); R.zf = fbo([R.z], [SH, SH]);
+function fit() { const d = Math.min(devicePixelRatio || 1, 1.5) * scale, w = Math.max(2, Math.round(cv.clientWidth * d)), h = Math.max(2, Math.round(cv.clientHeight * d)); if (R.w === w && R.h === h) return; if (R.g) { gl.deleteTexture(R.g); gl.deleteTexture(R.k); gl.deleteTexture(R.q); for (const m of R.m) { gl.deleteTexture(m.g); gl.deleteTexture(m.q); gl.deleteTexture(m.k); gl.deleteFramebuffer(m.f); } gl.deleteRenderbuffer(R.gf.r); gl.deleteFramebuffer(R.gf); } R.w = cv.width = w; R.h = cv.height = h; R.g = tex(w, h, gl.RGBA16F); R.k = tex(w, h, gl.RGBA8); R.q = tex(w, h, gl.RGBA16F); R.gf = fbo([R.g, R.k, R.q], [w, h]); R.m = [0, 1].map(() => { const g = tex(w, h, gl.RGBA16F), q = tex(w, h, gl.RGBA16F), k = tex(w, h, gl.RGBA8); return { g, q, k, f: fbo([g, q, k]) }; }); }
+function draw() {
+  fit(); const asp = R.w / R.h, f = .36, wide = 3.1 + Math.max(opened * 2, .8) + .9, D = Math.max(wide / 2 / (f * asp), 1.9 / f) * zoom + .6; draw.d = (draw.d || D) + (D - (draw.d || D)) * .08; const d = draw.d, a = spin[0], b = spin[1]; cam = view([Math.sin(a) * Math.cos(b) * d, Math.sin(b) * d, Math.cos(a) * Math.cos(b) * d], [0, -.12, 0]); lens = [f * asp, f];
+  const zn = d * .15, zf = d + 14, J = new Float32Array([1 / lens[0], 0, 0, 0, 0, 1 / lens[1], 0, 0, 0, 0, -(zf + zn) / (zf - zn), -1, 0, 0, -2 * zf * zn / (zf - zn), 0]);
+  const X = 1.8 + opened, lv = view(SUN.map(v => v * 8), [0, 0, 0]), LJ = new Float32Array([1 / X, 0, 0, 0, 0, 1 / X, 0, 0, 0, 0, -1 / 8, 0, 0, 0, -1, 1]);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); const base = { P: T.p0, B: T.b0, big: 1.18, fuzz: S.fuzz };
+  gl.bindFramebuffer(gl.FRAMEBUFFER, R.zf); gl.viewport(0, 0, SH, SH); gl.clearBufferfv(gl.COLOR, 0, [1, 1, 1, 1]); gl.clearBufferfv(gl.DEPTH, 0, [1]); bind(pr.shade, { ...base, V: lv.V, J: LJ, px: SH / 2 / X }); gl.drawArrays(gl.POINTS, 0, n);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, R.gf); gl.viewport(0, 0, R.w, R.h); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 2, [0, 0, 0, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]); bind(pr.dots, { ...base, V: cam.V, iV: cam.I, J, px: R.h / 2 / lens[1] }); gl.drawArrays(gl.POINTS, 0, n);
+  gl.disable(gl.DEPTH_TEST); let src = { g: R.g, q: R.q, k: R.k }; if (S.melt > .05) for (let i = 0; i < 3; i++) { const to = R.m[i % 2]; pass(pr.melt, { G: src.g, W: src.q, K: src.k, res: [R.w, R.h], lens: [...lens, 0, 0], wide: S.melt * [1, .7, .4][i], turn: i * 2.1 }, to.f, R.w, R.h); src = to; }
+  pass(pr.light, { G: src.g, K: src.k, W: src.q, Z: R.z, res: [R.w, R.h], lens: [...lens, 0, 0], iV: cam.I, SM: mul(LJ, lv.V), sun: SUN, skin: lin(S.skin), core: lin(S.core), wallc: lin(S.floor), ground: -ny * L * .5 - L * 14.6 }, null, R.w, R.h);
+}
+// ---- your hands: drag the foam to tear it, drag beside it to look around ----
+const rayAt = e => { const r = cv.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width * 2 - 1) * lens[0], y = (1 - (e.clientY - r.top) / r.height * 2) * lens[1]; return norm([0, 1, 2].map(i => cam.x[i] * x + cam.y[i] * y - cam.z[i])); };
+let look = null, pinch = null; const pts = new Map(), apart = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+cv.onpointerdown = e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { grab = look = null; pinch = [apart(), zoom]; return; } if (grab || look || pinch) return; cv.setPointerCapture(e.pointerId); cv.classList.add('on'); const d = rayAt(e), P = new Float32Array(TW * TH * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, fb(T.p0)); gl.readPixels(0, 0, TW, TH, gl.RGBA, gl.FLOAT, P); let best = -1, bt = 1e9;
+  for (let i = 0; i < n; i++) { const o = [P[i * 4] - cam.e[0], P[i * 4 + 1] - cam.e[1], P[i * 4 + 2] - cam.e[2]], t = dot(o, d), m = dot(o, o) - t * t; if (m < L * L * 2.2 && t < bt) { bt = t; best = i; } }
+  if (best < 0) { look = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; }
+  grab = { id: e.pointerId, t: bt, c: [best % nx, Math.floor(best / nx) % ny, Math.floor(best / nx / ny)], to: [P[best * 4], P[best * 4 + 1], P[best * 4 + 2]] }; healing = 0; };
+cv.onpointermove = e => { if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]); if (pinch) { if (pts.size === 2) zoom = clamp(pinch[1] * pinch[0] / apart(), .25, 2.5); return; } if (grab && e.pointerId === grab.id) { const d = rayAt(e), k = grab.t / Math.max(.2, 1); grab.to = [0, 1, 2].map(i => cam.e[i] + d[i] * k); } else if (look && e.pointerId === look.id) { spin[0] -= (e.clientX - look.x) * .006; spin[1] = clamp(spin[1] + (e.clientY - look.y) * .005, -.05, 1.3); look.x = e.clientX; look.y = e.clientY; } };
+cv.onpointerup = cv.onpointercancel = e => { pts.delete(e.pointerId); if (!pts.size) pinch = null; grab = look = null; cv.classList.remove('on'); };
+cv.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * .001), .25, 2.5); }, { passive: false });
+// ---- controls: number boxes, arrow keys (Shift = ten steps), double-click a name to reset ----
+const sync = [];
+for (const [k, name, lo, hi, st] of ROWS) { const l = document.createElement('label'), t = document.createElement('span'), q = Object.assign(document.createElement('input'), { type: 'number', step: st }), r = Object.assign(document.createElement('input'), { type: 'range', min: lo, max: hi, step: st }); t.textContent = name; q.setAttribute('aria-label', name); const show = () => { r.value = S[k]; if (document.activeElement !== q) q.value = +S[k].toFixed(2); }; r.oninput = () => { S[k] = +r.value; show(); }; q.onchange = () => { if (q.value !== '' && isFinite(+q.value)) S[k] = Math.max(0, +q.value); q.value = S[k]; r.value = S[k]; }; r.onkeydown = q.onkeydown = e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key] || (e.target === r && { ArrowRight: 1, ArrowLeft: -1 }[e.key]); if (d) { e.preventDefault(); S[k] = clamp(S[k] + d * st * (e.shiftKey ? 10 : 1), 0, Math.max(hi, S[k])); q.value = +S[k].toFixed(2); r.value = S[k]; } if (e.key === 'Enter') q.blur(); }; t.ondblclick = () => { S[k] = { ...BASE, ...LOOKS[look_] }[k]; show(); }; sync.push(show); l.append(t, q, r); $('rows').append(l); }
+for (const [k, name] of [['skin', 'Outside'], ['core', 'Inside'], ['floor', 'Background']]) { const l = document.createElement('label'), c = Object.assign(document.createElement('input'), { type: 'color' }); l.className = 'c'; l.append(name, c); c.oninput = () => S[k] = c.value; sync.push(() => c.value = S[k]); $('rows').append(l); }
+let look_ = 'Foam'; const press = (el, v) => el.setAttribute('aria-pressed', v);
+for (const k in LOOKS) { const b = document.createElement('button'); b.textContent = k; b.onclick = () => { look_ = k; Object.assign(S, BASE, LOOKS[k]); sync.forEach(f => f()); [...$('looks').children].forEach(x => press(x, x === b)); fresh(); }; press(b, k === look_); $('looks').append(b); }
+for (const k in SIZES) { const b = document.createElement('button'), [x, y, z] = SIZES[k]; b.textContent = k; b.title = (x * y * z).toLocaleString() + ' grains'; b.onclick = () => { size = k; make(); [...$('sizes').children].forEach(q => press(q, q === b)); }; press(b, k === size); $('sizes').append(b); }
+$('hide').onclick = () => document.body.classList.add('clean'); $('back').onclick = () => document.body.classList.remove('clean');
+$('auto').onclick = () => { auto = !auto; press($('auto'), auto); }; $('heal').onclick = () => { closing = 0; healing = 1.3; }; $('shove').onclick = () => { if (healing <= 0 && closing <= 0) { from = opened; closing = 3.4; } }; $('pause').onclick = () => { paused = !paused; press($('pause'), paused); $('pause').textContent = paused ? 'Play' : 'Pause'; };
+const menu = v => { document.body.classList.toggle('shut', !v); $('menu').textContent = v ? 'Close' : 'Controls'; $('menu').setAttribute('aria-expanded', v); }; $('menu').onclick = () => menu(document.body.classList.contains('shut')); menu(false);
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !/INPUT/.test(document.activeElement.tagName)) document.body.classList.toggle('clean'); });
+sync.forEach(f => f()); make(); let last = 0, slow = 0, cnt = 0, t0 = 0;
+function loop(t) { requestAnimationFrame(loop); const gap = t - last; last = t; if (!paused) sim(1 / 60); draw(); cnt++; if (t - t0 > 1000) { const fps = cnt * 1000 / (t - t0); cnt = 0; t0 = t; if (gap < 250 && !document.hidden) { slow = fps < 38 ? slow + 1 : 0; if (slow > 2 && scale > .55) { scale *= .85; slow = 0; } $('msg').textContent = `${n.toLocaleString()} grains · ${Math.round(fps)} fps · drag the foam to rip it`; } } }
+requestAnimationFrame(loop);
+window.foam = { S, sim, draw, get T() { return T; }, get n() { return n; }, get opened() { return opened; }, set auto(v) { auto = v; }, set paused(v) { paused = v; }, fresh, finish: () => { const p = new Float32Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, fb(T.p0)); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, p); return [...p]; },
+  shove: () => $('shove').click(), read(t) { const a = new Float32Array(TW * TH * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, fb(T[t])); gl.readPixels(0, 0, TW, TH, gl.RGBA, gl.FLOAT, a); return a; },
+  stats() { const a = this.read('b0'), p = this.read('p0'); let torn = 0, bad = 0, st = 0, inside = 0; const M = new Map(), c = i => [i % nx, (i / nx | 0) % ny, i / nx / ny | 0], key = (x, y, z) => x + ',' + y + ',' + z;
+    for (let i = 0; i < n; i++) { let m = Math.round(a[i * 4]), k = 0; for (let b = 0; b < 9; b++) k += !(m >> b & 1); torn += k / 9; st += a[i * 4 + 1]; if (!isFinite(p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2])) bad++; const q = key(...[0, 1, 2].map(j => Math.floor(p[i * 4 + j] / L))); (M.get(q) || M.set(q, []).get(q)).push(i); }
+    // grains that started 4+ apart but now sit well inside each other
+    for (let i = 0; i < n; i++) { const u = [0, 1, 2].map(j => Math.floor(p[i * 4 + j] / L)), ci = c(i); let hit = false; for (let x = -1; x < 2 && !hit; x++) for (let y = -1; y < 2 && !hit; y++) for (let z = -1; z < 2 && !hit; z++) for (const o of M.get(key(u[0] + x, u[1] + y, u[2] + z)) || []) { const co = c(o); if (Math.max(...ci.map((v, k) => Math.abs(v - co[k]))) < 4) continue; if (Math.hypot(p[i * 4] - p[o * 4], p[i * 4 + 1] - p[o * 4 + 1], p[i * 4 + 2] - p[o * 4 + 2]) < L * .5) { hit = true; break; } } inside += hit; }
+    // ties still crossing from one grip to the other: flood from the left
+    const seen = new Uint8Array(n), D = [[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,-1,0],[1,0,1],[1,0,-1],[0,1,1],[0,1,-1]], stack = []; for (let i = 0; i < n; i++) if (i % nx === 0) { seen[i] = 1; stack.push(i); } let joined = false;
+    while (stack.length) { const i = stack.pop(), [x, y, z] = c(i); if (x === nx - 1) { joined = true; break; } D.forEach((d, b) => { for (const s of [1, -1]) { const X = x + d[0] * s, Y = y + d[1] * s, Z = z + d[2] * s; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; const o = X + nx * (Y + ny * Z); if (!seen[o] && Math.round(a[(s > 0 ? i : o) * 4]) >> b & 1) { seen[o] = 1; stack.push(o); } } }); }
+    return { grains: n, torn: +(torn / n).toFixed(3), stretched: +(st / n).toFixed(3), bad, overlapping: inside, joined, opened: +opened.toFixed(2) }; } };
+</script>
+</body>
+</html>
