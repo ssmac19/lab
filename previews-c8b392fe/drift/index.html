@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><title>Gear Guys - Drift v01</title>
+<style>
+body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 40% 25%,#32536a,#172337 80%);font:600 14px system-ui;color:white}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+nav,footer{position:fixed;display:flex;align-items:center;gap:8px;left:18px;right:18px;top:max(18px,env(safe-area-inset-top))}
+footer{top:auto;bottom:max(18px,env(safe-area-inset-bottom));justify-content:center}
+small{opacity:.7;letter-spacing:.12em}button{font:inherit;border:1px solid #fff4;background:#142238bb;color:white;border-radius:24px;padding:10px 16px;cursor:pointer}
+</style>
+<canvas aria-label="Two drifting jelly hearts. Press and hold to draw them toward you."></canvas>
+<nav>Gear Guys <small>DRIFT / 01</small></nav>
+<footer><button id="motion">Tilt</button><button id="play">Pause</button><button id="wipe">Dry glass</button></footer>
+<script>
+const c=document.querySelector('canvas'),ctx=c.getContext('2d'),film=document.createElement('canvas'),wet=film.getContext('2d');
+let W,H,R,t=0,last=0,run=!matchMedia('(prefers-reduced-motion: reduce)').matches,pointer,tilt=false,gx=0,gy=0;
+const bodies=['#ff527d','#ffb12e'].map((ink,i)=>({ink,x:.28+.44*i,y:.36+.28*i,vx:0,vy:0,seed:Math.random()*60,spin:0}));
+function resize(){
+ const d=Math.min(devicePixelRatio,2);
+ for(const b of bodies){b.x=b.x/(W||1)*innerWidth;b.y=b.y/(H||1)*innerHeight}
+ W=innerWidth;H=innerHeight;R=Math.min(W,H)*.208;
+ c.width=W*d;c.height=H*d;ctx.setTransform(d,0,0,d,0,0);
+ film.width=Math.ceil(W/2);film.height=Math.ceil(H/2);wet.setTransform(.5,0,0,.5,0,0)
+}
+resize();addEventListener('resize',resize);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),{sin,cos}=Math;
+function move(b,o,dt){
+ let s=b.seed,dx=b.x-o.x,dy=b.y-o.y,d=Math.hypot(dx,dy)||1;
+ let ax=sin(.65*t+s)+.68*cos(.34*t+s*2),ay=cos(.53*t+s)+.78*sin(.87*t+s*3);
+ if(tilt){ax=.2*ax+gx;ay=.2*ay+gy}
+ if(pointer){ax=clamp((pointer.x-b.x)/R,-1,1);ay=clamp((pointer.y-b.y)/R,-1,1)}
+ const force=Math.max(0,1.85-d/R)*8;
+ function speed(x,v,a,size){
+   const wall=(Math.max(0,R-x)-Math.max(0,x+R-size))/R;
+   return v+(a*R+wall*R*9-v*2.1)*dt
+ }
+ b.vx=speed(b.x,b.vx,ax+force*dx/d,W);b.vy=speed(b.y,b.vy,ay+force*dy/d,H);
+ b.x=clamp(b.x+b.vx*dt,.61*R,W-.61*R);b.y=clamp(b.y+b.vy*dt,.61*R,H-.61*R);
+ b.spin+=dt*(b.vx/R*.52+.14*sin(s+t))
+}
+function draw(b,dt){
+ const {x,y,ink,spin}=b,C=cos(spin),S=sin(spin);
+ const squashX=Math.max(0,1-Math.min(x,W-x)/R),squashY=Math.max(0,1-Math.min(y,H-y)/R);
+ const shape=new Path2D();
+ for(let i=0;i<=128;i++){
+   const a=i*Math.PI/64,w=1+.022*sin(5*a+t*2+b.seed);
+   const u=sin(a)**3*w,v=-(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a)+1.5)/16*w;
+   const X=x+R*(u*C-v*S)*(1+.45*squashY),Y=y+R*(v*C+u*S)*(1+.45*squashX);
+   shape.lineTo(clamp(X,0,W),clamp(Y,0,H))
+ }
+ shape.closePath();
+ if(dt){
+   wet.globalAlpha=1-Math.exp(-dt*.63);wet.fillStyle=ink;wet.fill(shape);
+   wet.lineWidth=3;wet.globalAlpha=1-Math.exp(-dt*2);wet.strokeStyle='#fff';wet.stroke(shape)
+ }
+ ctx.save();ctx.shadowColor='#050928aa';ctx.shadowBlur=R*.24;ctx.shadowOffsetY=R*.14;
+ let g=ctx.createRadialGradient(x-R*.29,y-R*.35,R*.08,x,y,R*1.12);
+ for(const [p,col] of [[0,'#ffdfbc'],[.42,ink],[.81,ink],[1,ink==='#ff527d'?'#ab224f':'#be5622']])g.addColorStop(p,col);
+ ctx.fillStyle=g;ctx.fill(shape);ctx.restore();
+ ctx.save();ctx.clip(shape);ctx.lineWidth=R*.045;ctx.strokeStyle='#fff6';ctx.stroke(shape);
+ ctx.translate(x,y);ctx.rotate(spin);ctx.scale(R,R);
+ function spot(x,y,w,h,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,w,h,-.3,0,7);ctx.fill()}
+ spot(-.56,-.61,.16,.056,'#fff9');spot(-.76,-.48,.042,.04,'#fffb');
+ for(const i of [-1,1]){
+  spot(.34*i,.052,.105,.058,'#d72a4744');
+  spot(.226*i+clamp(b.vx/R,-1,1)*.05,-.13,.055,.084*Math.max(.09,Math.min(1,Math.abs(sin(t+b.seed))*12)),'#32192a')
+ }
+ ctx.beginPath();ctx.arc(0,.006,.14,.18*Math.PI,.82*Math.PI);ctx.lineWidth=.044;ctx.lineCap='round';ctx.strokeStyle='#32192a';ctx.stroke();ctx.restore()
+}
+window.driftFrames=0;
+function frame(now){
+ const dt=run?Math.min(.05,(now-last)/1000):0;last=now;t+=dt;
+ wet.globalCompositeOperation='destination-out';wet.globalAlpha=1-Math.exp(-dt/24);wet.fillRect(0,0,W,H);wet.globalCompositeOperation='source-over';
+ ctx.clearRect(0,0,W,H);ctx.globalAlpha=.45;ctx.drawImage(film,0,0,W,H);ctx.globalAlpha=1;
+ for(const [i,b] of bodies.entries()){move(b,bodies[1-i],dt);draw(b,dt)}
+ window.driftFrames++;requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame);
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pointer=e};c.onpointermove=e=>{if(pointer)pointer=e};c.onlostpointercapture=()=>pointer=null;
+wipe.onclick=()=>wet.clearRect(0,0,W,H);
+function label(){play.textContent=run?'Pause':'Play'}label();play.onclick=()=>{run=!run;label()};
+let timer;
+function orient(e){
+ if(e.gamma==null||e.beta==null)return;
+ clearTimeout(timer);tilt=true;motion.textContent='Auto';
+ const a=(screen.orientation?.angle||0)*Math.PI/180;
+ gx=clamp((e.gamma*cos(a)+e.beta*sin(a))/24,-2,2);
+ gy=clamp((e.beta*cos(a)-e.gamma*sin(a))/24,-2,2)
+}
+function stopTilt(label){clearTimeout(timer);removeEventListener('deviceorientation',orient);tilt=false;motion.textContent=label}
+motion.onclick=async()=>{
+ if(tilt)return stopTilt('Tilt');
+ try{
+  if(!window.DeviceOrientationEvent||DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error();
+  motion.textContent='Waiting...';addEventListener('deviceorientation',orient);
+  timer=setTimeout(()=>stopTilt('Retry tilt'),2500)
+ }catch{stopTilt('Retry tilt')}
+}
+</script></html>
