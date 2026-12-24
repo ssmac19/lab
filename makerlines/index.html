@@ -14,7 +14,7 @@
 <link rel="icon" href="https://media.smacadams.com/brand/favicon.svg" type="image/svg+xml">
 <script>try{if(window.top!==window.self)document.documentElement.classList.add('framed')}catch(e){document.documentElement.classList.add('framed')}</script>
 <style>
-:root{--bg:#0f1012;--pn:#16171a;--pn2:#1e2024;--bd:#2a2c31;--tx:#dcdad4;--mu:#8b8a86;--ac:#ff7a45;--ac2:#3db3ff;--act:#1d0e05;--on:color-mix(in srgb,var(--ac) 14%,var(--pn));--glass:color-mix(in srgb,var(--pn) 93%,transparent);--glass2:color-mix(in srgb,var(--bg) 78%,transparent)}
+:root{--gs:#ff9e64;--gm:#d68bea;--gc:#5ec4b6;--gv:#6cb6ff;--gp:#e6c35c;--ge:#7fd08a;--bg:#0f1012;--pn:#16171a;--pn2:#1e2024;--bd:#2a2c31;--tx:#dcdad4;--mu:#8b8a86;--ac:#ff7a45;--ac2:#3db3ff;--act:#1d0e05;--on:color-mix(in srgb,var(--ac) 14%,var(--pn));--glass:color-mix(in srgb,var(--pn) 93%,transparent);--glass2:color-mix(in srgb,var(--bg) 78%,transparent)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 #app{display:grid;grid-template-columns:60px 1fr 304px;height:100vh;height:100dvh}
@@ -23,9 +23,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.
 .tool{position:relative;width:48px;height:46px;border-radius:9px;border:1px solid transparent;background:none;color:var(--tx);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:9.5px system-ui,sans-serif;opacity:.72;padding:0}
 .tool svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tool:hover{background:var(--pn2);opacity:1}
-.tool.on{background:var(--on);border-color:var(--ac);color:var(--ac);opacity:1}
+.tool svg{color:var(--g)}
+.tool.on{background:color-mix(in srgb,var(--g) 18%,var(--pn));border-color:var(--g);color:var(--g);opacity:1}
+.rlab{font:600 8.5px system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--g);margin:3px 0 1px;padding-top:5px;border-top:2px solid var(--g);width:48px;text-align:center}
 .tool i{position:absolute;top:2px;right:4px;font-style:normal;font-size:8px;color:var(--mu)}
-.rsep{width:34px;height:1px;background:var(--bd);margin:5px 0}
 #stage{position:relative;overflow:hidden;min-width:0}
 #gl,#plot{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #plot{display:none;cursor:grab}
@@ -52,7 +53,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.
 #panel::-webkit-scrollbar{width:8px}#panel::-webkit-scrollbar-thumb{background:#2c2e33;border-radius:4px}
 .sec{border-bottom:1px solid var(--bd)}
 .sec>h3{margin:0;padding:10px 12px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);cursor:pointer;display:flex;justify-content:space-between;user-select:none;font-weight:600}
-.sec>h3:hover{color:var(--tx)}
+.sec>h3{color:var(--g);background:color-mix(in srgb,var(--g) 13%,var(--pn));border-left:3px solid var(--g)}
+.sec>h3:hover{background:color-mix(in srgb,var(--g) 22%,var(--pn))}
+.sec.closed>h3{border-left-color:color-mix(in srgb,var(--g) 45%,var(--pn))}
+.sec>.bd{border-left:3px solid color-mix(in srgb,var(--g) 30%,var(--pn))}
+.sec .sub{color:var(--g)}
 .sec>h3 em{font-style:normal;color:var(--ac);text-transform:none;letter-spacing:0;font-weight:400}
 .sec.closed>.bd{display:none}
 .sec>.bd{padding:0 12px 12px}
@@ -88,9 +93,17 @@ input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;curs
 #app.zen~#ver,html:has(#app.zen) #ver{display:none}
 #tbar{position:absolute;right:10px;bottom:10px;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 20px)}
 #tbar .btn{padding:7px 10px}
-#tbar .btn.on{background:var(--on);border-color:var(--ac);color:var(--ac)}
+#tbar .btn,#mstrip .btn{--g:var(--gs);border-color:color-mix(in srgb,var(--g) 38%,var(--bd))}
+#tbar .btn.gv{--g:var(--gv)}
+#tbar .btn.on{background:color-mix(in srgb,var(--g) 20%,var(--pn));border-color:var(--g);color:var(--g)}
+#top>#mstrip{flex-basis:100%;display:flex;flex-wrap:wrap;gap:5px;align-items:center;pointer-events:none}
+#mstrip>*{pointer-events:auto}
+#mstrip .btn{--g:var(--gm)}
+#mstrip .btn.on{background:color-mix(in srgb,var(--g) 24%,var(--pn));border-color:var(--g);color:var(--tx);box-shadow:inset 0 0 0 1px var(--g)}
+#mstrip .btn i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--g);margin-right:6px;vertical-align:-1px}
+#mstrip select{width:auto;border-color:color-mix(in srgb,var(--gm) 38%,var(--bd));border-radius:8px;padding:6px 8px;background:var(--pn)}
 #tbar .sep{width:1px;background:var(--bd);margin:2px 2px}
-@media (any-pointer:coarse){#tbar .btn{padding:11px 14px;font-size:13px}}
+@media (any-pointer:coarse){#tbar .btn,#mstrip .btn,#mstrip select{padding:11px 14px;font-size:13px}}
 #app.zen #tbar{display:none!important}
 #pinTag{color:var(--ac2);background:var(--glass2);padding:5px 9px;border-radius:7px;white-space:nowrap}
 @media (max-width:900px){
@@ -102,13 +115,13 @@ input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;curs
   #status{display:none}
   #panelBtn{margin-left:auto}
 }
-@media (max-width:600px){html.framed #top{right:56px}}
+@media (max-width:600px){html.framed #top{right:56px} #mstrip .msx{display:none}}   /* phone: these live in Surface > Masks */
 kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0 4px;font:10px ui-monospace,monospace;color:var(--tx)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v12</div>
+<div id="ver" title="makerlines version">v13</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -123,20 +136,21 @@ kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0
       <button class="btn ac" id="svgBtn" style="display:none">Download SVG</button>
       <div id="status">ready</div>
       <button class="btn" id="zenBtn" title="Hide all controls (H)">Hide</button><button class="btn" id="panelBtn" title="Settings panel">☰</button>
+      <div id="mstrip" style="display:none"></div>
     </div>
     <div id="tip"></div>
     <div id="tbar">
-      <button class="btn" id="tbView" title="Drags turn the view instead of sculpting the cloth. Two fingers zoom and pan.">✋ Turn view</button>
-      <button class="btn" id="tbPan" style="display:none" title="With Turn view on: one finger / pen pans the view instead of turning it">↔ Pan</button>
+      <button class="btn gv" id="tbView" title="Drags turn the view instead of sculpting the cloth. Two fingers zoom and pan.">✋ Turn view</button>
+      <button class="btn gv" id="tbPan" style="display:none" title="With Turn view on: one finger / pen pans the view instead of turning it">↔ Pan</button>
       <span class="sep"></span>
       <button class="btn" id="tbInv" title="Brushes do the opposite, same as holding Shift: push in, deflate, erase mask, unpin">± Reverse brush</button>
       <button class="btn" id="tbSym" title="Mirror left/right: every pull, brush and mask stroke is copied to the other side (M)">⇋ Mirror</button>
       <button class="btn" id="tbRm" title="Smaller brush ( [ )">Brush −</button><button class="btn" id="tbRp" title="Bigger brush ( ] )">Brush +</button>
       <span class="sep"></span>
-      <button class="btn" id="tbFront" title="Straight-on front view">Front</button><button class="btn" id="tbSide" title="Straight-on side view">Side</button><button class="btn" id="tbTop" title="Look straight down (T)">Top</button><button class="btn" id="tbBack" title="Straight-on back view">Back</button>
-      <button class="btn" id="tbPrint" title="The view the plot is drawn from (the pinned plot view, or the preset's own view) (P)">⌖ Print view</button>
-      <button class="btn" id="tbSetPrint" title="Make the angle you see now the print view: Plot and every download draw from it (Shift+P)">Set print view</button>
-      <button class="btn on" id="tbSnap" title="Orbiting near straight down snaps to the top view (Alt skips it)">Snap</button>
+      <button class="btn gv" id="tbFront" title="Straight-on front view">Front</button><button class="btn gv" id="tbSide" title="Straight-on side view">Side</button><button class="btn gv" id="tbTop" title="Look straight down (T)">Top</button><button class="btn gv" id="tbBack" title="Straight-on back view">Back</button>
+      <button class="btn gv" id="tbPrint" title="The view the plot is drawn from (the pinned plot view, or the preset's own view) (P)">⌖ Print view</button>
+      <button class="btn gv" id="tbSetPrint" title="Make the angle you see now the print view: Plot and every download draw from it (Shift+P)">Set print view</button>
+      <button class="btn gv on" id="tbSnap" title="Orbiting near straight down snaps to the top view (Alt skips it)">Snap</button>
     </div>
     <div id="pstats"></div>
     <div id="busy"><div>working…</div></div>
@@ -166,7 +180,7 @@ const nextFrame = () => new Promise(r => { let d = false; const go = () => { if 
 /* ---------------- parameters ---------------- */
 const famDefaults = (o) => Object.assign({
   on: true, field: 'planar', az: 0, el: 0, glue: 0, count: 160, offset: 0.5, trimLo: 0, trimHi: 1,
-  cx: 0, cy: 0.4, cz: 0, wobble: 0, wobbleScale: 3, maskClip: 'off', ink: '#151515'
+  cx: 0, cy: 0.4, cz: 0, wobble: 0, wobbleScale: 3, maskClip: 'off', maskCh: 0, ink: '#151515'
 }, o);
 const DEF = {
   // sim
@@ -177,7 +191,9 @@ const DEF = {
   tool: 'grab', sym: false, radius: 0.12, strength: 0.5, hardness: 0.35, crumpleScale: 9,
   // displacement
   dispType: 'fbm', amp: 0.07, scale: 2.6, octaves: 4, rough: 0.5, warp: 0.6, seed: 3, dispDir: 'normal',
-  edgeFade: 0, useMask: false, maskInvert: false,
+  edgeFade: 0, useMask: false, maskInvert: false, noiseCh: 0,
+  // v13: three masks. maskCh = the one you paint; brushMask = off | inside | outside that mask
+  maskCh: 0, brushMask: 'off', maskInk: ['#d3322b', '#1f8a4c', '#2458d6'],
   // lines
   fam: [famDefaults({}), famDefaults({ on: false, az: 90, count: 120, ink: '#1d45b8' })],
   outline: true, silhouette: false, edgeInk: '#151515',
@@ -188,7 +204,7 @@ const DEF = {
   paper: 'A4', landscape: true, paperW: 297, paperH: 210, margin: 15, pen: 0.3,
   weight: 'pen', lineW: 2.5,   // v09: pen | marker | ribbon
   plotRes: 448, depthRes: 2048, hlr: true, simplify: 0.02, minLen: 0.3, joinTol: 0.1, thin: true, thinGap: 0.25,
-  maskText: 'HELLO', maskFont: 'sans-serif', maskBold: true, maskSize: 0.35, maskThresh: 0,
+  maskText: 'HELLO', maskFont: 'sans-serif', maskBold: true, maskSize: 0.35, maskThresh: 0, maskRaise: false,
   showTravel: false, svgColors: false, drawSpeed: 30, travelSpeed: 80, liftTime: 0.25,
   // g-code
   gPreset: 'z', gUp: 'G0 Z3', gDown: 'G1 Z0 F1500', gFeed: 2500, gTravel: 6000, gFlipY: true, gDwell: 0, gOffX: 0, gOffY: 0,
@@ -317,14 +333,37 @@ function ensureNoise(R) {
 }
 
 /* ---------------- mask ---------------- */
-let mask = new Float32Array(MR * MR);
+// v13: three masks (R, G, B). Where they overlap, the first one wins when lines are split by mask.
+const MASKN = ['red', 'green', 'blue'], MASKC = ['#ff5a5f', '#43d17c', '#4f92ff'];
+const MASKOPT = MASKN.map((n, c) => [c, n]);
+const BRUSHMASK = [['off', 'everywhere'], ['inside', 'only inside the mask'], ['outside', 'only outside the mask']];
+const masks = [0, 1, 2].map(() => new Float32Array(MR * MR));
+const maskVer = [0, 0, 0];
 let maskVersion = 0;
-const maskAt = (u, v) => bilinear(mask, MR, u, v);
+const touchMask = c => { maskVer[c]++; maskVersion++; };
+const maskAt = (u, v, c) => bilinear(masks[c], MR, u, v);
+const topMask = (u, v) => maskAt(u, v, 0) >= 0.5 ? 0 : maskAt(u, v, 1) >= 0.5 ? 1 : maskAt(u, v, 2) >= 0.5 ? 2 : -1;
+const usedCache = [0, 1, 2].map(() => ({ v: -1, used: false }));
+function maskUsed(c) { const k = usedCache[c]; if (k.v !== maskVer[c]) { k.v = maskVer[c]; k.used = masks[c].some(x => x >= 0.5); } return k.used; }
+// What a line layer turns into on paper. Numbers never move: A = 1, B = 2, edges = 3,
+// split by mask = 11 red, 12 green, 13 blue, 14 rest (B: 21-24). iDraw / AxiDraw pick pens by these.
+const EDGE_NUM = 3;
+function linePieces(f, fi) {
+  const L = 'AB'[fi], base = fi + 1, c = f.maskCh | 0;
+  if (f.maskClip === 'inside' || f.maskClip === 'outside') { const w = f.maskClip === 'inside'; return [{ num: base, name: 'lines ' + L, ink: f.ink, li: fi, test: (u, v) => (maskAt(u, v, c) >= 0.5) === w }]; }
+  if (f.maskClip === 'split' || f.maskClip === 'splitrest') {
+    const o = [];
+    for (let k = 0; k < 3; k++) if (maskUsed(k)) o.push({ num: base * 10 + 1 + k, name: `lines ${L} ${MASKN[k]}`, ink: P.maskInk[k], li: 3 + k, test: (u, v) => topMask(u, v) === k });
+    if (f.maskClip === 'splitrest') o.push({ num: base * 10 + 4, name: `lines ${L} rest`, ink: f.ink, li: fi, test: (u, v) => topMask(u, v) < 0 });
+    return o;
+  }
+  return [{ num: base, name: 'lines ' + L, ink: f.ink, li: fi, test: null }];
+}
 
 /* displacement per surface vertex (cached by grid size) */
 const dispCache = new Map();
 function dispGrid(M) {
-  const key = `${NOISE.version}|${maskVersion}|${P.amp}|${P.useMask}|${P.maskInvert}|${P.edgeFade}|${P.closed}`;
+  const key = `${NOISE.version}|${maskVersion}|${P.amp}|${P.useMask}|${P.noiseCh}|${P.maskInvert}|${P.edgeFade}|${P.closed}`;
   const eFade = P.closed ? Math.max(P.edgeFade, 0.08) : P.edgeFade;
   const c = dispCache.get(M);
   if (c && c.key === key) return c.arr;
@@ -336,7 +375,7 @@ function dispGrid(M) {
       for (let i = 0; i < M; i++) {
         const u = i / (M - 1);
         let d = P.amp * bilinear(NOISE.field, NOISE.R, u, v);
-        if (P.useMask) { let m = maskAt(u, v); if (P.maskInvert) m = 1 - m; d *= m; }
+        if (P.useMask) { let m = maskAt(u, v, P.noiseCh); if (P.maskInvert) m = 1 - m; d *= m; }
         if (eFade > 0) { const e = Math.min(u, 1 - u, v, 1 - v) / eFade; d *= e >= 1 ? 1 : e * e * (3 - 2 * e); }
         arr[j * M + i] = d;
       }
@@ -773,15 +812,15 @@ scene.background = new THREE.Color(0x17181b);
 // v11: themes = CSS colour variables + the 3D background. Pen ink colours are left alone (they stand for real pens).
 const THEMES = {
   studio: { name: 'Studio (ZBrush grey)', scene: '#17181b', v: {} },
-  everforest: { name: 'Everforest', scene: '#2d353b', v: { bg: '#232a2e', pn: '#2d353b', pn2: '#343f44', bd: '#475258', tx: '#d3c6aa', mu: '#859289', ac: '#a7c080', ac2: '#7fbbb3', act: '#232a2e' } },
-  gruvbox: { name: 'Gruvbox', scene: '#282828', v: { bg: '#1d2021', pn: '#282828', pn2: '#32302f', bd: '#504945', tx: '#ebdbb2', mu: '#a89984', ac: '#fe8019', ac2: '#83a598', act: '#1d2021' } },
-  catppuccin: { name: 'Catppuccin Mocha (default)', scene: '#1e1e2e', v: { bg: '#11111b', pn: '#181825', pn2: '#1e1e2e', bd: '#313244', tx: '#cdd6f4', mu: '#9399b2', ac: '#cba6f7', ac2: '#89b4fa', act: '#11111b' } },
+  everforest: { name: 'Everforest', scene: '#2d353b', v: { bg: '#232a2e', pn: '#2d353b', pn2: '#343f44', bd: '#475258', tx: '#d3c6aa', mu: '#859289', ac: '#a7c080', ac2: '#7fbbb3', act: '#232a2e', gs: '#e69875', gm: '#d699b6', gc: '#83c092', gv: '#7fbbb3', gp: '#dbbc7f', ge: '#a7c080' } },
+  gruvbox: { name: 'Gruvbox', scene: '#282828', v: { bg: '#1d2021', pn: '#282828', pn2: '#32302f', bd: '#504945', tx: '#ebdbb2', mu: '#a89984', ac: '#fe8019', ac2: '#83a598', act: '#1d2021', gs: '#fe8019', gm: '#d3869b', gc: '#8ec07c', gv: '#83a598', gp: '#fabd2f', ge: '#b8bb26' } },
+  catppuccin: { name: 'Catppuccin Mocha (default)', scene: '#1e1e2e', v: { bg: '#11111b', pn: '#181825', pn2: '#1e1e2e', bd: '#313244', tx: '#cdd6f4', mu: '#9399b2', ac: '#cba6f7', ac2: '#89b4fa', act: '#11111b', gs: '#fab387', gm: '#f5a7dc', gc: '#94e2d5', gv: '#89b4fa', gp: '#f9e2af', ge: '#a6e3a1' } },
 };
 const UI = { theme: 'catppuccin' };
 try { UI.theme = localStorage.getItem('makerlines.theme') || 'catppuccin'; } catch (e) { }
 function applyTheme() {
   const t = THEMES[UI.theme] || THEMES.studio, st = document.documentElement.style;
-  for (const k of ['bg', 'pn', 'pn2', 'bd', 'tx', 'mu', 'ac', 'ac2', 'act']) t.v[k] ? st.setProperty('--' + k, t.v[k]) : st.removeProperty('--' + k);
+  for (const k of ['bg', 'pn', 'pn2', 'bd', 'tx', 'mu', 'ac', 'ac2', 'act', 'gs', 'gm', 'gc', 'gv', 'gp', 'ge']) t.v[k] ? st.setProperty('--' + k, t.v[k]) : st.removeProperty('--' + k);
   scene.background.set(t.scene);
   try { localStorage.setItem('makerlines.theme', UI.theme); } catch (e) { }
 }
@@ -805,7 +844,7 @@ const sheetMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness:
 const sheet = new THREE.Mesh(sheetGeo, sheetMat); scene.add(sheet);
 let dispSurf = null, sheetM = 0;
 
-const lineCols = [0xff7a45, 0x3db3ff, 0xf2f2f2];
+const lineCols = [0xff7a45, 0x3db3ff, 0xf2f2f2, 0xff5a5f, 0x43d17c, 0x4f92ff];   // A, B, edges, then red / green / blue pieces
 const lineObjs = lineCols.map(c => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
   const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.95 }));
@@ -851,17 +890,23 @@ function updateSheet() {
   }
   sheetGeo.attributes.position.array.set(dispSurf.pos); sheetGeo.attributes.position.needsUpdate = true;
   sheetGeo.attributes.normal.array.set(dispSurf.nrm); sheetGeo.attributes.normal.needsUpdate = true;
-  const showMask = P.useMask || P.tool === 'mask';
-  const ck = `${M}|${maskVersion}|${showMask}|${P.maskInvert}`;
+  // Mask tool or masked brushes: show all three. Otherwise only the one shaping the bumps.
+  const all = P.tool === 'mask' || P.brushMask !== 'off', showMask = all || P.useMask;
+  const ck = `${M}|${maskVersion}|${all}|${showMask}|${P.maskCh}|${P.noiseCh}|${P.maskInvert}`;
   if (ck !== colorKey) {
     colorKey = ck;
-    const col = sheetGeo.attributes.color.array;
-    const base = [0.36, 0.37, 0.41], mc = [0.25, 0.85, 0.6];
+    const col = sheetGeo.attributes.color.array, base = [0.36, 0.37, 0.41];
+    const tint = [[0.95, 0.22, 0.24], [0.16, 0.8, 0.42], [0.2, 0.46, 1]];
+    const show = [2, 1, 0].filter(c => all ? maskVer[c] : showMask && c === P.noiseCh);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      let m = showMask ? maskAt(i / (M - 1), j / (M - 1)) : 0;
-      if (showMask && P.maskInvert && P.useMask) m = 1 - m;
-      m *= 0.65; const o = (j * M + i) * 3;
-      col[o] = base[0] + (mc[0] - base[0]) * m; col[o + 1] = base[1] + (mc[1] - base[1]) * m; col[o + 2] = base[2] + (mc[2] - base[2]) * m;
+      const o = (j * M + i) * 3; let R = base[0], G = base[1], B = base[2];
+      for (const c of show) {
+        let m = maskAt(i / (M - 1), j / (M - 1), c);
+        if (!all && P.maskInvert) m = 1 - m;
+        m *= all && c !== P.maskCh ? 0.45 : 0.72;
+        R += (tint[c][0] - R) * m; G += (tint[c][1] - G) * m; B += (tint[c][2] - B) * m;
+      }
+      col[o] = R; col[o + 1] = G; col[o + 2] = B;
     }
     sheetGeo.attributes.color.needsUpdate = true;
   }
@@ -877,52 +922,48 @@ function camInfoFor(c) {
   const d = new THREE.Vector3(); c.getWorldDirection(d);
   return { pos: c.position.toArray(), dir: d.toArray(), ortho: !!c.isOrthographicCamera };
 }
-let lineBuf = [new Float32Array(30000), new Float32Array(30000), new Float32Array(30000)];
+let lineBuf = lineCols.map(() => new Float32Array(30000));
 let lastLinesMs = 0, lastLinesAt = 0, previewNote = '';
 function updateLiveLines() {
   const t0 = performance.now();
   previewNote = '';
   const surf = dispSurf, M = surf.M, ci = camInfoFor(cam);
-  const fill = (li, polyFn) => {
-    let buf = lineBuf[li], n = 0;
-    const push = (pts) => {
-      const cnt = pts.length / 3 - 1; if (cnt < 1) return;
-      if (n + cnt * 6 > buf.length) { const nb = new Float32Array(Math.max(buf.length * 2, n + cnt * 6 + 1024)); nb.set(buf.subarray(0, n)); buf = nb; }
-      for (let c = 0; c < cnt; c++) { buf[n++] = pts[c * 3]; buf[n++] = pts[c * 3 + 1]; buf[n++] = pts[c * 3 + 2]; buf[n++] = pts[c * 3 + 3]; buf[n++] = pts[c * 3 + 4]; buf[n++] = pts[c * 3 + 5]; }
-    };
-    polyFn(push);
-    lineBuf[li] = buf;
-    const g = lineObjs[li].geometry;
-    if (g.attributes.position.array !== buf) g.setAttribute('position', new THREE.BufferAttribute(buf, 3));
-    g.attributes.position.needsUpdate = true; g.setDrawRange(0, n / 3);
+  const cnts = lineBuf.map(() => 0);
+  const push = (li, pts) => {
+    const cnt = pts.length / 3 - 1; if (cnt < 1) return;
+    let buf = lineBuf[li], n = cnts[li];
+    if (n + cnt * 6 > buf.length) { const nb = new Float32Array(Math.max(buf.length * 2, n + cnt * 6 + 1024)); nb.set(buf.subarray(0, n)); buf = lineBuf[li] = nb; }
+    for (let c = 0; c < cnt; c++) { buf[n++] = pts[c * 3]; buf[n++] = pts[c * 3 + 1]; buf[n++] = pts[c * 3 + 2]; buf[n++] = pts[c * 3 + 3]; buf[n++] = pts[c * 3 + 4]; buf[n++] = pts[c * 3 + 5]; }
+    cnts[li] = n;
   };
-  for (let fi = 0; fi < 2; fi++) {
-    const f = P.fam[fi];
-    lineObjs[fi].visible = P.liveLines && f.on;
-    lineObjs[fi].material.opacity = clamp(frameRect().h / (Math.min(f.count, P.previewCap) * 2.6), 0.15, 0.95);
-    if (!lineObjs[fi].visible) continue;
-    fill(fi, push => {
-      const F = computeField(f, fi, surf, ci);
-      const lv = levelsFor(f, F); if (!lv) return;
-      let { l0, dl, n } = lv;
-      if (n > P.previewCap) { const s = Math.ceil(n / P.previewCap); dl *= s; n = Math.ceil(n / s); previewNote = `preview shows every ${s}th line`; }
-      const clip = f.maskClip;
-      levelSets(M, surf.pos, F, l0, dl, n, (pts, uvs) => {
-        if (clip === 'off') return push(pts);
-        // split by mask
-        let start = -1; const cnt = pts.length / 3;
+  if (P.liveLines) for (let fi = 0; fi < 2; fi++) {
+    const f = P.fam[fi]; if (!f.on) continue;
+    const pieces = linePieces(f, fi), op = clamp(frameRect().h / (Math.min(f.count, P.previewCap) * 2.6), 0.15, 0.95);
+    for (const pc of pieces) lineObjs[pc.li].material.opacity = op;
+    if (!pieces.length) continue;
+    const F = computeField(f, fi, surf, ci), lv = levelsFor(f, F); if (!lv) continue;
+    let { l0, dl, n } = lv;
+    if (n > P.previewCap) { const s = Math.ceil(n / P.previewCap); dl *= s; n = Math.ceil(n / s); previewNote = `preview shows every ${s}th line`; }
+    levelSets(M, surf.pos, F, l0, dl, n, (pts, uvs) => {
+      const cnt = pts.length / 3;
+      for (const pc of pieces) {
+        if (!pc.test) { push(pc.li, pts); continue; }
+        let start = -1;
         for (let c = 0; c <= cnt; c++) {
-          const ok = c < cnt && ((maskAt(uvs[c * 2], uvs[c * 2 + 1]) >= 0.5) === (clip === 'inside'));
+          const ok = c < cnt && pc.test(uvs[c * 2], uvs[c * 2 + 1]);
           if (ok && start < 0) start = c;
-          if (!ok && start >= 0) { if (c - start > 1) push(pts.subarray(start * 3, c * 3)); start = -1; }
+          if (!ok && start >= 0) { if (c - start > 1) push(pc.li, pts.subarray(start * 3, c * 3)); start = -1; }
         }
-      });
+      }
     });
   }
-  lineObjs[2].visible = P.liveLines && (P.outline || P.silhouette);
-  if (lineObjs[2].visible) fill(2, push => {
-    if (P.outline) push(outlinePolyline(surf).pts);
-    if (P.silhouette) { const F = silhouetteField(surf, ci); levelSets(M, surf.pos, F, 0, 1, 1, pts => push(pts)); }
+  if (P.liveLines && P.outline) push(2, outlinePolyline(surf).pts);
+  if (P.liveLines && P.silhouette) { const F = silhouetteField(surf, ci); levelSets(M, surf.pos, F, 0, 1, 1, pts => push(2, pts)); }
+  lineObjs.forEach((l, li) => {
+    l.visible = cnts[li] > 0; if (!l.visible) return;
+    const g = l.geometry, buf = lineBuf[li];
+    if (g.attributes.position.array !== buf) g.setAttribute('position', new THREE.BufferAttribute(buf, 3));
+    g.attributes.position.needsUpdate = true; g.setDrawRange(0, cnts[li] / 3);
   });
   lastLinesMs = performance.now() - t0;
 }
@@ -955,6 +996,7 @@ function resize() {
   if (mode === 'plot') drawPlot();
 }
 new ResizeObserver(resize).observe(stage);
+new ResizeObserver(() => { const h = $('#tbar').offsetHeight; if (h) $('#tip').style.bottom = h + 20 + 'px'; }).observe($('#tbar'));   // v13: tip stays above the buttons when they wrap
 function setOrtho(on) {
   const tgt = controls.target;
   if (on && cam !== orthoCam) {
@@ -975,6 +1017,7 @@ function setOrtho(on) {
    tools / brushes
    ============================================================ */
 const TOOLS = [
+  { sep: 'Sculpt', g: 'gs' },
   { id: 'grab', name: 'Grab', key: '1', icon: '<path d="M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v6.5c0 4-2.4 7-6 7-3 0-4.4-1.6-6-4.4L3.5 11.6a1.5 1.5 0 012.6-1.5L8 13"/>',
     tip: '<b>Grab</b> — pull the cloth. With the sim running it drags like fabric (let go to fling it). Frozen, it moves a soft region like a sculpt grab.' },
   { id: 'draw', name: 'Push', key: '2', icon: '<path d="M4 17c3-1 5-6 8-6s5 5 8 6"/><path d="M12 9V3m-3 3l3-3 3 3"/>',
@@ -991,18 +1034,20 @@ const TOOLS = [
     tip: '<b>Crumple</b> — rough the cloth up with folded noise. Brush scale sets crease size.' },
   { id: 'flatten', name: 'Flatten', key: '8', icon: '<path d="M3 15h18M6 11l2-3 3 2 3-3 4 4"/>',
     tip: '<b>Flatten</b> — press the cloth toward the plane under the brush.' },
-  { sep: true },
+  { sep: 'Masks', g: 'gm' },
   { id: 'mask', name: 'Mask', key: '9', icon: '<path d="M14 4l6 6-9 9H5v-6z"/><path d="M12 6l6 6"/>',
-    tip: '<b>Mask paint</b> — paint where the surface noise acts (turns “Use mask” on). <kbd>Shift</kbd> erases. Masks can also clip which lines get drawn.' },
+    tip: '<b>Mask paint</b> — paint the red, green or blue mask. <kbd>Shift</kbd> erases. A mask does nothing until you use it: to split or clip <b>Lines</b>, limit <b>brushes</b>, or limit the <b>bumps</b>.' },
+  { sep: 'Pins', g: 'gc' },
   { id: 'pin', name: 'Pin', key: '0', icon: '<circle cx="12" cy="8" r="4"/><path d="M12 12v9"/>',
     tip: '<b>Pin</b> — paint pins: pinned points hold still in the sim. <kbd>Shift</kbd> unpins.' },
 ];
 const tipFoot = '<span class="mu">Left-drag on the cloth = tool · left-drag empty space or <kbd>Alt</kbd> = orbit · right-drag = pan · wheel = zoom · <kbd>[</kbd> <kbd>]</kbd> brush size · <kbd>M</kbd> mirror · <kbd>Space</kbd> sim · <kbd>Tab</kbd> plot</span>';
 function buildRail() {
   const rail = $('#rail'); rail.innerHTML = '';
+  let g = 'gs';
   for (const t of TOOLS) {
-    if (t.sep) { rail.append(Object.assign(document.createElement('div'), { className: 'rsep' })); continue; }
-    const b = document.createElement('button'); b.className = 'tool'; b.dataset.t = t.id; b.title = `${t.name} (${t.key})`;
+    if (t.sep) { g = t.g; const d = Object.assign(document.createElement('div'), { className: 'rlab', textContent: t.sep }); d.style.setProperty('--g', `var(--${g})`); rail.append(d); continue; }
+    const b = document.createElement('button'); b.className = 'tool'; b.dataset.t = t.id; b.title = `${t.name} (${t.key})`; b.style.setProperty('--g', `var(--${g})`);
     b.innerHTML = `<i>${t.key}</i><svg viewBox="0 0 24 24">${t.icon}</svg>${t.name}`;
     b.onclick = () => setTool(t.id); rail.append(b);
   }
@@ -1012,7 +1057,7 @@ function setTool(id) {
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.t === id));
   const t = TOOLS.find(t => t.id === id);
   $('#tip').innerHTML = (t ? t.tip : '') + tipFoot;
-  colorKey = ''; surfDirty = true;
+  colorKey = ''; surfDirty = true; syncStrip();
 }
 
 /* pointer + stroke */
@@ -1021,10 +1066,13 @@ const ndc = new THREE.Vector2();
 let pointer = { x: 0, y: 0, inside: false, moved: true, pressure: 1, shift: false };
 let stroke = null;
 let undoStack = [], redoStack = [];
-function snapshot() { return { closed: cloth.closed, S: cloth.S, pos: cloth.pos.slice(), pinned: cloth.pinned.slice(), cl: cloth.cl.slice(), mask: mask.slice() }; }
+// masks are big, so undo steps share a copy until that mask changes
+const maskSnap = [0, 1, 2].map(() => ({ v: -1, a: null }));
+function snapMask(c) { const k = maskSnap[c]; if (k.v !== maskVer[c]) { k.v = maskVer[c]; k.a = masks[c].slice(); } return k.a; }
+function snapshot() { return { closed: cloth.closed, S: cloth.S, pos: cloth.pos.slice(), pinned: cloth.pinned.slice(), cl: cloth.cl.slice(), masks: [0, 1, 2].map(snapMask) }; }
 function restore(s) {
   if (s.S !== cloth.S || !!s.closed !== cloth.closed) { P.closed = !!s.closed; cloth.setRes(s.S); }
-  cloth.pos.set(s.pos); cloth.prev.set(s.pos); cloth.pinned.set(s.pinned); cloth.cl.set(s.cl); mask.set(s.mask); maskVersion++;
+  cloth.pos.set(s.pos); cloth.prev.set(s.pos); cloth.pinned.set(s.pinned); cloth.cl.set(s.cl); s.masks.forEach((m, c) => { if (snapMask(c) === m) return; masks[c].set(m); touchMask(c); maskSnap[c].v = maskVer[c]; maskSnap[c].a = m; });
   cloth.grab = null; cloth.setHome(); markSurf();
 }
 function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 40) undoStack.shift(); redoStack.length = 0; }
@@ -1050,6 +1098,7 @@ const falloff = (d) => { if (d >= 1) return 0; const h = P.hardness; const x = c
 const TB = { view: false, pan: false, inv: false, snap: true };
 function tbSync() {
   for (const [id, k] of [['tbView', 'view'], ['tbPan', 'pan'], ['tbInv', 'inv'], ['tbSnap', 'snap']]) $('#' + id).classList.toggle('on', TB[k]);
+  syncStrip();
   $('#tbSym').classList.toggle('on', !!P.sym);
   $('#tbPan').style.display = TB.view ? '' : 'none';
   const one = TB.view && TB.pan;
@@ -1070,7 +1119,6 @@ stage.addEventListener('pointerdown', e => {
   pushUndo();
   stroke = { id: e.pointerId, tool: P.tool, hit, last: performance.now() };
   if (P.tool === 'grab') startGrab(hit);
-  if (P.tool === 'mask' && !P.useMask) { P.useMask = true; refreshUI(); }
 }, true);
 glCanvas.addEventListener('pointermove', e => {
   setNdc(e); pointer.inside = true; pointer.moved = true; pointer.shift = e.shiftKey !== TB.inv;
@@ -1085,7 +1133,17 @@ const endStroke = e => {
 glCanvas.addEventListener('pointerup', endStroke);
 glCanvas.addEventListener('pointercancel', endStroke);
 
+// v13: brushes can be held inside or outside the picked mask: scale each particle's brush weight by it
 function particlesInBrush(hit, r) {
+  const list = particlesInBrush0(hit, r); if (P.brushMask === 'off') return list;
+  const S = cloth.S, C = S - 1, out = [];
+  for (let t = 0; t < list.length; t += 2) {
+    const i = list[t], m = maskAt((i % S) / C, ((i / S) | 0) / C, P.maskCh), w = list[t + 1] * (P.brushMask === 'inside' ? m : 1 - m);
+    if (w > 0.001) out.push(i, w);
+  }
+  return out;
+}
+function particlesInBrush0(hit, r) {
   const S = cloth.S, C = S - 1, out = [], uv = hit.uv;
   if (cloth.closed) {
     const wr = r * SIZE * 0.6, p = cloth.pos, H = hit.point;
@@ -1161,14 +1219,14 @@ function applyBrush(hit, dt) {
   const tool = stroke.tool, sgn = pointer.shift ? -1 : 1, s = P.strength * pointer.pressure;
   const r = P.radius, S = cloth.S, p = cloth.pos, q = cloth.prev;
   if (tool === 'mask') {
-    const C = MR - 1, amt = s * dt * 5 * sgn;
+    const mask = masks[P.maskCh], C = MR - 1, amt = s * dt * 5 * sgn;
     const i0 = Math.max(0, Math.floor((hit.uv.x - r) * C)), i1 = Math.min(C, Math.ceil((hit.uv.x + r) * C));
     const j0 = Math.max(0, Math.floor((hit.uv.y - r) * C)), j1 = Math.min(C, Math.ceil((hit.uv.y + r) * C));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const w = falloff(Math.hypot(i / C - hit.uv.x, j / C - hit.uv.y) / r);
       if (w > 0) { const k = j * MR + i; mask[k] = clamp(mask[k] + amt * w, 0, 1); }
     }
-    maskVersion++; markSurf(); return;
+    touchMask(P.maskCh); markSurf(); return;
   }
   const list = particlesInBrush(hit, r);
   if (tool === 'pin') {
@@ -1273,13 +1331,15 @@ function undoPrintView() {
   pin = pin.prev; savePin(); sceneVersion++;
   if (mode === 'plot') computePlot(); else { backToPlot(); setStatus('back to the earlier print view'); }
 }
+// line heights don't depend on masks, so mask settings are left out: re-splitting between passes keeps every line in place
+const lineSig = f => JSON.stringify({ ...f, ink: 0, maskClip: 'off', maskCh: undefined });
 // while pinned, keep each layer's line heights (start + spacing) so sculpting one spot doesn't shift every line
 function pinLevels(fi, f, F, lv) {
   if (!pin || !lv) return lv;
-  const sig = JSON.stringify({ ...f, ink: 0 });
+  const sig = lineSig(f);
   pin.lv = pin.lv || [];
   const pl = pin.lv[fi];
-  if (!pl || pl.sig !== sig) { pin.lv[fi] = { sig, l0: lv.l0, dl: lv.dl, n: lv.n }; savePin(); return lv; }
+  if (!pl || lineSig(JSON.parse(pl.sig)) !== sig) { pin.lv[fi] = { sig, l0: lv.l0, dl: lv.dl, n: lv.n }; savePin(); return lv; }
   let mn = Infinity, mx = -Infinity;
   for (let i = 0; i < F.length; i++) { const x = F[i]; if (x < mn) mn = x; if (x > mx) mx = x; }
   const full = Math.min(f.trimLo, f.trimHi) <= 0 && Math.max(f.trimLo, f.trimHi) >= 1;
@@ -1379,9 +1439,9 @@ function makeHLR(pc, D, rw, rh, pd) {
   };
   const toMM = (o, x, y, z) => { proj(x, y, z); o.push(pd.m + (out[0] * 0.5 + 0.5) * pd.W, pd.m + (0.5 - out[1] * 0.5) * pd.H); };
   // process one 3D polyline into visible 2D runs
-  return (pts, uvs, clip, emit) => {
+  return (pts, uvs, test, emit) => {
     const n = pts.length / 3; if (n < 2) return;
-    const st = (x, y, z, u, v) => visible(x, y, z) && (clip === 'off' || ((maskAt(u, v) >= 0.5) === (clip === 'inside')));
+    const st = (x, y, z, u, v) => visible(x, y, z) && (!test || test(u, v));
     let run = null;
     let px = pts[0], py = pts[1], pz = pts[2], pu = uvs[0], pv = uvs[1];
     let ps = st(px, py, pz, pu, pv);
@@ -1613,17 +1673,17 @@ async function computePlot() {
       const f = P.fam[fi]; if (!f.on) continue;
       await say(`slicing lines ${'AB'[fi]} (${f.count})…`);
       const F = computeField(f, fi, surf, ci), lv = pinLevels(fi, f, F, levelsFor(f, F));
-      if (lv) plotLv[fi] = { sig: JSON.stringify({ ...f, ink: 0 }), l0: lv.l0, dl: lv.dl, n: lv.n };
-      const paths = [];
-      if (lv) levelSets(M, surf.pos, F, lv.l0, lv.dl, lv.n, (pts, uvs) => hlr(pts, uvs, f.maskClip, run => paths.push(Float32Array.from(run))));
-      layers.push({ name: 'lines ' + 'AB'[fi], ink: f.ink, raw: paths });
+      if (lv) plotLv[fi] = { sig: lineSig(f), l0: lv.l0, dl: lv.dl, n: lv.n };
+      const pieces = linePieces(f, fi).map(p => ({ num: p.num, name: p.name, ink: p.ink, test: p.test, raw: [] }));
+      if (lv && pieces.length) levelSets(M, surf.pos, F, lv.l0, lv.dl, lv.n, (pts, uvs) => { for (const p of pieces) hlr(pts, uvs, p.test, run => p.raw.push(Float32Array.from(run))); });
+      for (const p of pieces) { delete p.test; layers.push(p); }
     }
     if (P.outline || P.silhouette) {
       await say('edges…');
       const paths = [];
-      if (P.outline) { const o = outlinePolyline(surf); hlr(o.pts, o.uvs, 'off', run => paths.push(Float32Array.from(run))); }
-      if (P.silhouette) { const F = silhouetteField(surf, ci); levelSets(M, surf.pos, F, 0, 1, 1, (pts, uvs) => hlr(pts, uvs, 'off', run => paths.push(Float32Array.from(run)))); }
-      layers.push({ name: 'edges', ink: P.edgeInk, raw: paths });
+      if (P.outline) { const o = outlinePolyline(surf); hlr(o.pts, o.uvs, null, run => paths.push(Float32Array.from(run))); }
+      if (P.silhouette) { const F = silhouetteField(surf, ci); levelSets(M, surf.pos, F, 0, 1, 1, (pts, uvs) => hlr(pts, uvs, null, run => paths.push(Float32Array.from(run)))); }
+      layers.push({ num: EDGE_NUM, name: 'edges', ink: P.edgeInk, raw: paths });
     }
     if (P.thin && P.thinGap > 0) {
       await say('thinning crowded lines…');
@@ -1659,7 +1719,7 @@ function showStats() {
   const s = plotResult.stats, pd = plotResult.pd;
   el.style.display = mode === 'plot' ? 'block' : 'none';
   el.innerHTML = `<b>${pd.w.toFixed(0)} × ${pd.h.toFixed(0)} mm</b><br>` +
-    plotResult.layers.map(L => `${L.name}: ${L.paths.length.toLocaleString()} strokes`).join('<br>') +
+    plotResult.layers.map(L => `<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${L.ink};border:1px solid #8888;margin-right:6px"></i>${L.num} ${L.name}: ${L.paths.length.toLocaleString()} strokes`).join('<br>') +
     `<br>ink ${(s.draw / 1000).toFixed(1)} m · pen-up travel ${(s.travel / 1000).toFixed(1)} m<br>` +
     `${s.nPts.toLocaleString()} points · est. plot time <b>${fmtTime(s.secs)}</b>`;
 }
@@ -1720,7 +1780,7 @@ function setMode(m) {
   $('#svgBtn').style.display = plot ? 'inline-block' : 'none';
   $('#simBtn').style.display = plot ? 'none' : 'inline-block';
   $('#fitBtn').style.display = plot ? 'none' : 'inline-block';
-  $('#tbar').style.display = plot ? 'none' : 'flex';
+  $('#tbar').style.display = plot ? 'none' : 'flex'; syncStrip();
   updatePinUI();
   updateFrame();
   if (plot) { if (curTab !== 'plot') { prevTab = curTab; setTab('plot'); } } else if (curTab === 'plot') setTab(prevTab);
@@ -1740,9 +1800,9 @@ async function exportSVG() { return pinnedExport(svgOut); }
 function svgOut(R) {
   const pd = R.pd, f = v => (Math.round(v * 100) / 100).toString();
   const parts = [`<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" version="1.1" width="${f(pd.w)}mm" height="${f(pd.h)}mm" viewBox="0 0 ${f(pd.w)} ${f(pd.h)}">\n<title>makerlines</title>\n`];
-  R.layers.forEach((L, i) => {
+  R.layers.forEach(L => {
     const col = P.svgColors ? L.ink : '#000000';
-    parts.push(`<g inkscape:groupmode="layer" id="layer${i + 1}" inkscape:label="${i + 1} ${L.name}" fill="none" stroke="${col}" stroke-width="${P.weight === 'marker' ? P.lineW : P.pen}" stroke-linecap="round" stroke-linejoin="round">\n`);
+    parts.push(`<g inkscape:groupmode="layer" id="layer${L.num}" inkscape:label="${L.num} ${L.name}" fill="none" stroke="${col}" stroke-width="${P.weight === 'marker' ? P.lineW : P.pen}" stroke-linecap="round" stroke-linejoin="round">\n`);
     for (const p of L.paths) {
       let d = 'M' + f(p[0]) + ' ' + f(p[1]) + 'L';
       for (let k = 2; k < p.length; k += 2) d += (k > 2 ? ' ' : '') + f(p[k]) + ' ' + f(p[k + 1]);
@@ -1762,7 +1822,7 @@ function gcodeOut(R) {
   const up = P.gUp + dwell, down = P.gDown + dwell;
   const L = [`; makerlines plot ${pd.w.toFixed(1)}x${pd.h.toFixed(1)} mm`, 'G21 ; mm', 'G90 ; absolute', up];
   R.layers.forEach((Ly, i) => {
-    L.push(`; ---- layer ${i + 1}: ${Ly.name} ----`);
+    L.push(`; ---- layer ${Ly.num}: ${Ly.name} ----`);
     if (i > 0) L.push('; (pause here to change pen if you like)');
     for (const p of Ly.paths) {
       L.push(`G0 X${X(p[0])} Y${Y(p[1])} F${P.gTravel}`, down);
@@ -1794,11 +1854,11 @@ function pngOut(R) {
 function b64(arr) { const u8 = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); }
 function unb64(s, T) { const bin = atob(s), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return new T(u8.buffer); }
 function sceneJSON() {
-  const m8 = new Uint8Array(MR * MR); for (let i = 0; i < m8.length; i++) m8[i] = Math.round(mask[i] * 255);
+  const enc = c => { const m = masks[c], m8 = new Uint8Array(m.length); let any = 0; for (let i = 0; i < m8.length; i++) any |= m8[i] = Math.round(m[i] * 255); return any || c === 0 ? b64(m8) : undefined; };
   return JSON.stringify({
     app: 'makerlines', v: 1, P,
     cloth: { S: cloth.S, pos: b64(cloth.pos), pinned: b64(cloth.pinned), cl: b64(cloth.cl) },
-    mask: b64(m8),
+    mask: enc(0), maskG: enc(1), maskB: enc(2),   // `mask` = red, the only one before v13
     cam: { ortho: cam === orthoCam, pos: cam.position.toArray(), target: controls.target.toArray(), zoom: cam.zoom, h: orthoCam.userData.h }
   });
 }
@@ -1812,9 +1872,15 @@ function loadScene(txt) {
   cloth.pos.set(unb64(d.cloth.pos, Float32Array)); cloth.prev.set(cloth.pos);
   cloth.pinned.set(unb64(d.cloth.pinned, Uint8Array));
   const cl = unb64(d.cloth.cl, Float32Array); if (cl.length === cloth.cl.length) cloth.cl.set(cl);
-  const m8 = unb64(d.mask, Uint8Array), R0 = Math.round(Math.sqrt(m8.length));
-  for (let j = 0; j < MR; j++) for (let i = 0; i < MR; i++) mask[j * MR + i] = m8[Math.floor(j * R0 / MR) * R0 + Math.floor(i * R0 / MR)] / 255;
-  maskVersion++;
+  [d.mask, d.maskG, d.maskB].forEach((s, c) => {
+    const mask = masks[c];
+    if (!s) mask.fill(0);
+    else {
+      const m8 = unb64(s, Uint8Array), R0 = Math.round(Math.sqrt(m8.length));
+      for (let j = 0; j < MR; j++) for (let i = 0; i < MR; i++) mask[j * MR + i] = m8[Math.floor(j * R0 / MR) * R0 + Math.floor(i * R0 / MR)] / 255;
+    }
+    touchMask(c);
+  });
   if (d.cam) {
     setOrtho(false);
     persp.position.fromArray(d.cam.pos); controls.target.fromArray(d.cam.target);
@@ -1836,7 +1902,9 @@ function autosave() {
 const panel = $('#panel');
 const refreshers = [], conds = [];
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
-const TAB_OF = t => /^(Start|Brush|Cloth|Keys)/.test(t) ? 'shape' : /^Surface/.test(t) ? 'surface' : /^(Lines|Edges|View)/.test(t) ? 'lines' : 'plot';
+const TAB_OF = t => /^(Start|Brush|Cloth|Keys)/.test(t) ? 'shape' : /^(Surface|Masks|Text)/.test(t) ? 'surface' : /^(Lines|Edges|View)/.test(t) ? 'lines' : 'plot';
+// v13: every settings group has its own colour, shared with its tools and buttons
+const GROUP_OF = t => /^Lines A/.test(t) ? '#ff7a45' : /^Lines B/.test(t) ? '#3db3ff' : `var(--${[[/^Brush/, 'gs'], [/^(Masks|Text)/, 'gm'], [/^Cloth/, 'gc'], [/^View/, 'gv'], [/^(Surface|Paper)/, 'gp'], [/^(Start|Export)/, 'ge']].find(g => g[0].test(t))?.[1] || 'mu'})`;
 let curTab = 'shape';
 function setTab(t) {
   curTab = t;
@@ -1845,7 +1913,7 @@ function setTab(t) {
   panel.scrollTop = 0;
 }
 function section(title, open = true, extra = '') {
-  const s = el('div', 'sec' + (open ? '' : ' closed')); s.dataset.tab = TAB_OF(title);
+  const s = el('div', 'sec' + (open ? '' : ' closed')); s.dataset.tab = TAB_OF(title); s.style.setProperty('--g', GROUP_OF(title));
   const h = el('h3', null, `<span>${title} ${extra}</span><span>${open ? '−' : '+'}</span>`);
   h.onclick = () => { s.classList.toggle('closed'); h.lastChild.textContent = s.classList.contains('closed') ? '+' : '−'; };
   const b = el('div', 'bd'); s.append(h, b); panel.append(s); return b;
@@ -1900,7 +1968,7 @@ function refreshUI() {
   sphereVis.visible = P.sphere; sphereVis.position.set(P.sphereX, P.sphereY, P.sphereZ); sphereVis.scale.setScalar(P.sphereR);
   floorVis.visible = P.floor; floorVis.position.y = P.floorY;
   persp.fov = P.fov; persp.updateProjectionMatrix();
-  updateFrame();
+  updateFrame(); syncStrip();
 }
 
 const onNoise = dragging => { if (P.amp !== 0) { ensureNoise(dragging ? 160 : 512); if (dragging) noiseUpgradeAt = performance.now() + 350; } markSurf(); };
@@ -1912,7 +1980,7 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
   for (const [t, l] of [['shape', 'Shape'], ['surface', 'Surface'], ['lines', 'Lines'], ['plot', 'Plot']]) {
     const b = el('button', null, l); b.dataset.t = t; b.onclick = () => setTab(t); tb.append(b);
   }
-  const notes = { shape: 'Pull and sculpt the cloth. Presets replace cloth, bumps and line settings.', surface: 'Bumps added on top of the cloth. Amount 0 = plain cloth.', lines: 'The lines that get drawn, and the camera that sees them.', plot: 'Paper, pen and downloads.' };
+  const notes = { shape: 'Pull and sculpt the cloth. Presets replace cloth, bumps and line settings.', surface: 'Bumps on top of the cloth, and the red / green / blue masks.', lines: 'The lines that get drawn, and the camera that sees them.', plot: 'Paper, pen and downloads.' };
   for (const t in notes) { const n = el('div', 'tabnote', notes[t]); n.dataset.tab = t; panel.append(n); }
 }
 /* --- Start from --- */
@@ -1943,7 +2011,8 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
   slider(b, 'Strength', P, 'strength', 0.02, 1, 0.01);
   slider(b, 'Hardness', P, 'hardness', 0, 0.95, 0.01);
   when(slider(b, 'Crumple scale', P, 'crumpleScale', 2, 30, 0.5), () => P.tool === 'crumple');
-  note(b, 'Pen tablets: pressure scales strength.');
+  select(b, 'Brushes work', P, 'brushMask', BRUSHMASK, onMaskPick);
+  note(b, 'Inside / outside means the mask picked in <b>Masks</b> (red, green or blue). Freeze the sim to hold the rest perfectly still. Pen tablets: pressure scales strength.');
 }
 /* --- Cloth sim --- */
 {
@@ -1988,26 +2057,32 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
   buttons(b, [['🎲 New seed', () => { P.seed = 1 + Math.floor(Math.random() * 998); onNoise(false); refreshUI(); }]]);
   select(b, 'Direction', P, 'dispDir', [['normal', 'along cloth normal'], ['up', 'straight up (Y)']], markSurf);
   slider(b, 'Edge fade', P, 'edgeFade', 0, 0.5, 0.01, onDisp);
-  b.append(el('div', 'sub', 'Mask'));
-  check(b, 'Use painted mask', P, 'useMask', onDisp);
-  check(b, 'Invert mask', P, 'maskInvert', onDisp);
-  buttons(b, [
-    ['Clear', () => { pushUndo(); mask.fill(0); maskVersion++; onDisp(); }],
-    ['Fill', () => { pushUndo(); mask.fill(1); maskVersion++; onDisp(); }],
-    ['Invert', () => { pushUndo(); for (let i = 0; i < mask.length; i++) mask[i] = 1 - mask[i]; maskVersion++; onDisp(); }],
-    ['Blur', () => { pushUndo(); blurMask(); maskVersion++; onDisp(); }],
-  ]);
-  note(b, 'Paint with the Mask tool (<kbd>9</kbd>). Noise is pinned to the cloth, so it rides along with every fold.');
-  b.append(el('div', 'sub', 'Mask from text or image'));
+  check(b, 'Bumps only where a mask is', P, 'useMask', onDisp);
+  when(select(b, 'Which mask', P, 'noiseCh', MASKOPT, () => { P.noiseCh = +P.noiseCh; onDisp(); }), () => P.useMask);
+  when(check(b, 'Everywhere except the mask', P, 'maskInvert', onDisp), () => P.useMask);
+}
+/* --- masks --- */
+{
+  const b = section('Masks');
+  select(b, 'Paint / edit this mask', P, 'maskCh', MASKOPT, () => { P.maskCh = +P.maskCh; onMaskPick(); });
+  buttons(b, [['Paint it (9)', () => setTool('mask'), 'ac']]);
+  buttons(b, [['Clear', () => maskOp('clear')], ['Fill', () => maskOp('fill')], ['Invert', () => maskOp('invert')], ['Blur', () => maskOp('blur')]]);
+  buttons(b, [['Pins from mask', pinsFromMask]]);
+  note(b, 'Masks stick to the cloth. Use one to split or clip lines (<b>Lines</b> tab → Masks), to limit brushes (<b>Shape</b> → Brush), or to limit the bumps above. Pins only hold while the sim runs.');
+}
+{
+  const b = section('Text / image to mask');
   const tr = el('div', 'row'); const ti = el('input'); ti.type = 'text'; ti.value = P.maskText; ti.oninput = () => P.maskText = ti.value; tr.append(ti); b.append(tr);
   select(b, 'Font', P, 'maskFont', [['sans-serif', 'sans'], ['serif', 'serif'], ['monospace', 'mono'], ['cursive', 'script'], ['Impact, sans-serif', 'impact']]);
   check(b, 'Bold', P, 'maskBold');
   slider(b, 'Text size', P, 'maskSize', 0.05, 1, 0.01);
   const fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.style.display = 'none'; b.append(fi);
   fi.onchange = () => { const f = fi.files[0]; if (!f) return; const img = new Image(); img.onload = () => { maskFromImage(img); URL.revokeObjectURL(img.src); }; img.src = URL.createObjectURL(f); fi.value = ''; };
-  buttons(b, [['Text → mask', maskFromText, 'ac'], ['Image → mask…', () => fi.click()]]);
+  buttons(b, [['Text → mask', () => maskFromText(), 'ac'], ['Image → mask…', () => fi.click()]]);
+  buttons(b, [['Text filled with Lines A', () => fillText(0)], ['…with Lines B', () => fillText(1)]]);
+  check(b, 'Also raise the shape off the cloth', P, 'maskRaise');
   slider(b, 'Image threshold (0 = keep greys)', P, 'maskThresh', 0, 1, 0.01);
-  note(b, 'Replaces the mask. Dark parts of an image become mask. Sets the pattern to <b>Flat</b> so the shape is raised as-is; pick another pattern to fill it with noise instead. Lines: use <b>Mask clip</b> on a line layer to draw only inside or outside the shape.');
+  note(b, 'Replaces the picked mask. Dark parts of an image become mask. <b>Filled with Lines</b> draws that line layer only inside the letters. <b>Raise</b> also lifts the shape (pattern Flat, Amount = height).');
 }
 /* --- line families --- */
 let famSecs = [];
@@ -2028,11 +2103,17 @@ function famUI(fi) {
   slider(b, 'Range end', F, 'trimHi', 0, 1, 0.005, markLines);
   slider(b, 'Line wobble (only these lines)', F, 'wobble', 0, 1, 0.01, markLines);
   when(slider(b, 'Line wobble size', F, 'wobbleScale', 0.5, 20, 0.1, markLines), () => F().wobble > 0);
-  select(b, 'Mask clip', F, 'maskClip', [['off', 'off (draw everywhere)'], ['inside', 'only inside mask'], ['outside', 'only outside mask']], markLines);
+  select(b, 'Masks', F, 'maskClip', [['off', 'ignore masks (draw everywhere)'], ['inside', 'only inside one mask'], ['outside', 'only outside one mask'], ['split', 'split: one pen layer per mask'], ['splitrest', 'split + the rest as its own layer']], markLines);
+  when(select(b, 'Which mask', F, 'maskCh', MASKOPT, () => { F().maskCh = +F().maskCh; markLines(); }), () => ['inside', 'outside'].includes(F().maskClip));
+  when(note(b, `SVG layers: <b>${fi + 1}1</b> red · <b>${fi + 1}2</b> green · <b>${fi + 1}3</b> blue · <b>${fi + 1}4</b> rest. Where masks overlap, red wins over green, green over blue.`), () => /^split/.test(F().maskClip));
   color(b, 'ink colour (preview / SVG)', F, 'ink', () => { sceneVersion++; });
   famSecs.push(b);
 }
 famUI(0); famUI(1);
+{
+  const b = section('Masks: pen colours', false); b.parentNode.dataset.tab = 'lines';
+  MASKN.forEach((n, c) => color(b, `${n} mask pieces (preview / SVG)`, () => P.maskInk, c, () => { sceneVersion++; }));
+}
 function rebindFamUI() { /* fam UI reads P.fam[i] through accessors, nothing to rebind */ }
 {
   const b = section('Edges');
@@ -2087,7 +2168,7 @@ function onPaper() { updateFrame(); sceneVersion++; if (mode === 'plot') { plotV
   buttons(b, [['SVG', exportSVG, 'ac'], ['G-code', exportGcode], ['PNG', exportPNG]]);
   buttons(b, [['📷 Save the 3D view as PNG', saveViewPNG]]);
   check(b, 'Colour layers in SVG (else black)', P, 'svgColors');
-  note(b, 'SVG has one Inkscape layer per line family (AxiDraw / Inkscape “plot by layer” = one pen per layer). Units are mm at true paper size.');
+  note(b, 'SVG has one Inkscape layer per pen. The numbers never change: <b>1</b> Lines A · <b>2</b> Lines B · <b>3</b> edges · <b>11–14</b> A split by mask · <b>21–24</b> B split by mask. Type that number in iDraw’s Layers tab. Units are mm at true paper size.');
   note(b, '<b>Same spot every pass:</b> in Inkscape use <b>File → Open</b> for each SVG (not Import, which re-places it). Don’t move the page or the drawing. To overlay passes in one file: Select All in one, then <b>Edit → Paste In Place</b> (Ctrl+Alt+V) in the other. On the plotter, keep the paper taped and the pen starting from home.');
   b.append(el('div', 'sub', 'G-code (GRBL writing robots)'));
   select(b, 'Pen lift', P, 'gPreset', [['z', 'Z axis'], ['servo', 'servo M3 S (GRBL servo)'], ['m35', 'M3 / M5 (spindle pin)'], ['custom', 'custom']], () => {
@@ -2119,19 +2200,57 @@ function onPaper() { updateFrame(); sceneVersion++; if (mode === 'plot') { plotV
 /* ---------------- helpers used by UI ---------------- */
 // v07: fill the mask from text or an image (drawn on a canvas in sheet UV)
 function maskCanvas() { const c = document.createElement('canvas'); c.width = c.height = MR; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, MR, MR); return [c, g]; }
+function onMaskPick() { colorKey = ''; surfDirty = true; refreshUI(); }
+function maskOp(op) {
+  const c = P.maskCh, m = masks[c]; pushUndo();
+  if (op === 'clear') m.fill(0); else if (op === 'fill') m.fill(1);
+  else if (op === 'invert') for (let i = 0; i < m.length; i++) m[i] = 1 - m[i];
+  else if (op === 'blur') blurMask(m);
+  touchMask(c); onDisp(); setStatus(`${MASKN[c]} mask: ${op}`);
+}
+function pinsFromMask() {
+  const c = P.maskCh, S = cloth.S; if (!maskUsed(c)) return setStatus(`the ${MASKN[c]} mask is empty: paint it first`);
+  pushUndo(); let n = 0;
+  for (let i = 0; i < cloth.n; i++) n += cloth.pinned[i] = maskAt((i % S) / (S - 1), ((i / S) | 0) / (S - 1), c) >= 0.5 ? 1 : 0;
+  markSurf(); setStatus(`${n} pins from the ${MASKN[c]} mask (they hold while the sim runs)`);
+}
+function fillText(fi) {
+  maskFromText();
+  if (!P.maskRaise && P.useMask && P.dispType === 'flat') P.useMask = false;
+  Object.assign(P.fam[fi], { on: true, maskClip: 'inside', maskCh: P.maskCh });
+  onDisp(); refreshUI(); setStatus(`Lines ${'AB'[fi]} now fill the text (${MASKN[P.maskCh]} mask)`);
+}
+// strip on the canvas: shown with the Mask tool, or while brushes are held to a mask
+function buildStrip() {
+  const s = $('#mstrip'), B = (html, title, fn, id) => { const b = el('button', 'btn', html); b.title = title; b.onclick = fn; if (id) b.id = id; s.append(b); return b; };
+  MASKN.forEach((n, c) => { const b = B(`<i></i>${n[0].toUpperCase() + n.slice(1)}`, `Work on the ${n} mask`, () => { P.maskCh = c; onMaskPick(); }); b.dataset.c = c; b.style.setProperty('--g', MASKC[c]); });
+  B('Erase', 'Paint removes mask instead of adding it (same as Reverse brush, or hold Shift)', () => $('#tbInv').click(), 'msErase');
+  for (const op of ['Invert', 'Blur', 'Clear']) B(op, `${op} the picked mask`, () => maskOp(op.toLowerCase())).classList.add('msx');
+  B('Pins from mask', 'Pin the masked cloth so it holds still while the sim runs', pinsFromMask).classList.add('msx');
+  const q = el('select'); q.title = 'Where Grab, Push, Smooth and the other brushes work'; q.id = 'msBrush';
+  for (const [v, l] of BRUSHMASK) { const o = el('option', null, 'Brushes: ' + l); o.value = v; q.append(o); }
+  q.onchange = () => { P.brushMask = q.value; onMaskPick(); q.blur(); }; s.append(q);
+}
+function syncStrip() {
+  const s = $('#mstrip'); if (!s.firstChild) return;
+  s.style.display = mode === 'sculpt' && (P.tool === 'mask' || P.brushMask !== 'off') ? '' : 'none';
+  s.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', +b.dataset.c === P.maskCh));
+  $('#msErase').classList.toggle('on', TB.inv); $('#msBrush').value = P.brushMask;
+}
 function maskFromCanvas(g, fromDark) {
-  const d = g.getImageData(0, 0, MR, MR).data, th = P.maskThresh;
+  const d = g.getImageData(0, 0, MR, MR).data, th = P.maskThresh, mask = masks[P.maskCh];
   pushUndo();
   for (let j = 0; j < MR; j++) for (let i = 0; i < MR; i++) {
-    const q = ((MR - 1 - j) * MR + i) * 4;          // canvas y down -> sheet v up
+    const q = (j * MR + i) * 4;   // v13 fix: sheet row 0 is the far / top edge, same as the canvas (was upside down)
     let m = (d[q] * 0.299 + d[q + 1] * 0.587 + d[q + 2] * 0.114) / 255 * d[q + 3] / 255;
     if (fromDark) m = d[q + 3] / 255 * (1 - (d[q] * 0.299 + d[q + 1] * 0.587 + d[q + 2] * 0.114) / 255);
     if (th > 0) { const e = clamp((m - th) / 0.06 + 0.5, 0, 1); m = e * e * (3 - 2 * e); }
     mask[j * MR + i] = m;
   }
-  maskVersion++;
-  P.useMask = true; P.maskInvert = false; P.dispType = 'flat'; if (P.amp === 0) P.amp = 0.06;
-  ensureNoise(512); onDisp(); refreshUI(); setStatus('mask set · pattern Flat · Amount sets the height');
+  touchMask(P.maskCh);
+  if (P.maskRaise) { P.useMask = true; P.noiseCh = P.maskCh; P.maskInvert = false; P.dispType = 'flat'; if (P.amp === 0) P.amp = 0.06; }
+  setTool('mask');   // so the new mask is visible on the cloth
+  ensureNoise(512); onDisp(); refreshUI(); setStatus(`${MASKN[P.maskCh]} mask set` + (P.maskRaise ? ' · raised (Amount sets the height)' : ''));
 }
 function maskFromText() {
   const [c, g] = maskCanvas(), txt = (P.maskText || '').trim() || ' ', lines = txt.split(/\\n|\n/);
@@ -2149,7 +2268,7 @@ function maskFromImage(img) {
   g.drawImage(img, (MR - w) / 2, (MR - h) / 2, w, h);
   maskFromCanvas(g, true);
 }
-function blurMask() {
+function blurMask(mask) {
   const t = new Float32Array(mask.length), R = MR, rad = 4;
   for (let pass = 0; pass < 2; pass++) {
     const src = pass ? t : mask, dst = pass ? mask : t;
@@ -2216,8 +2335,9 @@ function baseReset(S = 72) {
   pushUndo();
   Object.assign(P, { running: true, gravity: 0, stretch: 1, compress: 0.35, shear: 0.6, bend: 0.04, damping: 0.985, iters: 10, substeps: 1,
     pins: 'none', floor: false, sphere: false, turb: 0, anchor: 0.06, plastic: 0.04, amp: 0.07, dispType: 'fbm', scale: 2.6, octaves: 4, rough: 0.5, warp: 0.6,
-    useMask: false, maskInvert: false, edgeFade: 0, outline: true, silhouette: false, dispDir: 'normal', closed: false, weight: 'pen' });
-  P.simRes = S; cloth.setRes(S); mask.fill(0); maskVersion++;
+    useMask: false, maskInvert: false, edgeFade: 0, outline: true, silhouette: false, dispDir: 'normal', closed: false, weight: 'pen',
+    maskCh: 0, noiseCh: 0, brushMask: 'off' });
+  P.simRes = S; cloth.setRes(S); masks.forEach((m, c) => { m.fill(0); touchMask(c); });
   famSet(0, {}); famSet(1, {});
 }
 function settle(n) { for (let i = 0; i < n; i++) cloth.step(1 / 60); }
@@ -2300,9 +2420,9 @@ function applyPreset0(id) {
         let x = i / (S - 1) * 2 - 1, z = j / (S - 1) * 2 - 1; const y = 1 - Math.abs(x) - Math.abs(z);
         if (y < 0) { const ox = x; x = (1 - Math.abs(z)) * Math.sign(ox || 1); z = (1 - Math.abs(ox)) * Math.sign(z || 1); }
         const l = Math.hypot(x, y, z), v = sn(x / l * 1.5, y / l * 1.5 + 3.1, z / l * 1.5);
-        mask[j * S + i] = v > 0 ? 1 : 0;
+        masks[0][j * S + i] = v > 0 ? 1 : 0;
       }
-      maskVersion++;
+      touchMask(0);
       famSet(0, { count: 24, az: 25, el: 62, wobble: 0.22, wobbleScale: 2.2, maskClip: 'inside' });
       famSet(1, { on: true, count: 20, az: -40, el: -48, wobble: 0.22, wobbleScale: 2.2, maskClip: 'outside' });
       Object.assign(P, { paper: 'A4', landscape: false, margin: 22, weight: 'ribbon', lineW: 2.8, pen: 0.5, thin: true });
@@ -2399,7 +2519,7 @@ function frame(now) {
       ring.visible = true; ring.position.copy(hit.point).addScaledVector(hit.normal, 0.004);
       ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), hit.normal);
       ring.scale.setScalar(P.radius * SIZE);
-      ring.material.color.set(P.tool === 'mask' ? 0x4ee0a0 : P.tool === 'pin' ? 0xff3355 : 0xffffff);
+      ring.material.color.set(P.tool === 'mask' ? MASKC[P.maskCh] : P.tool === 'pin' ? 0xff3355 : 0xffffff);
       ringM.visible = P.sym; if (P.sym) { const m = mirrorHit(hit); ringM.position.copy(m.point).addScaledVector(m.normal, 0.004);
         ringM.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), m.normal); ringM.scale.copy(ring.scale); ringM.material.color.copy(ring.material.color); }
     } else if (!stroke) { ring.visible = false; ringM.visible = false; }
@@ -2414,14 +2534,14 @@ function frame(now) {
 }
 
 /* ---------------- boot ---------------- */
-buildRail();
+buildRail(); buildStrip();
 resize();
 let restored = false;
 try { const s = localStorage.getItem('makerlines.autosave'); if (s) { loadScene(s); restored = true; } } catch (e) { console.warn('autosave ignored', e); localStorage.removeItem('makerlines.autosave'); }
 if (!restored) { ensureNoise(512); applyPreset('silk'); undoStack = []; }
 setStatus(restored ? 'restored your last session' : 'grab the cloth and pull — then hit Plot');
 requestAnimationFrame(frame);
-window.__ml = { renderNow: () => { updateSheetIfDirty(); if (linesDirty) { updateLiveLines(); linesDirty = false; } controls.update(); renderer.render(scene, cam); }, fitToFrame, P, cloth, computePlot, get plotResult() { return plotResult; }, setMode, applyPreset, plotView, drawPlot, refreshUI, markSurf, markLines, viewPreset, exportSVG, sceneJSON, plotCamera, setPrintView, printView, get pin() { return pin; }, get cam() { return cam; } };
+window.__ml = { masks, touchMask, maskOp, fillText, pinsFromMask, loadScene, svgOut, undo, redo, pushUndo, linePieces, get stroke() { return stroke; }, renderNow: () => { updateSheetIfDirty(); if (linesDirty) { updateLiveLines(); linesDirty = false; } controls.update(); renderer.render(scene, cam); }, fitToFrame, P, cloth, computePlot, get plotResult() { return plotResult; }, setMode, applyPreset, plotView, drawPlot, refreshUI, markSurf, markLines, viewPreset, exportSVG, sceneJSON, plotCamera, setPrintView, printView, get pin() { return pin; }, get cam() { return cam; } };
 </script>
 </body>
 </html>
