@@ -8,7 +8,7 @@
 </head>
 <body>
 <!-- The embed is everything from here to its closing div. This is the readable version; (no compact version yet) is the same thing made small. -->
-<div class="doughpack" data-title='BLUM QIN' data-version='fluid v01' data-controls="on" data-config='{}'>
+<div class="doughpack" data-title='BLUM QIN' data-version='fluid v02' data-controls="on" data-config='{}'>
 <style>
   /* The look. Change these here; anything you delete falls back to its default. */
   .doughpack {
@@ -114,6 +114,10 @@
   <label class="row">Rocking <input type="number" inputmode="decimal"><input type="range" id="rock" min="0" max="100"></label>
   <label class="row">Gravity <input type="number" inputmode="decimal"><input type="range" id="grav" min="0" max="100"></label>
   <div class="inline">Liquids <span><input type="color" id="ink1" aria-label="Liquid 1"><input type="color" id="ink2" aria-label="Liquid 2"><input type="color" id="ink3" aria-label="Liquid 3"><input type="color" id="ink4" aria-label="Liquid 4"></span></div>
+  <label class="row">Infection speed <input type="number" inputmode="decimal"><input type="range" id="germ" min="0" max="100"></label>
+  <label class="row">Catching <input type="number" inputmode="decimal"><input type="range" id="catching" min="0" max="100"></label>
+  <label class="row">Calm seconds <input type="number" inputmode="decimal"><input type="range" id="rest" min="0" max="30"></label>
+  <div class="pair"><button id="infect">Infect a letter</button><button id="cure">Heal all</button></div>
   <div class="pair"><button id="pour">Pour again</button><button id="tilt" hidden>Use phone tilt</button></div>
   <label class="inline">Pusher ball <input type="checkbox" id="pusher"></label>
   <label class="row" id="ballRow">Ball size <input type="number" inputmode="decimal"><input type="range" id="ball" min="25" max="140"></label>
@@ -147,7 +151,8 @@ if (!host || host.shadowRoot) return;
 const INSIDE = host.innerHTML;          // kept for the copy buttons
 const root = host.attachShadow({ mode: 'open' });
 root.append(host.querySelector('template').content.cloneNode(true));
-/* BLUM QIN fluid v01, from doughpack v16. Every letter is a container of liquid: see "the liquid".
+/* BLUM QIN fluid v02, from v01 (doughpack v16). New: infection and healing, so the mix never just finishes: see "infection".
+ Every letter is a container of liquid: see "the liquid".
    Every shape is one or more closed rings of points. Each step a ring is
    pushed out by pressure, rounded by skin tension, pulled toward its remembered
    shape, then kept off its neighbours, off itself and inside the frame.
@@ -155,7 +160,7 @@ root.append(host.querySelector('template').content.cloneNode(true));
 
 const $ = id => root.getElementById(id), app = $('app');
 const S = { mode: 'letters', text: 'BLUM QIN', words: 'BLUM QIN, DOH PAQ, PUD TUG, PUD TUGGER', swell: 95, soft: 100, count: 13, repeat: 1,
-            seam: 4, memory: 25, form: 50, bg: '#050705', clear: false, idle: 60, fill: 55, thick: 20, mix: 5, rock: 75, grav: 50, ink1: '#00c400', ink2: '#ff2f7d', ink3: '#ffd21f', ink4: '#2f6bff', pusher: false, ball: 70, hi: true, color: '#00c400', frame: 'wide', paused: false, seed: 7 };
+            seam: 4, memory: 25, form: 50, bg: '#050705', clear: false, idle: 60, fill: 55, thick: 20, mix: 5, rock: 75, grav: 50, germ: 50, catching: 50, rest: 3, ink1: '#00c400', ink2: '#ff2f7d', ink3: '#ffd21f', ink4: '#2f6bff', pusher: false, ball: 70, hi: true, color: '#00c400', frame: 'wide', paused: false, seed: 7 };
 const START = { ...S };
 try { Object.assign(S, JSON.parse(host.dataset.config || '{}')); } catch (e) { console.warn('doughpack: data-config is not valid JSON, using the defaults', e); }
 const WHITE = '#f3fff0';
@@ -1065,12 +1070,13 @@ function draw() {
 const DROP = LITE ? 19 : 15, REACH = DROP * 2, SKIN = 5.5, MOST = LITE ? 2200 : 3500;
 const F32 = () => new Float32Array(MOST);
 const fx = F32(), fy = F32(), fu = F32(), fv = F32(), ox_ = F32(), oy_ = F32(), fr = F32(), fg = F32(), fb = F32(), fden = F32(), fnear = F32(), fb_ = new Int16Array(MOST);
+const fhome = new Uint8Array(MOST), fsick = new Uint8Array(MOST), fturn = new Int32Array(MOST);      // own ink, 0 free / 1 infected / 2 healed, when it last turned
 let nf = 0, fAge = 0, rockT = 0, tiltG = null, stir = null, gdx = 0, gdy = 1;
 const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.pow(v / 255, 2.2)); };
 const inks = () => [S.ink1, S.ink2, S.ink3, S.ink4].map(hexRGB);
-function pour() { nf = 0; fAge = 0; for (const b of bodies) { b.poured = 0; b.spout = -1; } wake(); }
+function pour() { nf = 0; fAge = 0; for (const b of bodies) { b.poured = 0; b.spout = -1; b.ill = null; } wake(); }
 function inBody(b, x, y) { let c = false; for (const r of b.rings) if (inside(X, Y, r.i0, r.i1, x, y)) c = !c; return c; }
-function drop(i) { const j = --nf; if (i === j) return; for (const a of [fx, fy, fu, fv, ox_, oy_, fr, fg, fb, fb_]) a[i] = a[j]; }
+function drop(i) { const j = --nf; if (i === j) return; for (const a of [fx, fy, fu, fv, ox_, oy_, fr, fg, fb, fb_, fhome, fsick, fturn]) a[i] = a[j]; }
 /* nearest wall of the letter a point belongs to: how far outside it is, and the way out */
 const wall = { d: -99, x: 0, y: 0 };
 function nearestWall(bi, px, py) {
@@ -1090,13 +1096,13 @@ function supply() {                     // keep every letter filled to the slide
   let all = 0; for (const b of bodies) all += Math.max(0, b.rings.reduce((t, r) => t + r.area, 0));
   const room = Math.min(1, MOST * 0.97 / Math.max(1, S.fill / 100 * all / per));
   bodies.forEach((b, bi) => {
-    const area = b.rings.reduce((t, r) => t + r.area, 0), want = Math.round(S.fill / 100 * area / per * room);
+    const area = b.rings.reduce((t, r) => t + r.area, 0), want = Math.round(S.fill / 100 * area / per * room); b.full = have[bi] >= want * 0.9 && have[bi] > 8;
     if (have[bi] < want && nf < MOST - 4) {
       if (b.spout < 0 || fAge % 90 === 0) { let top = 1e9; const r = b.rings.find(r => !r.hole) || b.rings[0]; for (let i = r.i0; i < r.i1; i++) { const h = X[i] * gdx + Y[i] * gdy; if (NX[i] * gdx + NY[i] * gdy < -0.6 && h < top) { top = h; b.spout = i; } } }
       for (let q = 0; q < 3 && have[bi] < want && nf < MOST; q++) {
         const s = b.spout < 0 ? b.i0 : b.spout, x = X[s] - NX[s] * 12 + (Math.random() - 0.5) * 16, y = Y[s] - NY[s] * 12 + (Math.random() - 0.5) * 12; if (!inBody(b, x, y)) continue;
-        const layer = Math.floor((b.poured || 0) / Math.max(1, want) * 2), c = C[(bi + (layer % 2) * (1 + bi % 3)) % 4]; b.poured = (b.poured || 0) + 1;
-        const i = nf++; fx[i] = ox_[i] = x; fy[i] = oy_[i] = y; fu[i] = gdx * 2; fv[i] = gdy * 2; [fr[i], fg[i], fb[i]] = c; fb_[i] = bi; have[bi]++;
+        const layer = Math.floor((b.poured || 0) / Math.max(1, want) * 2), ink = (bi + (layer % 2) * (1 + bi % 3)) % 4, c = C[ink]; b.poured = (b.poured || 0) + 1;
+        const i = nf++; fx[i] = ox_[i] = x; fy[i] = oy_[i] = y; fu[i] = gdx * 2; fv[i] = gdy * 2; [fr[i], fg[i], fb[i]] = c; fb_[i] = bi; fhome[i] = ink; fsick[i] = 0; fturn[i] = -99; have[bi]++;
       }
     } else if (have[bi] > want + 6) { for (let q = 0; q < 3; q++) { const s = Math.random() * nf | 0; if (fb_[s] === bi) { drop(s); } } }
   });
@@ -1136,11 +1142,69 @@ function fluidStep() {
   }
   for (let i = 0; i < nf; i++) { fu[i] = (fx[i] - ox_[i]) * 0.997; fv[i] = (fy[i] - oy_[i]) * 0.997; }
 }
+/* ---------- infection ----------
+   Each letter goes round and round, so there is always something left to happen:
+   mix    its two liquids blend until they are one colour (or 12 s pass), then rest for the calm time
+   sick   one drop turns into a third colour, and it spreads from drop to drop in patches
+   heal   a cure spreads the same way and puts the two clean liquids back, one on each side
+   A sick letter can also infect a letter it is pressed against. A tap infects, or heals a sick letter. */
+const newIll = bi => ({ ph: 'mix', t: 0, a: bi % 4, b: (bi + 1 + bi % 3) % 4, strain: 0, turn: bi & 1, late: Math.random() * 240, solved: false, share: 0, nx: 1, ny: 0, cut: 0, rounds: 0 });
+function dropNear(bi, x, y) { let to = -1, best = 1e18; for (let i = 0; i < nf; i++) if (fb_[i] === bi) { const d = (fx[i] - x) ** 2 + (fy[i] - y) ** 2; if (d < best) { best = d; to = i; } } return to; }
+function someDrop(bi) { const L = []; for (let i = 0; i < nf; i++) if (fb_[i] === bi) L.push(i); return L.length ? L[Math.random() * L.length | 0] : -1; }
+function infect(bi, i, strain) {
+  const b = bodies[bi], s = b && (b.ill ||= newIll(bi)); if (!s || i < 0) return false;
+  const others = [0, 1, 2, 3].filter(k => k !== s.a && k !== s.b); s.strain = others.includes(strain) ? strain : others[s.turn++ % 2];      // it changes colour if this letter already has that one
+  s.ph = 'sick'; s.t = 0; for (let j = 0; j < nf; j++) if (fb_[j] === bi) fsick[j] = 0;
+  const x = fx[i], y = fy[i]; for (let j = 0; j < nf; j++) if (fb_[j] === bi && Math.hypot(fx[j] - x, fy[j] - y) < DROP * 1.3) { fsick[j] = 1; fturn[j] = fAge; }
+  return true;
+}
+function heal(bi, i) {
+  const s = bodies[bi]?.ill; if (!s || i < 0) return; s.ph = 'heal'; s.t = 0;
+  const a = Math.random() * 6.283, L = []; s.nx = Math.cos(a); s.ny = Math.sin(a); for (let j = 0; j < nf; j++) if (fb_[j] === bi) L.push(fx[j] * s.nx + fy[j] * s.ny); L.sort((p, q) => p - q); s.cut = L[L.length >> 1];
+  cured(i, s);
+}
+function cured(i, s) { fsick[i] = 2; fturn[i] = fAge; fhome[i] = fx[i] * s.nx + fy[i] * s.ny < s.cut ? s.a : s.b; }
+function sicken(i) { fsick[i] = 1; fturn[i] = fAge; fu[i] -= gdx * 2.4 + (Math.random() - 0.5); fv[i] -= gdy * 2.4 + (Math.random() - 0.5); }      // it fizzes as it turns
+function infection() {
+  const C = inks(), rate = Math.pow(S.germ / 50, 1.6) * 0.045, M = bodies.length, n = new Int32Array(M), ill = new Int32Array(M), ok = new Int32Array(M);
+  bodies.forEach((b, bi) => { b.ill ||= newIll(bi); b.ill.t++; });
+  // drop to drop, through touching neighbours: quick in some patches and slow in others
+  for (let p = 0; p < np; p++) {
+    let i = pairs[p * 2], j = pairs[p * 2 + 1]; if (i >= nf || j >= nf || fsick[i] === fsick[j]) continue;
+    const s = bodies[fb_[i]]?.ill; if (!s || s.ph === 'mix') continue; const goal = s.ph === 'sick' ? 1 : 2; if (fsick[j] === goal) { const k = i; i = j; j = k; } if (fsick[i] !== goal || fAge - fturn[i] < 4) continue;
+    const patch = 0.5 + 0.5 * Math.sin(fx[j] * 0.043 + fAge * 0.011 + s.strain * 2) * Math.sin(fy[j] * 0.051 - fAge * 0.008 + s.rounds);
+    if (Math.random() < Math.max(rate, 0.02) * pairQ[p] * (0.12 + 1.5 * patch * patch)) goal === 1 ? sicken(j) : cured(j, s);
+  }
+  // colours: infected and healed drops are pulled to their clean colour, the rest only mix
+  const mr = new Float32Array(M), mg = new Float32Array(M), mb = new Float32Array(M), off = new Float32Array(M);
+  for (let i = 0; i < nf; i++) { const bi = fb_[i], s = bodies[bi]?.ill; if (!s) continue; n[bi]++; if (fsick[i] === 1) ill[bi]++; else if (fsick[i] === 2) ok[bi]++;
+    if (fsick[i]) { const c = C[fsick[i] === 1 ? s.strain : fhome[i]], k = 0.09; fr[i] += (c[0] - fr[i]) * k; fg[i] += (c[1] - fg[i]) * k; fb[i] += (c[2] - fb[i]) * k; }
+    mr[bi] += fr[i]; mg[bi] += fg[i]; mb[bi] += fb[i]; }
+  const look = fAge % 12 === 0; if (look) for (let i = 0; i < nf; i++) { const b = fb_[i], m = n[b]; off[b] += Math.hypot(fr[i] - mr[b] / m, fg[i] - mg[b] / m, fb[i] - mb[b] / m) / m; }
+  bodies.forEach((b, bi) => { const s = b.ill; if (!n[bi]) return;
+    if (s.ph === 'mix') {
+      s.share = 0; if (!b.full) { s.t = 0; s.solved = false; return; }
+      if (look && !s.solved) { const p = C[s.a], q = C[s.b], apart = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / 2; if (off[bi] < apart * 0.42 || s.t > 720) { s.solved = true; s.t = 0; } }
+      if (S.germ && s.solved && s.t > S.rest * 60 + s.late) infect(bi, someDrop(bi));
+    } else if (s.ph === 'sick') { s.share = ill[bi] / n[bi];
+      if (!S.germ) heal(bi, someDrop(bi)); else if (s.share > 0.94 || s.t > 1500) { s.ph = 'full'; s.t = 0; } }
+    else if (s.ph === 'full') { if (s.t > 80) heal(bi, someDrop(bi)); }
+    else { s.share = ok[bi] / n[bi]; if (s.share > 0.97 || s.t > 1500) { s.done = (s.done || 0) + 1; if (s.done > 70) { s.done = 0; s.ph = 'mix'; s.t = 0; s.solved = false; s.late = Math.random() * 240; s.rounds++; for (let i = 0; i < nf; i++) if (fb_[i] === bi) fsick[i] = 0; } } else s.done = 0; }
+  });
+  // through the wall: a sick drop beside a wall can infect the letter pressed against it
+  if (S.catching && S.germ && nf && fAge % 6 === 0) for (let q = 0; q < 6; q++) {
+    const i = Math.random() * nf | 0; if (fsick[i] !== 1 || Math.random() > S.catching / 100 || !nearestWall(fb_[i], fx[i], fy[i]) || wall.d < -DROP * 1.4) continue;
+    const x = fx[i] + wall.x * (-wall.d + S.seam + 14), y = fy[i] + wall.y * (-wall.d + S.seam + 14), to = bodies.findIndex((b, k) => k !== fb_[i] && inBody(b, x, y)); if (to < 0) continue;
+    const s = bodies[to].ill, j = dropNear(to, x, y); if (s.ph !== 'mix' || !bodies[to].full || s.t < (s.solved ? 0 : 240 + S.rest * 60) || j < 0 || Math.hypot(fx[j] - x, fy[j] - y) > 45) continue;
+    infect(to, j, bodies[fb_[i]].ill.strain);
+  }
+}
+function poke(b, x, y) { const bi = bodies.indexOf(b), s = b.ill; if (bi < 0 || !s) return; const i = dropNear(bi, x, y); s.ph === 'sick' || s.ph === 'full' ? heal(bi, i) : infect(bi, i); }
 function fluidFrame() {
   if (!N) return; fAge++; hash(); normals();
   rockT += 0.013; const a = S.rock / 100 * 0.9 * Math.sin(rockT) * Math.sin(rockT * 0.37 + 1);
   let tx = Math.sin(a), ty = Math.cos(a); if (tiltG) { tx = tiltG[0]; ty = tiltG[1]; } gdx += (tx - gdx) * 0.15; gdy += (ty - gdy) * 0.15;
-  supply(); fluidStep(); fluidStep();
+  supply(); fluidStep(); fluidStep(); infection();
   if (stir) { stir.u *= 0.8; stir.v *= 0.8; if (Math.hypot(stir.u, stir.v) < 0.1) stir = null; }
   // a drop that slipped out of its letter goes back in at a random place in the same liquid
   for (let i = fAge % 8; i < nf; i += 8) { const b = bodies[fb_[i]]; if (!b) { drop(i); continue; } if (!isFinite(fx[i] + fy[i]) || !inBody(b, fx[i], fy[i])) { slips++; let to = -1; for (let q = 0; q < 40 && to < 0; q++) { const j = Math.random() * nf | 0; if (j !== i && fb_[j] === fb_[i] && inBody(b, fx[j], fy[j])) to = j; } if (to < 0) { drop(i); continue; } fx[i] = fx[to] + Math.random() - 0.5; fy[i] = fy[to] + Math.random() - 0.5; fu[i] = fv[i] = 0; } }
@@ -1195,7 +1259,7 @@ function glDraw(w, h, k, ox, oy) {      // k, ox, oy: page units to pixels
     for (const r of b.rings) gl.drawArrays(gl.TRIANGLE_FAN, r.i0, r.i1 - r.i0);
     gl.colorMask(true, true, true, true); gl.bindVertexArray(GL.none); gl.useProgram(GL.cover.p); gl.uniform1f(GL.cover.u.id, bi + 1); gl.stencilFunc(gl.EQUAL, 1, 1); gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO); gl.drawArrays(gl.TRIANGLES, 0, 3); });
   gl.disable(gl.STENCIL_TEST);
-  for (let i = 0; i < nf; i++) { const o = i * 6; dotData[o] = fx[i]; dotData[o + 1] = fy[i]; dotData[o + 2] = fr[i]; dotData[o + 3] = fg[i]; dotData[o + 4] = fb[i]; dotData[o + 5] = fb_[i] + 1; }
+  for (let i = 0; i < nf; i++) { const o = i * 6; dotData[o] = fx[i]; dotData[o + 1] = fy[i]; const age = fAge - fturn[i], glow = fsick[i] && age < 40 ? 0.5 * Math.exp(-age / 9) : 0; dotData[o + 2] = fr[i] + glow; dotData[o + 3] = fg[i] + glow; dotData[o + 4] = fb[i] + glow; dotData[o + 5] = fb_[i] + 1; }
   gl.bindFramebuffer(gl.FRAMEBUFFER, GL.ff); gl.viewport(0, 0, GL.fw, GL.fh); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(GL.blob.p); gl.uniform4f(GL.blob.u.V, ...V); gl.uniform2f(GL.blob.u.res, GL.fw, GL.fh); gl.uniform1f(GL.blob.u.size, DROP * 3.3 * k * GL.fw / w);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, GL.M); gl.uniform1i(GL.blob.u.M, 0); gl.bindVertexArray(GL.vb); gl.bindBuffer(gl.ARRAY_BUFFER, GL.dots); gl.bufferData(gl.ARRAY_BUFFER, dotData.subarray(0, nf * 6), gl.DYNAMIC_DRAW); gl.drawArrays(gl.POINTS, 0, nf); gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); const q = GL.show; gl.useProgram(q.p); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, GL.F); gl.uniform1i(q.u.F, 1); gl.uniform1i(q.u.M, 0); gl.uniform2f(q.u.px, 1 / GL.fw, 1 / GL.fh); gl.uniform3f(q.u.glass, ...hexRGB(S.color)); gl.uniform1f(q.u.clear, S.clear ? 1 : 0); gl.bindVertexArray(GL.none); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1294,7 +1358,7 @@ const TITLE = host.dataset.title || 'BLUM QIN', VERSION = host.dataset.version |
 $('title').textContent = TITLE; $('version').textContent = VERSION; $('version').hidden = !VERSION;
 const list = () => S.words.split(',').map(w => w.trim().slice(0, 28)).filter(Boolean);
 function sync() {
-  for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav']) { const e = $(id); e.value = S[id]; const q = e.parentElement.querySelector('[type=number]'); if (q !== root.activeElement || !q.value) q.value = S[id]; }
+  for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav', 'germ', 'catching', 'rest']) { const e = $(id); e.value = S[id]; const q = e.parentElement.querySelector('[type=number]'); if (q !== root.activeElement || !q.value) q.value = S[id]; }
   for (const id of ['ink1', 'ink2', 'ink3', 'ink4']) $(id).value = S[id];
   $('pusher').checked = S.pusher; $('ballRow').hidden = !S.pusher; $('hi').checked = S.hi; $('color').value = S.color; $('bg').value = S.bg; $('clear').checked = S.clear; $('bgRow').hidden = S.clear; $('stage').classList.toggle('clear', S.clear); if ($('text').value !== S.words) $('text').value = S.words; $('word').hidden = S.mode !== 'letters'; $('word').disabled = list().length < 2;
   app.style.setProperty('--dough', S.color);
@@ -1306,9 +1370,11 @@ function sync() {
   $('pause').setAttribute('aria-pressed', S.paused); $('pause').textContent = S.paused ? 'Play' : 'Pause';
 }
 const REMAKE = new Set(['count', 'repeat']);
-for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav']) $(id).oninput = e => { S[id] = +e.target.value; sync(); REMAKE.has(id) ? remake() : wake(); };
+for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav', 'germ', 'catching', 'rest']) $(id).oninput = e => { S[id] = +e.target.value; sync(); REMAKE.has(id) ? remake() : wake(); };
 for (const id of ['ink1', 'ink2', 'ink3', 'ink4']) $(id).oninput = e => { const was = hexRGB(S[id]), now = hexRGB(e.target.value); S[id] = e.target.value; for (let i = 0; i < nf; i++) if (Math.abs(fr[i] - was[0]) + Math.abs(fg[i] - was[1]) + Math.abs(fb[i] - was[2]) < 0.12) { fr[i] = now[0]; fg[i] = now[1]; fb[i] = now[2]; } dirty = true; };
 $('pour').onclick = pour;
+$('infect').onclick = () => { if (!S.germ) { S.germ = 50; sync(); } const L = bodies.map((b, i) => i).filter(i => bodies[i].full && bodies[i].ill?.ph === 'mix'); if (L.length) { const bi = L[Math.random() * L.length | 0]; infect(bi, someDrop(bi)); } };
+$('cure').onclick = () => bodies.forEach((b, bi) => { if (b.ill?.ph === 'sick' || b.ill?.ph === 'full') heal(bi, someDrop(bi)); });
 $('pusher').onchange = e => { S.pusher = e.target.checked; sync(); wake(); };
 $('hi').onchange = e => { S.hi = e.target.checked; wake(); };
 $('color').oninput = e => { S.color = e.target.value; sync(); wake(); };
@@ -1354,13 +1420,13 @@ cv.onpointerdown = e => {
     if (bd >= 0) for (let i = r.i0; i < r.i1; i++) { const d = (X[i]-x) ** 2 + (Y[i]-y) ** 2; if (d < bd) { bd = d; best = b; } } }
   if (bd > 900) return;                 // empty space: let the page have the touch
   const u = x - best.cx, v = y - best.cy;
-  hold = { b: best, x, y, lx: u * best.c + v * best.s, ly: -u * best.s + v * best.c, id: e.pointerId, grip: 1 };
+  hold = { b: best, x, y, lx: u * best.c + v * best.s, ly: -u * best.s + v * best.c, id: e.pointerId, grip: 1, tap: [e.clientX, e.clientY, performance.now()] };
   grab(e); cv.classList.add('held'); wake();
 };
 let lastPt = null;
 cv.onpointermove = e => { { const [x, y] = world(e), t = performance.now(); if (lastPt && t - lastPt[2] < 90) { const d = Math.max(8, t - lastPt[2]) / 8; stir = { x, y, u: clamp((x - lastPt[0]) / d, -9, 9), v: clamp((y - lastPt[1]) / d, -9, 9) }; } lastPt = [x, y, t]; }
    if (ball.held === e.pointerId) { const [x, y] = world(e); ball.tx = clamp(x + ball.gx, 0, W); ball.ty = clamp(y + ball.gy, 0, H); wake(); return; } if (hold && e.pointerId === hold.id) { const [x, y] = world(e); hold.x = clamp(x, 0, W); hold.y = clamp(y, 0, H); wake(); } };
-cv.onpointerup = cv.onpointercancel = e => { if (ball.held === e.pointerId) { ball.held = null; cv.classList.remove('held'); wake(); return; } if (hold && e.pointerId === hold.id) { letGo(); wake(); } };
+cv.onpointerup = cv.onpointercancel = e => { if (ball.held === e.pointerId) { ball.held = null; cv.classList.remove('held'); wake(); return; } if (hold && e.pointerId === hold.id) { const h = hold, t = h.tap; letGo(); wake(); if (e.type !== 'pointercancel' && !S.paused && performance.now() - t[2] < 300 && Math.hypot(e.clientX - t[0], e.clientY - t[1]) < 8) { if (!S.germ) return; poke(h.b, h.x, h.y); } } };
 // some phones hand over raw touches instead of pointers: take whichever arrives
 { const asPointer = (t, f) => f({ clientX: t.clientX, clientY: t.clientY, pointerId: 'touch' + t.identifier });
   const on = (type, f) => cv.addEventListener(type, e => { for (const t of e.changedTouches) asPointer(t, f); if (type !== 'touchstart' || hold || ball.held !== null) e.preventDefault(); }, { passive: false });
@@ -1390,7 +1456,7 @@ $('copyOn').onclick = () => copy('on'); $('copyOff').onclick = () => copy('off')
 /* console helper: dough.run(600), dough.check() */
 host.dough = window.dough = {
   glyph,
-  ball, get fails() { return total; }, pour, fluidFrame, get liquid() { let out = 0, sp = 0; for (let i = 0; i < nf; i++) { if (!inBody(bodies[fb_[i]], fx[i], fy[i])) out++; sp += Math.hypot(fu[i], fv[i]); } return { drops: nf, out, slips, speed: +(sp / nf).toFixed(2), gl: !!GL }; },
+  ball, get fails() { return total; }, pour, fluidFrame, get liquid() { let out = 0, sp = 0; for (let i = 0; i < nf; i++) { if (!inBody(bodies[fb_[i]], fx[i], fy[i])) out++; sp += Math.hypot(fu[i], fv[i]); } return { drops: nf, out, slips, speed: +(sp / nf).toFixed(2), gl: !!GL }; }, get ill() { return bodies.map(b => b.ill && { ph: b.ill.ph, t: b.ill.t, share: +b.ill.share.toFixed(2), solved: b.ill.solved, strain: b.ill.strain, rounds: b.ill.rounds }); }, infect, heal,
   get _() { return { X, Y, VX, VY, PX, PY, bodies, rings, bodyOf, ringOf, prev, next }; }, step,
   S, remake, sync, svgText, draw, run(n) { for (let i = 0; i < n; i++) step(); draw(); return moved; },
   check() {                          // drawn outlines: overlap, filled share, broken numbers

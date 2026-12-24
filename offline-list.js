@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 41,
+"mb": 47,
 "files": [
 "./",
 "blumqin/",
@@ -67,6 +67,12 @@ window.OFFLINE = {
 "panoforms/",
 "panoforms/thumb-v10.jpg",
 "panoforms/thumb.png",
+"previews-c8b392fe/bloom/",
+"previews-c8b392fe/bloom/studio-tex.js",
+"previews-c8b392fe/bloom/studio.js",
+"previews-c8b392fe/drift/",
+"previews-c8b392fe/fluid/",
+"previews-c8b392fe/valentine/",
 "puffpack/",
 "puffpack/thumb.jpg",
 "renderlab/",

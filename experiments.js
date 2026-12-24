@@ -69,7 +69,7 @@ window.EXPERIMENTS = [
   { id: 'gearguys-slide', title: 'Gear Guys Slide', version: 'v01', isNew: true,
     url: 'gearguys-slide/',
     thumb: 'gearguys-slide/thumb.jpg' },
-  { id: 'blumqin', title: 'BLUM QIN', version: 'v01', isNew: true,
+  { id: 'blumqin', title: 'BLUM QIN', version: 'v02', isNew: true,
     url: 'blumqin/',
     thumb: 'blumqin/thumb.jpg' },
   { id: 'ripfoam', title: 'Rip Foam', version: 'v03', isNew: true,
