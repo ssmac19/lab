@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio v02</title>
+<style>
+:root{color-scheme:dark;--ink:#d9dbe1;--st-btn:#ffffff14;--st-field:#15161a;--st-line:#ffffff24;--hot:#c93657;--st-slide:#ff8fa9}
+html,body{margin:0;height:100%;overflow:hidden;font:16px/1.3 system-ui,sans-serif;color:var(--ink);background:#17181c}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#panel{position:fixed;right:12px;top:12px;bottom:12px;width:322px;background:#1f2126f2;border-radius:16px;padding:10px;box-shadow:0 4px 24px #0008}
+#panel .st{height:100%}
+#bar{position:fixed;left:12px;top:12px;display:flex;gap:4px;flex-wrap:wrap;background:#1f2126f2;border-radius:999px;padding:4px;box-shadow:0 2px 10px #0006}
+#bar button,#bar label{font:600 14px system-ui;min-height:36px;display:inline-flex;align-items:center;padding:0 13px;border:0;border-radius:999px;background:none;color:inherit;cursor:pointer}
+#bar .on{background:var(--hot);color:#fff}
+body.clean #panel,body.clean #bar{display:none}
+@media (max-width:700px){#panel{left:8px;right:8px;width:auto;top:auto;bottom:8px;height:42vh}#bar{border-radius:20px;right:12px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="bar"></div><div id="panel"></div>
+<script src="studio-tex.js"></script><script>/* RaZuM extras stay off public pages (licence not checked) */ if (location.protocol === "file:") document.write('<script src="studio-razum.js"><\/script>')</script><script src="studio.js"></script>
+<script type="module">
+// The smallest real use of studio.js: any model, your lights and materials. Copy this as a starting point.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 200); cam.position.set(2.6, 2.6, 5.4);
+const orbit = new OrbitControls(cam, renderer.domElement); orbit.target.set(0, .9, 0); orbit.enableDamping = true; orbit.maxPolarAngle = 1.54;
+
+const { Colour, Finish, Print, ...rest } = { Colour: [['main', 'Colour']], ...Studio.ROWS };
+const studio = Studio.open({ id: 'studio-demo', THREE, RGBELoader, RoomEnvironment, renderer, scene, mount: document.getElementById('panel'), open: ['Colour', 'Surface', 'Light'],
+  base: { main: '#ef476f', floor: '#24262c' },
+  sections: { Colour, ...rest, Print: Print.filter(r => ['flat', 'speck'].includes(r[0])), Finish: Finish.filter(r => ['tone', 'expo'].includes(r[0])) }, // outline, grain and the rest need the extras in gearguys_v07
+  presets: {
+    Putty: {},
+    Clay: { rough: .7, skin: 0, pores: .25, lumps: .8, tex: 'Clay', texSize: 1.7, texCol: .35, texBump: 1.1, sky: 'Big window' },
+    Paper: { rough: 1, sheen: 0, skin: 0, pores: 0, lumps: 0, tex: 'Paper', texCol: 2, texBump: 1, fibre: .7, floor: '#44162b', floorTex: 'Paper', floorCol: 4, floorFibre: .25 },
+    Gummy: { see: .62, tint: 1.6, rough: .12, coat: .8, coatRough: .12, sheen: 0, skin: 0, pores: 0, lumps: .2, floor: '#232b38', sky: 'Soft studio', fill: .9, sun: 1.8 },
+    Metal: { main: '#e9c48a', metal: 1, rough: .28, sheen: 0, skin: 0, pores: .1, lumps: .1, floor: '#24262c', sky: 'Soft studio', fill: 1.2, rim: 3 },
+  } });
+const mat = studio.material('main'); // one line: this material now follows the sliders
+
+const hold = new THREE.Group(); scene.add(hold);
+function show(o) { hold.clear(); const b = new THREE.Box3().setFromObject(o), s = 1.8 / Math.max(...b.getSize(new THREE.Vector3()).toArray()), c = b.getCenter(new THREE.Vector3()); o.traverse(m => { if (m.isMesh) { m.material = mat; m.castShadow = m.receiveShadow = true; } }); const g = new THREE.Group(); g.add(o); o.position.sub(c); g.scale.setScalar(s); g.position.y = (b.max.y - b.min.y) / 2 * s; hold.add(g); }
+const M = g => new THREE.Mesh(g, mat), SHAPES = { Ball: () => M(new THREE.SphereGeometry(1, 96, 64)), Knot: () => M(new THREE.TorusKnotGeometry(.8, .3, 240, 40)), Pill: () => M(new THREE.CapsuleGeometry(.6, 1, 24, 64)), Ring: () => { const m = M(new THREE.TorusGeometry(.8, .36, 48, 128)); m.rotation.x = .5; return m; } };
+const bar = document.getElementById('bar'); for (const n in SHAPES) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { show(SHAPES[n]()); [...bar.children].forEach(x => x.classList.toggle('on', x === b)); }; bar.append(b); }
+const lab = document.createElement('label'), inp = document.createElement('input'); lab.textContent = 'Open .glb'; inp.type = 'file'; inp.accept = '.glb'; inp.hidden = true; lab.append(inp); bar.append(lab);
+const openGlb = async f => { if (!f) return; const u = URL.createObjectURL(f); try { show((await new GLTFLoader().loadAsync(u)).scene); [...bar.children].forEach(x => x.classList.remove('on')); studio.note('Showing ' + f.name); } catch { studio.note("That .glb didn't open"); } URL.revokeObjectURL(u); };
+inp.onchange = () => { openGlb(inp.files[0]); inp.value = ''; }; addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (/\.glb$/i.test(f?.name)) openGlb(f); });
+bar.children[1].click();
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) document.body.classList.toggle('clean'); });
+
+const size = () => { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; if (innerWidth > 700) cam.setViewOffset(innerWidth, innerHeight, 160, 0, innerWidth, innerHeight); else cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * .2, innerWidth, innerHeight); cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+const target = new THREE.Vector3(0, .9, 0);
+renderer.setAnimationLoop(() => { orbit.update(); studio.aim(target, 6); renderer.render(scene, cam); });
+window.__demo = { studio, scene, renderer };
+</script>
+</body>
+</html>

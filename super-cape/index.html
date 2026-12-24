@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Super Cape</title>
+<style>
+html,body{height:100%;margin:0;overflow:hidden;background:#5c94fc}
+canvas{display:block;width:100vw;height:100vh;cursor:crosshair;touch-action:none}
+.ui{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:6px}
+button{font:700 13px system-ui,sans-serif;padding:8px 12px;border:2px solid #222;border-radius:6px;background:#fff;color:#222;cursor:pointer;box-shadow:0 2px 0 #222}
+button[aria-pressed=true]{background:#f8c800}
+#hint{position:fixed;top:max(18px,env(safe-area-inset-top));width:100%;text-align:center;font:700 15px system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #2a4fb0;pointer-events:none;transition:opacity 1.5s}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hint">pull up to catch air · flick down then up to pump · dive for speed</div>
+<div class="ui">
+  <button id="bGuy" aria-pressed="true">Guy</button>
+  <button id="bCape" aria-pressed="false">Cape only</button>
+  <button id="bTrail" aria-pressed="false">Trail</button>
+</div>
+<script>
+'use strict';
+// ---------- tuning: these set how floaty or punchy it feels ----------
+const G=900, THRUST=140, DRAG=0.0005, STALL=260, SINK=90, VMAX=1400;
+const TURN_SLOW=1.4, TURN_FAST=5, DEADZONE=36; // rad/s at zero and full speed; px around the flier where steering stops
+// the cape catch: while falling, flick the cursor below the flier then above it and the cape grabs air.
+// upward kick = fall speed * PUMP_GAIN + PUMP_BOOST (capped at PUMP_MAX), so a short dive then a catch gains height: that's the pump
+const PUMP_GAIN=0.9, PUMP_BOOST=220, PUMP_MAX=900, TAKEOFF=560; // TAKEOFF: kick when you pull up from the ground
+const STALL_NOSE=0.45;   // when stalled the nose sags to this angle (rad) below level
+const STALL_DIVE=0.3;    // share of a dive's speed gain while fully stalled (the cape is parachuting)
+const CAPE_GRAV=420, CAPE_AIR=8, CAPE_N=11, CAPE_SEG=8;
+const CAPE_COL='#f8c800', CAPE_DARK='#c48c00', INK='#222';
+const SPRITE='', SPRITE_H=56; // put a right-facing PNG called guy.png beside this file and it replaces the placeholder
+
+const c=document.getElementById('c'), x=c.getContext('2d');
+let W, H;
+function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d|0;c.height=H*d|0;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize); resize();
+const groundY=()=>H-58;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+const f={x:W*.2,y:H*.3,th:0.2,v:420,face:1,vx:0,vy:0,lift:1,rot:0,tuck:0,armed:true,cool:0,puff:0};
+const puffs=[];
+const aim={x:W*.8,y:H*.55};
+let capeOnly=false, trailOn=false, camX=0, t=0, sprite=null;
+const trail=[];
+const cape=Array.from({length:CAPE_N},(_,i)=>({x:f.x-i*CAPE_SEG,y:f.y,px:f.x-i*CAPE_SEG,py:f.y}));
+window.capeDebug={f,aim}; // handy in the console
+
+const img=new Image(); img.onload=()=>sprite=img; if(SPRITE)img.src=SPRITE;
+
+let s=11; const rnd=()=>(s=s*16807%2147483647)/2147483647;
+const clouds=Array.from({length:8},()=>({u:rnd(),y:.06+rnd()*.5,r:18+rnd()*26,p:.15+rnd()*.35}));
+const hills=Array.from({length:6},(_,i)=>({u:i/6+rnd()*.08,r:70+rnd()*90}));
+
+const setAim=e=>{aim.x=e.clientX;aim.y=e.clientY;hint.style.opacity=0};
+addEventListener('pointermove',setAim); c.addEventListener('pointerdown',setAim);
+const press=(b,on)=>b.setAttribute('aria-pressed',on);
+bGuy.onclick=()=>{capeOnly=false;press(bGuy,true);press(bCape,false)};
+bCape.onclick=()=>{capeOnly=true;press(bGuy,false);press(bCape,true)};
+bTrail.onclick=()=>{trailOn=!trailOn;press(bTrail,trailOn);trail.length=0};
+
+// ---------- flight ----------
+function step(h){
+  const lift=f.lift=clamp(f.v/STALL,0,1);
+  const gy=groundY(), dx=aim.x-f.x, dy=Math.min(aim.y,gy)-f.y; // a cursor in the dirt counts as ground level
+  const grounded=f.y>=gy;
+  if((grounded||lift<.5)&&Math.abs(dx)>80&&Math.sign(dx)!==(Math.cos(f.th)>=0?1:-1)){ // slow or grounded: turn round to face the cursor
+    f.th=ang(Math.PI-f.th); f.face=Math.sign(dx); if(grounded)f.v*=.6;
+  }
+  // the catch: cursor dips below the flier (arms it), then comes back above while falling
+  const above=aim.y<f.y-30; if(aim.y>f.y+15)f.armed=true;
+  f.cool-=h; f.puff=Math.max(0,f.puff-h*2.5);
+  if(above&&f.cool<=0&&(grounded?aim.y<f.y-60:f.armed&&f.vy>30)){catchAir(grounded);f.armed=false}
+  if(Math.hypot(dx,dy)>DEADZONE){
+    const turn=(TURN_SLOW+(TURN_FAST-TURN_SLOW)*clamp(f.v/700,0,1))*(1-f.puff)*h; // no steering mid-catch: let the pop carry
+    f.th+=clamp(ang(Math.atan2(dy,dx)-f.th),-turn,turn);
+  }
+  const cs=Math.cos(f.th); if(cs>.2)f.face=1; else if(cs<-.2)f.face=-1;
+  if(lift<1) f.th+=clamp(ang((cs>=0?STALL_NOSE:Math.PI-STALL_NOSE)-f.th)*3,-2.5,2.5)*(1-lift)*h; // stalled: nose falls on the side it leans
+  f.th=ang(f.th);
+  const sn=Math.sin(f.th), pull=sn>0?G*sn*(STALL_DIVE+(1-STALL_DIVE)*lift):G*sn; // dive builds speed, climb bleeds it
+  f.v=clamp(f.v+(pull+(grounded?0:THRUST)-DRAG*f.v*f.v)*h,0,VMAX);
+  f.vx=Math.cos(f.th)*f.v; f.vy=sn*f.v+SINK*(1-lift);
+  f.x+=f.vx*h; f.y+=f.vy*h; camX+=f.vx*h;
+  if(f.y>=gy){f.y=gy;f.vy=0;if(sn>0)f.th=f.face>0?0:Math.PI;f.v*=Math.exp(-2.5*h)} // slide to a duck, can't nose in
+  if(f.y<-80){f.y=-80;f.vy=Math.max(f.vy,0)}
+  let sh=0; if(f.x<-60)sh=W+120; else if(f.x>W+60)sh=-(W+120);
+  if(sh){f.x+=sh;for(const p of cape){p.x+=sh;p.px+=sh}trail.push(NaN,NaN,0)}
+  // pose: stretched out along the heading when flying; tucked (cape from the hips) when ducking, catching or floating
+  const tuckT=f.y>=gy||f.puff>0?1:clamp((.6-lift)/.4,0,1); f.tuck+=(tuckT-f.tuck)*Math.min(1,10*h);
+  const rel=ang(f.th-(f.face>0?0:Math.PI)), flyRot=rel*(.35+.65*lift)*.9, tuckRot=f.puff>0?-.35:0;
+  f.rot+=(flyRot+(tuckRot-flyRot)*f.tuck-f.rot)*Math.min(1,12*h);
+  for(const p of puffs){p.x+=p.vx*h;p.y+=p.vy*h;p.a-=h*2}
+  while(puffs.length&&puffs[0].a<=0)puffs.shift();
+  stepCape(h);
+}
+
+function catchAir(ground){
+  const up=ground?TAKEOFF:Math.min(f.vy*PUMP_GAIN+PUMP_BOOST,PUMP_MAX);
+  const vx=ground?f.face*Math.max(Math.abs(f.vx),150):f.vx*.7;
+  f.th=Math.atan2(-up,vx); f.v=Math.hypot(vx,up); f.cool=.3; f.puff=1;
+  for(let i=0;i<5;i++)puffs.push({x:f.x+(i-2)*9,y:f.y+14,vx:(i-2)*45,vy:50+i%2*40,a:1});
+}
+
+function shoulder(){
+  if(capeOnly)return[f.x,f.y];
+  const lx=(-5-5*f.tuck)*f.face, ly=-7+13*f.tuck, co=Math.cos(f.rot), si=Math.sin(f.rot);
+  return[f.x+lx*co-ly*si, f.y+lx*si+ly*co];
+}
+function stepCape(h){
+  const[ax,ay]=shoulder(), a=cape[0]; a.x=a.px=ax; a.y=a.py=ay;
+  const damp=1-CAPE_AIR*h, grav=((capeOnly?CAPE_GRAV*.6:CAPE_GRAV)-f.puff*6000)*h*h, back=-f.face*f.puff*1400*h*h; // a catch throws the cape up and back
+  for(let i=1;i<CAPE_N;i++){ // verlet; damping against still air streams it out at speed, billows it when sinking
+    const p=cape[i], vx=(p.x-p.px)*damp, vy=(p.y-p.py)*damp;
+    p.px=p.x;p.py=p.y;p.x+=vx+back;p.y+=vy+grav;
+    if(p.y>groundY()+12)p.y=groundY()+12;
+  }
+  for(let k=0;k<5;k++)for(let i=1;i<CAPE_N;i++){
+    const p=cape[i-1],q=cape[i],dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||1,r=(l-CAPE_SEG)/l;
+    if(i===1){q.x-=dx*r;q.y-=dy*r}else{p.x+=dx*r*.5;p.y+=dy*r*.5;q.x-=dx*r*.5;q.y-=dy*r*.5}
+  }
+}
+
+// ---------- drawing ----------
+function drawCape(){
+  const sp=clamp(f.v/900,0,1), freq=6+sp*22, amp=1+sp*2.5, w0=capeOnly?8:2.5, L=[], R=[];
+  for(let i=0;i<CAPE_N;i++){
+    const p=cape[Math.max(i-1,0)], q=cape[Math.min(i+1,CAPE_N-1)];
+    let tx=q.x-p.x, ty=q.y-p.y; const l=Math.hypot(tx,ty)||1; tx/=l; ty/=l;
+    const k=i/(CAPE_N-1), wob=Math.sin(t*freq-i*.9)*amp*k, w=(w0+k*(capeOnly?10:11))*(1+.6*f.puff+.25*f.tuck), cx=cape[i].x-ty*wob, cy=cape[i].y+tx*wob;
+    L.push([cx-ty*w,cy+tx*w]); R.push([cx+ty*w,cy-tx*w]);
+  }
+  const pts=L.concat(R.reverse());
+  x.beginPath(); x.moveTo(...pts[0]);
+  for(let i=1;i<pts.length-1;i++){const m=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2];x.quadraticCurveTo(...pts[i],...m)}
+  x.closePath(); x.fillStyle=CAPE_COL; x.fill(); x.lineJoin='round'; x.lineWidth=2.5; x.strokeStyle=INK; x.stroke();
+  x.beginPath(); x.moveTo(cape[1].x,cape[1].y); for(let i=2;i<CAPE_N-1;i++)x.lineTo(cape[i].x,cape[i].y);
+  x.lineWidth=2; x.strokeStyle=CAPE_DARK; x.stroke();
+  if(capeOnly){ // rounded hood on the leading edge
+    const a=Math.atan2(cape[0].y-cape[1].y,cape[0].x-cape[1].x);
+    x.beginPath();x.arc(cape[0].x,cape[0].y,w0,0,7);x.fillStyle=CAPE_COL;x.fill();
+    x.beginPath();x.arc(cape[0].x,cape[0].y,w0,a-Math.PI/2,a+Math.PI/2);x.lineWidth=2.5;x.strokeStyle=INK;x.stroke();
+  }
+}
+
+function drawGuy(){ // placeholder character: swap this for your own, centred on (0,0), facing right
+  x.save(); x.translate(f.x,f.y); x.rotate(f.rot); x.scale(f.face,1);
+  if(sprite){const w=sprite.width*SPRITE_H/sprite.height;x.drawImage(sprite,-w/2,-SPRITE_H/2,w,SPRITE_H);x.restore();return}
+  x.lineWidth=2.5; x.strokeStyle=INK; x.lineJoin='round';
+  const k=f.tuck, m=(a,b)=>a+(b-a)*k; // m(flying, tucked)
+  const blob=(cx,cy,rx,ry,col)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,7);x.fillStyle=col;x.fill();x.stroke()};
+  blob(m(-15,-3),m(6,11),m(7,7),m(4,4.5),'#3a5bd0');  // legs: trailing, or folded under
+  blob(-2,m(3,3),m(12,10),m(8,9),'#e8524a');          // body
+  blob(m(10,8),m(-5,-6),8.5,8.5,'#ffd7b0');           // head
+  blob(m(21,12),m(3,7),4,3.5,'#ffd7b0');              // fist: forward, or tucked in
+  x.beginPath(); x.arc(m(13.5,11.5),m(-6.5,-7.5),1.8,0,7); x.fillStyle=INK; x.fill();
+  x.restore();
+}
+
+function puff(cx,cy,r){x.beginPath();x.arc(cx,cy,r,0,7);x.arc(cx+r*.95,cy+r*.25,r*.72,0,7);x.arc(cx-r*.95,cy+r*.3,r*.62,0,7);x.fill()}
+const loop=(v,m)=>((v%m)+m)%m;
+
+function draw(){
+  const sky=x.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#4078f0'); sky.addColorStop(1,'#a0c4ff');
+  x.fillStyle=sky; x.fillRect(0,0,W,H);
+  const span=W+240;
+  for(const k of clouds){const cx=loop(k.u*span-camX*k.p*.25-t*8*k.p,span)-120,cy=k.y*H;
+    x.fillStyle='#c8dcff';puff(cx+4,cy+5,k.r);x.fillStyle='#fff';puff(cx,cy,k.r)}
+  const gy=groundY()+14;
+  x.fillStyle='#58b858'; x.strokeStyle='#2c7a2c'; x.lineWidth=3;
+  for(const k of hills){const hx=loop(k.u*span-camX*.08,span)-120;x.beginPath();x.arc(hx,gy,k.r,Math.PI,0);x.fill();x.stroke()}
+  x.fillStyle='#3aa13a'; x.fillRect(0,gy,W,9); x.fillStyle='#c8803a'; x.fillRect(0,gy+9,W,H-gy);
+  x.fillStyle='#a8602a'; for(let i=0;i<W;i+=32)x.fillRect(i+((i/32)%2)*16,gy+22,12,6);
+  x.fillStyle=INK; x.fillRect(0,gy,W,2);
+  if(trailOn&&trail.length>6){ // yellow = flying, white = stalled
+    x.lineWidth=3; x.lineCap='round';
+    for(let i=3;i<trail.length;i+=3){if(!(trail[i]===trail[i]&&trail[i-3]===trail[i-3]))continue;
+      x.strokeStyle=trail[i+2]<1?`rgba(255,255,255,${i/trail.length})`:`rgba(248,200,0,${i/trail.length})`;
+      x.beginPath();x.moveTo(trail[i-3],trail[i-2]);x.lineTo(trail[i],trail[i+1]);x.stroke()}
+  }
+  if(f.v>600){const a=clamp((f.v-600)/500,0,1),co=Math.cos(f.th),si=Math.sin(f.th);
+    x.strokeStyle=`rgba(255,255,255,${.3+a*.5})`; x.lineWidth=2;
+    for(let i=0;i<5;i++){const o=(i-2)*10,j=loop(t*900+i*37,60),px=f.x+si*o-co*(24+j),py=f.y-co*o-si*(24+j),len=20+a*70;
+      x.beginPath();x.moveTo(px,py);x.lineTo(px-co*len,py-si*len);x.stroke()}}
+  for(const p of puffs){x.fillStyle=`rgba(255,255,255,${p.a*.8})`;x.beginPath();x.arc(p.x,p.y,4+(1-p.a)*10,0,7);x.fill()}
+  drawCape(); if(!capeOnly)drawGuy();
+  x.fillStyle='rgba(0,0,0,.25)'; x.fillRect(W-134,H-28,118,8);
+  x.fillStyle=f.v<STALL?'#fff':'#f8c800'; x.fillRect(W-134,H-28,118*clamp(f.v/1000,0,1),8);
+}
+
+const H_STEP=1/120; let last=performance.now(), acc=0, tick=0;
+function frame(now){
+  acc+=Math.min((now-last)/1000,.1); last=now;
+  while(acc>=H_STEP){step(H_STEP);acc-=H_STEP;t+=H_STEP;
+    if(trailOn&&++tick%3===0){trail.push(f.x,f.y,f.lift);if(trail.length>540)trail.splice(0,3)}}
+  draw(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body></html>

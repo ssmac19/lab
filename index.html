@@ -29,7 +29,6 @@
   .card span{position:absolute;inset:auto 0 0 0;padding:28px 12px 10px;font:800 15px/1.15 system-ui;background:linear-gradient(transparent,rgba(0,0,0,.75))}
   .card small{display:block;font:12px monospace;margin-top:3px}
   .card[href="#htop2d"] img{object-position:50% 50%;transform:translateY(-4%) scale(1.03)}
-  .card i{position:absolute;top:8px;right:10px;font:900 13px/1 system-ui;font-style:normal;text-shadow:0 1px 3px #000}
   .card b{position:absolute;top:8px;left:8px;padding:3px 6px;background:#7cff4f;color:#111;border-radius:5px;font-size:10px}
   @media (max-width:520px){
     #home{padding-left:10px;padding-right:10px}
@@ -45,8 +44,9 @@
     font:800 13px system-ui;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center;white-space:nowrap}
   #bar button:hover,#bar a:hover{background:#111;color:#fff}
   #bar .short{display:none}
-  #title{flex:1;min-width:0;font:900 15px/1.1 system-ui;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
-  #title small{font-weight:600;color:#777;margin-right:6px}
+  #title{flex:1;min-width:0;font:900 15px/1.1 system-ui;letter-spacing:-.02em;display:flex;align-items:baseline;white-space:nowrap;padding:0 4px}
+  #title span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  #title small{font-weight:600;color:#777;margin-left:5px;flex:none}
   #stage{flex:1;position:relative;min-height:0;background:#111}
   #frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#111}
   @media (max-width:520px){
@@ -96,17 +96,17 @@
 (() => {
   // Shell: you shouldn't need to touch this. Add experiments in experiments.js.
   const $ = (id) => document.getElementById(id);
-  const list = window.EXPERIMENTS.map((e, i) => ({ ...e, n: i + 1 })).reverse();   // newest first
+  const list = window.EXPERIMENTS.slice().reverse();   // newest first
   const frame = $('frame'), stage = $('stage'), body = document.body;
 
   // ---- grid ----
   for (const e of list) {
     const a = document.createElement('a');
-    a.className = 'card'; a.href = '#' + e.id; a.title = `#${e.n} ${e.title}`;
+    a.className = 'card'; a.href = '#' + e.id; a.title = `${e.title} ${e.version || ''}`;
     const t = e.thumb || '';
     a.innerHTML = (/\.(mp4|webm)$/i.test(t) ? `<video src="${t}" muted loop playsinline autoplay></video>`
       : t ? `<img src="${t}" alt="" loading="lazy">` : '') +
-      (e.isNew ? '<b>NEW</b>' : '') + `<i>${e.n}</i><span>${e.title}${e.version ? '<small>'+e.version+'</small>' : ''}</span>`;
+      (e.isNew ? '<b>NEW</b>' : '') + `<span>${e.title}${e.version ? '<small>'+e.version+'</small>' : ''}</span>`;
     $('grid').appendChild(a);
   }
 
@@ -120,7 +120,7 @@
     tabIcon.href = e?.icon || homeIcon;
     if (!e) { frame.removeAttribute('src'); document.title = 'web experiments — smacadams'; return; }  // stop heavy pages
     if (frame.getAttribute('src') !== e.url) frame.src = e.url;
-    $('title').innerHTML = `<small>#${e.n}</small>${e.title}`;
+    $('title').innerHTML = `<span>${e.title}</span>${e.version ? `<small>${e.version}</small>` : ''}`;
     document.title = `${e.title} — web experiments`;
   };
   const go = (step) => { if (cur < 0) return; location.hash = list[(cur + step + list.length) % list.length].id; };

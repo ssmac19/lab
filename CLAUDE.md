@@ -15,7 +15,7 @@ For anything beyond this folder, such as experiment sources, R2/busket, Cloudfla
 ## Rules
 - **Never change an `id`** once posted. `site/#id` is the public link, and people have bookmarked it.
 - **`url` must match the folder name exactly**, e.g. `mcrib/` for `lab/mcrib/`. A wrong path makes Pages serve this shell inside its own iframe: you get a second "web experiments" logo over a black page.
-- Add new experiments as one line at the **bottom** of `experiments.js`. The newest shows first, and numbers count from the top line.
+- Add new experiments as one line at the **bottom** of `experiments.js`. The newest shows first. No numbers on cards since 2026-12-24 (Steve); the `version` field shows on the card and in the bar.
 - Thumbs: about 256×232, under ~100 KB (grid cards are 11:10, crop to fill, keep the subject centred). `.mp4` loops automatically.
 - Experiment pages must be self-contained; there is no bundler.
 - Leave `.wrangler/` alone and never commit it.
@@ -33,9 +33,12 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | mcrib | `mcrib/` | `E:\webExperiments\mutantball\mcrib_vNN.html` |
 | htop2d | `htop2d/` | `E:\webExperiments\htop2d\htop2d_vNN.html` |
 | makerlines | `makerlines/` | `E:\webExperiments\makerlines\makerlines_vNN.html` |
-| gearguys | `gearguys/` | `E:\webExperiments\gearguys\gearguys_vNN.html` (Houdini side: `E:\Houdini_labs\gearguys`, read HANDOFF.md) |
+| gearguys | `gearguys/` | `E:\webExperiments\gearguys web\gearguys_vNN.html` (Houdini side: `E:\Houdini_labs\gearguys`, read HANDOFF.md) |
+| super-cape | `super-cape/` | `E:\webExperiments\super cape\super-cape_vNN.html` |
+| studio | `studio/` | `E:\webExperiments\studio\studio_demo.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`: licence not checked) |
+| dohpaq | `dohpaq/` | `E:\webExperiments\doughpack\dohpaq-studio\dohpaq_studio_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`) |
 | panoforms | `panoforms/` | `E:\webExperiments\panoforms\panoforms_vNN.html` (WIP, unreviewed; idea from `E:\Houdini_labs\gearguys\HANDOFF.md` §4) |
-| junction | `junction/` | `E:\webExperiments\junction mechanical sketchbook\junction\DobblePlopper_vNN.html` → `index.html`, **plus** `Motion Studio.html` copied as-is (built by `Studio/build.py`; v07 opens it in a dialog by that exact name). Gallery title: DobblePlopper |
+| junction | `junction/` | `E:\dobbleplopper\DobblePlopper_vNN.html` → `index.html`, **plus** `Motion Studio.html` copied as-is (built by `Studio/build.py`). Never publish a version with the "06 - Body relay" example (v13, v14): traced from someone else's book. Gallery title: DobblePlopper |
 | tilt, krang, krang-drag | (on R2) | served from media.smacadams.com; see the shared notes before touching busket |
 
 Steps:
@@ -45,7 +48,7 @@ Steps:
 2. Commit with a summary like `McRib v19: slower heal`.
 3. Push: Steve uses GitHub Desktop, or `git push` works too.
 
-`experiments.js` only changes for a new experiment, a rename or a new thumb.
+**Bump `version` in `experiments.js` with every publish.** Gear Guys v07+ also needs its `studio.js` and `studio-tex.js` beside it.
 
 ## Keep notes current
 After publishing or changing the navigation, add one line to `C:\Users\steve\.claude\notes\web.md` saying what changed and which commit. When you add an experiment, also add a row to the table above.
