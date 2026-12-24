@@ -27,6 +27,8 @@
   .card:hover,.card:focus-visible{transform:translateY(-3px);outline-color:#fff}
   .card img,.card video{width:100%;height:100%;object-fit:cover;display:block}
   .card span{position:absolute;inset:auto 0 0 0;padding:28px 12px 10px;font:800 15px/1.15 system-ui;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+  .card small{display:block;font:12px monospace;margin-top:3px}
+  .card[href="#htop2d"] img{object-position:50% 50%;transform:translateY(-4%) scale(1.03)}
   .card i{position:absolute;top:8px;right:10px;font:900 13px/1 system-ui;font-style:normal;text-shadow:0 1px 3px #000}
   .card b{position:absolute;top:8px;left:8px;padding:3px 6px;background:#7cff4f;color:#111;border-radius:5px;font-size:10px}
   @media (max-width:520px){
@@ -104,16 +106,18 @@
     const t = e.thumb || '';
     a.innerHTML = (/\.(mp4|webm)$/i.test(t) ? `<video src="${t}" muted loop playsinline autoplay></video>`
       : t ? `<img src="${t}" alt="" loading="lazy">` : '') +
-      (e.isNew ? '<b>NEW</b>' : '') + `<i>${e.n}</i><span>${e.title}</span>`;
+      (e.isNew ? '<b>NEW</b>' : '') + `<i>${e.n}</i><span>${e.title}${e.version ? '<small>'+e.version+'</small>' : ''}</span>`;
     $('grid').appendChild(a);
   }
 
   // ---- show one experiment, or the grid ----
+  const tabIcon = document.querySelector('link[rel="icon"]'), homeIcon = tabIcon.href;
   let cur = -1;
   const show = (id) => {
     cur = list.findIndex((x) => x.id === id);
     const e = list[cur];
     body.classList.toggle('open', !!e);
+    tabIcon.href = e?.icon || homeIcon;
     if (!e) { frame.removeAttribute('src'); document.title = 'web experiments — smacadams'; return; }  // stop heavy pages
     if (frame.getAttribute('src') !== e.url) frame.src = e.url;
     $('title').innerHTML = `<small>#${e.n}</small>${e.title}`;

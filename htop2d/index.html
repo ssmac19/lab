@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>htop 2D: grow a structure</title>
-<meta name="description" content="Hold it, push on it, and watch the lightest structure that carries the load grow, live in your browser.">
-<meta property="og:title" content="htop 2D: grow a structure">
-<meta property="og:description" content="Hold it, push on it, and watch a structure grow to carry the load. Live topology optimization in the browser.">
-<meta property="og:image" content="https://webexperiments.smacadams.com/htop2d/og.png">
+<title>htop2d | Interactive topology optimization</title>
+<meta name="description" content="Define supports, apply forces and watch material redistribute in real time. Export the resulting structure as SVG, PNG or STL.">
+<meta property="og:title" content="htop2d | Interactive topology optimization">
+<meta property="og:description" content="Define supports, apply forces and watch material redistribute in real time. Export the resulting structure as SVG, PNG or STL.">
+<meta property="og:image" content="https://webexperiments.smacadams.com/htop2d/img/htop2d_logo.png">
+<meta property="og:image:alt" content="A branching letter H grown in htop2d">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://webexperiments.smacadams.com/htop2d/og.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d0f12'/%3E%3Cpath d='M4 26 C9 10 23 10 28 26 M16 12 V26 M9 18 L16 26 L23 18' stroke='%23efe8da' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0d0f12">
+<link rel="icon" href="img/h.svg" type="image/svg+xml">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -165,10 +166,13 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:22px}
 #readout .vw{display:flex;flex-direction:column;gap:5px;align-items:flex-end;justify-content:center;margin-left:auto}
 #readout .seg{margin:0}
 #readout .seg button{font-family:var(--f-body);font-size:12.5px;padding:3px 10px}
-#legend{display:flex;align-items:center;gap:6px;font-size:10.5px;white-space:nowrap}
-#legend .ramp{width:84px;height:8px;border-radius:2px;border:1px solid var(--line);background:linear-gradient(90deg,rgb(24,27,32),rgb(239,232,218))}
-#legend .lg{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:-1px;margin-right:3px}
-.ver{font-family:var(--f-mono);font-size:11px;color:var(--muted);font-weight:400;margin-left:2px;vertical-align:2px}
+#viewseg2{flex:none}
+.viewrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#scale{display:flex;align-items:center;gap:4px;font-size:10.5px}
+#legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:10.5px;white-space:nowrap}
+#scale .ramp{width:46px;height:8px;border-radius:2px;border:1px solid var(--line);background:linear-gradient(90deg,rgb(24,27,32),rgb(239,232,218))}
+:is(#legend,#scale) .lg{display:inline-block;width:9px;height:9px;border-radius:2px;vertical-align:-1px;margin-right:3px}
+.ver{display:block;line-height:1.1;font-family:var(--f-mono);font-size:11px;color:var(--muted);font-weight:400;margin-left:2px;vertical-align:2px}
 
 /* narrower screens: the page scrolls; the design area keeps its shape */
 @media (max-width:1099px){
@@ -184,13 +188,13 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:22px}
   body{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "stage" "left" "right";padding:8px;gap:8px}
   #topbar{flex-wrap:wrap;gap:8px}
   html.framed #topbar{padding-right:48px}
-  .brand,#startbtn small{display:none}
+  .brand{font-size:16px;padding:0}#startbtn small,#starticon{display:none}#startbtn{gap:4px;padding:6px}#startbtn b{font-size:14px}
   #startbtn svg{width:38px;height:24px}
   #status{order:5;width:100%;padding:4px 4px 4px 12px}
   #status #stxt{flex:1}#stxt small{display:none}
   #cv{max-height:none}
   #rail{flex-direction:row;justify-content:space-around}
-  #readout{gap:8px}#readout .cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;flex-basis:100%}#readout .c{min-width:0}#readout .c b{font-size:14px}
+  #readout .c s{white-space:normal}#readout{gap:8px}#readout .cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;flex-basis:100%}#readout .c{min-width:0}#readout .c b{font-size:14px}
   #readout .graph{flex:1;min-width:0}#spark{width:100%}#readout .vw{margin-left:0;align-items:flex-start;flex-basis:100%;flex-direction:row;flex-wrap:wrap;gap:8px 12px}
   .tool{flex-direction:column;gap:4px;padding:8px 0 6px;font-size:12px;text-align:center}
   .tool kbd{display:none}
@@ -206,7 +210,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:22px}
 </head>
 <body>
 <header id="topbar">
-  <span class="brand">htop <span class="ver">v08</span></span>
+  <span class="brand">htop2d<span class="ver">v12</span></span>
   <button id="startbtn" class="glass" aria-haspopup="dialog"><span id="starticon"></span><span><small>Start from</small><b id="startname">Bridge</b></span><span class="chev">&#9662;</span></button>
   <span class="spacer"></span>
   <div id="status" class="glass growing" role="status">
@@ -230,14 +234,14 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:22px}
   <div id="readout" class="card" aria-label="Solver readout">
     <div class="cells">
       <div class="c" title="Optimization steps taken"><i>Step</i><b id="r-it">0</b><s id="r-beta"></s></div>
-      <div class="c" title="Share of the design area that is material right now, against the Material target"><i>Material</i><b id="r-vol">&ndash;</b><s id="r-tgt"></s></div>
-      <div class="c" title="Share of the design area cut away"><i>Removed</i><b id="r-rem">&ndash;</b><s>of the free area</s></div>
+      <div class="c" title="Material fraction of the free area, against the Material target"><i>Material</i><b id="r-vol">&ndash;</b><s id="r-tgt"></s></div>
+      <div class="c" title="Share of the free area cut away"><i>Removed</i><b id="r-rem">&ndash;</b><s>of the free area</s></div>
       <div class="c" title="Compliance: how much the whole thing gives under the pushes. Lower is stiffer. Relative units."><i>Compliance</i><b id="r-c">&ndash;</b><s id="r-cd">lower is stiffer</s></div>
       <div class="c" title="Largest change of any cell in the last step. It stops when this falls below 0.01."><i>Change</i><b id="r-ch">&ndash;</b><s id="r-conv"></s></div>
     </div>
-    <div class="graph" title="Compliance at every step since the last start (log scale)"><i>Compliance per step</i><canvas id="spark"></canvas></div>
+    <div class="graph" title="Compliance at every step since the last start (log scale)"><i>Compliance · log scale</i><canvas id="spark"></canvas></div>
     <div class="vw">
-      <div class="seg" id="viewseg2"><button data-view="smooth">Solid</button><button data-view="ghost">Density</button></div>
+      <div class="viewrow"><div class="seg" id="viewseg2"><button data-view="smooth">Solid</button><button data-view="ghost">Density</button></div><div id="scale"></div></div>
       <div id="legend"></div>
     </div>
   </div>
@@ -276,6 +280,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:22px}
   <h6>Detail</h6>
   <div class="seg" id="resseg"><button data-res="72">Fast</button><button data-res="96">Medium</button><button data-res="144">Fine</button></div>
   <h6>About</h6>
+  <p><a href="card.html" target="_blank" rel="noopener">htop2d overview &amp; 3D preview &#8599;</a></p>
   <p>This is topology optimization. The area is cut into a grid; each step works out how the pushes travel to the places it's held, then thins out material that isn't doing much. Keep going and a structure appears.</p>
   <p>A web version of <b>htop</b>, a Houdini tool by rusty with Claude. Built on the 88-line code by Andreassen, Sigmund et al. (2011), with multigrid solving after Wu, Dick &amp; Westermann (2016). Inspired by Mattias Malmer's experiments (each push alone came from him) and by nTop.</p>
   <p>It makes shapes that look engineered. They haven't been checked for real loads, so don't build anything safety-critical from one.</p>
@@ -803,6 +808,8 @@ const ICON = {
   cantilever: '<path class="h" d="M6 4V48M2 8l4 4M2 18l4 4M2 28l4 4M2 38l4 4"/><path d="M6 8L72 26L6 44M6 26H40L72 26M24 13L40 26L24 39"/><path class="p" d="M72 30v14"/>',
   beam: '<path d="M6 16H74V30H6Z"/><path d="M14 30L40 16L66 30" stroke-width="1.5"/><path class="h" d="M10 30l-5 7h10zM70 30l-5 7h10z"/><path class="p" d="M40 2v11"/>',
   table: '<path d="M4 12H76" stroke-width="4"/><path d="M14 12Q20 30 12 46M66 12Q60 30 68 46M20 12Q40 32 60 12" /><path class="h" d="M12 46l-5 5h10zM68 46l-5 5h10z"/><path class="p" d="M24 1v8M40 1v8M56 1v8"/>',
+  letterH: '<path d="M20 46V6H31V18Q31 22 36 22H44Q49 22 49 18V6H60V46H49V34Q49 30 44 30H36Q31 30 31 34V46ZM20 6L31 24L20 46M60 6L49 24L60 46"/><path class="h" d="M18 48H33M47 48H62"/><path class="p" d="M40 5V17m-4-4 4 4 4-4"/>',
+  fork: '<path class="h" d="M5 4v12M5 36v12"/><path d="M7 8L41 9Q55 9 73 26L57 44H7L28 26ZM28 26L40 10L55 26L40 43ZM55 26L59 15M55 26L57 44"/><circle cx="41" cy="26" r="7" class="o" stroke-dasharray="2 3"/><path class="p" d="M73 26v13m-3-4 3 4 3-4M57 44V33m-3 4 3-4 3 4"/>',
   bracket: '<path class="h" d="M6 4V48M2 8l4 4M2 38l4 4"/><path d="M6 8L66 30L6 44"/><circle cx="34" cy="27" r="6" stroke-dasharray="2 2" class="o"/><circle cx="68" cy="30" r="4"/><path class="p" d="M68 34v14"/>',
   tree: '<path d="M40 50V30M40 30L18 10M40 30L62 10M40 30V8M29 20L22 26M51 20L58 26"/><path class="h" d="M34 50h12"/><path class="p" d="M14 2l4 6M66 2l-4 6M40 0v6"/>',
   bike: '<circle cx="18" cy="36" r="13"/><circle cx="62" cy="36" r="13"/><path d="M18 36L32 38L28 14L58 18L62 36M32 38L58 18M28 14L18 36"/><path class="p" d="M28 2v9M32 40v8"/>',
@@ -814,6 +821,8 @@ const ABOUT = {
   cantilever: ['Cantilever', 'Sticks out from a wall and holds weight at the tip.'],
   beam: ['Beam', 'Rests on two supports and gets pushed in the middle.'],
   table: ['Table', 'A tabletop on two legs, with a space kept open underneath.'],   // kept so old links still name it; not in the gallery
+  letterH: ['Letter H', 'Two branching uprights carry a loaded crossbar. Drag the center push to shift the balance.'],
+  fork: ['Fork', 'Two mounts and a round opening. Lift the lower edge while pushing the tip down.'],
   bracket: ['Bracket', 'Bolted to a wall at two points, holding a hook.'],
   tree: ['Tree', 'One trunk, pushed from many directions at once.'],
   bike: ['Bike frame', 'A frame between two wheels: saddle, pedals and bars. Has its own sliders.'],
@@ -824,7 +833,7 @@ const iconSVG = (k) => `<svg viewBox="0 0 80 52" fill="none" stroke="#efe8da" st
   `<style>.h{stroke:#45d0c1}.p{stroke:#ffb547}.o{stroke:#ff6b6b}</style>${ICON[k]}</svg>`;
 
 // shown in the Start from gallery, in this order (Table left out: it grew the same forked legs as the old Bridge)
-const GALLERY = ['bridge', 'cantilever', 'bracket', 'beam', 'tree', 'bike', 'cylinder', 'blank'];
+const GALLERY = ['letterH', 'bridge', 'cantilever', 'bracket', 'fork', 'beam', 'tree', 'bike', 'cylinder', 'blank'];
 function line(x0, y0, x1, y1, step, r, extra) {
   const out = [], g = newG(), n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / step));
   for (let k = 0; k <= n; k++) out.push(Object.assign({ x: x0 + (x1 - x0) * k / n, y: y0 + (y1 - y0) * k / n, r, g }, extra || {}));
@@ -847,6 +856,23 @@ const PRESETS = {
     forces: [{ x: 0.99, y: 0.5, fx: 0, fy: 0.18 }], solid: [], empty: [] }),
   beam: () => span({ deck: 0.01, n: 1, f: 0.2, foot: 0.01, sr: 0.035, right: 'slide', vol: 0.3 }),
   table: () => span({ deck: 0.04, n: 5, inset: 0.1, f: 0.4, slab: 0.05, foot: 0.1, sr: 0.04, vol: 0.2, empty: [{ x: 0.5, y: 0.75, r: 0.18 }] }),
+  letterH: () => ({
+    aspect: 1, vol: 0.42, sym: true, sep: true, smooth: 3,
+    supports: [0.105, 0.305, 0.695, 0.895].map(x => ({ x, y: 0.968, r: 0.038, kind: 'pin' })),
+    forces: [{ x: 0.105, y: 0.035, fx: 0.025, fy: 0.16 },
+             { x: 0.895, y: 0.035, fx: -0.025, fy: 0.16 },
+             { x: 0.295, y: 0.035, fx: -0.045, fy: 0.13 }, { x: 0.705, y: 0.035, fx: 0.045, fy: 0.13 },
+             { x: 0.09, y: 0.5, fx: 0.12, fy: 0 }, { x: 0.91, y: 0.5, fx: -0.12, fy: 0 },
+             { x: 0.5, y: 0.46, fx: 0, fy: 0.12 }],
+    solid: [...line(0.105, 0.035, 0.295, 0.035, 0.02, 0.032),
+            ...line(0.705, 0.035, 0.895, 0.035, 0.02, 0.032)],
+    empty: [...line(0.5, 0, 0.5, 0.24, 0.025, 0.164),
+            ...line(0.5, 0.76, 0.5, 1, 0.025, 0.164)]
+  }),
+  fork: () => ({ aspect: 2, vol: 0.32, sym: false, sep: false,
+    supports: [0.045, 0.955].map(y => ({ x: 0.012, y, r: 0.045, kind: 'pin' })),
+    forces: [{ x: 0.988, y: 0.5, fx: 0, fy: 0.24 }, { x: 0.75, y: 0.965, fx: 0, fy: -0.11 }],
+    solid: [{ x: 0.5, y: 0.5, r: 0.23, ri: 0.195 }], empty: [{ x: 0.5, y: 0.5, r: 0.195 }] }),
   bracket: () => ({ aspect: 1, vol: 0.3, sym: false, sep: false,
     supports: [{ x: 0.01, y: 0.12, r: 0.07, kind: 'pin' }, { x: 0.01, y: 0.88, r: 0.07, kind: 'pin' }],
     forces: [{ x: 0.95, y: 0.6, fx: 0, fy: 0.16 }],
@@ -964,7 +990,7 @@ function loadPreset(name) {
     layout();
     regen();
   } else {
-    st = Object.assign(JSON.parse(JSON.stringify(DEF)), keep, PRESETS[name](), { fit: false, aspect: keep.aspect, name, preset: null });   // every preset uses the chosen area shape (4:3 unless changed)
+    st = Object.assign(JSON.parse(JSON.stringify(DEF)), keep, PRESETS[name](), { fit: false, aspect: name === 'letterH' ? 1 : name === 'fork' ? 2 : keep.aspect, name, preset: null });
     tool = name === 'blank' ? 'support' : 'force';
     giveGroups(); buildParamsUI(); syncUI();
   }
@@ -1139,7 +1165,7 @@ function draw() {
     ctx.strokeStyle = ctx.fillStyle = on ? '#ffd28a' : '#ffb547';
     ctx.lineWidth = on ? 3.5 : 2.5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
-    const ang = Math.atan2(ty - by, tx - bx), hl = 12;
+    const ang = Math.atan2(ty - by, tx - bx), hl = Math.min(12, Math.hypot(tx - bx, ty - by) * 0.55);
     if (Math.hypot(tx - bx, ty - by) > 4) {
       ctx.beginPath(); ctx.moveTo(tx + Math.cos(ang) * 3, ty + Math.sin(ang) * 3);
       ctx.lineTo(tx - Math.cos(ang - 0.45) * hl, ty - Math.sin(ang - 0.45) * hl);
@@ -1148,7 +1174,17 @@ function draw() {
     if (on) {
       ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(tx, ty, 11, 0, 7); ctx.stroke();
       const mx = Math.max(...st.forces.map(q => Math.hypot(q.fx, q.fy))) || 1;   // relative size against the biggest push
-      ctx.font = '500 11px "JetBrains Mono", monospace'; ctx.fillText((Math.hypot(f.fx, f.fy) / mx).toFixed(2) + '\u00d7', tx + 14, ty + 4);
+      ctx.save();
+      ctx.font = '500 11px "JetBrains Mono", monospace';
+      const label = (Math.hypot(f.fx, f.fy) / mx).toFixed(2) + '\u00d7';
+      const width = ctx.measureText(label).width, right = canvas.width / dpr - width - 6;
+      const x = Math.max(6, Math.min(right, tx + 16 <= right ? tx + 16 : tx - width - 16));
+      const y = Math.max(14, Math.min(canvas.height / dpr - 6, ty + 4));
+      ctx.fillStyle = '#0d0f12';
+      ctx.fillRect(x - 4, y - 12, width + 8, 17);
+      ctx.fillStyle = '#ffd28a';
+      ctx.fillText(label, x, y);
+      ctx.restore();
     }
     ctx.beginPath(); ctx.arc(bx, by, on ? 6 : 5, 0, 7); ctx.fill();
     ctx.fillStyle = '#15171b'; ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, 7); ctx.fill();
@@ -1535,9 +1571,10 @@ function drawSpark() {
   g.beginPath(); g.arc(ex, ey, 2.6, 0, 7); g.fill();
 }
 function showLegend() {
-  $('legend').innerHTML = st.view === 'ghost'
+  $('scale').innerHTML = st.view === 'ghost'
     ? '<span>0 empty</span><span class="ramp"></span><span>1 solid</span>'
-    : '<span><i class="lg" style="background:#efe8da"></i>solid</span><span><i class="lg" style="background:rgba(169,139,255,.55)"></i>keep</span><span><i class="lg" style="background:rgba(255,107,107,.5)"></i>open</span><span style="color:#45d0c1">\u25b2 hold</span><span style="color:#ffb547">\u2193 push</span>';
+    : '<span><i class="lg" style="background:#181b20;border:1px solid var(--muted)"></i>empty</span><span><i class="lg" style="background:#efe8da"></i>solid</span>';
+  $('legend').innerHTML = '<span><i class="lg" style="background:rgba(169,139,255,.55)"></i>keep</span><span><i class="lg" style="background:rgba(255,107,107,.5)"></i>open</span><span style="color:#45d0c1">\u25b2 hold</span><span style="color:#ffb547">\u2193 push</span>';
 }
 $('vol').oninput = e => { st.vol = +e.target.value; syncUI(); sync(); };
 $('smooth').oninput = e => { st.smooth = +e.target.value; syncUI(); sync(); };
@@ -1819,7 +1856,7 @@ window.htop2d = { contourSVG: () => contourSVG(), encodeState: () => encodeState
 buildRail();
 const fromHash = location.hash.startsWith('#s=') ? decodeState(location.hash.slice(3)) : null;
 if (fromHash) { st = fromHash; giveGroups(); buildParamsUI(); syncUI(); layout(); sync(true); }
-else { syncUI(); loadPreset('bridge'); }
+else { syncUI(); loadPreset(location.hash === '#H' ? 'letterH' : 'bridge'); }
 }
 </script>
 </body>

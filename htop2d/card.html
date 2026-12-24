@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>htop2d | Interactive topology optimization</title>
+<meta name="description" content="Define supports, apply forces and watch material redistribute in real time. Export the resulting structure as SVG, PNG or STL.">
+<meta property="og:title" content="htop2d | Interactive topology optimization">
+<meta property="og:description" content="Define supports, apply forces and watch material redistribute in real time. Export the resulting structure as SVG, PNG or STL.">
+<meta property="og:image" content="https://webexperiments.smacadams.com/htop2d/img/htop2d_logo.png">
+<meta property="og:image:alt" content="A branching letter H grown in htop2d">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0d0f12">
+<link rel="icon" href="img/h.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d0f12;color:#efe8da;font:16px/1.55 system-ui,sans-serif}
+main{width:min(1120px,90%);margin:auto}nav,footer{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+nav,small,footer{font:13px/1.4 ui-monospace,monospace;color:#a8b0ba}a{color:inherit;text-underline-offset:4px}
+header,section{display:grid;grid-template-columns:1fr 1.45fr;align-items:center;gap:5%;border-block-start:1px solid #30353c;padding:clamp(28px,5vw,72px) 0}
+h1{font-size:clamp(56px,7.7vw,96px);letter-spacing:-.075em;line-height:1;margin:0}small{display:block;color:#45d0c1;margin-top:8px}
+h2{font-size:clamp(24px,3vw,38px);line-height:1.12;letter-spacing:-.04em;margin:0}p{color:#bdc4cb;max-width:38ch;margin:22px 0}
+.btn{display:inline-block;border-radius:8px;padding:11px 19px;background:#45d0c1;color:#0d0f12;font-weight:700;text-decoration:none}.btn:hover{background:#94f0df}
+video{display:block;width:100%;aspect-ratio:1;border-radius:12px}img{display:block;width:100%;height:auto;border-radius:12px}figure{margin:0}figcaption{margin-top:12px;color:#bdc4cb;font-size:14px}
+section{grid-template-columns:1fr 1fr;align-items:start}section img{margin-top:20px}footer{border-top:1px solid #30353c}
+@media(max-width:720px){header,section{grid-template-columns:1fr;gap:30px}nav,footer{font-size:11px}p{max-width:none}}
+</style></head><body><main>
+<nav><a href="../">&larr; Web Experiments</a><span>smacadams</span></nav>
+<header><div><h1>htop2d</h1><small>v12</small>
+<p>Interactive topology optimization in your browser. Define supports, apply forces and watch material redistribute in real time. Export the resulting structure as SVG, PNG or STL.</p>
+<a class="btn" href="index.html#H">Grow the H &rarr;</a></div>
+<figure><video controls muted loop playsinline preload="metadata" aria-label="Time-lapse of the letter H taking shape" src="img/htop2d-H.mp4"></video>
+<figcaption>Letter H &middot; 115 steps in time-lapse &middot; <a href="img/htop2d-H.mp4" download>Download MP4</a></figcaption></figure></header>
+<section><figure><h2>Start with a shape</h2><img src="img/startFromPresets-screencap.png" width="1282" height="1063" alt="The starter gallery in htop2d">
+<figcaption>Pick a preset or start blank. Drag an arrow to change the load and watch the structure grow again.</figcaption></figure>
+<figure><h2>Turn it in 3D</h2><picture><source media="(prefers-reduced-motion: reduce)" srcset="img/htop2d_logo.png"><img loading="lazy" src="img/3dPreviewTurn.gif" width="781" height="538" alt="The optimized H rotating in the 3D preview"></picture>
+<figcaption>Inspect the depth and openings in 3D before exporting an STL. <a href="img/3dPreviewTurn.gif">View animation</a></figcaption></figure></section>
+<footer><span>Experimental tool for exploring form</span><a href="index.html">Open htop2d &rarr;</a></footer></main><script>
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector('video').play().catch(()=>{});
+</script></body></html>
