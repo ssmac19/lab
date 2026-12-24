@@ -1,0 +1,1214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tilt Pivot Simulator</title>
+<meta name="description" content="Aeron, Mirra, Celle, Leap, Zody, Contessa, Sayl and more, animated side by side.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon_io/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon_io/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="favicon_io/apple-touch-icon.png">
+<link rel="manifest" href="favicon_io/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="web experiments">
+<meta property="og:title" content="How high-end office chairs recline">
+<meta property="og:description" content="Aeron, Mirra, Celle, Leap, Zody, Contessa, Sayl and more, animated side by side.">
+<meta property="og:url" content="https://tiltpivotsim.smacadams.com/">
+<link rel="canonical" href="https://tiltpivotsim.smacadams.com/">
+<meta property="og:image" content="https://media.smacadams.com/webExpergies/tiltMechSim/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Side view of a seated figure reclining in an office chair, with the seat pivot marked">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How high-end office chairs recline">
+<meta name="twitter:description" content="Aeron, Mirra, Celle, Leap, Zody, Contessa, Sayl and more, animated side by side.">
+<meta name="twitter:image" content="https://media.smacadams.com/webExpergies/tiltMechSim/og.png">
+<style>
+:root{
+  --bg:#f4f3f0; --panel:#fff; --ink:#1d1d1b; --muted:#6f6e6a; --line:#e2e0db;
+  --body:#9fa09e; --arm:#cfd0ce; --chair:#d4d4d2; --chairBack:#c6c6c4; --chairDark:#8e8e8b; --cushion:#bdbdbb;
+  --accent:#cc6a58; --tail:#e08a3c; --t1:#3a7bd5; --t2:#2a9d8f; --t3:#8e5bd0; --t4:#d4a017;
+  --custom:#e8b23a; --warn:#c0392b; --ok:#2a9d6f; --grid:rgba(0,0,0,.045); --floor:#cfcfcc; --spine:#fff;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#151515; --panel:#1e1e1e; --ink:#ebebe8; --muted:#9a9994; --line:#323232;
+  --body:#7a7b7d; --arm:#5b5c5e; --chair:#3e3e3e; --chairBack:#4a4a4a; --chairDark:#8a8a87; --cushion:#4b4b4b;
+  --grid:rgba(255,255,255,.045); --floor:#3a3a3a; --spine:#e8e8e8;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:1fr 340px;height:100vh}
+.stage{position:relative;min-height:0;background:#000;color:#ebebe8;
+  --bg:#000;--panel:#141414;--ink:#ebebe8;--muted:#8a8984;--line:#2a2a2a;--body:#4a4b4d;--arm:#3a3b3d;
+  --chair:#2c2c2c;--chairBack:#3c3c3c;--chairDark:#555;--cushion:#262626;--grid:rgba(255,255,255,.06);--floor:#2e2e2e;--spine:#ccc}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;left:14px;top:12px;pointer-events:none}
+.hud h1{font-size:15px;margin:0 0 2px;font-weight:650}
+.hud p{margin:0;color:var(--muted);font-size:12px}
+.hint{position:absolute;left:14px;bottom:10px;color:var(--muted);font-size:11.5px;pointer-events:none}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:14px 16px 28px}
+section{border-bottom:1px solid var(--line);padding:10px 0 12px}
+section:last-child{border-bottom:0}
+h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+.seg{display:flex;border:1px solid var(--muted);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink);padding:7px 4px;font:inherit;font-weight:500;cursor:pointer}
+.seg button:hover:not(.on){background:rgba(127,127,127,.12)}
+.seg button+button{border-left:1px solid var(--muted)}
+.seg button.on{background:var(--accent);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chips button{border:1px solid var(--muted);background:transparent;color:var(--ink);border-radius:20px;padding:4px 10px;font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+.chips button:hover{border-color:var(--accent);color:var(--accent)}
+.row{display:grid;grid-template-columns:96px 1fr 46px;align-items:center;gap:8px;margin:6px 0}
+.row label{color:var(--muted)}
+.row output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+select{width:100%;font:inherit;padding:5px;border-radius:6px;border:1px solid var(--muted);background:var(--panel);color:var(--ink)}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.btn{width:100%;margin-top:6px;padding:8px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
+.btn.on{background:var(--accent);color:#fff}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:3px 0;border-bottom:1px dashed var(--line)}
+td:last-child{text-align:right;font-weight:600}
+td small{color:var(--muted);font-weight:400}
+.warn{color:var(--warn)}.ok{color:var(--ok)}
+.note{color:var(--muted);font-size:11.5px;margin:6px 0 0}
+.note a{color:var(--accent)}
+#tailBox.hidden{display:none}
+#shareDlg{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:14px 16px 12px;width:min(420px,calc(100vw - 32px))}
+#shareDlg::backdrop{background:rgba(0,0,0,.6)}
+#shareDlg .dlgHd{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px}
+#shareDlg .dlgHd button{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
+#shareDlg label{display:block;margin:10px 0 4px;color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+#shareDlg .cp{display:flex;gap:6px;align-items:stretch}
+#shareDlg input,#shareDlg textarea{flex:1;min-width:0;font:11.5px/1.4 ui-monospace,Consolas,monospace;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:none}
+#shareDlg .cp button{border:1px solid var(--muted);background:transparent;color:var(--ink);border-radius:6px;padding:0 10px;font:inherit;cursor:pointer}
+#drawer>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);
+  font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);font-weight:650;user-select:none}
+#drawer>summary small{flex:1;text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)}
+#drawer>summary::-webkit-details-marker{display:none}
+#drawer>summary::after{content:"+";font-size:16px;line-height:1;color:var(--accent)}
+#drawer[open]>summary::after{content:"\2212"}
+.btn.ghost{background:var(--ink);border-color:var(--ink);color:var(--panel);user-select:none;-webkit-user-select:none;touch-action:none}
+.btn.ghost.held{background:var(--accent);border-color:var(--accent);color:#fff}
+#fx{position:absolute;inset:0;pointer-events:none}
+.tele{position:absolute;left:14px;top:52px;width:228px;color:#d8d6cf;text-shadow:0 0 6px #000,0 0 2px #000;
+  font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;pointer-events:none;opacity:0;transition:opacity .6s}
+.tele.on{opacity:1}
+.tele .hd{display:flex;justify-content:space-between;color:#8d8b84;letter-spacing:.08em;margin-bottom:4px}
+.tele .live{color:#e0893a}
+.tele .r{display:flex;justify-content:space-between}
+.tele .r b{font-weight:600;color:#fff}
+.tele .bar{height:5px;border-radius:3px;background:#3a3a3a;margin:3px 0 6px;overflow:hidden}
+.tele .bar i{display:block;height:100%;background:#8fbf5a}
+.tele canvas{width:100%;height:38px;display:block}
+#over{position:fixed;inset:0;z-index:50;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:pointer;
+  font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.3em}
+#over[hidden]{display:none}
+#over .icons{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(18px,4vw,40px);align-items:flex-end;padding:0 16px}
+#over .icons i{display:block;font-style:normal}
+#over svg{display:block;height:min(20vh,130px,calc((100vw - 140px)/3.4));width:auto} /* keeps all four on one row */
+/* glitch-in: hard cuts (steps), slice clipping, faint RGB split. ~0.28s per icon, staggered */
+@keyframes gIn{
+  0%{opacity:0;transform:translateX(-4px);clip-path:inset(0 0 70% 0);filter:drop-shadow(2px 0 #ff2bd6) drop-shadow(-2px 0 #19f0ff)}
+  20%{opacity:1;transform:translateX(3px);clip-path:inset(45% 0 15% 0)}
+  40%{transform:translateX(-1px);clip-path:inset(10% 0 50% 0)}
+  60%{transform:none;clip-path:inset(0);filter:drop-shadow(1px 0 #ff2bd6) drop-shadow(-1px 0 #19f0ff)}
+  100%{opacity:1;transform:none;clip-path:inset(0);filter:none}
+}
+#over.play .icons i{animation:gIn .28s steps(1,end) var(--d) both}
+#over.play p{animation:gIn .24s steps(1,end) .2s both}
+#over.play small{animation:gIn .2s steps(1,end) .3s both}
+@media (prefers-reduced-motion:reduce){#over.play *{animation:none!important}}
+#over small{color:#777;letter-spacing:.15em;font-weight:400}
+.cls{border-left:3px solid var(--c);padding:2px 0 4px 8px;margin:0 0 8px}
+.cls h3{margin:0;font-size:12px;font-weight:650;color:var(--c)}
+.cls h3 small{color:var(--muted);font-weight:400;margin-left:4px}
+.cls .chips{margin-top:4px}
+.fam{display:grid;grid-template-columns:70px 1fr;align-items:start;gap:4px;margin-top:3px}
+.fam em{font-style:normal;font-size:11px;color:var(--muted);padding-top:8px}
+.fam .chips{margin-top:2px}
+.cls .chips button.on{background:var(--c);border-color:var(--c);color:#fff}
+.chk,.est{display:inline-block;border-radius:4px;padding:0 5px;margin:3px 2px 3px 0;font-size:11px;font-weight:600}
+.chk{background:rgba(42,157,111,.14);color:var(--ok)}
+.chk::before{content:"✓ "}
+.est{background:rgba(212,160,23,.16);color:#a37800}
+.est::before{content:"~ "}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
+/* left column: stage + action bar. The view is fixed; only the handles move. */
+.top{display:flex;flex-direction:column;min-height:0;background:#000}
+.stage{flex:1}
+.hint{bottom:52px}
+.scrub{position:absolute;left:14px;right:14px;bottom:10px;display:grid;grid-template-columns:auto 1fr 48px;align-items:center;gap:10px;
+  max-width:640px;margin:0 auto;padding:5px 12px;border-radius:20px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.scrub label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.scrub output{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.scrub input{accent-color:#ebebe8}
+.acts{flex:none;display:flex;justify-content:center;gap:10px;padding:10px 14px 12px;background:#000;border-top:1px solid #1e1e1e}
+.act{flex:1;max-width:260px;padding:10px 8px;border-radius:10px;font:inherit;font-size:14px;font-weight:650;cursor:pointer;
+  border:1.5px solid #ebebe8;background:transparent;color:#ebebe8}
+.act.on{background:#ebebe8;color:#000}
+.act.rip{--n:#9dff5a;border-color:var(--n);color:var(--n);user-select:none;-webkit-user-select:none;touch-action:none}
+.act.rip.purple{--n:#d68bff}
+.act.rip.held{background:var(--n);color:#000;box-shadow:0 0 18px var(--n)}
+/* hold warnings: last 20% of chamber pressure, three escalating levels */
+.warnTx{position:absolute;left:50%;top:10px;transform:translateX(-50%);pointer-events:none;white-space:nowrap;
+  font:700 12px/1 ui-monospace,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;opacity:0;transition:opacity .15s;text-shadow:0 0 8px #000}
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s}
+.stage[data-warn="1"] .warnTx{opacity:1;color:#e8b23a}
+.stage[data-warn="2"] .warnTx{opacity:1;color:#ff5a4a;font-size:14px;animation:wBlink .5s steps(1,end) infinite}
+.stage[data-warn="3"] .warnTx{opacity:1;color:#fff;background:#e0241b;padding:6px 12px;border-radius:6px;font-size:17px;animation:wBlink .18s steps(1,end) infinite}
+.stage[data-warn="1"]::after{opacity:1;box-shadow:inset 0 0 50px rgba(232,178,58,.25)}
+.stage[data-warn="2"]::after{opacity:1;box-shadow:inset 0 0 70px rgba(255,60,40,.4);animation:wPulse .5s ease-in-out infinite alternate}
+.stage[data-warn="3"]::after{opacity:1;box-shadow:inset 0 0 110px rgba(255,30,20,.7);animation:wPulse .18s ease-in-out infinite alternate}
+.stage[data-warn="3"] canvas{animation:wShake .12s steps(2,end) infinite}
+.act.rip.w2{--n:#ff5a4a}
+.act.rip.w3{--n:#ff2a1f;animation:wBlink .18s steps(1,end) infinite}
+@keyframes wBlink{50%{opacity:.35}}
+@keyframes wPulse{from{opacity:.55}to{opacity:1}}
+@keyframes wShake{0%{transform:translate(1.5px,-1px)}50%{transform:translate(-1.5px,1px)}}
+@media (prefers-reduced-motion:reduce){.stage[data-warn] *,.stage[data-warn]::after,.act.rip{animation:none!important}}
+/* custom: anything moved off the loaded preset turns amber */
+.mod>label,.mod>output{color:var(--custom)}
+.mod input[type=range]{accent-color:var(--custom)}
+.mod select{border-color:var(--custom);color:var(--custom)}
+.seg.mod button.on{background:var(--custom);color:#000}
+.chips.mod{box-shadow:-3px 0 0 var(--custom);padding-left:6px}
+.modTag{font-size:10px;letter-spacing:.06em;color:#000;background:var(--custom);border-radius:4px;padding:1px 5px}
+.custNote{color:var(--custom)}
+@media (max-width:820px){
+  .app{display:block;height:auto}
+  /* stage + actions pinned to the top; everything else scrolls underneath */
+  .top{position:sticky;top:0;z-index:5;height:58vh;height:58svh;border-bottom:1px solid #222}
+  aside{border-left:0}
+  .hint{display:none}
+  .hud p{display:none}
+  .hud{left:10px;top:8px}
+  .hud h1{font-size:13px}
+  .tele{left:10px;top:30px;width:150px;font-size:9.5px;line-height:1.38}
+  .tele .hd{margin-bottom:1px}
+  .tele canvas{height:20px}
+  .scrub{left:8px;right:8px;bottom:6px;padding:3px 10px;gap:8px}
+  .acts{padding:8px 10px}
+  .act{max-width:none;padding:11px 6px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <canvas id="fx"></canvas>
+    <div id="tele" class="tele"></div>
+    <div id="warnTx" class="warnTx" aria-live="polite"></div>
+    <div class="hud">
+      <h1>Tilt pivot simulator</h1>
+      <p id="hudMode">Side view · mm · sitter faces left</p>
+    </div>
+    <div class="hint">Drag the pivot target · drag a tail joint to curl it · drag the orange square to move the tail root</div>
+    <div class="scrub"><label for="back">Recline</label><input id="back" type="range" min="0" max="30" step="0.1"><output id="backo"></output></div>
+  </div>
+  <div class="acts">
+    <button class="act" id="play">▶ Animate recline</button>
+    <button class="act rip" id="vent">Hold Release Rip</button>
+  </div>
+  </div>
+
+  <aside>
+    <section>
+      <h2>Chair presets</h2>
+      <div id="chairs"></div>
+      <p class="note" id="chairInfo"></p>
+      <div id="devBox" hidden>
+        <div class="chips"><button id="devSave">Save as fictional chair</button><button id="devCopy">Copy as code</button><button id="devDel">Delete draft</button></div>
+        <textarea id="devOut" hidden readonly rows="5" style="width:100%;margin-top:6px;font:11px ui-monospace,Consolas,monospace"></textarea>
+        <p class="note">Dev mode. Drafts (✎) live only in this browser. To publish: Copy as code → paste over the FICTIONAL block in index.html → re-upload.</p>
+      </div>
+    </section>
+
+    <details id="drawer" open>
+      <summary>Advanced <b class="modTag" id="modTag" hidden>custom</b><small>mechanism · pivot · tail bone · smoke · readouts</small></summary>
+
+    <section>
+      <h2>Mechanism</h2>
+      <div class="row" data-mod="ratio"><label>Seat : back</label><input id="ratio" type="range" min="0" max="1" step="0.01"><output id="ratioo"></output></div>
+      <div class="row" data-mod="maxBack"><label>Max recline</label><input id="maxBack" type="range" min="5" max="35" step="1"><output id="maxBacko"></output></div>
+      <div class="row" data-mod="fwd"><label>Forward tilt</label><input id="fwd" type="range" min="0" max="12" step="1"><output id="fwdo"></output></div>
+      <div class="row" data-mod="glide"><label>Seat glide <small>mm/° · − = back</small></label><input id="glide" type="range" min="-5" max="5" step="0.1"><output id="glideo"></output></div>
+      <div class="row" data-mod="backPivot"><label>Back pivot</label>
+        <select id="backPivot" style="grid-column:2/4">
+          <option value="same">Same as seat pivot</option>
+          <option value="hip">Hip joint (H-point)</option>
+          <option value="l5s1">L5/S1 (follows torso)</option>
+        </select>
+      </div>
+      <div class="seg" data-mod="mat" id="matSeg" style="margin-top:8px"><button data-mat="pad">Padded seat</button><button data-mat="mesh">Mesh seat</button></div>
+    </section>
+
+    <section>
+      <h2>Pivot (seat rotates about this)</h2>
+      <div class="seg" data-mod="pivot" id="modeSeg">
+        <button data-mode="ankle">Ankle</button>
+        <button data-mode="tail">Tail tip</button>
+        <button data-mode="free">Free (world)</button>
+      </div>
+      <div class="chips" data-mod="pivot" id="presets">
+        <button data-p="0,90">Ankle</button>
+        <button data-p="90,380">Knee-tilt</button>
+        <button data-p="430,370">Center-tilt</button>
+        <button data-p="410,545">H-point</button>
+        <button data-p="650,360">Rear</button>
+        <button data-p="372,1232">Eyes</button>
+      </div>
+      <p class="note" id="modeNote"></p>
+    </section>
+
+    <section id="tailBox">
+      <h2>Tail bone (root → tip)</h2>
+      <div class="checks" style="grid-template-columns:1fr">
+        <label><input type="checkbox" id="tailFollow"> Tip moves with root (keep tail shape)</label>
+      </div>
+      <div class="chips" data-mod="root" id="rootPresets">
+        <button data-r="500,505">Root: coccyx</button>
+        <button data-r="455,650">L5/S1</button>
+        <button data-r="425,460">Ischium</button>
+        <button data-r="410,545">Hip joint</button>
+      </div>
+      <div class="row" data-mod="tailJ"><label>Joints</label><input id="tailJ" type="range" min="1" max="8" step="1"><output id="tailJo"></output></div>
+      <div class="row" data-mod="curl"><label>Curl</label><input id="curl" type="range" min="-2" max="2" step="0.01"><output id="curlo"></output></div>
+      <table>
+        <tr><td>Tail length</td><td id="tLen"></td></tr>
+        <tr><td>Root from H-point <small>(back, up)</small></td><td id="tRoot"></td></tr>
+        <tr><td>Tip from root <small>(back, up)</small></td><td id="tOff"></td></tr>
+        <tr><td>Tip from H-point <small>(back, up)</small></td><td id="tHip"></td></tr>
+        <tr><td>Chord angle <small>(below pelvis horiz.)</small></td><td id="tAng"></td></tr>
+      </table>
+      <p class="note">Drag the orange square to move where the tail attaches. The tail is a rigid bone parented to the pelvis. Its tip is the seat pivot, so the pivot is defined <i>relative to the skeleton</i> and scales/moves with the sitter.</p>
+    </section>
+
+    <section>
+      <h2>Smoke</h2>
+      <div class="seg" id="smokeSeg"><button data-smoke="green">Neon green</button><button data-smoke="purple">Neon purple</button></div>
+      <div class="row"><label>Turbulence</label><input id="turb" type="range" min="0" max="900" step="10"><output id="turbo"></output></div>
+      <div class="row"><label>Density</label><input id="dens" type="range" min="0.4" max="3" step="0.05"><output id="denso"></output></div>
+    </section>
+
+    <section>
+      <h2>Sitter</h2>
+      <div class="row"><label>Body size</label>
+        <select id="size" style="grid-column:2/4">
+          <option value="0.88|52">5th %ile female</option>
+          <option value="1|78">50th %ile male</option>
+          <option value="1.07|100">95th %ile male</option>
+        </select>
+      </div>
+      <div class="checks" style="margin-top:6px">
+        <label><input type="checkbox" id="levelGaze"> Keep gaze level</label>
+      </div>
+    </section>
+
+    <section>
+      <h2>View</h2>
+      <div class="checks">
+        <label><input type="checkbox" data-show="body"> Body</label>
+        <label><input type="checkbox" data-show="skel"> Skeleton</label>
+        <label><input type="checkbox" data-show="traces"> Motion traces</label>
+        <label><input type="checkbox" data-show="ghost"> Upright ghost</label>
+        <label><input type="checkbox" data-show="ankleRef"> Ankle-tilt ref</label>
+        <label><input type="checkbox" data-show="chair"> Chair</label>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--t1)"></i>Eye</span>
+        <span><i style="background:var(--t2)"></i>H-point</span>
+        <span><i style="background:var(--t3)"></i>Knee</span>
+        <span><i style="background:var(--t4)"></i>Seat front</span>
+        <span><i style="background:var(--accent)"></i>Body CoM</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Readout <small style="text-transform:none;letter-spacing:0">(vs upright · +x = backward)</small></h2>
+      <table id="metrics"></table>
+    </section>
+
+    <section>
+      <p class="note">Reference: Okamura ankle-tilt animation; Herman Miller, <a href="https://www.hermanmiller.com/research/categories/white-papers/supporting-the-biomechanics-of-movement/" target="_blank" rel="noopener">Supporting the Biomechanics of Movement</a>. Kinematic sketch only: segment sizes and masses are approximate (Dempster-style fractions), not a validated model.</p>
+      <p class="note">Share: <a href="#" id="shareOpen">link &amp; embed code</a> · Contact: <a href="mailto:ss@smacadams.com">ss@smacadams.com</a></p>
+      <dialog id="shareDlg">
+        <form method="dialog" class="dlgHd"><b>Share</b><button aria-label="Close">×</button></form>
+        <label>Link</label>
+        <div class="cp"><input id="shareUrl" readonly><button data-copy="shareUrl">Copy</button></div>
+        <button id="shareNative" class="btn" hidden>Share…</button>
+        <label>Embed on your site</label>
+        <div class="cp"><textarea id="shareEmbed" rows="4" readonly></textarea><button data-copy="shareEmbed">Copy</button></div>
+        <p class="note">Contact: <a href="mailto:ss@smacadams.com">ss@smacadams.com</a></p>
+      </dialog>
+    </section>
+    </details>
+  </aside>
+</div>
+
+<div id="over" hidden>
+  <div class="icons">
+    <i style="--d:0.00s"><svg role="img" aria-label="skull" id="goSkull" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 348.63 387.22">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <g id="goSkull-g" data-name="Layer 1">
+    <g>
+      <path class="cls-1" d="M184.73,370.42c-.58-7.06-3.5-11.19-9.91-11.45-6.76-.26-10.47,4.02-11,10.87l-1.31,17.01c-9.33,1.37-22.7-1.24-31.61-5l-6.15-22.35c-.79-2.88-4.36-5.23-6.89-5.75-2.89-.6-9.39.54-9.61,3.9l-1.11,16.5c-14.46.81-30.32-3.99-32.61-17.68l-3.99-23.85c-1.21-7.28-4.98-13.13-12.18-16.34-11.48-5.13-28.44-12.19-29.65-21.6-2.58-20.1,7.72-35.64,3.79-42.58C14.87,220.92,3.17,187.46.4,151.9S9.01,86.16,31.98,59.51C68.2,17.51,122.44-.86,178.77.03c32.58.52,63.81,7.67,92.11,23.03,49.2,26.71,82.73,75.18,77.14,131.03-3.31,33.07-13.27,64.62-29.84,93.55-2.97,5.19-3.76,9.74-2.15,15.62,3.72,13.5,8.26,32.93-1.54,40.03-18.02,13.07-33.63,11.56-36.51,29.3l-3.74,23.01c-2.36,14.52-17.8,19.31-32.75,18.55l-.96-15.55c-.27-4.35-6.26-5.5-9.8-4.83s-6.44,3.51-7.52,7.49l-5.59,20.62c-8.63,3.69-22.35,6.32-31.55,4.9L184.73,370.42ZM143.66,205.05c14.86-26.82-13.2-76.8-49.74-77.57-32.42-.69-59.31,33-52.04,61.96,4.84,19.29,16.75,35.78,34.06,46.52C96.81,248.91,130.31,229.14,143.66,205.05ZM272.73,235.85c19.48-12.59,34.75-33.44,34.86-57.19.09-20.44-14.64-38.94-32.81-47.15-15.12-6.82-30.78-5-44.19,3.91-17.29,11.49-28.23,30.23-29.65,50.68C198.66,218.96,248.46,251.53,272.73,235.85ZM184.88,302.41c7.16,3.41,16,2.98,21.34-2.66,5.69-6,5.31-14.95.98-21.85-5.1-8.14-9.47-15.98-13.1-24.92-3.95-9.74-10.65-18.98-20.38-18.82-13.82.22-18.6,19.35-22.65,26.46l-9.81,17.23c-4.19,7.35-4.69,16.44,1.62,22.5,5.68,5.45,14.46,5.22,21.32,1.92C171.03,298.98,177.56,298.94,184.88,302.41Z"/>
+      <path d="M143.66,205.05c-13.35,24.09-46.85,43.86-67.72,30.91-17.31-10.74-29.22-27.23-34.06-46.52-7.27-28.96,19.62-62.65,52.04-61.96C130.46,128.25,158.52,178.23,143.66,205.05Z"/>
+      <path d="M272.73,235.85c-24.27,15.68-74.07-16.89-71.79-49.75,1.42-20.45,12.36-39.19,29.65-50.68,13.41-8.91,29.07-10.73,44.19-3.91,18.17,8.21,32.9,26.71,32.81,47.15C307.48,202.41,292.21,223.26,272.73,235.85Z"/>
+      <path d="M184.88,302.41c-7.32-3.47-13.85-3.43-20.68-.14-6.86,3.3-15.64,3.53-21.32-1.92-6.31-6.06-5.81-15.15-1.62-22.5l9.81-17.23c4.05-7.11,8.83-26.24,22.65-26.46,9.73-.16,16.43,9.08,20.38,18.82,3.63,8.94,8,16.78,13.1,24.92,4.33,6.9,4.71,15.85-.98,21.85C200.88,305.39,192.04,305.82,184.88,302.41Z"/>
+    </g>
+  </g>
+</svg></i>
+    <i style="--d:0.04s"><svg role="img" aria-label="poop" id="goPoo" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 369.42 375.33">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <g id="goPoo-g" data-name="Layer 1">
+    <path class="cls-1" d="M288.61,375.33l-224.42-.21c-13.05-.01-25.51-3.17-36.76-8.58C10.36,358.32.82,342.37.06,323.67c-1.41-34.79,22.67-64.68,56.85-70.92-13.25-20.05-14.94-44.16-4.08-65.6,9.28-18.32,28.03-32.06,50.55-34.29-3.28-8.5-4.44-16.83-4.07-25.95,2.04-50.81,38.26-96.59,77.53-126.91-3.01,10.8-4.69,20.64-4.77,31.73-.14,21.93,16.89,41.18,39.27,41.43,19.4.22,36.99,8.73,47.92,23.87,11.83,16.39,14.06,37.02,6.85,55.85,22.53,2.22,41.26,15.92,50.55,34.26,10.86,21.43,9.09,45.57-4.08,65.63,37.71,6.75,63.04,42.74,55.51,80.8-2.51,12.68-10.05,23.16-20.9,30.07C329.33,375.02,309.37,375.35,288.61,375.33Z"/>
+  </g>
+</svg></i>
+    <i style="--d:0.08s"><svg role="img" aria-label="soiled trousers" id="goPants" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 275.76 417.07">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <g id="goPants-g" data-name="Layer 1">
+    <g>
+      <path d="M136.7,160.32l-2.86,18.71-40.81,232.44c-.63,3.57-2.49,5.6-6.12,5.6l-81.87-.02c-3.37,0-5.19-2.87-5.03-5.69l1.59-28.8,1.94-35.57.89-11.87,1.81-33.47,1.89-33.47,2.67-45.3,1.91-36.74,2.65-43.47,1.02-19.45,1.65-28.46,1.85-32.64,1.93-35.12,1.29-16.82c.15-2,.1-6.54,3.9-6.54l120.26.02,1.35-3.66,5.2,3.75,92.03-.24c4.06-.02,6.62,1.69,6.84,5.69l1.06,18.62,2.62,44.6,2.68,47.01,1.96,34.16,1.7,32.76,1.33,18.91,1.48,29.56,1.45,25.18,1.62,26.47,1.47,28.73,2.68,43.61,1.88,35.87,1.11,15.01c.16,2.19-.13,7.27-3.7,7.27l-85.89.08c-3.35-1.83-3.46-5.02-4.08-8.53l-41.88-238.29C139.52,166.49,140.99,163.48,136.7,160.32ZM161.18,12.77c-3.85-3.93-6.37-6.41-11.63-10.28l-.41,10.5L161.18,12.77ZM157.03,15.19l3.81,7.91c-.03.54-1.57,1.86-2.19,1.69s-1.9-1.07-2.21-1.65l-3.77-7.2-4.34,3.85-.33-6.97H36.82c-2.38,0-4.49,1.46-4.48,3.59l.1,19.83,211.5-.04-1.25-23.29-77.18.15C163.58,13.1,159.82,14.9,157.03,15.19ZM29.84,77.35c18.46-2.18,32.22-14.37,34.99-31.75l-30.01-.32c-2.18,0-4,1.58-4.33,3.61L29.84,77.35ZM132.37,127.44c.34-1.93,1.81-4.12,3.07-4.82s5.57-.43,6.17.83c2.3,5.96,3.08,12.63,4.26,19.35l42,238.52,75.19.14-.38-11.3-1.72-31.92-1.73-32.98-1.71-29.05-1.13-20.86-1.71-30.46-1.96-33.29-2.72-49.32-1.12-14.09c-.32-13.8-.83-27.2-2.62-41.17-25.25-1.6-43-19.07-46.48-41.61l-122.81.04c-1.89,1.32-2.28,4.48-2.91,6.8-4.35,16.22-18,29.31-35.42,33.19l-10.03,2.24-1.1,22.73-1.23,18.31-1.81,35.13-.98,15.03-1.94,34.89-1.39,25.73-2.08,39.17-.88,13.47-1.95,34.03-2.37,44-.61,11.24,75.39-.05,41.75-237.25L132.37,127.44ZM245.23,59.96l-1.62-14.62-32.96.24c2.84,17.71,17.2,29.68,35.3,31.71L245.23,59.96ZM264.06,391.45l-69.13-.03-4.89.06c.57,6.08,1.3,10.88,2.96,16.46l72.07-.11L264.06,391.45ZM82.67,407.95c1.45-5.8,2.34-9.98,2.92-16.43l-74.07-.04-.44,16.44L82.67,407.95Z"/>
+      <path class="cls-1" d="M132.37,127.44l-2.96,16.67-41.75,237.25-75.39.05.61-11.24,2.37-44,1.95-34.03.88-13.47,2.08-39.17,1.39-25.73,1.94-34.89.98-15.03,1.81-35.13,1.23-18.31,1.1-22.73,10.03-2.24c17.42-3.88,31.07-16.97,35.42-33.19.63-2.32,1.02-5.48,2.91-6.8l122.81-.04c3.48,22.54,21.23,40.01,46.48,41.61,1.79,13.97,2.3,27.37,2.62,41.17l1.12,14.09,2.72,49.32,1.96,33.29,1.71,30.46,1.13,20.86,1.71,29.05,1.73,32.98,1.72,31.92.38,11.3-75.19-.14-42-238.52c-1.18-6.72-1.96-13.39-4.26-19.35-.6-1.26-4.91-1.54-6.17-.83S132.71,125.51,132.37,127.44Z"/>
+      <path class="cls-1" d="M157.03,15.19c2.79-.29,6.55-2.09,8.48-2.13l77.18-.15,1.25,23.29-211.5.04-.1-19.83c-.01-2.13,2.1-3.59,4.48-3.59h111.18s.33,6.97.33,6.97l4.34-3.85,3.77,7.2c.31.58,1.59,1.49,2.21,1.65s2.16-1.15,2.19-1.69L157.03,15.19Z"/>
+      <path class="cls-1" d="M264.06,391.45l1.01,16.38-72.07.11c-1.66-5.58-2.39-10.38-2.96-16.46l4.89-.06L264.06,391.45Z"/>
+      <path class="cls-1" d="M82.67,407.95l-71.59-.03.44-16.44,74.07.04C85.01,397.97,84.12,402.15,82.67,407.95Z"/>
+      <path class="cls-1" d="M29.84,77.35l.65-28.46c.33-2.03,2.15-3.61,4.33-3.61l30.01.32C62.06,62.98,48.3,75.17,29.84,77.35Z"/>
+      <path class="cls-1" d="M245.23,59.96l.72,17.33c-18.1-2.03-32.46-14-35.3-31.71l32.96-.24L245.23,59.96Z"/>
+      <path class="cls-1" d="M161.18,12.77l-12.04.22.41-10.5C154.81,6.36,157.33,8.84,161.18,12.77Z"/>
+    </g>
+  </g>
+</svg></i>
+    <i style="--d:0.12s"><svg role="img" aria-label="ruined chair" id="goChair" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432.75 576.71">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <g id="goChair-g" data-name="Layer 1">
+    <g>
+      <path class="cls-1" d="M329.51,121.94l9.07-11.27c.63-.79,3.66-1.18,3.78-.27l3.15,23.5c-.2,17.44-1.7,34.41-4.44,51.57.18.26.8,1.17.81,1.15.02-.03-.96.69-1.35.98-3.05,20.93-9.9,40.98-20.05,59.8-13.77.02-26.99.2-40.43,1.89-8.23,1.04-15.73,3.31-22.35,7.88-7.52,6.74-10.06,17.39-4.51,25.86,3.97,6.06,10.34,8.38,17.81,9.14-.12,4.81-.79,9.2-1.91,14.17l-11.28-2.71c-20.15-4.83-40.14-7.81-60.77-10.51l-52.81-6.93c-6.48-.85-11.32-4.92-13.67-11.02-3.25-8.45-4.24-17.75-3-27.15,2.01-15.21,5.64-29.57,9.33-44.62l23.69-96.42c2.32-9.45,4.19-18.32,7.33-27.3,4.5-12.89,14.43-22.33,27.57-25.75,6.98-1.82,14.06-3.06,21.36-2.35l44.6,4.31,44.66,4.86c17.77,1.94,27.19,17.6,28.12,35.18l-23.41,22.22c-7.33,6.97-13.83,19.52-16.86,20.9-.58.27-2.01-.29-2.69-.65l-26.11-13.64c5.79,9.01,12.79,16.48,20.74,24.2l-3.19,16.75c-.44,2.3-.28,5.3,1.94,6.64l17.5,10.6c2.2,1.33,3.01,2.98,2.02,5.53-3.95,10.07-8.66,19.37-11.11,30.57l20.97-28.58,2.73-4.81c.62-1.1-.36-3.38-1.58-4.15l-19.5-12.38c1.43-5.53,1.93-10.68,4.31-15.27,1.98-3.82,6.1-6.98,8.8-10.42C315.03,135.48,321.83,129.02,329.51,121.94Z"/>
+      <path class="cls-1" d="M215.27,361.64c-14.36,2.56-27.4,5.58-41.73,6.19l-19.45.83c-40.38,1.72-80.23-1.05-120.08-7.62-5.68-.94-10.72-1.69-15.79-3.58-7.88-2.95-13.97-8.73-16.35-15.5-3.05-8.7-2.6-17.8,3.07-24.73,11.88-14.53,36.51-17.92,55.23-19.05,17.02-1.02,33.55-1.51,50.73-.87,17.66.64,34.27,2.85,51.89,4.77,28.28,3.08,55.72,6.83,83.48,12.27,7.19,1.41,13.46,3.2,20.45,5.83-1.86,10.19-4.1,19.53-8.2,28.63-1.63,3.63-4.12,5.88-8.02,6.57L215.27,361.64Z"/>
+      <path class="cls-1" d="M170.67,574.07c-8.73-.94-14.8-7.15-15.75-15.5-.88-7.65,2.76-14,9.92-17.51l-3.02-40.35-12.77,1.67-42.96,8.17c-22.04,4.19-43.25,9.27-64.59,15.96-1.97.61-3.65,2.31-3.96,3.9-.43,2.2.76,3.78,2.55,5.38,5.48,4.9,6.59,12.55,3.76,19.37-2.52,6.08-9.24,10.64-16.5,10.66-8.69.04-16.07-5.78-17.74-13.67-1.83-8.49,2.59-16.22,10.57-20.14-.89-7.86,2.26-14.9,9.29-18.1,9.68-4.4,19.37-7.62,29.65-10.68l48.75-14.55,47-14.17.29-26.64c12.94.74,24.92.72,38.49-.55l.38,24.8,96.37,26.48c8.03,2.21,15.45,5.21,22.22,9.54,11.12,7.14,9.24,25.92,5.49,26.39-4.56.57-9.28.55-14.07,0-3.81-3.13,1.78-12.19-7.39-15.53-9.66-3.52-19.19-5.93-29.47-8.03-25.09-5.14-49.93-9.08-75.44-12.6-4.9,14.58-7.41,28.66-8.66,43.27,7.33,5.04,9.66,13.05,6.71,21.18C187.12,570.18,179.51,575.02,170.67,574.07Z"/>
+      <path class="cls-1" d="M93.02,401.86c-4.85-.26-9.48-.66-13.69-1.89-8.62-2.51-11.92-12.6-8.17-16.77.88-.98,3.6-2,5.04-1.8l12.12,1.71c25.69,3.61,51.23,3.52,77.27,3.57l37.95-1.18c4.6-.15,8.05-3.39,10.04-7.3,2.23-4.38,6.04-7.09,10.99-7.93l24.5-4.16c4.99-.85,10.61-2.32,14.31-5.86,4.35-4.17,7.24-9.9,8.79-15.7l6.27-23.35,4.16-29.11,28.11-1.53-10.24,54.79-4.97,15.41c-3.19,9.86-13.92,15.82-24.3,18.15-13.57,3.04-27.07,4.85-40.88,6.43-6.27.72-10.6,3.51-13.41,9.19-2.67,5.37-7.5,8.98-13.61,9.43l-15.22,1.11-.56,34.16c-9.38,1.36-18.29,1.5-27.62.49l-.19-34.49-24.98-1.19L93.02,401.86Z"/>
+      <path class="cls-1" d="M48.61,236.73l-22.04.64c-10.34.3-20.68-1.95-22.06-11.61-1.13-7.92,7.03-13.59,16.51-14.98,14.19-2.09,28.06-2.36,42.4-1.04,15.56,1.44,30.74,3.04,45.6,6.88,5.34,1.38,8.37,6.31,7.71,10.9-.72,5.11-4.96,8.67-10.71,8.72L48.61,236.73Z"/>
+      <path class="cls-1" d="M318.52,280.04l-43.34,2.08c-4.51.21-9.52-.87-12.24-4.46-3.82-5.05-1.18-11.81,4.26-14.53,4.92-2.46,10.17-3.78,15.89-4.33,18.31-1.76,36.32-1.8,54.6.16,4.29.46,8.51,2.39,10.53,6.05,1.38,2.51,1.25,6.39,0,8.69-1.03,1.9-3.92,4.58-6.73,4.77L318.52,280.04Z"/>
+      <path class="cls-1" d="M409.78,218.84c6.98-23.44-8.66-30-13.43-45.01-3.38-10.66-1.75-21.75,3.74-31.38l13.04-22.87c8.44-14.81,7.6-37.55-1.36-53.18,6.43,5.1,10.8,11.3,14.91,17.88,9.01,15.26,7.74,32.88-2.15,47.43-11.92,17.52-21.94,31.42-11.48,51.95C418.89,195.11,419.08,208.55,409.78,218.84Z"/>
+      <path class="cls-1" d="M379.89,139.99c2.4-10.02-.07-18.64-6.77-25.85l-5.22-5.62c-10.29-9.29-13.17-23.98-7.44-36.6l6.49-12.3c3.67-6.94,7.15-13.83,7.68-21.8.92-14.06-3.43-26.58-12.45-37.82,21.13,10.82,34.09,33.43,24.82,55.22l-5.45,10.43c-3.45,6.59-7.77,12.67-8.54,20.36s2.37,15.05,6.6,21.55C386.26,117.43,387.88,129.89,379.89,139.99Z"/>
+      <path class="cls-1" d="M66.58,287.15l-12.99.75-3.22-36.92c-.12-1.11.89-4.46,2.13-4.4l23.05,1.02,2.08,39.12L66.58,287.15Z"/>
+      <path class="cls-1" d="M314.58,569.47c-10.23,2.18-29.45-3.26-27.05-11.26l3.18-10.62c.93-3.09,3.85-3.94,6.77-3.87l26.98.64c2.45,3.5,3.81,7.26,4.39,11.26l-5.53,5.91C321.01,564,318.12,567.99,314.58,569.47Z"/>
+      <polygon class="cls-1" points="360.85 576.71 345.63 569.77 349.47 553.94 360.9 556.41 360.85 576.71"/>
+      <polygon class="cls-1" points="361.03 538.88 353.07 540.41 360.61 532.85 361.03 538.88"/>
+    </g>
+  </g>
+</svg></i>
+  </div>
+  <p>GAME OVER</p>
+  <small>tap to continue</small>
+</div>
+
+<script>
+// ---------- math ----------
+const D2R = Math.PI/180;
+// affine [a,b,c,d,e,f]: x' = a x + c y + e ; y' = b x + d y + f
+const mul=(m,n)=>[m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]];
+const ap=(m,p)=>[m[0]*p[0]+m[2]*p[1]+m[4], m[1]*p[0]+m[3]*p[1]+m[5]];
+const inv=m=>{const det=m[0]*m[3]-m[1]*m[2],a=m[3]/det,b=-m[1]/det,c=-m[2]/det,d=m[0]/det;return[a,b,c,d,-(a*m[4]+c*m[5]),-(b*m[4]+d*m[5])]};
+// clockwise rotation by deg about c  (= reclining backward for a sitter facing -x)
+function rot(c,deg){const t=-deg*D2R,co=Math.cos(t),si=Math.sin(t);return[co,si,-si,co,c[0]-co*c[0]+si*c[1],c[1]-si*c[0]-co*c[1]]}
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]], add=(a,b)=>[a[0]+b[0],a[1]+b[1]], mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+const len=v=>Math.hypot(v[0],v[1]), dist=(a,b)=>len(sub(a,b)), dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+const norm=v=>{const l=len(v)||1;return[v[0]/l,v[1]/l]};
+const angAt=(a,o,b)=>{const u=norm(sub(a,o)),v=norm(sub(b,o));return Math.acos(Math.max(-1,Math.min(1,dot(u,v))))/D2R};
+
+// ---------- 50th percentile seated skeleton, rest pose (mm, floor y=0, faces -x) ----------
+const B={
+  ankle:[0,90], knee:[-25,560], hip:[410,545], coccyx:[500,505],
+  l5s1:[455,650], l3:[468,740], t12:[482,840], t6:[500,960], c7:[505,1065],
+  ao:[478,1160], headC:[448,1212], eye:[372,1232], nose:[343,1205],
+  shoulder:[458,1015], elbow:[468,735], wrist:[200,740], hand:[120,735],
+  backL:[548,720], backS:[578,990], trunkCom:[478,860],
+  anus:[492,470], // just anterior/inferior of the coccyx tip, at the seat contact line
+
+};
+const FOOT=[[-190,15],[-186,40],[-120,62],[-50,92],[-30,140],[40,140],[62,95],[62,15]];
+const PELVIS=[[385,650],[380,560],[410,478],[470,456],[532,470],[562,530],[556,650]];
+const TORSO=[[392,640],[378,760],[384,880],[402,980],[420,1060],[452,1095],[520,1102],[566,1060],[582,990],[574,880],[552,760],[548,700],[550,630]];
+const SEAT=[[20,428],[44,454],[200,456],[520,452],[566,468],[570,418],[480,402],[60,404],[22,412]];
+const SEAT_FRONT=[40,452], SEAT_ATTACH=[440,402];
+const ARM_POST=[[488,404],[478,688]], ARM_PAD=[[350,690],[565,690]];
+const BACKREST=[[576,470],[569,600],[568,720],[584,860],[598,990],[602,1115]];
+const BACK_BAR=[[606,640],[618,470]];   // in the backrest frame; its lower end runs to the hinge
+const BACK_HINGE=[600,432];             // in the seat frame, just behind the seat's rear edge
+const CHAIR_BACK_TOP=[602,1115];
+
+// ---------- state ----------
+const st={
+  mode:'tail', free:[430,370], tailRoot:B.coccyx.slice(), tailTip:[430,330], tailFollow:true, tailJoints:4, curl:0.45,
+  back:18, ratio:0.4, backPivot:'hip', scale:1, mass:78, levelGaze:false,
+  maxBack:30, fwd:0, glide:0, chair:null, seatMat:'pad', smoke:'green', turb:300, dens:1.4,
+  show:{body:true,skel:true,traces:true,ghost:true,ankleRef:false,chair:true},
+};
+// ---------- chair presets ----------
+// ratio = back:seat. v = which numbers were checked against a maker / primary source (true) vs estimates (false).
+// Pivots are NOT published by any maker; class pivots below are modelling assumptions.
+const CLASSES={
+  body:{name:'Body-pivot synchro',sub:'hip · knee · ankle aligned',color:'#cc6a58'},
+  glide:{name:'Seat glide',sub:'seat translates forward',color:'#2a9d8f'},
+  synchro:{name:'Conventional synchro',sub:'axle under seat',color:'#3a7bd5'},
+  weight:{name:'Weight-activated',sub:'seat rises as you recline · your weight is the counterweight',color:'#d4699e'},
+  fictional:{name:'Fictional',sub:'invented mechanisms',color:'#a35ad6'},
+};
+const BODY={mode:'tail',pivot:[0,90],backPivot:'hip',glide:0,pname:'ankle'};      // seat about ankle, back about hip
+const WGT={mode:'free',pivot:[650,360],backPivot:'same',glide:0}; // axle behind the hip: reclining lifts the sitter
+const SYN={mode:'free',pivot:[110,385],backPivot:'same',glide:0};   // axle under front of seat
+const CHAIRS=[
+  {cls:'body',fam:'Ankle-tilt',name:'Nuova Contessa',maker:'Teknion',mech:'Ankle-tilt synchro',ratio:1.8,travel:32,fwd:0,...BODY,glide:-3,
+   v:{ratio:false,travel:false,fwd:true},note:'Measured from the official Okamura ankle-tilt animation: about 32 degrees of back recline against 18 degrees of seat tilt (about 1.8:1), with the seat pan sliding back roughly 100 mm. The whole body rotates about the ankle. Teknion spec sheet says 2.8:1, which the animation does not match.'},
+  {cls:'body',fam:'Kinemat',seat:'mesh',name:'Aeron Classic',maker:'Herman Miller',mech:'Kinemat tilt',ratio:2.4,travel:26,fwd:5,...BODY,
+   v:{ratio:false,travel:false,fwd:true},note:'HM: Kinemat follows hips, knees and ankles; back turns about the hip. HM\'s classic-vs-remastered page confirms Kinemat. 5° forward tilt is optional. Ratio and travel are estimates.'},
+  {cls:'body',fam:'Harmonic',seat:'mesh',name:'Mirra 1',maker:'Herman Miller',mech:'Harmonic tilt (original)',ratio:2.3,travel:25,fwd:4,...BODY,
+   v:{ratio:false,travel:false,fwd:false},note:'Original Harmonic tilt. No maker numbers found; all values are estimates.'},
+  {cls:'body',fam:'Harmonic',seat:'mesh',name:'Celle',maker:'Herman Miller',mech:'Harmonic tilt',ratio:2.2,travel:28,fwd:5,...BODY,
+   v:{ratio:false,travel:false,fwd:false},note:'Harmonic tilt and optional forward tilt are published. 28° comes from a retailer; 2.2:1 is an unconfirmed claim.'},
+  {cls:'body',fam:'Harmonic 2',seat:'mesh',name:'Mirra 2',maker:'Herman Miller',mech:'Harmonic 2 tilt (leaf spring)',ratio:2.25,travel:23,fwd:5,...BODY,
+   v:{ratio:false,travel:true,fwd:true},note:'HM performance-support lists a 23° recline range for Harmonic 2. The 2.1→2.4:1 variable ratio is unconfirmed (midpoint used). Forward tilt 5° (optional).'},
+  {cls:'body',fam:'Harmonic 2',seat:'mesh',name:'Aeron Remastered',maker:'Herman Miller',mech:'Harmonic 2 tilt (leaf spring)',ratio:2.4,travel:23,fwd:5,...BODY,
+   v:{ratio:false,travel:true,fwd:true},note:'HM confirms the remastered Aeron moved from Kinemat to Harmonic 2. 23° is HM\'s Harmonic 2 figure (not Aeron-specific). Ratio is an estimate.'},
+  {cls:'body',fam:'Haworth',name:'Zody',maker:'Haworth',mech:'Balanced 3-point tilt (original)',ratio:2.3,travel:24,fwd:5,...BODY,pivot:[90,380],pname:'knee',
+   v:{ratio:false,travel:true,fwd:true},note:'Original Zody. Haworth: 24 degrees back recline, optional 5 degree forward tilt. Pivot modelled at the knee. Feels deeper than Zody II with the same published travel; modelled here as more seat drop (2.3:1, estimate).'},
+  {cls:'body',fam:'Haworth',name:'Zody II',maker:'Haworth',mech:'Balanced 3-point tilt',ratio:8,travel:24,fwd:5,...BODY,pivot:[90,380],pname:'knee',
+   v:{ratio:false,travel:true,fwd:true},note:'Haworth: 24 degrees back recline, seat pan moves 3 degrees down, optional 5 degree forward tilt. 8:1 is derived from 24 vs 3 degrees, not published. Pivot modelled at the knee.'},
+  {cls:'glide',name:'Leap V2',maker:'Steelcase',mech:'Natural Glide',ratio:6,travel:24,fwd:0,mode:'free',pivot:[430,385],backPivot:'l5s1',glide:2,
+   v:{ratio:false,travel:true,fwd:true},note:'Seat glides forward and does not rise. 96–120° seat-to-back angle is published; glide distance and ratio are estimates.'},
+  {cls:'synchro',name:'Amia',maker:'Steelcase',mech:'Synchro-tilt',ratio:2,travel:23,fwd:0,...SYN,
+   v:{ratio:false,travel:false,fwd:true},note:'Synchro-tilt is published. 2:1 and 99–122° are from unofficial sources only.'},
+  {cls:'synchro',name:'Sylphy',maker:'Okamura',mech:'Synchro-tilt (Okamura also says "ankle-tilt")',ratio:2.6,travel:23,fwd:10,...SYN,
+   v:{ratio:false,travel:true,fwd:true},note:'Okamura: 23° rear recline, 10° forward tilt. Some Okamura listings call it ankle-tilt, which would put it in the body-pivot class.'},
+  {cls:'synchro',name:'Sayl',maker:'Herman Miller',mech:'Synchro-tilt',ratio:2,travel:22,fwd:0,...SYN,
+   v:{ratio:false,travel:false,fwd:false},note:'Placeholder values, not researched.'},
+  {cls:'synchro',name:'Amplify',maker:'SitOnIt',mech:'Enhanced Synchro',ratio:2,travel:22,fwd:0,...SYN,
+   v:{ratio:true,travel:false,fwd:true},note:'SitOnIt: Enhanced Synchro at 2:1, tension knob, upright lock. Recline travel not published (22 degrees is a placeholder).'},
+  {cls:'weight',fam:'Allsteel',name:'Acuity',maker:'Allsteel',mech:'Weight-activated synchro (AcuFit)',ratio:2.5,travel:17.5,fwd:0,...WGT,
+   v:{ratio:false,travel:true,fwd:true},note:'Allsteel spec guide: back 93.5 to 111 degrees, seat 2.5 to 9.5 degrees, so about 17.5 degrees of back travel. The 2.5:1 ratio is derived from those ranges, not published. A third-party review claims up to 30 degrees.'},
+  {cls:'weight',fam:'Knoll',name:'Generation',maker:'Knoll',mech:'Dynamic Suspension (weight-compensating)',ratio:4.4,travel:15,fwd:0,...WGT,
+   v:{ratio:false,travel:false,fwd:true},note:'4.4:1 and 15 degrees reportedly come from the Knoll 2018 seating technical guide (not checked here). Flexing back and seat edges are not modelled.'},
+  {cls:'weight',fam:'Knoll',name:'ReGeneration',maker:'Knoll',mech:'Dynamic Suspension (weight-compensating)',ratio:6,travel:15,fwd:0,...WGT,
+   v:{ratio:false,travel:false,fwd:true},note:'6:1 and 15 degrees (work chair) reportedly come from the Knoll 2018 seating technical guide (not checked here). The high-task version has only 4 degrees.'},
+  {cls:'weight',fam:'Humanscale',name:'Freedom',maker:'Humanscale',mech:'Weight-sensitive counterbalance',ratio:2.5,travel:22,fwd:0,...WGT,
+   v:{ratio:false,travel:true,fwd:true},note:'Humanscale: 22 degrees of recline plus 7 degrees of extra backrest flex (flex not modelled). No tension knob or lock. Ratio not published.'},
+  {cls:'weight',fam:'Humanscale',name:'Diffrient World',maker:'Humanscale',mech:'Weight-sensitive recline',ratio:2.5,travel:17,fwd:0,...WGT,
+   v:{ratio:false,travel:true,fwd:true},note:'Humanscale: 17 degrees of recline plus 8 degrees of extra backrest flex (flex not modelled). No tension knob or lock. Ratio not published.'},
+];
+
+// ---------- FICTIONAL CHAIRS (invented mechanisms, shown to every visitor) ----------
+// To add one: open the page with ?dev, set up the mechanism, click "Save as fictional chair",
+// then "Copy as code" and paste the result over this whole FICTIONAL block. Re-upload index.html.
+const FICTIONAL=[
+];
+// ---------- end FICTIONAL ----------
+
+const DEV=new URLSearchParams(location.search).has('dev');
+const DRAFT_KEY='tiltsim.fictionalDrafts';
+const loadDrafts=()=>{try{return JSON.parse(localStorage.getItem(DRAFT_KEY)||'[]')}catch(e){return[]}};
+const saveDrafts=a=>{try{localStorage.setItem(DRAFT_KEY,JSON.stringify(a))}catch(e){alert('Could not save in this browser (storage blocked).')}};
+function fictionalList(){ // shipped chairs, plus your browser drafts in dev mode (a draft replaces a shipped chair of the same name)
+  const m=new Map(FICTIONAL.map(c=>[c.name,{...c}]));
+  if(DEV) for(const d of loadDrafts()) m.set(d.name,{...d,draft:true});
+  return[...m.values()].map(c=>({maker:'',mech:'Fictional mechanism',v:{},...c,cls:'fictional'}));
+}
+function rebuildChairs(){for(let i=CHAIRS.length-1;i>=0;i--) if(CHAIRS[i].cls==='fictional') CHAIRS.splice(i,1); CHAIRS.push(...fictionalList())}
+rebuildChairs();
+function applyChair(c){
+  mods.clear();st.base=null;
+  st.chair=c.name; st.mode=c.mode; st.seatMat=c.seat||'pad'; // real chairs: seat type from general knowledge, not checked per model
+  st.backPivot=c.backPivot; st.glide=c.glide||0;
+  st.ratio=c.sr!=null?c.sr:+(1/c.ratio).toFixed(3); st.maxBack=c.travel; st.fwd=c.fwd||0;
+  if(c.tailRoot) st.tailRoot=c.tailRoot.slice(); else if(c.cls!=='fictional') st.tailRoot=B.coccyx.slice();
+  if(c.curl!=null) st.curl=c.curl; if(c.tailJoints) st.tailJoints=c.tailJoints;
+  if(c.mode==='tail') st.tailTip=c.pivot.slice(); else if(c.mode==='free') st.free=[c.pivot[0]*st.scale,c.pivot[1]*st.scale];
+  st.back=Math.min(st.back,st.maxBack);
+}
+
+// release event state (hold button). p = chamber pressure 0..1, v = exit velocity m/s, volumes in litres
+const F={hold:false,t:0,p:1,v:0,expelled:0,plume:0,stew:0,flow:0,hist:[],over:false,last:-1e9};
+const PALETTES={
+  green:{lit:[.62,1,.32],sh:[.03,.22,.07],hot:[.85,1,.55]},
+  purple:{lit:[.86,.45,1],sh:[.16,.03,.28],hot:[1,.78,1]},
+};
+const K_DISS=0.35, HOLD_MAX=10, NOZZLE=5e-5; // HOLD_MAX = seconds of holding until game over (placeholder)
+let FX=null;
+// anus on the pelvis. Pad: sealed against the cushion, so gas runs rearward along the seat surface.
+// Mesh: gas passes through the weave along the anal canal axis (down and slightly back). Directions in the pelvis frame.
+function emitter(){const m=st.seatMat==='mesh',p=ap(cur.Sx,B.anus),q=ap(cur.Sx,add(B.anus,m?[30,-100]:[100,-8]));return{p,d:norm(sub(q,p)),mesh:m}}
+
+function pivotWorld(mode){
+  const s=st.scale;
+  if(mode==='ankle') return [B.ankle[0]*s,B.ankle[1]*s];
+  if(mode==='tail') return [st.tailTip[0]*s,st.tailTip[1]*s];
+  return st.free.slice();
+}
+// the tail bone is only a construction for placing a skeleton-relative pivot. Real chair presets just
+// show their pivot; the tail appears once you move it or pick a fictional chair / your own setup.
+function realChair(){const c=CHAIRS.find(x=>x.name===st.chair);return c&&c.cls!=='fictional'?c:null}
+function showTail(){return st.mode==='tail'&&!realChair()}
+function tailPts(){ // rest pelvis coords (unscaled)
+  const c=st.tailRoot,t=st.tailTip,d=sub(t,c),L=len(d)||1,pp=[-d[1]/L,d[0]/L];
+  const ctrl=add(mid(c,t),[pp[0]*st.curl*L*.5,pp[1]*st.curl*L*.5]);
+  const n=st.tailJoints,out=[];
+  for(let i=0;i<=n;i++){const u=i/n,a=(1-u)*(1-u),b=2*u*(1-u),q=u*u;out.push([a*c[0]+b*ctrl[0]+q*t[0],a*c[1]+b*ctrl[1]+q*t[1]])}
+  return out;
+}
+
+// ---------- kinematics ----------
+function pose(back,mode=st.mode){
+  const s=st.scale,SC=[s,0,0,s,0,0];
+  // forward tilt (back<0): seat and back tilt together. glide: seat slides forward (−x) per degree of recline; negative glide slides it back.
+  const P=pivotWorld(mode), seat=back<0?back:back*st.ratio;
+  const G=[1,0,0,1,-st.glide*Math.max(back,0)*s,0];
+  const Sx=mul(G,mul(rot(P,seat),SC));                // pelvis + seat pan
+  const l5=ap(Sx,B.l5s1);
+  const T=mul(rot(l5,back-seat),Sx);                  // torso (rotates at L5/S1)
+  let Bk;                                             // backrest
+  if(st.backPivot==='same') Bk=mul(G,mul(rot(P,back),SC));
+  else if(st.backPivot==='hip') Bk=mul(rot(ap(Sx,B.hip),back-seat),Sx);
+  else Bk=T;
+  const Hd=st.levelGaze?mul(rot(ap(T,B.c7),-back),T):T; // head
+
+  // legs: feet planted, 2-bone IK; if out of reach, feet lift
+  const hip=ap(Sx,B.hip), A0=[B.ankle[0]*s,B.ankle[1]*s];
+  const L1=dist(B.hip,B.knee)*s, L2=dist(B.knee,B.ankle)*s, reach=(L1+L2)*0.9999;
+  let A=A0, lift=0, d=dist(hip,A0);
+  if(d>reach){const k=(d-reach)/d;lift=d-reach;A=[A0[0]+(hip[0]-A0[0])*k,A0[1]+(hip[1]-A0[1])*k];d=reach}
+  const minR=Math.abs(L1-L2)+1; if(d<minR) d=minR;
+  const u=norm(sub(hip,A)), a=(L2*L2-L1*L1+d*d)/(2*d), h=Math.sqrt(Math.max(0,L2*L2-a*a));
+  const knee=[A[0]+u[0]*a-u[1]*h, A[1]+u[1]*a+u[0]*h];
+  const fd=sub(A,A0), foot=FOOT.map(p=>[p[0]*s+fd[0],p[1]*s+fd[1]]);
+
+  const p={P,seat,back,Sx,T,Bk,Hd,hip,knee,ankle:A,lift,foot,s,mode};
+  for(const k of ['coccyx','l5s1']) p[k]=ap(Sx,B[k]);
+  for(const k of ['l3','t12','t6','c7','shoulder','elbow','wrist','hand','trunkCom']) p[k]=ap(T,B[k]);
+  for(const k of ['ao','headC','eye','nose']) p[k]=ap(Hd,B[k]);
+  p.seatFront=ap(Sx,SEAT_FRONT); p.attach=ap(Sx,SEAT_ATTACH); p.backTop=ap(Bk,CHAIR_BACK_TOP);
+  // shirt pull: torso contact vs backrest contact, along backrest tangent
+  p.contact={};
+  for(const k of ['backL','backS']){
+    const ct=ap(T,B[k]), cb=ap(Bk,B[k]), t=norm(sub(ap(Bk,add(B[k],[0,100])),cb)), n=[t[1],-t[0]], dv=sub(ct,cb);
+    p.contact[k]={pull:dot(dv,t),press:dot(dv,n),pt:cb};
+  }
+  // chair-borne centre of mass (head, trunk, arm, forearm, thighs)
+  const segs=[[.081,p.headC],[.497,p.trunkCom],[.056,mid(p.shoulder,p.elbow)],[.044,mid(p.elbow,p.wrist)],[.2,mid(hip,knee)]];
+  let fm=0,cx=0,cy=0; for(const [f,q] of segs){fm+=f;cx+=f*q[0];cy+=f*q[1]}
+  p.com=[cx/fm,cy/fm];
+  p.moment=st.mass*fm*9.81*(p.com[0]-P[0])/1000; // N·m, + tends to recline
+  p.kneeAng=angAt(hip,knee,A);
+  return p;
+}
+
+// ---------- canvas / view ----------
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), stage=document.getElementById('stage');
+let W=0,H=0,DPR=1, view={x:360,y:660,z:.4}, C={};
+function readColors(){const cs=getComputedStyle(stage);for(const k of ['bg','ink','muted','body','arm','chair','chairDark','cushion','accent','tail','t1','t2','t3','t4','warn','ok','grid','floor','spine','panel','custom','chairBack'])C[k]=cs.getPropertyValue('--'+k).trim()}
+const mods=new Set(); // mechanism settings changed since the last chair preset
+function fit(){const pad=W<=820?40:56;view.z=Math.max(.02,Math.min(W/1550,(H-pad)/1500));view.x=360;view.y=660-pad/2/view.z}
+function resize(){DPR=window.devicePixelRatio||1;const r=stage.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;if(FX)FX.resize(Math.round(W*DPR),Math.round(H*DPR));draw()}
+new ResizeObserver(()=>{resize();fit();draw()}).observe(stage);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readColors();draw()});
+const S=p=>[(p[0]-view.x)*view.z+W/2, H/2-(p[1]-view.y)*view.z];
+const Wd=q=>[(q[0]-W/2)/view.z+view.x, view.y-(q[1]-H/2)/view.z];
+
+function path(g,pts,close){g.beginPath();pts.forEach((p,i)=>{const q=S(p);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});if(close)g.closePath()}
+function fillPoly(g,pts,col){path(g,pts,true);g.fillStyle=col;g.fill()}
+function line(g,pts,col,wmm,px){path(g,pts);g.strokeStyle=col;g.lineWidth=px?wmm:wmm*view.z;g.lineCap='round';g.lineJoin='round';g.stroke()}
+function disc(g,p,rmm,col,px){const q=S(p);g.beginPath();g.arc(q[0],q[1],px?rmm:rmm*view.z,0,Math.PI*2);g.fillStyle=col;g.fill()}
+function ring(g,p,rpx,col,w){const q=S(p);g.beginPath();g.arc(q[0],q[1],rpx,0,Math.PI*2);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
+
+function drawChairMoving(g,p,col){
+  const s=p.s;
+  const hinge=ap(p.Sx,BACK_HINGE);
+  line(g,[...BACK_BAR.map(q=>ap(p.Bk,q)),hinge],col||C.chairDark,22*s);
+  line(g,BACKREST.map(q=>ap(p.Bk,q)),col||C.chairBack,40*s);
+  fillPoly(g,SEAT.map(q=>ap(p.Sx,q)),col||C.cushion);
+  disc(g,hinge,17*s,col||C.chairDark);disc(g,hinge,7*s,col||C.bg);
+}
+// seat-to-back opening, labelled at the hinge
+function drawOpening(g,p){
+  const d=p.back-p.seat; if(Math.abs(d)<0.5) return;
+  const q=S(ap(p.Sx,BACK_HINGE));
+  g.fillStyle=C.muted;g.font='600 11px system-ui';g.fillText('seat\u2194back '+(d>0?'+':'')+d.toFixed(1)+'\u00b0',q[0]+14,q[1]+16);
+}
+function drawArmrest(g,p,col){
+  const s=p.s;
+  line(g,ARM_POST.map(q=>ap(p.Sx,q)),col||C.chairDark,20*s);
+  line(g,ARM_PAD.map(q=>ap(p.Sx,q)),col||C.chair,34*s);
+}
+function drawBody(g,p,col,armCol,between){
+  const s=p.s;
+  line(g,[p.hip,p.knee],col,160*s);
+  line(g,[p.knee,p.ankle],col,110*s);
+  fillPoly(g,p.foot,col);
+  fillPoly(g,PELVIS.map(q=>ap(p.Sx,q)),col);
+  fillPoly(g,TORSO.map(q=>ap(p.T,q)),col);
+  line(g,[p.c7,p.ao],col,95*s);
+  disc(g,p.headC,108*s,col); disc(g,p.nose,26*s,col);
+  if(between) between();
+  line(g,[p.shoulder,p.elbow],armCol,88*s);
+  line(g,[p.elbow,p.wrist],armCol,72*s);
+  line(g,[p.wrist,p.hand],armCol,58*s);
+}
+// draw a body onto an offscreen layer so overlapping shapes composite as one translucent silhouette
+const off=document.createElement('canvas'), og=off.getContext('2d');
+function ghost(p,col,alpha,withChair){
+  if(!cv.width||!cv.height) return;
+  off.width=cv.width;off.height=cv.height;og.setTransform(DPR,0,0,DPR,0,0);
+  if(withChair){drawChairMoving(og,p,col);}
+  drawBody(og,p,col,col,withChair?()=>drawArmrest(og,p,col):null);
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=alpha;ctx.drawImage(off,0,0);ctx.restore();
+}
+
+let cur=null, rest=null, traces=null, hoverHandle=null;
+
+function computeTraces(){
+  const keys=['eye','hip','knee','seatFront','com'], out={}; keys.forEach(k=>out[k]=[]);
+  const step=Math.max(0.5,(st.maxBack+st.fwd)/30);
+  for(let a=-st.fwd;a<=st.maxBack+1e-6;a+=step){const p=pose(a);keys.forEach(k=>out[k].push(p[k]))}
+  traces=out;
+}
+
+function draw(){
+  if(!W) return;
+  if(!C.bg) readColors();
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  cur=pose(st.back); rest=pose(0); computeTraces();
+  const s=st.scale;
+
+  // grid + floor
+  const g0=Wd([0,H]),g1=Wd([W,0]);ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.beginPath();
+  for(let x=Math.floor(g0[0]/100)*100;x<g1[0];x+=100){const q=S([x,0]);ctx.moveTo(q[0],0);ctx.lineTo(q[0],H)}
+  for(let y=Math.floor(g0[1]/100)*100;y<g1[1];y+=100){const q=S([0,y]);ctx.moveTo(0,q[1]);ctx.lineTo(W,q[1])}
+  ctx.stroke();
+  line(ctx,[[g0[0]-10,-8],[g1[0]+10,-8]],C.floor,16);
+
+  // fixed chair base (world)
+  if(st.show.chair){
+    line(ctx,[[180,62],[720,62]],C.chairDark,22);
+    for(const x of [200,450,700]) disc(ctx,[x,30],30,C.chairDark);
+    line(ctx,[[450*s,345*s],[450,70]],C.chairDark,46);
+    fillPoly(ctx,[[375*s,340*s],[525*s,340*s],[525*s,392*s],[375*s,392*s]],C.chairDark);
+  }
+
+  if(st.show.ghost && st.back>0.05) ghost(rest,C.muted,.16,st.show.chair);
+  if(st.show.ankleRef && st.mode!=='ankle') ghost(pose(st.back,'ankle'),C.accent,.22,false);
+
+  // live pose
+  if(st.show.chair) drawChairMoving(ctx,cur);
+  if(st.show.body) drawBody(ctx,cur,C.body,C.arm,st.show.chair?()=>drawArmrest(ctx,cur):null);
+  else if(st.show.chair) drawArmrest(ctx,cur);
+  if(st.show.chair) drawOpening(ctx,cur);
+
+  // traces
+  if(st.show.traces){
+    const tc={eye:C.t1,hip:C.t2,knee:C.t3,seatFront:C.t4,com:C.accent};
+    ctx.setLineDash([5,4]);
+    for(const k in traces) line(ctx,traces[k],tc[k],1.6,true);
+    ctx.setLineDash([]);
+    for(const k in traces){disc(ctx,traces[k][0],3,tc[k],true);disc(ctx,cur[k],4.5,tc[k],true)}
+  }
+
+  // spine / skeleton
+  const spine=[cur.coccyx,cur.l5s1,cur.l3,cur.t12,cur.t6,cur.c7,cur.ao];
+  if(st.show.skel){
+    const bones=[[cur.ankle,cur.knee],[cur.knee,cur.hip],[cur.hip,cur.l5s1],[cur.c7,cur.shoulder],[cur.shoulder,cur.elbow],[cur.elbow,cur.wrist],[cur.wrist,cur.hand],[cur.ao,cur.eye]];
+    for(const b of bones) line(ctx,b,C.ink,2,true);
+    line(ctx,spine,C.ink,2.5,true);
+    for(const j of [cur.ankle,cur.knee,cur.hip,cur.coccyx,cur.l5s1,cur.l3,cur.t12,cur.t6,cur.c7,cur.ao,cur.shoulder,cur.elbow,cur.wrist]){disc(ctx,j,4.5,C.panel,true);ring(ctx,j,4.5,C.ink,1.6)}
+    disc(ctx,cur.eye,4,C.t1,true);
+  } else if(st.show.body){
+    ctx.setLineDash([7,6]);line(ctx,spine,C.spine,4,true);ctx.setLineDash([]);
+  }
+
+  // shirt-pull vectors at contacts
+  for(const k in cur.contact){const c=cur.contact[k];if(Math.abs(c.pull)>1){const t=norm(sub(ap(cur.Bk,add(B[k],[0,100])),c.pt));line(ctx,[c.pt,add(c.pt,[t[0]*c.pull,t[1]*c.pull])],C.warn,3,true)}}
+
+  // CoM marker
+  { const q=S(cur.com);ctx.beginPath();ctx.arc(q[0],q[1],7,0,Math.PI*2);ctx.fillStyle=C.panel;ctx.fill();ctx.strokeStyle=C.ink;ctx.lineWidth=1.5;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.arc(q[0],q[1],7,-Math.PI/2,0);ctx.lineTo(q[0],q[1]);ctx.arc(q[0],q[1],7,Math.PI/2,Math.PI);ctx.closePath();ctx.fillStyle=C.ink;ctx.fill();
+    ctx.setLineDash([3,4]);line(ctx,[cur.com,[cur.com[0],cur.P[1]]],C.muted,1,true);ctx.setLineDash([]); }
+
+  // tail
+  if(showTail()){
+    const tp=tailPts().map(q=>ap(cur.Sx,q)), n=tp.length-1;
+    for(let i=0;i<n;i++) line(ctx,[tp[i],tp[i+1]],C.tail,(26-16*i/n)*s);
+    tp.forEach((q,i)=>{ if(i===n||i===0) return; disc(ctx,q,6,C.panel,true);ring(ctx,q,6,C.tail,2.5)});
+    // root handle (square = draggable attachment on the pelvis)
+    const rq=S(tp[0]),rs=hoverHandle==='root'?9:7;
+    ctx.fillStyle=C.tail;ctx.fillRect(rq[0]-rs,rq[1]-rs,rs*2,rs*2);ctx.strokeStyle=C.panel;ctx.lineWidth=2;ctx.strokeRect(rq[0]-rs,rq[1]-rs,rs*2,rs*2);
+    if(dist(st.tailRoot,B.coccyx)>2){ctx.setLineDash([3,3]);line(ctx,[cur.coccyx,tp[0]],C.tail,1.2,true);ctx.setLineDash([]);disc(ctx,cur.coccyx,3,C.tail,true)}
+    ctx.fillStyle=C.tail;ctx.font='600 11px system-ui';ctx.fillText(dist(st.tailRoot,B.coccyx)>2?'tail root':'tail root · coccyx',rq[0]+12,rq[1]-8);
+  }
+
+  // pivot: virtual link, angle arc, target
+  const P=cur.P, Ps=S(P);
+  const pc=mods.has('pivot')?C.custom:C.accent;
+  ctx.setLineDash([6,5]);line(ctx,[P,cur.attach],pc,1.5,true);line(ctx,[P,rest.attach],pc,1,true);ctx.setLineDash([]);
+  if(cur.seat>0.05){const a0=Math.atan2(-(rest.attach[1]-P[1]),rest.attach[0]-P[0]),a1=Math.atan2(-(cur.attach[1]-P[1]),cur.attach[0]-P[0]);
+    ctx.beginPath();ctx.arc(Ps[0],Ps[1],46,Math.min(a0,a1),Math.max(a0,a1));ctx.strokeStyle=pc;ctx.lineWidth=2;ctx.stroke()}
+  const big=hoverHandle==='pivot'?32:28;
+  ring(ctx,P,big,pc,5);disc(ctx,P,7,pc,true);
+  ctx.fillStyle=pc;ctx.font='600 12px system-ui';
+  const rc=realChair();ctx.fillText((rc&&rc.pname?rc.pname+' · ':st.mode==='tail'&&!rc?'tail tip · ':st.mode==='ankle'?'ankle · ':'')+'pivot  seat '+cur.seat.toFixed(1)+'°',Ps[0]+big+8,Ps[1]+4);
+
+  // release vector reading
+  if(F.v>0.05){const e=emitter(),tip=add(e.p,[e.d[0]*F.v*90,e.d[1]*F.v*90]),q=S(tip);
+    line(ctx,[e.p,tip],C.muted,1.5,true);
+    const a=Math.atan2(-(tip[1]-e.p[1]),tip[0]-e.p[0]);ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(q[0]-8*Math.cos(a-0.4),q[1]-8*Math.sin(a-0.4));ctx.lineTo(q[0]-8*Math.cos(a+0.4),q[1]-8*Math.sin(a+0.4));ctx.closePath();ctx.fillStyle=C.muted;ctx.fill();
+    ctx.font='11px ui-monospace,Consolas,monospace';ctx.fillText(F.v.toFixed(2)+' m/s',q[0]+8,q[1]+4)}
+
+  if(cur.lift>0.5){const q=S(cur.ankle);ctx.fillStyle=C.warn;ctx.font='600 12px system-ui';ctx.fillText('feet lift '+cur.lift.toFixed(0)+' mm',q[0]-60,q[1]+70)}
+
+  updatePanel();
+}
+
+// ---------- panel ----------
+const $=id=>document.getElementById(id);
+const f=(v,d=0)=>(v>=0?'+':'')+v.toFixed(d);
+function updatePanel(){
+  const p=cur,r=rest;
+  const dHip=sub(p.hip,r.hip), dEye=sub(p.eye,r.eye), dSF=p.seatFront[1]-r.seatFront[1];
+  const pull=Math.max(Math.abs(p.contact.backL.pull),Math.abs(p.contact.backS.pull));
+  const pullSigned=Math.abs(p.contact.backL.pull)>=Math.abs(p.contact.backS.pull)?p.contact.backL.pull:p.contact.backS.pull;
+  const press=p.contact.backL.press, pressS=p.contact.backS.press;
+  const gaze=st.levelGaze?0:p.back;
+  const rows=[
+    ['Back / seat angle',p.back.toFixed(1)+'° / '+p.seat.toFixed(1)+'°'],
+    ['H-point Δ <small>(x, y)</small>',f(dHip[0])+', '+f(dHip[1])+' mm'],
+    ['Eye Δ <small>(x, y)</small>',f(dEye[0])+', '+f(dEye[1])+' mm'],
+    ['Gaze pitch / neck flex',(gaze>0?'up ':'')+gaze.toFixed(1)+'° / '+(st.levelGaze?p.back.toFixed(1):'0.0')+'°'],
+    ['Shirt pull <small>(max)</small>',`<span class="${pull>15?'warn':pull<5?'ok':''}">${f(pullSigned)} mm</span>`],
+    ['Back contact <small>(lumbar, scap.)</small>',`<span class="${(press<-5||pressS<-5)?'warn':''}">${f(press)}, ${f(pressS)} mm</span>`],
+    ['Feet',p.lift>0.5?`<span class="warn">lift ${p.lift.toFixed(0)} mm</span>`:'<span class="ok">planted</span>'],
+    ['Knee angle',p.kneeAng.toFixed(1)+'° <small>('+f(p.kneeAng-r.kneeAng,1)+')</small>'],
+    ['Seat front edge Δy',`<span class="${dSF>25?'warn':''}">${f(dSF)} mm</span>`],
+    ['Body moment @ pivot',p.moment.toFixed(1)+' N·m <small>('+f(p.moment-r.moment,1)+')</small>'],
+    ['Pivot from H-point <small>(x, y)</small>',f(p.P[0]-r.hip[0])+', '+f(p.P[1]-r.hip[1])+' mm'],
+  ];
+  $('metrics').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  // tail
+  const c=st.tailRoot,t=st.tailTip,d=sub(t,c),s=st.scale;
+  $('tRoot').textContent=f((c[0]-B.hip[0])*s)+', '+f((c[1]-B.hip[1])*s)+' mm';
+  const tp=tailPts();let L=0;for(let i=1;i<tp.length;i++)L+=dist(tp[i],tp[i-1]);
+  $('tLen').textContent=(L*s).toFixed(0)+' mm ('+st.tailJoints+' seg)';
+  $('tOff').textContent=f(d[0]*s)+', '+f(d[1]*s)+' mm';
+  $('tHip').textContent=f((t[0]-B.hip[0])*s)+', '+f((t[1]-B.hip[1])*s)+' mm';
+  $('tAng').textContent=(Math.atan2(-d[1],Math.abs(d[0]))/D2R).toFixed(1)+'°';
+  $('backo').textContent=st.back.toFixed(1)+'°';
+  $('ratioo').textContent=st.ratio.toFixed(2);
+  $('tailJo').textContent=st.tailJoints;
+  $('curlo').textContent=st.curl.toFixed(2);
+}
+const NOTES={
+  ankle:'Reference behaviour: seat rotates about the ankle, so hip-to-ankle distance never changes and feet stay planted.',
+  tail:'Pivot = tip of a virtual tail bone attached to the pelvis. Drag the square root to move the attachment, the red tip to place the pivot, middle joints to curl.',
+  free:'Pivot fixed in world space (where a real mechanism axle would be). It does not follow the sitter when body size changes.',
+};
+function syncUI(){
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===st.mode));
+  $('tailBox').classList.toggle('hidden',!showTail());
+  $('modeNote').textContent=NOTES[st.mode];
+  $('back').min=-st.fwd;$('back').max=st.maxBack;$('maxBack').value=st.maxBack;$('fwd').value=st.fwd;$('glide').value=st.glide;
+  $('maxBacko').textContent=st.maxBack+'°';$('fwdo').textContent=st.fwd+'°';$('glideo').textContent=(st.glide>0?'+':'')+st.glide.toFixed(1);
+  $('back').value=st.back;$('ratio').value=st.ratio;
+  document.querySelectorAll('#chairs button').forEach(b=>b.classList.toggle('on',b.dataset.name===st.chair));
+  document.querySelectorAll('#matSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mat===st.seatMat));
+  document.querySelectorAll('#smokeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.smoke===st.smoke));
+  $('turb').value=st.turb;$('turbo').textContent=st.turb;$('dens').value=st.dens;$('denso').textContent=st.dens.toFixed(2);
+  const c=CHAIRS.find(x=>x.name===st.chair);
+  $('chairInfo').innerHTML=c&&c.cls==='fictional'?`<b>${c.name}</b> · fictional${c.draft?' (draft, this browser only)':''}<br>ratio ${c.ratio}:1 · travel ${c.travel}° · fwd tilt ${c.fwd?c.fwd+'°':'none'}${c.note?'<br>'+c.note:''}`:
+    c?`<b>${c.maker} ${c.name}</b> · ${c.mech}<br>`+
+    [['ratio',c.ratio+':1'],['travel',c.travel+'°'],['fwd tilt',c.fwd?c.fwd+'°':'none']].map(([k,v])=>`<span class="${c.v[k==='fwd tilt'?'fwd':k]?'chk':'est'}">${k} ${v}</span>`).join(' ')+
+    `<br>${c.note}`:'Pick a chair to load its class pivot, ratio, travel and forward tilt. <span class="chk">checked</span> = matches a maker/primary source, <span class="est">estimate</span> = not confirmed.';$('backPivot').value=st.backPivot;
+  $('tailFollow').checked=st.tailFollow;
+  $('tailJ').value=st.tailJoints;$('curl').value=st.curl;$('levelGaze').checked=st.levelGaze;
+  document.querySelectorAll('[data-show]').forEach(i=>i.checked=st.show[i.dataset.show]);
+  document.querySelectorAll('[data-mod]').forEach(el=>el.classList.toggle('mod',mods.has(el.dataset.mod)));
+  $('modTag').hidden=!mods.size;
+  if(!st.chair&&mods.size) $('chairInfo').innerHTML=`<span class="custNote"><b>Custom</b>${st.base?' · modified from '+st.base:''}</span> · ${mods.size} setting${mods.size>1?'s':''} changed (amber). Pick a chair to reset.`;
+  $('vent').classList.toggle('purple',st.smoke==='purple');
+  $('hudMode').textContent='Side view · mm · sitter faces left · pivot: '+(realChair()?(realChair().pname||'axle')+(st.mode==='tail'?' (skeleton-relative)':' (world)'):({ankle:'ankle',tail:'tail tip (skeleton-relative)',free:'free (world)'})[st.mode]);
+}
+
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{
+  const prev=cur?cur.P:null; st.mode=b.dataset.mode;
+  // keep the pivot where it was when switching into free/tail
+  if(prev&&st.mode==='free') st.free=prev.slice();
+  if(prev&&st.mode==='tail') st.tailTip=[prev[0]/st.scale,prev[1]/st.scale];
+  syncUI();draw();
+});
+document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{
+  const p=b.dataset.p.split(',').map(Number);
+  if(st.mode==='ankle') st.mode='tail';
+  if(st.mode==='tail') st.tailTip=p; else st.free=[p[0]*st.scale,p[1]*st.scale];
+  syncUI();draw();
+});
+// chair preset buttons, grouped by mechanism class
+// body class is further split by mechanism family (Kinemat / Harmonic / Harmonic 2 / other makers)
+const chip=x=>`<button data-name="${x.name}" title="${(x.maker+' '+x.name).trim()} · ${x.mech}">${x.name}${x.draft?' ✎':''}</button>`;
+function renderChairs(){
+$('chairs').innerHTML=Object.entries(CLASSES).map(([k,c])=>{
+  const list=CHAIRS.filter(x=>x.cls===k), fams=[...new Set(list.map(x=>x.fam).filter(Boolean))];
+  if(!list.length) return '';
+  const body=fams.length?fams.map(f=>`<div class="fam"><em>${f}</em><div class="chips">${list.filter(x=>x.fam===f).map(chip).join('')}</div></div>`).join('')
+    :`<div class="chips">${list.map(chip).join('')}</div>`;
+  return `<div class="cls" style="--c:${c.color}"><h3>${c.name}<small>${c.sub}</small></h3>${body}</div>`;
+}).join('');
+document.querySelectorAll('#chairs button').forEach(b=>b.onclick=()=>{applyChair(CHAIRS.find(x=>x.name===b.dataset.name));syncUI();draw()});
+}
+renderChairs();
+
+// ---------- dev tools: save fictional chairs (only with ?dev) ----------
+if(DEV){
+  $('devBox').hidden=false;
+  const r1=v=>Math.round(v);
+  const snapshot=(name,note)=>({name,note,
+    mode:st.mode, pivot:st.mode==='tail'?st.tailTip.map(r1):st.mode==='free'?st.free.map(v=>r1(v/st.scale)):B.ankle.slice(),
+    tailRoot:st.tailRoot.map(r1), curl:+st.curl.toFixed(2), tailJoints:st.tailJoints,
+    backPivot:st.backPivot, sr:+st.ratio.toFixed(3), ratio:st.ratio>0?+(1/st.ratio).toFixed(2):99,
+    travel:st.maxBack, fwd:st.fwd, glide:st.glide, seat:st.seatMat});
+  $('devSave').onclick=()=>{
+    const name=(prompt('Name for this fictional chair:',st.chair&&CHAIRS.find(c=>c.name===st.chair)?.cls==='fictional'?st.chair:'')||'').trim();
+    if(!name) return;
+    const note=prompt('One-line description (optional):','')||'';
+    const d=loadDrafts().filter(x=>x.name!==name);d.push(snapshot(name,note));saveDrafts(d);
+    rebuildChairs();renderChairs();st.chair=name;syncUI();
+  };
+  $('devDel').onclick=()=>{
+    const d=loadDrafts();if(!d.some(x=>x.name===st.chair)) return alert('Select one of your ✎ drafts first.');
+    if(!confirm('Delete draft "'+st.chair+'" from this browser?')) return;
+    saveDrafts(d.filter(x=>x.name!==st.chair));st.chair=null;rebuildChairs();renderChairs();syncUI();
+  };
+  $('devCopy').onclick=async()=>{
+    const list=fictionalList().map(({cls,draft,v,maker,mech,...c})=>c);
+    const NL=String.fromCharCode(10);
+    const code='const FICTIONAL=['+NL+list.map(c=>'  '+JSON.stringify(c)+',').join(NL)+NL+'];';
+    $('devOut').hidden=false;$('devOut').value=code;$('devOut').select();
+    try{await navigator.clipboard.writeText(code);$('devCopy').textContent='Copied ✓'}catch(e){$('devCopy').textContent='Select & copy below'}
+    setTimeout(()=>$('devCopy').textContent='Copy as code',2000);
+  };
+}
+// any manual change to the mechanism means it's no longer that chair; changed controls turn amber
+function markMod(k){mods.add(k);if(st.chair){st.base=st.chair;st.chair=null}syncUI();draw()}
+document.querySelector('aside').addEventListener('input',e=>{if(['ratio','maxBack','fwd','glide','curl','tailJ'].includes(e.target.id))markMod(e.target.id)});
+document.querySelector('aside').addEventListener('change',e=>{if(e.target.id==='backPivot')markMod('backPivot')});
+document.querySelectorAll('#modeSeg button,#presets button').forEach(b=>b.addEventListener('click',()=>markMod('pivot')));
+document.querySelectorAll('#rootPresets button').forEach(b=>b.addEventListener('click',()=>markMod('root')));
+document.querySelectorAll('#matSeg button').forEach(b=>b.addEventListener('click',()=>markMod('mat')));
+$('maxBack').oninput=e=>{st.maxBack=+e.target.value;st.back=Math.min(st.back,st.maxBack);syncUI();draw()};
+$('fwd').oninput=e=>{st.fwd=+e.target.value;st.back=Math.max(st.back,-st.fwd);syncUI();draw()};
+$('glide').oninput=e=>{st.glide=+e.target.value;syncUI();draw()};
+document.querySelectorAll('#matSeg button').forEach(b=>b.onclick=()=>{st.seatMat=b.dataset.mat;syncUI()});
+document.querySelectorAll('#smokeSeg button').forEach(b=>b.onclick=()=>{st.smoke=b.dataset.smoke;syncUI()});
+$('turb').oninput=e=>{st.turb=+e.target.value;syncUI()};
+$('dens').oninput=e=>{st.dens=+e.target.value;syncUI()};
+$('tailFollow').onchange=e=>{st.tailFollow=e.target.checked};
+document.querySelectorAll('#rootPresets button').forEach(b=>b.onclick=()=>{
+  const r=b.dataset.r.split(',').map(Number), dv=sub(r,st.tailRoot);
+  st.tailRoot=r; if(st.tailFollow) st.tailTip=add(st.tailTip,dv);
+  draw();
+});
+$('back').oninput=e=>{st.back=+e.target.value;stopPlay();draw()};
+$('ratio').oninput=e=>{st.ratio=+e.target.value;draw()};
+$('backPivot').onchange=e=>{st.backPivot=e.target.value;draw()};
+$('tailJ').oninput=e=>{st.tailJoints=+e.target.value;draw()};
+$('curl').oninput=e=>{st.curl=+e.target.value;draw()};
+$('levelGaze').onchange=e=>{st.levelGaze=e.target.checked;draw()};
+$('size').onchange=e=>{const [sc,m]=e.target.value.split('|').map(Number);st.scale=sc;st.mass=m;draw()};
+document.querySelectorAll('[data-show]').forEach(i=>i.onchange=()=>{st.show[i.dataset.show]=i.checked;draw()});
+
+// animation
+let raf=0,t0=0;
+function stopPlay(){if(raf){cancelAnimationFrame(raf);raf=0;$('play').classList.remove('on');$('play').textContent='▶ Animate recline'}}
+$('play').onclick=()=>{
+  if(raf) return stopPlay();
+  $('play').classList.add('on');$('play').textContent='■ Stop';
+  const M=st.maxBack, startPhase=Math.acos(Math.max(-1,Math.min(1,1-2*Math.max(0,st.back)/M))); t0=performance.now()-startPhase/(Math.PI*2/4000);
+  const step=now=>{const ph=(now-t0)*(Math.PI*2/4000);st.back=st.maxBack*(0.5-0.5*Math.cos(ph));$('back').value=st.back;draw();raf=requestAnimationFrame(step)};
+  raf=requestAnimationFrame(step);
+};
+
+// ---------- pointer: drag pivot, curl tail, pan, zoom ----------
+let drag=null;
+const mpos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function hit(m){
+  if(!cur) return null;
+  if(showTail()&&dist(m,S(ap(cur.Sx,st.tailRoot)))<12) return {type:'root'};
+  if(dist(m,S(cur.P))<34) return {type:'pivot'};
+  if(showTail()){const tp=tailPts();for(let i=1;i<tp.length-1;i++) if(dist(m,S(ap(cur.Sx,tp[i])))<12) return {type:'curl',t:i/st.tailJoints}}
+  return null;
+}
+// the view is fixed: only the pivot target, tail root and tail joints can be dragged
+cv.addEventListener('pointerdown',e=>{
+  if(drag) return;
+  const m=mpos(e);drag=hit(m);if(!drag) return;
+  drag.id=e.pointerId;
+  if(drag.type==='root'){drag.iSx=inv(cur.Sx);drag.root0=st.tailRoot.slice();drag.tip0=st.tailTip.slice();drag.w0=ap(drag.iSx,Wd(m))}
+  cv.setPointerCapture(e.pointerId);cv.style.cursor='move';
+  markMod(drag.type==='pivot'?'pivot':drag.type==='root'?'root':'curl');
+});
+cv.addEventListener('pointermove',e=>{
+  const m=mpos(e);
+  if(!drag){const h=hit(m);const hh=h?h.type:null;cv.style.cursor=h?'move':'default';if(hh!==hoverHandle){hoverHandle=hh;draw()}return}
+  if(e.pointerId!==drag.id) return;
+  const w=Wd(m);
+  if(drag.type==='pivot'){
+    if(st.mode==='ankle'){st.mode='tail';syncUI()}
+    if(st.mode==='tail') st.tailTip=[w[0]/st.scale,w[1]/st.scale]; // tip is invariant under the seat rotation
+    else st.free=w;
+  } else if(drag.type==='root'){
+    // pelvis frame captured at drag start so the pose doesn't feed back while the pivot moves
+    const r=ap(drag.iSx,w), dv=sub(r,drag.w0);
+    st.tailRoot=add(drag.root0,dv);
+    if(st.tailFollow) st.tailTip=add(drag.tip0,dv);
+  } else if(drag.type==='curl'){
+    const r=ap(inv(cur.Sx),w),c=st.tailRoot,d=sub(st.tailTip,c),L=len(d)||1,pp=[-d[1]/L,d[0]/L];
+    const off=dot(sub(r,c),pp), t=drag.t;
+    st.curl=Math.max(-2,Math.min(2,off/(t*(1-t)*L)));$('curl').value=st.curl;
+  }
+  draw();
+});
+const endDrag=e=>{if(drag&&e.pointerId===drag.id){drag=null;cv.style.cursor='default'}};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+
+// ---------- release fx: WebGL2 stable-fluids smoke ----------
+function makeFX(fc){
+  const gl=fc.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false});
+  if(!gl||!gl.getExtension('EXT_color_buffer_float')) return null;
+  const VS=`#version 300 es
+in vec2 aPos;uniform vec2 tx;out vec2 vUv,vL,vR,vT,vB;
+void main(){vUv=aPos*.5+.5;vL=vUv-vec2(tx.x,0.);vR=vUv+vec2(tx.x,0.);vT=vUv+vec2(0.,tx.y);vB=vUv-vec2(0.,tx.y);gl_Position=vec4(aPos,0.,1.);}`;
+  const H=`#version 300 es
+precision highp float;precision highp sampler2D;in vec2 vUv,vL,vR,vT,vB;out vec4 o;`;
+  const SRC={
+    clear:`uniform sampler2D u;uniform float k;void main(){o=k*texture(u,vUv);}`,
+    splat:`uniform sampler2D u;uniform float ar,r;uniform vec2 p;uniform vec3 c;void main(){vec2 d=vUv-p;d.x*=ar;o=vec4(texture(u,vUv).xyz+exp(-dot(d,d)/r)*c,1.);}`,
+    adv:`uniform sampler2D v,s;uniform vec2 vtx;uniform vec4 kk;uniform float dt,fl;void main(){vec2 c=vUv-dt*texture(v,vUv).xy*vtx;o=vUv.y<fl?vec4(0):texture(s,c)/(1.+kk*dt);}`,
+    div:`uniform sampler2D v;uniform float fl;void main(){float L=texture(v,vL).x,R=texture(v,vR).x,T=texture(v,vT).y,B=texture(v,vB).y;vec2 C=texture(v,vUv).xy;
+      if(vL.x<0.)L=-C.x;if(vR.x>1.)R=-C.x;if(vT.y>1.)T=-C.y;if(vB.y<max(0.,fl))B=-C.y;o=vUv.y<fl?vec4(0):vec4(.5*(R-L+T-B),0.,0.,1.);}`,
+    curl:`uniform sampler2D v;void main(){float L=texture(v,vL).y,R=texture(v,vR).y,T=texture(v,vT).x,B=texture(v,vB).x;o=vec4(.5*(R-L-T+B),0.,0.,1.);}`,
+    vort:`uniform sampler2D v,cu;uniform float k,dt;void main(){float L=texture(cu,vL).x,R=texture(cu,vR).x,T=texture(cu,vT).x,B=texture(cu,vB).x,C=texture(cu,vUv).x;
+      vec2 f=.5*vec2(abs(T)-abs(B),abs(R)-abs(L));f/=length(f)+1e-4;f*=k*C;f.y*=-1.;o=vec4(texture(v,vUv).xy+f*dt,0.,1.);}`,
+    buoy:`uniform sampler2D v,d;uniform float k,dt;void main(){vec2 c=texture(d,vUv).rg;vec2 w=texture(v,vUv).xy;w.y+=k*(c.g+.15*c.r)*dt;o=vec4(w,0.,1.);}`,
+    turb:`uniform sampler2D v,d;uniform float k,dt,t,ar;
+      float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      float fb(vec2 p){return n(p)*.55+n(p*2.3+7.1)*.3+n(p*5.3+13.7)*.15;}
+      void main(){vec2 p=vec2(vUv.x*ar,vUv.y)*8.+vec2(t*.15,-t*.5);float e=.03;
+        vec2 cu=vec2(fb(p+vec2(0,e))-fb(p-vec2(0,e)),fb(p-vec2(e,0))-fb(p+vec2(e,0)))/(2.*e);
+        float m=texture(d,vUv).r;o=vec4(texture(v,vUv).xy+cu*k*min(m*5.,1.)*dt,0.,1.);}`,
+    pres:`uniform sampler2D pr,dv;uniform float fl;void main(){float L=texture(pr,vL).x,R=texture(pr,vR).x,T=texture(pr,vT).x,B=vB.y<fl?texture(pr,vUv).x:texture(pr,vB).x;o=vec4((L+R+B+T-texture(dv,vUv).x)*.25,0.,0.,1.);}`,
+    grad:`uniform sampler2D pr,v;uniform float fl;void main(){float L=texture(pr,vL).x,R=texture(pr,vR).x,T=texture(pr,vT).x,B=vB.y<fl?texture(pr,vUv).x:texture(pr,vB).x;
+      vec2 w=texture(v,vUv).xy-vec2(R-L,T-B);if(vUv.y<fl)w=vec2(0);else if(vB.y<fl)w.y=max(w.y,0.);o=vec4(w,0.,1.);}`,
+    // volumetric-looking shade: march toward the light to get self-shadowing, then light two-tone + emissive heat. Premultiplied.
+    show:`uniform sampler2D d;uniform vec2 ld;uniform vec3 litC,shC,hotC;void main(){vec2 s=texture(d,vUv).rg;float den=s.r,tmp=s.g;
+      float acc=0.;vec2 p=vUv;for(int i=0;i<22;i++){p+=ld;acc+=texture(d,p).r;}
+      float T=exp(-acc*.75);float a=clamp(1.-exp(-den*4.),0.,.97);
+      vec3 col=mix(shC,litC,T)*(.45+.55*T)+hotC*clamp(tmp*1.4,0.,1.)+litC*.25*(1.-a);
+      o=vec4(min(col,vec3(1.))*a,a*.8);}`, // a*.8: lets the neon add light over the black stage
+  };
+  const P={};
+  for(const k in SRC){
+    const p=gl.createProgram();
+    for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,H+SRC[k]]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){console.error(k,gl.getShaderInfoLog(sh));return null}gl.attachShader(p,sh)}
+    gl.bindAttribLocation(p,0,'aPos');gl.linkProgram(p);
+    const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const nm=gl.getActiveUniform(p,i).name;u[nm]=gl.getUniformLocation(p,nm)}
+    P[k]={p,u};
+  }
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  function fbo(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);
+    const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+    gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    return{t,f,w,h,at(i){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);return i}}}
+  function dfbo(w,h){let a=fbo(w,h),b=fbo(w,h);return{get r(){return a},get w(){return b},swap(){[a,b]=[b,a]},W:w,H:h}}
+  let vel,dye,pr,dv,cu;
+  const dims=(base)=>{const ar=fc.width/fc.height;return ar>=1?[Math.round(base*ar),base]:[base,Math.round(base/ar)]};
+  function init(){const [sw,sh]=dims(160),[dw,dh]=dims(Math.min(768,Math.max(64,Math.min(fc.width,fc.height))));
+    vel=dfbo(sw,sh);pr=dfbo(sw,sh);dv=fbo(sw,sh);cu=fbo(sw,sh);dye=dfbo(dw,dh)}
+  function use(prog,tw,th){gl.useProgram(prog.p);if(prog.u.tx)gl.uniform2f(prog.u.tx,1/tw,1/th);return prog.u}
+  function blit(t){if(t){gl.bindFramebuffer(gl.FRAMEBUFFER,t.f);gl.viewport(0,0,t.w,t.h)}else{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,fc.width,fc.height)}gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+  const VW=()=>vel.W,VH=()=>vel.H;
+  let tt=0;
+  function step(dt,fl,turb){tt+=dt;
+    let u;const F1=u=>{if(u.fl)gl.uniform1f(u.fl,fl)};
+    u=use(P.curl,VW(),VH());gl.uniform1i(u.v,vel.r.at(0));blit(cu);
+    u=use(P.vort,VW(),VH());gl.uniform1i(u.v,vel.r.at(0));gl.uniform1i(u.cu,cu.at(1));gl.uniform1f(u.k,30);gl.uniform1f(u.dt,dt);blit(vel.w);vel.swap();
+    u=use(P.buoy,VW(),VH());gl.uniform1i(u.v,vel.r.at(0));gl.uniform1i(u.d,dye.r.at(1));gl.uniform1f(u.k,28);gl.uniform1f(u.dt,dt);blit(vel.w);vel.swap();
+    if(turb>0){u=use(P.turb,VW(),VH());gl.uniform1i(u.v,vel.r.at(0));gl.uniform1i(u.d,dye.r.at(1));gl.uniform1f(u.k,turb);gl.uniform1f(u.dt,dt);gl.uniform1f(u.t,tt);gl.uniform1f(u.ar,fc.width/fc.height);blit(vel.w);vel.swap();}
+    u=use(P.div,VW(),VH());F1(u);gl.uniform1i(u.v,vel.r.at(0));blit(dv);
+    u=use(P.clear,VW(),VH());gl.uniform1i(u.u,pr.r.at(0));gl.uniform1f(u.k,.8);blit(pr.w);pr.swap();
+    u=use(P.pres,VW(),VH());F1(u);gl.uniform1i(u.dv,dv.at(0));for(let i=0;i<20;i++){gl.uniform1i(u.pr,pr.r.at(1));blit(pr.w);pr.swap()}
+    u=use(P.grad,VW(),VH());F1(u);gl.uniform1i(u.pr,pr.r.at(0));gl.uniform1i(u.v,vel.r.at(1));blit(vel.w);vel.swap();
+    u=use(P.adv,VW(),VH());F1(u);gl.uniform2f(u.vtx,1/VW(),1/VH());gl.uniform1i(u.v,vel.r.at(0));gl.uniform1i(u.s,vel.r.at(0));gl.uniform1f(u.dt,dt);gl.uniform4f(u.kk,.5,.5,.5,.5);blit(vel.w);vel.swap();
+    u=use(P.adv,dye.W,dye.H);F1(u);gl.uniform2f(u.vtx,1/VW(),1/VH());gl.uniform1i(u.v,vel.r.at(0));gl.uniform1i(u.s,dye.r.at(1));gl.uniform1f(u.dt,dt);gl.uniform4f(u.kk,K_DISS,K_DISS+1.4,0,0);blit(dye.w);dye.swap(); // heat cools faster than smoke clears
+  }
+  function splat(x,y,dx,dy,col,r){
+    let u=use(P.splat,VW(),VH());gl.uniform1i(u.u,vel.r.at(0));gl.uniform1f(u.ar,fc.width/fc.height);gl.uniform2f(u.p,x,y);gl.uniform3f(u.c,dx,dy,0);gl.uniform1f(u.r,r);blit(vel.w);vel.swap();
+    u=use(P.splat,dye.W,dye.H);gl.uniform1i(u.u,dye.r.at(0));gl.uniform3f(u.c,col[0],col[1],col[2]);gl.uniform1f(u.r,r*.8);blit(dye.w);dye.swap();
+  }
+  function render(pal){const u=use(P.show,dye.W,dye.H);gl.uniform1i(u.d,dye.r.at(0));
+    const ar=fc.width/fc.height,l=.0075;gl.uniform2f(u.ld,-.55*l/ar,.84*l); // light from upper left
+    gl.uniform3fv(u.litC,pal.lit);gl.uniform3fv(u.shC,pal.sh);gl.uniform3fv(u.hotC,pal.hot);gl.disable(gl.BLEND);blit(null)}
+  function clear(){init();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,fc.width,fc.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
+  function resize(w,h){if(fc.width===w&&fc.height===h&&vel)return;fc.width=w;fc.height=h;init()}
+  return{step,splat,render,clear,resize};
+}
+
+// ---------- hold → release → rip ----------
+FX=makeFX($('fx'));
+if(FX&&W) FX.resize(Math.round(W*DPR),Math.round(H*DPR));
+const tele=$('tele');
+tele.innerHTML=`<div class="hd"><span>RELEASE TELEMETRY</span><span class="live" id="tLive">● LIVE</span></div>
+<div class="r"><span>exit velocity</span><b id="tV"></b></div>
+<div class="r"><span>flow rate</span><b id="tQ"></b></div>
+<div class="r"><span>expelled</span><b id="tE"></b></div>
+<div class="r"><span>plume (airborne)</span><b id="tP"></b></div>
+<div class="r"><span>dissipation</span><b id="tD"></b></div>
+<div class="r"><span>stew rate</span><b id="tS"></b></div>
+<div class="r" style="margin-top:4px"><span>chamber pressure</span><b id="tC"></b></div>
+<div class="bar"><i id="tCb"></i></div>
+<div class="hd" style="margin:0"><span>velocity path</span><span>m/s</span></div>
+<canvas id="tSpark" width="408" height="76"></canvas>`;
+const spark=$('tSpark').getContext('2d');
+function teleUpdate(on){
+  tele.classList.toggle('on',on);
+  $('tLive').style.visibility=F.hold?'visible':'hidden';
+  $('tV').textContent=F.v.toFixed(2)+' m/s';
+  $('tQ').textContent=F.flow.toFixed(3)+' L/s';
+  $('tE').textContent=F.expelled.toFixed(3)+' L';
+  $('tP').textContent=F.plume.toFixed(3)+' L';
+  $('tD').textContent=((1-Math.exp(-K_DISS))*100).toFixed(1)+' %/s';
+  $('tS').textContent=(F.stew>=0?'+':'')+F.stew.toFixed(3)+' L/s';
+  $('tC').textContent=(F.p*100).toFixed(0)+'%';
+  const b=$('tCb');b.style.width=(F.p*100)+'%';b.style.background=F.p<.25?'#d9534f':F.p<.5?'#e0a03a':'#8fbf5a';
+  const w=408,h=76;spark.clearRect(0,0,w,h);spark.strokeStyle='#444';spark.lineWidth=1;spark.beginPath();spark.moveTo(0,h-1);spark.lineTo(w,h-1);spark.stroke();
+  if(F.hist.length>1){spark.strokeStyle='#e0893a';spark.lineWidth=2.5;spark.beginPath();
+    F.hist.forEach((v,i)=>{const x=i/(120-1)*w,y=h-4-(v/3.2)*(h-10);i?spark.lineTo(x,y):spark.moveTo(x,y)});spark.stroke()}
+}
+let fxRaf=0,fxLast=0;
+function fxLoop(now){
+  const dt=Math.min(.033,(now-(fxLast||now))/1000)||.016;fxLast=now;
+  if(F.hold){
+    F.t+=dt;F.p=Math.max(0,F.p-dt/HOLD_MAX);
+    const ramp=1-Math.exp(-F.t/.07),flut=.6+.4*Math.random();
+    F.v=3.1*ramp*(.45+.55*F.p)*flut;
+    if(F.p<=0) return rip();
+  } else { F.v*=Math.exp(-dt*22); F.p=Math.min(1,F.p+dt*.12); }
+  setWarn(F.hold?(F.p<.08?3:F.p<.18?2:F.p<.3?1:0):0);
+  F.flow=F.v*NOZZLE*1000;
+  F.expelled+=F.flow*dt;
+  F.plume=(F.plume+F.flow*dt)*Math.exp(-K_DISS*dt);
+  F.stew=F.flow-K_DISS*F.plume;
+  F.hist.push(F.v);if(F.hist.length>120)F.hist.shift();
+  if(F.v>.02){
+    F.last=now;
+    if(FX){const e=emitter(),s=S(e.p),k=F.v/3.1,j=(Math.random()-.5)*.35;
+      const dx=e.d[0]*Math.cos(j)-e.d[1]*Math.sin(j),dy=e.d[0]*Math.sin(j)+e.d[1]*Math.cos(j);
+      const shade=.85+.3*Math.random();
+      const a=.11*k*shade*st.dens,vm=e.mesh?.75:1,rm=e.mesh?1.6:1; // mesh: weave resists and spreads the jet
+      FX.splat(s[0]/W,1-s[1]/H,dx*70*k*vm,dy*70*k*vm,[a,a*1.3,0],(.00025+.0002*k)*rm)}
+  }
+  if(FX){FX.step(dt,1-S([0,0])[1]/H,st.turb);FX.render(PALETTES[st.smoke])} // floor (world y=0) as uv height
+  const active=F.hold||F.v>.02||now-F.last<9000;
+  teleUpdate(F.hold||now-F.last<6000);
+  draw();
+  if(active) fxRaf=requestAnimationFrame(fxLoop); else {fxRaf=0;fxLast=0;if(FX)FX.clear();teleUpdate(false)}
+}
+function ventStart(){
+  if(F.over||F.hold)return;
+  F.hold=true;F.t=0;if(F.plume<.005)F.expelled=0;
+  $('vent').classList.add('held');
+  if(!fxRaf){fxLast=0;fxRaf=requestAnimationFrame(fxLoop)}
+}
+function ventStop(){if(!F.hold)return;F.hold=false;$('vent').classList.remove('held')}
+// escalating warnings over the last 30% of pressure (last ~3 s of a 10 s hold); lines restart on each level
+// each level cycles its lines: [lines, ms per line]
+const WARN=[[[''],1e9],[['warning'],1e9],[['dangerous games',"it's not worth it"],500],[['abort','critical','ur gross'],265]], VLAB=['Hold Release Rip','Easy…','Ease off!','LET GO!!'];
+let warnLv=0, warnT0=0;
+function setWarn(lv){
+  if(lv!==warnLv) warnT0=performance.now();
+  const [lines,ms]=WARN[lv], tx=lines[Math.floor((performance.now()-warnT0)/ms)%lines.length];
+  if($('warnTx').textContent!==tx) $('warnTx').textContent=tx;
+  if(lv===warnLv) return; warnLv=lv;
+  stage.dataset.warn=lv;
+  vent.textContent=VLAB[lv]; vent.classList.toggle('w2',lv===2); vent.classList.toggle('w3',lv===3);
+}
+function rip(){
+  setWarn(0);
+  F.hold=false;F.over=true;$('vent').classList.remove('held');
+  cancelAnimationFrame(fxRaf);fxRaf=0;fxLast=0;
+  const ov=$('over');ov.classList.remove('play');ov.hidden=false;void ov.offsetWidth;ov.classList.add('play'); // restart glitch-in
+}
+$('over').onclick=()=>{
+  $('over').hidden=true;Object.assign(F,{over:false,p:1,v:0,expelled:0,plume:0,stew:0,flow:0,hist:[],last:-1e9});
+  if(FX)FX.clear();teleUpdate(false);draw();
+};
+const vent=$('vent');
+vent.addEventListener('pointerdown',e=>{e.preventDefault();vent.setPointerCapture(e.pointerId);ventStart()});
+for(const ev of ['pointerup','pointercancel','lostpointercapture']) vent.addEventListener(ev,ventStop);
+vent.addEventListener('contextmenu',e=>e.preventDefault());
+vent.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();ventStart()}});
+vent.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')ventStop()});
+
+// advanced drawer: open on wide screens, closed on phones. Follows the width (e.g. an embed that loads narrow
+// then widens) until the user opens/closes it themselves.
+{const wide=matchMedia('(min-width:821px)');let touched=false;
+ $('drawer').open=wide.matches;
+ $('drawer').querySelector('summary').addEventListener('click',()=>touched=true);
+ wide.addEventListener('change',e=>{if(!touched)$('drawer').open=e.matches});}
+// share / embed
+{const URL_='https://tiltpivotsim.smacadams.com/';
+ const EMBED='<iframe src="https://media.smacadams.com/webExpergies/tiltMechSim/index.html" title="Tilt pivot simulator" '+
+   'style="width:100%;aspect-ratio:16/10;border:0" allow="fullscreen; clipboard-write" loading="lazy"></iframe>';
+ $('shareUrl').value=URL_;$('shareEmbed').value=EMBED;
+ $('shareOpen').onclick=e=>{e.preventDefault();$('shareDlg').showModal()};
+ if(navigator.share){$('shareNative').hidden=false;$('shareNative').onclick=()=>navigator.share({title:'How high-end office chairs recline',url:URL_}).catch(()=>{})}
+ document.querySelectorAll('#shareDlg [data-copy]').forEach(b=>b.onclick=async()=>{
+   const f=$(b.dataset.copy);f.select();let ok=false;
+   try{await navigator.clipboard.writeText(f.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(e2){}}
+   b.textContent=ok?'Copied':'Select + copy';setTimeout(()=>b.textContent='Copy',1600);
+ });}
+$('size').value='1|78';
+syncUI();
+$('play').click(); // start with the recline animating
+</script>
+</body>
+</html>

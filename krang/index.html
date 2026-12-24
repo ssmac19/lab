@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Krang Field</title>
+<meta name="description" content="Krang Field builder: tune every setting, then copy the embed code." />
+<style>
+  :root { --ink: #2a0d2a; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; color: var(--ink); }
+  body { background: #ff2a86; }
+  #thing {
+    position: fixed; left: 50%; top: 58%; transform: translate(-50%, -50%); z-index: 5;
+    background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 16px; padding: 18px 26px;
+    font-size: 22px; font-weight: 700; box-shadow: 6px 6px 0 var(--ink); cursor: grab; user-select: none; touch-action: none;
+  }
+  #thing.off { opacity: .55; border-style: dashed; box-shadow: none; }
+  #thing small { display: block; font-size: 12px; font-weight: 400; opacity: .7; margin-top: 4px; }
+  #thing.bouncing { transform: none; cursor: default; }
+  /* name + mood chip, top left */
+  #hud { position: fixed; top: 12px; left: 12px; z-index: 10; display: flex; gap: 8px; align-items: center;
+    background: rgba(255,255,255,.88); padding: 7px 12px; border-radius: 99px; box-shadow: 0 4px 18px rgba(0,0,0,.18); font-size: 14px; }
+  #hud a { color: inherit; }
+  #mood { min-width: 76px; font-weight: 600; }
+  /* discreet corner watermark */
+  #mark { position: fixed; right: 12px; bottom: 10px; z-index: 6; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .04em;
+    color: #fff; opacity: .55; text-decoration: none; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  #mark:hover { opacity: .9; }
+  /* control panel (lil-gui) */
+  .lil-gui.root { position: fixed; top: 12px; right: 12px; z-index: 20; max-height: calc(100vh - 24px); overflow: auto;
+    --width: 290px; --name-width: 48%; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .lil-gui .take { color: #d7ff3a; }
+  @media (max-width: 600px) { .lil-gui.root { --width: calc(100vw - 24px); top: auto; bottom: 12px; max-height: 55vh; } }
+  body.clean #hud, body.clean .lil-gui.root { display: none; }
+  /* dialogs */
+  dialog { border: 0; border-radius: 14px; padding: 18px; width: min(600px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.35); color: var(--ink); box-sizing: border-box; }
+  dialog::backdrop { background: rgba(20,0,20,.45); }
+  dialog h3 { margin: 0 0 6px; }
+  dialog p { margin: 0 0 10px; font-size: 13px; opacity: .8; line-height: 1.45; }
+  dialog textarea { width: 100%; height: 180px; font: 12.5px/1.45 ui-monospace, monospace; border: 2px solid var(--ink); border-radius: 8px; padding: 8px; box-sizing: border-box; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+  dialog button { font: inherit; border: 2px solid var(--ink); background: #fff; color: var(--ink); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+  dialog button.primary { background: var(--ink); color: #fff; }
+  dialog ol { margin: 0 0 10px; padding-left: 1.2em; font-size: 14px; }
+</style>
+</head>
+<body>
+  <div id="hud"><strong>Krang Field</strong> <span id="mood"></span></div>
+
+  <div id="thing" data-attention>
+    <div id="thingBody">
+      LOOK AT THIS
+      <small>drag me · tag me · keep your cursor near or they get mad</small>
+    </div>
+  </div>
+
+  <a id="mark" href="https://smacadams.com" target="_blank" rel="noopener">smacadams.com</a>
+
+  <dialog id="editor">
+    <h3>Your own LOOK AT THIS</h3>
+    <p>Paste HTML for the box contents: a headline, an image, a button, your banner. (Scripts won't run.)</p>
+    <textarea id="code" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="reset">reset</button>
+      <button id="cancel">cancel</button>
+      <button id="apply" class="primary">apply</button>
+    </div>
+  </dialog>
+
+  <dialog id="take">
+    <h3>Embed code</h3>
+    <p>Your current setup, with the tool controls switched on (<code>data-tool="on"</code>).</p>
+    <ol>
+      <li>Paste it into an HTML Embed on your page (Webstudio: "Client only" on).</li>
+      <li>Tune it there with the controls, in place on your page.</li>
+      <li>Click <b>📋 generate code</b>, copy/save it, paste it over the embed (controls off) and publish.</li>
+    </ol>
+    <textarea id="snippet" spellcheck="false" readonly></textarea>
+    <div class="row">
+      <button id="closeTake">close</button>
+      <button id="copySnippet" class="primary">copy snippet</button>
+    </div>
+  </dialog>
+
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+  </script>
+  <script type="module">
+    import GUI from 'https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/dist/lil-gui.esm.min.js';
+    const { buildSnippet } = await import('./snippet.js');
+    const { createKrangField, DEFAULT_LOOK } = await import('./krangs.js' + (location.search.includes('debug') ? '?v=' + Date.now() : ''));
+    const $ = (id) => document.getElementById(id);
+    const q = new URLSearchParams(location.search);
+    if (q.has('clean')) document.body.classList.add('clean');   // ?clean = no panel, just the toy
+
+    // ---------- every setting in one object (saved locally, shareable via #s=...) ----------
+    const DEFAULTS = {
+      field: { style: 'video', cell: 200, packing: 0.85, bpm: 112, lines: true, arms: 'hose' },
+      look: { brain: '#a688d4', toonBands: 4, toonShadow: 90, outline: 3.2, outlineColor: '#1a0820',
+              lineColor: '#ffe6f3', lineAlpha: 0.55, lineCount: 34, lineWiggle: 1, lineWidth: 1, lineSpeed: 1,
+              infect: false, infectRecover: 'fade', infectSpread: 0.8, infectHold: 5 },
+      bg: { top: '#ff3f97', bottom: '#f2832f', dots: '#ffffff', dotAlpha: 0, dotSize: 1.5, spacing: 14, image: '', imageFit: 'cover' },
+      box: { tagged: true, bounce: false, watermark: true },
+    };
+    const clone = (o) => JSON.parse(JSON.stringify(o));
+    const S = clone(DEFAULTS);
+    const merge = (src) => { if (src) for (const k of Object.keys(S)) Object.assign(S[k], src[k] || {}); };
+    const KEY = 'krang.standalone';
+    try { merge(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch {}
+    try { const h = location.hash.match(/s=([^&]+)/); if (h) merge(JSON.parse(decodeURIComponent(escape(atob(h[1]))))); } catch {}
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+    setInterval(save, 1000);
+
+    const F = S.field;
+    const field = await createKrangField({ container: document.body, cell: F.cell, style: F.style, bpm: F.bpm,
+      packing: F.packing, lines: F.lines, arms: F.arms, look: { ...S.look } });
+    window.krangs = field;
+
+    // ---------- background ----------
+    const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+    let localImg = '';
+    const bgCss = (src = localImg || S.bg.image) => {
+      const b = S.bg, tile = b.imageFit === 'tile';
+      const img = src ? `url('${src}') center/${tile ? 'auto' : b.imageFit} ${tile ? 'repeat' : 'no-repeat'}, ` : '';
+      return `radial-gradient(circle,${hexA(b.dots, b.dotAlpha)} ${b.dotSize}px,transparent ${b.dotSize + 0.1}px) 0 0/${b.spacing}px ${b.spacing}px, ${img}linear-gradient(${b.top},${b.bottom})`;
+    };
+    const applyBg = () => { document.body.style.background = bgCss(); };
+    applyBg();
+
+    let lookT = 0;
+    const applyLook = () => { clearTimeout(lookT); lookT = setTimeout(() => field.setLook({ ...S.look }), 60); };  // rebuild is heavy: debounce
+
+    // ---------- the attention box ----------
+    const thing = $('thing');
+    const setTag = (on) => { thing.toggleAttribute('data-attention', on); thing.classList.toggle('off', !on); };
+    let drag = null;
+    thing.addEventListener('pointerdown', (e) => { const r = thing.getBoundingClientRect(), c = thing.classList.contains('bouncing') ? 0 : 0.5; drag = { dx: e.clientX - r.left - r.width * c, dy: e.clientY - r.top - r.height * c }; thing.setPointerCapture(e.pointerId); });
+    thing.addEventListener('pointermove', (e) => { if (!drag) return; thing.style.left = e.clientX - drag.dx + 'px'; thing.style.top = e.clientY - drag.dy + 'px'; });
+    thing.addEventListener('pointerup', () => (drag = null));
+
+    let bounce = null;
+    function bounceStep() {
+      if (!bounce) return;
+      const r = thing.getBoundingClientRect();
+      if (!drag) {
+        let x = bounce.x + bounce.vx, y = bounce.y + bounce.vy;
+        if (x < 0 || x + r.width > innerWidth) { bounce.vx *= -1; x = Math.max(0, Math.min(innerWidth - r.width, x)); }
+        if (y < 0 || y + r.height > innerHeight) { bounce.vy *= -1; y = Math.max(0, Math.min(innerHeight - r.height, y)); }
+        bounce.x = x; bounce.y = y;
+        thing.style.left = x + 'px'; thing.style.top = y + 'px';
+      } else { bounce.x = r.left; bounce.y = r.top; }
+      requestAnimationFrame(bounceStep);
+    }
+    const setBounce = (on) => {
+      const r = thing.getBoundingClientRect();
+      if (on && !bounce) { thing.classList.add('bouncing'); bounce = { x: r.left, y: r.top, vx: 2.2, vy: 1.6 }; requestAnimationFrame(bounceStep); }
+      else if (!on && bounce) { bounce = null; thing.classList.remove('bouncing'); thing.style.left = r.left + r.width / 2 + 'px'; thing.style.top = r.top + r.height / 2 + 'px'; }
+    };
+    const setWatermark = (on) => { $('mark').hidden = !on; field.setRude(!on); };
+
+    // paste-your-own contents
+    const body = $('thingBody'), original = body.innerHTML.trim();
+    const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+    const saved = store.get('krang.thingHTML');
+    if (saved) body.innerHTML = saved;
+    const editContents = () => { $('code').value = body.innerHTML.trim(); $('editor').showModal(); };
+    $('cancel').onclick = () => $('editor').close();
+    $('reset').onclick = () => { $('code').value = original; };
+    $('apply').onclick = () => {
+      const t = document.createElement('template');       // inert: pasted scripts never run
+      t.innerHTML = $('code').value;
+      t.content.querySelectorAll('script').forEach((n) => n.remove());
+      body.replaceChildren(t.content);
+      store.set('krang.thingHTML', body.innerHTML === original ? null : body.innerHTML);
+      $('editor').close();
+    };
+
+    // ---------- "take it": embed snippet + share link ----------
+    const snippet = () => {
+      const thingHTML = body.innerHTML.trim() === original ? 'Your thing here' : body.innerHTML.trim().replace(/\s+/g, ' ');
+      const inner = `<div data-attention style="position:relative;z-index:2;background:#fff;border:3px solid #2a0d2a;border-radius:16px;padding:18px 26px;font:700 22px system-ui">\n    ${thingHTML}\n  </div>`;
+      return buildSnippet({ field: { ...S.field, bounce: S.box.bounce }, look: S.look, lookDefaults: DEFAULT_LOOK, bg: S.bg, inner, tool: true });
+    };
+    const copy = async (text, btn) => {
+      const old = btn.textContent;
+      try { await navigator.clipboard.writeText(text); btn.textContent = 'copied!'; } catch { btn.textContent = 'select it and copy'; }
+      setTimeout(() => (btn.textContent = old), 1600);
+    };
+    const openTake = () => { $('snippet').value = snippet(); $('take').showModal(); };
+    $('copySnippet').onclick = (e) => copy($('snippet').value, e.target);
+    $('closeTake').onclick = () => $('take').close();
+
+    // ---------- the panel: every knob ----------
+    const gui = new GUI({ title: 'Krang Field · builder' });
+    if (innerWidth < 600) gui.close();
+    gui.add({ take: openTake }, 'take').name('📋 copy embed code');
+
+    const fd = gui.addFolder('Field');
+    fd.add(F, 'style', { 'Video render': 'video', 'Cartoon': 'toon' }).name('style').onChange((v) => field.setStyle(v));
+    fd.add(F, 'cell', 90, 380, 1).name('Krang size').onChange((v) => field.setCell(v));
+    fd.add(F, 'packing', 0.6, 0.95, 0.01).name('packing').onChange((v) => field.setPacking(v));
+    fd.add(F, 'bpm', 60, 160, 1).name('groove bpm').onChange((v) => field.setBpm(v));
+    fd.add(F, 'lines').name('focus lines').onChange((v) => field.setLines(v));
+    fd.add(F, 'arms', { 'rubber hose': 'hose', 'original mesh': 'mesh' }).name('arms').onChange((v) => field.setArms(v));
+
+    const L = S.look;
+    const k = gui.addFolder('Krangs');
+    k.addColor(L, 'brain').name('skin colour').onChange(applyLook);
+    k.add(L, 'toonBands', 2, 6, 1).name('shade bands (cartoon)').onChange(applyLook);
+    k.add(L, 'toonShadow', 0, 255, 1).name('shadow brightness').onChange(applyLook);
+    k.add(L, 'outline', 0, 10, 0.1).name('outline (cartoon)').onChange(applyLook);
+    k.addColor(L, 'outlineColor').name('outline colour').onChange(applyLook);
+    k.close();
+
+    const l = gui.addFolder('Focus lines');
+    l.addColor(L, 'lineColor').name('colour').onChange(applyLook);
+    l.add(L, 'lineAlpha', 0, 1, 0.01).name('opacity').onChange(applyLook);
+    l.add(L, 'lineCount', 4, 90, 1).name('how many').onChange(applyLook);
+    l.add(L, 'lineWiggle', 0, 4, 0.05).name('wiggle').onChange(applyLook);
+    l.add(L, 'lineWidth', 0.2, 3, 0.05).name('thickness').onChange(applyLook);
+    l.add(L, 'lineSpeed', 0, 4, 0.05).name('speed').onChange(applyLook);
+    l.close();
+
+    const B = S.bg;
+    const b = gui.addFolder('Background');
+    b.addColor(B, 'top').name('gradient top').onChange(applyBg);
+    b.addColor(B, 'bottom').name('gradient bottom').onChange(applyBg);
+    b.addColor(B, 'dots').name('dot colour').onChange(applyBg);
+    b.add(B, 'dotAlpha', 0, 1, 0.01).name('dot opacity').onChange(applyBg);
+    b.add(B, 'dotSize', 0, 6, 0.1).name('dot size').onChange(applyBg);
+    b.add(B, 'spacing', 4, 60, 1).name('dot spacing').onChange(applyBg);
+    b.add(B, 'image').name('image URL').onFinishChange(() => { localImg = ''; applyBg(); });
+    b.add(B, 'imageFit', ['cover', 'contain', 'tile']).name('image fit').onChange(applyBg);
+    b.add({ pick: () => {
+      const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
+      i.onchange = () => { if (i.files[0]) { localImg = URL.createObjectURL(i.files[0]); applyBg(); } };
+      i.click();
+    } }, 'pick').name('🖼 preview a local image');
+    b.close();
+
+    const inf = gui.addFolder('Infection');
+    const applyQuick = () => field.setLook({ ...L });
+    inf.add(L, 'infect').name('on (start black & white)').onChange(applyQuick);
+    inf.add(L, 'infectRecover', ['fade', 'stay']).name('after catching it').onChange(applyQuick);
+    inf.add(L, 'infectSpread', 0, 1, 0.01).name('spread chance').onChange(applyQuick);
+    inf.add(L, 'infectHold', 0.5, 20, 0.5).name('seconds coloured').onChange(applyQuick);
+    inf.add({ all: () => field.infect() }, 'all').name('🦠 infect everyone');
+    inf.close();
+
+    const X = S.box;
+    const bx = gui.addFolder('LOOK AT THIS box');
+    bx.add(X, 'tagged').name('Krangs look at it').onChange(setTag);
+    bx.add(X, 'bounce').name('bounce around').onChange(setBounce);
+    bx.add({ edit: editContents }, 'edit').name('✏️ edit its contents');
+    bx.add(X, 'watermark').name('watermark (remove = 🤢)').onChange(setWatermark);
+    bx.close();
+
+    gui.add({ reset: () => { try { localStorage.removeItem(KEY); localStorage.removeItem('krang.thingHTML'); } catch {} location.href = location.pathname; } }, 'reset').name('↺ reset everything');
+
+    setTag(X.tagged); setBounce(X.bounce); setWatermark(X.watermark);
+    setInterval(() => { $('mood').textContent = field.mood; }, 150);
+  </script>
+</body>
+</html>

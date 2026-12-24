@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Save for offline — web experiments</title><meta name="robots" content="noindex">
+<style>body{margin:0;background:#111;color:#fff;font:18px/1.45 system-ui,sans-serif}main{max-width:560px;margin:auto;padding:28px 18px}h1{font:900 clamp(34px,9vw,56px)/.92 system-ui;letter-spacing:-.05em;margin:0 0 18px}
+button,a.b{display:block;box-sizing:border-box;width:100%;font:800 18px system-ui;padding:16px;margin:12px 0;border-radius:14px;border:2px solid #fff;background:#fff;color:#111;text-align:center;text-decoration:none;cursor:pointer}button.q{background:none;color:#fff;font-size:15px;padding:11px}button:disabled{opacity:.5}
+#bar{height:14px;border-radius:9px;background:#333;overflow:hidden;margin:16px 0 8px}#bar i{display:block;height:100%;width:0;background:#7cff4f}</style></head><body><main>
+<h1>save for<br>offline</h1>
+<p>Puts every experiment on this device, so they work with no internet. Do it on Wi-Fi: about <b id="mb"></b> MB. Use the same browser later.</p>
+<button id="save">Save everything</button><div id="bar"><i></i></div><p id="say" role="status"></p>
+<a class="b" href="./">Open the gallery</a><button class="q" id="drop">Remove the saved copy</button>
+</main><script src="offline-list.js"></script><script>
+const $ = (i) => document.getElementById(i), NAME = 'wx-offline', L = window.OFFLINE, say = (t) => $('say').textContent = t;
+const key = (u) => { u = new URL(u, location.href); return u.origin === location.origin ? u.origin + u.pathname.replace(/index\.html$/, '').replace(/\.html$/, '') : u.href; };
+$('mb').textContent = L.mb;
+const put = async (c, u) => { for (let t = 0; ; t++) try { const r = await fetch(new URL(u, location.href), { cache: 'no-cache' }); if (!r.ok) throw r.status; const b = await r.blob(), type = r.headers.get('content-type') || '';
+  if (/\.(js|jpe?g|png|svg|glb|json|css)$/i.test(u) && /text\/html/.test(type)) throw 'missing';
+  await c.put(key(u), new Response(b, { headers: { 'content-type': type } })); return b; } catch (e) { if (t > 1) throw e; await new Promise((k) => setTimeout(k, 700)); } };
+const state = async () => { if (!('serviceWorker' in navigator) || !window.caches) { $('save').disabled = true; return say('This browser can’t save pages for offline.'); } if (localStorage.getItem('wx.offline')) say('Saved on this device ' + localStorage.getItem('wx.offline') + '. Save again to update.'); };
+$('save').onclick = async () => {
+  $('save').disabled = true; let done = 0; const bad = [];
+  try { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; await navigator.storage?.persist?.();
+    const c = await caches.open(NAME), q = [...L.files, ...L.cdn], n = q.length;
+    const work = async () => { while (q.length) { const u = q.shift(); try { const b = await put(c, u); if (/fonts\.googleapis/.test(u)) for (const m of (await b.text()).matchAll(/url\((https:[^)]+)\)/g)) await put(c, m[1]); } catch { bad.push(u); } done++; $('bar').firstChild.style.width = done / n * 100 + '%'; say(`Saving ${done} of ${n}`); } };
+    await Promise.all([work(), work(), work(), work(), work(), work()]);
+    if (bad.length) say(`${bad.length} of ${n} files didn’t save. Press Save again. (${bad.slice(0, 3).join(', ')})`);
+    else { localStorage.setItem('wx.offline', new Date().toLocaleString()); say('Done. Turn on airplane mode and open the gallery to check.'); }
+  } catch (e) { say('Could not save: ' + (e.message || e)); } $('save').disabled = false; };
+$('drop').onclick = async () => { await caches.delete(NAME); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); localStorage.removeItem('wx.offline'); $('bar').firstChild.style.width = 0; say('Removed.'); };
+state();
+</script></body></html>

@@ -39,7 +39,14 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | dohpaq | `dohpaq/` | `E:\webExperiments\doughpack\dohpaq-studio\dohpaq_studio_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`) |
 | panoforms | `panoforms/` | `E:\webExperiments\panoforms\panoforms_vNN.html` (WIP, unreviewed; idea from `E:\Houdini_labs\gearguys\HANDOFF.md` §4) |
 | junction | `junction/` | `E:\dobbleplopper\DobblePlopper_vNN.html` → `index.html`, **plus** `Motion Studio.html` copied as-is (built by `Studio/build.py`). Never publish a version with the "06 - Body relay" example (v13, v14): traced from someone else's book. Gallery title: DobblePlopper |
-| tilt, krang, krang-drag | (on R2) | served from media.smacadams.com; see the shared notes before touching busket |
+| tilt | `tilt/` | `E:\webExperiments\tiltMechSimulator\publish\tiltMechSim\` (icon paths made relative) |
+| krang | `krang/` | `E:\webExperiments\wbxp_krang_interactive_arms\publish\standalone\` |
+| krang-drag | `krang-drag/` | `E:\webExperiments\krang_draggable\publish\krang_draggable\` plus `krang-field.js` from `wbxp_krang_interactive_arms\publish\`; its loader points at the file beside it |
+| gearvalentine | `gearvalentine/` | `E:\webExperiments\gearguys web\gearvalentine\gearvalentine_vNN.html` |
+| puffpack | `puffpack/` | `E:\webExperiments\puffpack\puffpack_vNN.html` |
+| renderlab | `renderlab/` | `E:\webExperiments\renderlab\renderlab_vNN.html`, with an empty `assets/assets.json` (origin of the teeth models not confirmed) |
+
+Since 2026-12-24 the gallery uses nothing from busket except the favicon and og image. The old `webExpergies/` files stay there for old links and embeds.
 
 Steps:
 0. `git pull`, check `git log -3`, and look for a newer `_vNN` in the source folder first: Astra (Codex) and Claude both publish here. (2026-12-16: a v04 publish overwrote Astra's v05; restored in 3fb27f0.)
@@ -49,6 +56,9 @@ Steps:
 3. Push: Steve uses GitHub Desktop, or `git push` works too.
 
 **Bump `version` in `experiments.js` with every publish.** Gear Guys v07+ also needs its `studio.js` and `studio-tex.js` beside it.
+
+## Offline copy
+`/offline.html` saves the whole gallery on a phone or tablet (service worker `sw.js`, used only by devices that pressed Save; online they still get the newest files). **After adding or updating an experiment run `python tools/make_offline_list.py`**, which rebuilds `offline-list.js`. Test it with the server really stopped: Chrome's offline switch doesn't reach the worker.
 
 ## Keep notes current
 After publishing or changing the navigation, add one line to `C:\Users\steve\.claude\notes\web.md` saying what changed and which commit. When you add an experiment, also add a row to the table above.

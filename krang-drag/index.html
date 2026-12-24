@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Krang Draggable</title>
+<meta name="description" content="Krang Draggable builder: pick up a Krang and drag it around the page. Tune every setting, then copy the embed code." />
+<style>
+  :root { --ink: #2a0d2a; --bg: #fff6ea; --accent: #ff3f97; }
+  html { background: var(--bg); }
+  body { margin: 0; font: 17px/1.6 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  #hud { position: fixed; top: 12px; left: 12px; z-index: 5; display: flex; gap: 8px; align-items: center;
+    background: rgba(255,255,255,.92); color: #2a0d2a; padding: 7px 12px; border-radius: 99px; box-shadow: 0 4px 18px rgba(0,0,0,.14); font-size: 14px; }
+  #mood { min-width: 76px; font-weight: 600; }
+  main { max-width: 680px; margin: 0 auto; padding: 90px 20px 160px; }
+  h1 { font-size: clamp(34px, 7vw, 58px); line-height: 1.05; margin: 0 0 16px; letter-spacing: -.02em; }
+  h2 { margin-top: 2.2em; }
+  .lede { font-size: 20px; opacity: .85; }
+  .card { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 18px 22px; box-shadow: 6px 6px 0 var(--ink); margin: 28px 0; }
+  .look { display: inline-block; background: var(--accent); color: #fff; font-weight: 800; padding: 14px 22px; border-radius: 14px;
+    border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); }
+  .fake { height: 14px; background: rgba(42,13,42,.1); border-radius: 7px; margin: 12px 0; }
+  .fake.s { width: 62%; } .fake.m { width: 84%; }
+  code { background: rgba(42,13,42,.08); padding: 1px 5px; border-radius: 5px; }
+  #mark { position: fixed; right: 12px; bottom: 10px; z-index: 4; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .04em;
+    color: var(--ink); opacity: .45; text-decoration: none; }
+  #mark:hover { opacity: .9; }
+  body.clean #hud, body.clean .kd-panel { display: none; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #1b0f1d; --ink: #f6e9ff; }
+    :root:not([data-theme="light"]) .card { background: #2a1830; } }
+</style>
+</head>
+<body>
+  <div id="hud"><strong>Krang Draggable</strong> <span id="mood"></span></div>
+
+  <main>
+    <h1>Grab the Krang.</h1>
+    <p class="lede">Pick him up and drag him anywhere on the page. Fling him and he bounces off the edges.
+      Pretend this is your website: tune him with the panel, then <b>📋 copy embed code</b>.</p>
+
+    <div class="card">
+      <p style="margin-top:0"><b>How it works on your site</b></p>
+      <ol>
+        <li>Paste the copied code into an HTML Embed (Webstudio: "Client only" on). It comes with <code>data-tool="on"</code>.</li>
+        <li>Tune it right there on your page, put the Krang where you want him.</li>
+        <li><b>📋 generate code</b> → paste over the embed (now <code>data-tool="off"</code>) → publish.</li>
+      </ol>
+    </div>
+
+    <h2>Something to point at</h2>
+    <p>Set <b>they point at → tagged things</b> and the Krang points at anything on the page tagged
+      <code>data-attention</code>, like this button:</p>
+    <p><span class="look" data-attention>LOOK AT THIS</span></p>
+
+    <h2>More page, for scrolling</h2>
+    <p>With <b>when scrolling → stay on screen</b> the Krang stays put while the page scrolls underneath.
+      With <b>scroll with the page</b> he stays where you dropped him in the content.</p>
+    <div class="fake m"></div><div class="fake"></div><div class="fake s"></div>
+    <div class="fake"></div><div class="fake m"></div><div class="fake s"></div>
+    <div class="fake m"></div><div class="fake"></div><div class="fake s"></div>
+    <div class="fake"></div><div class="fake m"></div><div class="fake"></div>
+    <p>Keyboard: tab to a Krang, then move him with the arrow keys (shift = bigger steps).</p>
+    <div class="fake m"></div><div class="fake"></div><div class="fake s"></div>
+    <div class="fake"></div><div class="fake m"></div><div class="fake s"></div>
+  </main>
+
+  <a id="mark" href="https://smacadams.com" target="_blank" rel="noopener">smacadams.com</a>
+
+  <script>
+    // local dev (served from E:\webExperiments): local engine + local bundle; on R2: the live files
+    (function () {
+      const q = new URLSearchParams(location.search);
+      if (q.has('clean')) document.body.classList.add('clean');   // ?clean = no panel, just the toy
+      const local = false;   // lab copy: everything sits beside this page
+      const engine = q.get('engine') || (local ? '/wbxp_krang_interactive_arms/dist/krang-field.js?t=' + Date.now() : new URL('krang-field.js', location.href).href);
+      const s = document.createElement('script');
+      s.src = (local ? 'dist/' : './') + 'krang-draggable.js' + (local ? '?t=' + Date.now() : '?v=10');
+      s.onload = async () => {
+        const KEY = 'krang.draggable.builder';
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
+        const inst = await KrangDraggable.mount(null, { mode: 'builder', engine, persistKey: KEY, settings: saved || undefined });
+        window.krangDraggable = inst;
+        setInterval(() => { document.getElementById('mood').textContent = inst.field?.mood || ''; }, 150);
+      };
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>
