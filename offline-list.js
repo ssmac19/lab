@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 36,
+"mb": 37,
 "files": [
 "./",
 "dohpaq/",
@@ -61,12 +61,17 @@ window.OFFLINE = {
 "renderlab/",
 "renderlab/assets/assets.json",
 "renderlab/thumb.jpg",
+"skywriter/",
+"skywriter/flykit.js",
+"skywriter/thumb.jpg",
 "studio/",
 "studio/studio-tex.js",
 "studio/studio.js",
 "studio/thumb.jpg",
 "super-cape/",
+"super-cape/flykit.js",
 "super-cape/thumb-v02.jpg",
+"super-cape/thumb-v03.jpg",
 "super-cape/thumb.jpg",
 "tear-wall-screen/",
 "tear-wall-screen/thumb.jpg",

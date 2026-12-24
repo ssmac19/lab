@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Super Cape v02</title>
+<title>Super Cape v03</title>
 <style>
 html,body{height:100%;margin:0;overflow:hidden;background:#5c94fc}
 canvas{display:block;width:100vw;height:100vh;cursor:crosshair;touch-action:none}
@@ -13,7 +13,7 @@ button[aria-pressed=true]{background:#f8c800}
 #corner button{width:44px;height:44px;padding:0;font-size:19px;opacity:.7}#corner button:hover,#corner button[aria-expanded=true]{opacity:1}
 #menu{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 54px);width:min(300px,calc(100vw - 20px));box-sizing:border-box;background:#fffdf4;color:#222;border:2px solid #222;border-radius:12px;box-shadow:0 3px 0 #222;padding:10px;display:grid;gap:9px;z-index:2;max-height:calc(100dvh - 80px);overflow:auto;font:700 12px system-ui,sans-serif}
 #menu[hidden]{display:none}#menu>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#menu span{flex:0 0 100%}#menu small{font-weight:600;color:#666}
-#suits button{width:44px;padding:0;height:40px;font-size:18px}#suits button[aria-pressed=true]{outline:3px solid #f8c800;outline-offset:1px}
+.sw button{width:44px;padding:0;height:40px;font-size:18px}.sw button[aria-pressed=true]{outline:3px solid #f8c800;outline-offset:1px}
 #exit{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;z-index:3;overflow:hidden;border-radius:99px;background:#fffc;transition:opacity .5s;touch-action:none}
 #exit i{position:absolute;inset:0;width:0;background:#f8c800;z-index:-1}
 body.mash #corner,body.mash #menu,body.mash #hint{display:none}body.mash #exit{display:block}#exit.dim{opacity:.28}
@@ -23,12 +23,14 @@ body.mash #corner,body.mash #menu,body.mash #hint{display:none}body.mash #exit{d
 <div id="hint">pull up to catch air · flick down then up to pump · dive for speed</div>
 <div id="corner"><button id="bMenu" aria-label="Controls" aria-expanded="false" title="Controls">☰</button><button id="bFull" aria-label="Full screen" title="Full screen: mash away">⛶</button></div>
 <div id="menu" hidden>
-  <div><span>Fly with</span><button data-fly="cape">Cape</button><button data-fly="smoke">Smoke</button></div>
-  <div id="suits"><span>Suit</span></div>
+  <div><span>Fly with</span><button data-fly="cape">Cape</button><button data-fly="smoke">Smoke</button><button data-fly="jet">Jet</button></div>
+  <div id="suits" class="sw"><span>Suit</span></div>
+  <div id="worlds" class="sw"><span>World</span></div>
   <div><span>Extras</span><button id="bGuy">Guy</button><button id="bTrail">Trail</button><button id="bJoy">Joystick</button></div>
-  <small id="joyNote">Joystick: drag anywhere to steer, tap to pop up.<br>Super Cape v02</small>
+  <small id="joyNote">Joystick: drag anywhere to steer, tap to pop up.<br>Super Cape v03</small>
 </div>
 <button id="exit"><i></i>Hold to exit</button>
+<script src="flykit.js"></script>
 <script>
 'use strict';
 // ---------- tuning: these set how floaty or punchy it feels ----------
@@ -40,7 +42,7 @@ const PUMP_GAIN=0.9, PUMP_BOOST=220, PUMP_MAX=900, TAKEOFF=560; // TAKEOFF: kick
 const STALL_NOSE=0.45;   // when stalled the nose sags to this angle (rad) below level
 const STALL_DIVE=0.3;    // share of a dive's speed gain while fully stalled (the cape is parachuting)
 const CAPE_GRAV=420, CAPE_AIR=8, CAPE_N=11, CAPE_SEG=8;
-const INK='#222';
+let INK='#222'; // outlines: dark by day, the edge light at night
 // a = main colour, b = darker parts, c = visor and core glow, cape = [cape, fold line], smoke = puff colours
 const SUITS={
   classic:{name:'Classic',cape:['#f8c800','#c48c00'],smoke:['#ffffff','#e6eefc','#cfdcf2']},
@@ -62,8 +64,8 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const f={x:W*.2,y:H*.3,th:0.2,v:420,face:1,vx:0,vy:0,lift:1,rot:0,tuck:0,armed:true,cool:0,puff:0};
 const puffs=[];
 const aim={x:W*.8,y:H*.55};
-let capeOnly=false, trailOn=false, joy=false, fly='cape', suit='classic', camX=0, camY=0, t=0, sprite=null;
-const smoke=[]; let emit=0;
+let capeOnly=false, trailOn=false, joy=false, fly='cape', suit='classic', world='day', camX=0, camY=0, t=0, sprite=null;
+const smoke=[], vapor=[]; let emit=0, vtick=0, cut=false;
 const trail=[];
 const cape=Array.from({length:CAPE_N},(_,i)=>({x:f.x-i*CAPE_SEG,y:f.y,px:f.x-i*CAPE_SEG,py:f.y}));
 window.capeDebug={f,aim,smoke,get suit(){return suit},get fly(){return fly}}; // handy in the console
@@ -95,17 +97,19 @@ for(const n of ['gesturestart','contextmenu','selectstart','dblclick'])addEventL
 const press=(b,on)=>b.setAttribute('aria-pressed',on);
 function openMenu(on){$('menu').hidden=!on;$('bMenu').setAttribute('aria-expanded',on)}
 function sync(){
-  document.querySelectorAll('[data-fly]').forEach(b=>press(b,b.dataset.fly===fly)); document.querySelectorAll('[data-suit]').forEach(b=>press(b,b.dataset.suit===suit));
+  document.querySelectorAll('[data-fly]').forEach(b=>press(b,b.dataset.fly===fly)); document.querySelectorAll('[data-suit]').forEach(b=>press(b,b.dataset.suit===suit)); document.querySelectorAll('[data-world]').forEach(b=>press(b,b.dataset.world===world));
   press($('bGuy'),!capeOnly); press($('bTrail'),trailOn); press($('bJoy'),joy);
-  try{localStorage.setItem('supercape',JSON.stringify({fly,suit,capeOnly,trailOn,joy}))}catch{}
+  try{localStorage.setItem('supercape',JSON.stringify({fly,suit,world,capeOnly,trailOn,joy}))}catch{}
 }
 for(const k in SUITS){const b=document.createElement('button'),u=SUITS[k];b.dataset.suit=k;b.title=u.name;b.setAttribute('aria-label',u.name);
   b.style.background=k==='classic'?'linear-gradient(#ffd7b0 33%,#e8524a 33% 66%,#3a5bd0 66%)':k==='xmas'?'linear-gradient(135deg,#e02b34 50%,#17924a 50%)':u.a; if(k==='xmas')b.textContent='🎅';
   b.onclick=()=>{suit=k;sync()};$('suits').append(b)}
-document.querySelectorAll('[data-fly]').forEach(b=>b.onclick=()=>{fly=b.dataset.fly;if(fly==='smoke'&&suit==='classic')suit='orange';sync()}); // smoke starts in the orange suit
+for(const k of ['day',...Object.keys(Fly.THEMES)]){const b=document.createElement('button'),T=Fly.THEMES[k],n=T?T.name:'Day';b.dataset.world=k;b.title=n;b.setAttribute('aria-label',n);
+  b.style.background=T?`radial-gradient(circle at 65% 35%,${(T.disc||{c:T.lit}).c} 0 18%,#0000 19%),linear-gradient(${T.sky[0]},${T.sky[2]})`:'linear-gradient(#3f74ee,#cfe6ff 65%,#58b858 66%)';b.onclick=()=>{world=k;sync()};$('worlds').append(b)}
+document.querySelectorAll('[data-fly]').forEach(b=>b.onclick=()=>{fly=b.dataset.fly;if(fly==='smoke'&&suit==='classic')suit='orange';if(fly==='jet'&&world==='day')world='blue';vapor.length=0;sync()}); // smoke starts in the orange suit
 $('bGuy').onclick=()=>{capeOnly=!capeOnly;sync()}; $('bTrail').onclick=()=>{trailOn=!trailOn;trail.length=0;sync()};
 $('bJoy').onclick=()=>{joy=!joy;stick.on=false;sync()}; $('bMenu').onclick=()=>openMenu($('menu').hidden);
-try{const o=JSON.parse(localStorage.getItem('supercape'))||{};if(o.fly==='smoke')fly='smoke';if(SUITS[o.suit])suit=o.suit;capeOnly=!!o.capeOnly;trailOn=!!o.trailOn;joy=!!o.joy}catch{}
+try{const o=JSON.parse(localStorage.getItem('supercape'))||{};if(['smoke','jet'].includes(o.fly))fly=o.fly;if(Fly.THEMES[o.world])world=o.world;if(SUITS[o.suit])suit=o.suit;capeOnly=!!o.capeOnly;trailOn=!!o.trailOn;joy=!!o.joy}catch{}
 
 // ---------- full screen, for mashing ----------
 // Real full screen where the browser has it. iPhone doesn't, so there it clears every button away, the gallery's bar included.
@@ -151,13 +155,14 @@ function step(h){
   f.x+=f.vx*h; f.y+=f.vy*h; camX+=f.vx*h;
   if(f.y>=gy){f.y=gy;f.vy=0;if(sn>0)f.th=f.face>0?0:Math.PI;f.v*=Math.exp(-2.5*h)} // slide to a duck, can't nose in
   if(f.y<30){f.y=30;f.vy=Math.max(f.vy,0)} // stays in view however hard you mash
+  if(f.v<STALL){if(f.x>W-30)f.x-=140*h;else if(f.x<30)f.x+=140*h} // stalled at the edge: drift back into view
   let sh=0; if(f.x<-60)sh=W+120; else if(f.x>W+60)sh=-(W+120);
-  if(sh){f.x+=sh;for(const p of cape){p.x+=sh;p.px+=sh}trail.push(NaN,NaN,0)}
+  if(sh){f.x+=sh;cut=true;for(const p of cape){p.x+=sh;p.px+=sh}trail.push(NaN,NaN,0)}
   // pose: stretched out along the heading when flying; tucked (cape from the hips) when ducking, catching or floating
   const tuckT=f.y>=gy||f.puff>0?1:clamp((.6-lift)/.4,0,1); f.tuck+=(tuckT-f.tuck)*Math.min(1,10*h);
   const rel=ang(f.th-(f.face>0?0:Math.PI)), flyRot=rel*(.35+.65*lift)*.9, tuckRot=f.puff>0?-.35:0;
   f.rot+=(flyRot+(tuckRot-flyRot)*f.tuck-f.rot)*Math.min(1,12*h);
-  camY+=((1-f.y/H)-camY)*Math.min(1,3*h); stepSmoke(h); stepSnow(h);
+  camY+=((1-f.y/H)-camY)*Math.min(1,3*h); stepSmoke(h); stepVapor(h); stepSnow(h);
   for(const p of puffs){p.x+=(p.vx-f.vx*SCROLL)*h;p.y+=p.vy*h;p.a-=h*2}
   while(puffs.length&&puffs[0].a<=0)puffs.shift();
   stepCape(h);
@@ -167,15 +172,31 @@ function catchAir(ground){
   const up=ground?TAKEOFF:clamp(f.vy*PUMP_GAIN+PUMP_BOOST,PUMP_BOOST,PUMP_MAX);
   const vx=ground?f.face*Math.max(Math.abs(f.vx),150):f.vx*.7;
   f.th=Math.atan2(-up,vx); f.v=Math.hypot(vx,up); f.cool=.3; f.puff=1;
-  if(fly==='smoke'){for(let i=0;i<16;i++)addSmoke((Math.random()-.5)*230,90+Math.random()*190,1.5);return}
+  if(fly!=='cape'){for(let i=0;i<16;i++)addSmoke((Math.random()-.5)*230,90+Math.random()*190,1.5);return}
   for(let i=0;i<5;i++)puffs.push({x:f.x+(i-2)*9,y:f.y+14,vx:(i-2)*45,vy:50+i%2*40,a:1});
 }
 
-function boots(){const lx=(-23+17*f.tuck)*f.face, ly=8+9*f.tuck, co=Math.cos(f.rot), si=Math.sin(f.rot);return[f.x+lx*co-ly*si,f.y+lx*si+ly*co]}
+function at(lx,ly){lx*=f.face;const co=Math.cos(f.rot),si=Math.sin(f.rot);return[f.x+lx*co-ly*si,f.y+lx*si+ly*co]}
+function boots(){if(fly==='jet')return at(-46,1);if(world!=='day')return at(-50+16*f.tuck,3+16*f.tuck);const lx=(-23+17*f.tuck)*f.face, ly=8+9*f.tuck, co=Math.cos(f.rot), si=Math.sin(f.rot);return[f.x+lx*co-ly*si,f.y+lx*si+ly*co]}
 function addSmoke(vx,vy,k=1){
   if(smoke.length>300)smoke.shift(); const[bx,by]=boots(), q=SUITS[suit].smoke;
   smoke.push({x:bx+(Math.random()-.5)*6,y:by+(Math.random()-.5)*6,vx,vy,a:1,k:k*(.75+Math.random()*.5),col:q[Math.random()*q.length|0]});
 }
+const bank=()=>.55+.45*Math.cos(f.rot*1.6+Math.sin(t*1.1)*.35);
+function stepVapor(h){ // the two streaks behind the jet, and behind everyone at night
+  if(++vtick%2===0&&(fly==='jet'||world!=='day')){const a=fly==='jet'?at(-26,2+25*bank()):boots(),b=fly==='jet'?at(-42,-20):at(-4+4*f.tuck,-4);vapor.push({a:{x:a[0],y:a[1]},b:{x:b[0],y:b[1]},l:1,cut});cut=false}
+  for(const p of vapor){p.a.x-=f.vx*SCROLL*h;p.b.x-=f.vx*SCROLL*h;p.l-=h*1.05}
+  while(vapor.length&&vapor[0].l<=0)vapor.shift();
+}
+function drawVapor(){
+  const T=Fly.THEMES[world], col=T?T.rim:'#ffffff'; let run=[];
+  const flush=(k)=>{Fly.ribbon(x,run.map(p=>p.a),Fly.fade(col,k),fly==='jet'?3.2:2.4);Fly.ribbon(x,run.map(p=>p.b),Fly.fade(col,k),fly==='jet'?2.6:2);run=[]};
+  for(const p of vapor){if(p.cut)flush(.5);run.push(p)} flush(.6);
+}
+// what everyone wears at night: nearly black, lit along the edge
+function kit(){const u=SUITS[suit], T=Fly.THEMES[world], base=u.a||(fly==='jet'?'#c3ccdb':'#33435f'), dk=u.b||(fly==='jet'?'#8492aa':'#1a2338');
+  return T?{a:Fly.mix(base,T.dark,u.a?.62:.8),b:Fly.mix(dk,T.dark,.8),c:u.a?u.c:T.lit,rim:T.rim,glow:T.lit,hat:u.hat,cape:[Fly.mix(u.cape[0],T.dark,.9),T.rim]}
+          :{a:base,b:dk,c:u.c||'#fff',rim:'#222222',glow:u.a?u.smoke[1]:'#7fe0ff',hat:u.hat,cape:u.cape}}
 function stepSmoke(h){
   if(fly==='smoke'&&f.y<groundY()){emit+=h*(45+f.v*.13); // the faster, the thicker
     while(emit>1){emit--;const j=f.tuck,co=Math.cos(f.th),si=Math.sin(f.th),b=-70*(1-j);addSmoke(co*b+(Math.random()-.5)*40,si*b+110*j+(Math.random()-.5)*40)}}
@@ -186,6 +207,7 @@ const flakes=Array.from({length:150},()=>({x:Math.random(),y:Math.random(),z:.3+
 function stepSnow(h){if(!SUITS[suit].snow)return;for(const k of flakes){k.y+=(50+90*k.z)*h/H;k.x+=(Math.sin(t*1.3+k.w)*18-f.vx*SCROLL*k.z*1.3)*h/W;if(k.y>1.02){k.y=-.02;k.x=Math.random()}k.x-=Math.floor(k.x)}}
 
 function shoulder(){
+  if(world!=='day'&&!capeOnly)return at(5,-8);
   if(capeOnly)return[f.x,f.y];
   const lx=(-5-5*f.tuck)*f.face, ly=-7+13*f.tuck, co=Math.cos(f.rot), si=Math.sin(f.rot);
   return[f.x+lx*co-ly*si, f.y+lx*si+ly*co];
@@ -199,13 +221,14 @@ function stepCape(h){
     if(p.y>groundY()+12)p.y=groundY()+12;
   }
   for(let k=0;k<5;k++)for(let i=1;i<CAPE_N;i++){
-    const p=cape[i-1],q=cape[i],dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||1,r=(l-CAPE_SEG)/l;
+    const p=cape[i-1],q=cape[i],dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||1,r=(l-(world==='day'?CAPE_SEG:13))/l;
     if(i===1){q.x-=dx*r;q.y-=dy*r}else{p.x+=dx*r*.5;p.y+=dy*r*.5;q.x-=dx*r*.5;q.y-=dy*r*.5}
   }
 }
 
 // ---------- drawing ----------
 function drawCape(){
+  if(world!=='day'){Fly.cape(x,cape,{a:kit().cape[0],rim:Fly.THEMES[world].rim},{w:(capeOnly?32:29)*(1+.45*f.puff+.3*f.tuck),t,amp:2+clamp(f.v/900,0,1)*3,side:f.face});return}
   const sp=clamp(f.v/900,0,1), freq=6+sp*22, amp=1+sp*2.5, w0=capeOnly?8:2.5, L=[], R=[];
   for(let i=0;i<CAPE_N;i++){
     const p=cape[Math.max(i-1,0)], q=cape[Math.min(i+1,CAPE_N-1)];
@@ -228,9 +251,11 @@ function drawCape(){
 
 function drawGuy(){ // placeholder character: swap this for your own, centred on (0,0), facing right
   x.save(); x.translate(f.x,f.y); x.rotate(f.rot); x.scale(f.face,1);
+  if(fly==='jet'){x.scale(1.05,1.05);const k=kit();Fly.jet(x,k,{bank:bank(),burn:clamp(f.v/800,0,1)+f.puff*1.2,t,hat:!!k.hat});x.restore();return}
+  if(world!=='day'&&!sprite){x.rotate(-.75*f.tuck);x.scale(1.18,1.18);Fly.hero(x,kit(),{t});x.restore();return}
   if(sprite){const w=sprite.width*SPRITE_H/sprite.height;x.drawImage(sprite,-w/2,-SPRITE_H/2,w,SPRITE_H);x.restore();return}
   x.lineWidth=2.5; x.strokeStyle=INK; x.lineJoin='round';
-  if(suit!=='classic'){drawSuit(SUITS[suit]);x.restore();return}
+  if(suit!=='classic'||world!=='day'){drawSuit(kit());x.restore();return}
   const k=f.tuck, m=(a,b)=>a+(b-a)*k; // m(flying, tucked)
   const blob=(cx,cy,rx,ry,col)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,7);x.fillStyle=col;x.fill();x.stroke()};
   blob(m(-15,-3),m(6,11),m(7,7),m(4,4.5),'#3a5bd0');  // legs: trailing, or folded under
@@ -242,7 +267,7 @@ function drawGuy(){ // placeholder character: swap this for your own, centred on
 }
 
 function drawSuit(u){ // armoured flyer: same poses as the placeholder, a bit bigger
-  x.scale(1.2,1.2); x.lineWidth=2.1;
+  const q=world==='day'?1.2:1.32; x.scale(q,q); x.lineWidth=world==='day'?2.1:1.5;
   const k=f.tuck, m=(a,b)=>a+(b-a)*k;
   const blob=(cx,cy,rx,ry,col,a=0)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,a,0,7);x.fillStyle=col;x.fill();x.stroke()};
   const glow=(cx,cy,r)=>{x.fillStyle=u.c;x.globalAlpha=.35;x.beginPath();x.arc(cx,cy,r*1.9,0,7);x.fill();x.globalAlpha=1;x.beginPath();x.arc(cx,cy,r,0,7);x.fill()};
@@ -257,7 +282,7 @@ function drawSuit(u){ // armoured flyer: same poses as the placeholder, a bit bi
   x.beginPath();x.moveTo(hx-1,hy-8);x.quadraticCurveTo(hx-5,hy,hx-1.5,hy+8);x.stroke();
   x.fillStyle=u.b;x.beginPath();x.ellipse(hx-6,hy+1,2.2,3,0,0,7);x.fill();
   x.lineCap='round';x.strokeStyle=INK;x.lineWidth=5;x.beginPath();x.moveTo(hx+1.8,hy-.6);x.lineTo(hx+6,hy-.9);x.stroke();
-  x.strokeStyle=u.c;x.lineWidth=2.4;x.stroke();x.strokeStyle=INK;x.lineWidth=2.1;
+  x.strokeStyle=u.c;x.lineWidth=2.4;x.stroke();x.strokeStyle=INK;x.lineWidth=world==='day'?2.1:1.5;
   if(u.hat){const w=Math.sin(t*(5+f.v*.02))*2.5, bx=hx-15-6*clamp(f.v/700,0,1), by=hy-13+w+5*clamp(f.v/700,0,1);  // santa hat, tip streams back
     x.beginPath();x.moveTo(hx-7.5,hy-5);x.quadraticCurveTo(hx-6,hy-19,bx,by);x.quadraticCurveTo(hx,hy-20,hx+7,hy-7);x.closePath();x.fillStyle='#e02b34';x.fill();x.stroke();
     x.beginPath();x.moveTo(hx-8,hy-4.5);x.lineTo(hx+7.2,hy-6.5);x.lineWidth=7.4;x.stroke();x.strokeStyle='#fff';x.lineWidth=4;x.stroke();x.strokeStyle=INK;x.lineWidth=2;
@@ -300,7 +325,13 @@ function trees(p,d,step,s,T,snow){
   }
 }
 function draw(){
-  const snow=!!SUITS[suit].snow, T=snow?SNOWY:DAY, gy=groundY()+14, big=clamp(H/800,.6,1.25);
+  const snow=!!SUITS[suit].snow, gy=groundY()+14; INK=world==='day'?'#222':Fly.THEMES[world].rim;
+  if(world==='day')drawDay(snow,gy); else Fly.night(x,{W,H,gy,camX,camY,t,theme:world});
+  if(snow){x.fillStyle='#fff';for(const k of flakes)if(k.z<.7){x.globalAlpha=.75;x.beginPath();x.arc(k.x*W,k.y*H,k.z*3,0,7);x.fill()}x.globalAlpha=1}
+  drawFlyer(snow,gy);
+}
+function drawDay(snow,gy){
+  const T=snow?SNOWY:DAY, big=clamp(H/800,.6,1.25);
   const sky=x.createLinearGradient(0,0,0,H); T.sky.forEach((q,i)=>sky.addColorStop(i/2,q)); x.fillStyle=sky; x.fillRect(0,0,W,H);
   x.fillStyle=T.sun;x.globalAlpha=.25;x.beginPath();x.arc(W*.76,H*.2+camY*8,54*big,0,7);x.fill();x.globalAlpha=1;x.beginPath();x.arc(W*.76,H*.2+camY*8,36*big,0,7);x.fill();
   if(snow){x.fillStyle='#fff';for(let i=0;i<40;i++)x.fillRect(hash(i)*W,hash(i+90)*H*.45,2,2)}
@@ -316,7 +347,8 @@ function draw(){
   x.fillStyle=T.grass; x.fillRect(0,gy,W,snow?13:9); x.fillStyle=T.dirt[0]; x.fillRect(0,gy+(snow?13:9),W,H-gy);
   const off=loop(camX*SCROLL,32); x.fillStyle=T.dirt[1]; for(let bx=-32-off;bx<W+32;bx+=32){x.fillRect(bx,gy+20,12,6);x.fillRect(bx+16,gy+34,12,6)}
   x.fillStyle=snow?'#8fa8d0':INK; x.fillRect(0,gy,W,2);
-  if(snow){x.fillStyle='#fff';for(const k of flakes)if(k.z<.7){x.globalAlpha=.75;x.beginPath();x.arc(k.x*W,k.y*H,k.z*3,0,7);x.fill()}x.globalAlpha=1}
+}
+function drawFlyer(snow,gy){
   if(trailOn&&trail.length>6){ // yellow = flying, white = stalled
     x.lineWidth=3; x.lineCap='round';
     for(let i=3;i<trail.length;i+=3){if(!(trail[i]===trail[i]&&trail[i-3]===trail[i-3]))continue;
@@ -327,12 +359,12 @@ function draw(){
     x.strokeStyle=`rgba(255,255,255,${.3+a*.5})`; x.lineWidth=2;
     for(let i=0;i<5;i++){const o=(i-2)*10,j=loop(t*900+i*37,60),px=f.x+si*o-co*(24+j),py=f.y-co*o-si*(24+j),len=20+a*70;
       x.beginPath();x.moveTo(px,py);x.lineTo(px-co*len,py-si*len);x.stroke()}}
-  for(const p of puffs){x.fillStyle=`rgba(255,255,255,${p.a*.8})`;x.beginPath();x.arc(p.x,p.y,4+(1-p.a)*10,0,7);x.fill()}
-  drawSmoke(); if(fly==='cape')drawCape(); if(!capeOnly)drawGuy();
+  for(const p of puffs){x.fillStyle=Fly.fade(world==='day'?'#ffffff':Fly.THEMES[world].rim,p.a*.8);x.beginPath();x.arc(p.x,p.y,4+(1-p.a)*10,0,7);x.fill()}
+  drawVapor(); drawSmoke(); if(fly==='cape')drawCape(); if(!capeOnly)drawGuy();
   if(snow){x.fillStyle='#fff';for(const k of flakes)if(k.z>=.7){x.beginPath();x.arc(k.x*W,k.y*H,k.z*4,0,7);x.fill()}}
   if(joy&&stick.on){x.lineWidth=3;x.strokeStyle='#fff9';x.fillStyle='#fff3';x.beginPath();x.arc(stick.x0,stick.y0,60,0,7);x.fill();x.stroke();x.fillStyle='#fffc';x.beginPath();x.arc(stick.x0+stick.x,stick.y0+stick.y,22,0,7);x.fill()}
   x.fillStyle='rgba(0,0,0,.25)'; x.fillRect(W-134,H-28,118,8);
-  x.fillStyle=f.v<STALL?'#fff':'#f8c800'; x.fillRect(W-134,H-28,118*clamp(f.v/1000,0,1),8);
+  x.fillStyle=f.v<STALL?'#fff':world==='day'?'#f8c800':Fly.THEMES[world].rim; x.fillRect(W-134,H-28,118*clamp(f.v/1000,0,1),8);
 }
 
 const H_STEP=1/120; let last=performance.now(), acc=0, tick=0;
