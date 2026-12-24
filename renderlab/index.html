@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Render Lab v03</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { --accent: #ff7a45; }
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #hud { position: fixed; left: 12px; bottom: 10px; color: #bbb; font: 12px/1.5 ui-monospace, monospace; pointer-events: none; text-shadow: 0 1px 2px #000; }
+  #hud b { color: var(--accent); font-weight: 600; }
+  #drop { position: fixed; inset: 0; border: 3px dashed var(--accent); display: none; align-items: center; justify-content: center;
+          color: var(--accent); font-size: 22px; background: #0009; pointer-events: none; }
+  .lil-gui { --focus-color: var(--accent); --number-color: var(--accent); --string-color: #ffb38f; --width: 290px; }
+  .lil-gui .title { color: var(--accent); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19.2/+esm",
+  "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/+esm"
+} }
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<div id="drop">drop .glb to add it as an asset</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import GUI from 'lil-gui';
+
+const ACCENT = '#ff7a45';
+
+// ---------- settings ----------
+const P = {
+  floor: 'Grid · white / black lines',
+  light: 'Studio softbox',
+  hero: 'Gyroid lattice',
+  material: 'Clay grey',
+  heroSize: 1.2,
+  hdriBg: false,
+  fog: true,
+  exposure: 1,
+  ao: true,
+  dof: true,
+  autofocus: true,
+  aperture: 2.5,      // x 0.001
+  fov: 35,
+  turntable: false,
+  inst: { asset: 'Candy corn (procedural)', count: 8, scale: 1, material: 'Original', mode: 'RBD sim', hitHero: true },
+  rep: { mode: 'Zone ball', rate: 6, cooldown: 0.5, radius: 0.55, kick: 1.6, max: 500, zoneMove: true, showZone: true },
+  force: { gravity: 1, vortex: 1.5, attract: 0, attractY: 1.2, wind: 0, turb: 1.2, turbScale: 2, pulse: 3 },
+  quality: 'Balanced',
+  depthRange: 5,
+};
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.AgXToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(P.fov, innerWidth / innerHeight, 0.05, 200);
+camera.position.set(3.1, 1.5, 3.9);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.55, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.autoRotateSpeed = 1.2;
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+const roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+// ---------- post ----------
+const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType });
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.addPass(new RenderPass(scene, camera));
+const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+gtao.updateGtaoMaterial({ radius: 0.3, thickness: 1, distanceFallOff: 1 });
+gtao.blendIntensity = 1;
+composer.addPass(gtao);
+const bokeh = new BokehPass(scene, camera, { focus: 4, aperture: 0.0025, maxblur: 0.012 });
+composer.addPass(bokeh);
+composer.addPass(new OutputPass());
+
+// ---------- lights ----------
+const key = new THREE.DirectionalLight();
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 40 });
+key.shadow.bias = -0.0003; key.shadow.normalBias = 0.02;
+scene.add(key, key.target);
+const rim = new THREE.DirectionalLight();
+scene.add(rim);
+const pts = [new THREE.PointLight(), new THREE.PointLight()];
+pts[0].castShadow = true; pts[0].shadow.mapSize.set(1024, 1024); pts[0].shadow.bias = -0.001;
+pts.forEach(p => { p.decay = 2; scene.add(p); });
+
+const HDR = id => `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/${id}_1k.hdr`;
+const LIGHTS = {
+  'Studio softbox': { env: 'room', envI: 0.9, bg: '#2b2b2d', key: ['#ffffff', 2.2, [3, 5, 2]], rim: ['#dfe8ff', 1.2, [-3, 3, -4]] },
+  'Golden hour':    { env: 'venice_sunset', envI: 0.8, bg: '#6e4c33', key: ['#ffb070', 3.2, [-6, 1.6, -3]] },
+  'Overcast':       { env: 'room', envI: 1.5, bg: '#9ea3a8', key: ['#ffffff', 0.5, [1, 8, 1]] },
+  'Sunny sky':      { env: 'kloofendal_48d_partly_cloudy_puresky', envI: 1, bg: '#a9bfd8', key: ['#fff4e0', 3.5, [5, 8, 3]] },
+  'HDRI studio':    { env: 'studio_small_09', envI: 1, bg: '#3a3a3a', key: ['#ffffff', 1.2, [2, 6, 3]] },
+  'Dramatic rim':   { env: 'room', envI: 0.1, bg: '#070707', key: ['#ffffff', 0.9, [4, 3, 3]], rim: ['#ffffff', 5, [-2, 2.5, -4]] },
+  'Neon night':     { env: 'room', envI: 0.05, bg: '#05070a', pts: [[ACCENT, 14, [-1.8, 1.2, 1.5]], ['#2fd4c4', 14, [2, 1.8, -1]]] },
+};
+const hdrCache = new Map();
+const rgbe = new RGBELoader();
+function loadHdr(id) {
+  if (!hdrCache.has(id)) hdrCache.set(id, rgbe.loadAsync(HDR(id)).then(t => {
+    t.mapping = THREE.EquirectangularReflectionMapping; return t;
+  }));
+  return hdrCache.get(id);
+}
+async function setLighting() {
+  const name = P.light, L = LIGHTS[name];
+  const setDir = (l, d) => {
+    l.visible = !!d; if (!d) return;
+    l.color.set(d[0]); l.intensity = d[1]; l.position.set(...d[2]).normalize().multiplyScalar(10);
+  };
+  setDir(key, L.key); setDir(rim, L.rim);
+  pts.forEach((p, i) => { const d = L.pts?.[i]; p.visible = !!d; if (d) { p.color.set(d[0]); p.intensity = d[1]; p.position.set(...d[2]); } });
+  scene.environmentIntensity = L.envI;
+  const bg = new THREE.Color(L.bg);
+  scene.background = bg;
+  scene.fog = P.fog ? new THREE.Fog(bg, 9, 32) : null;
+  let env = roomEnv;
+  if (L.env !== 'room') {
+    hud.note = 'loading HDRI…'; drawHud();
+    try { env = await loadHdr(L.env); } catch (e) { console.warn('HDRI failed, using room env', e); }
+    hud.note = ''; drawHud();
+    if (P.light !== name) return;
+    if (P.hdriBg && env !== roomEnv) { scene.background = env; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = L.envI; scene.fog = null; }
+  }
+  scene.environment = env;
+}
+
+// ---------- floors ----------
+function canvasTex(size, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat); t.anisotropy = maxAniso;
+  return t;
+}
+// one tile = 1 unit, 10 minor lines per tile, major line on the tile edge
+const gridTex = (base, line) => canvasTex(1024, (g, s) => {
+  g.fillStyle = base; g.fillRect(0, 0, s, s);
+  g.strokeStyle = line;
+  g.globalAlpha = 0.85; g.lineWidth = 7;
+  for (let i = 1; i < 10; i++) { const p = i * s / 10; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, s); g.moveTo(0, p); g.lineTo(s, p); g.stroke(); }
+  g.globalAlpha = 1; g.lineWidth = 22;
+  g.strokeRect(0, 0, s, s);
+}, 60);
+const checkerTex = () => canvasTex(256, (g, s) => {
+  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, s, s); g.fillStyle = '#2a2a2a';
+  g.fillRect(0, 0, s / 2, s / 2); g.fillRect(s / 2, s / 2, s / 2, s / 2);
+}, 60);
+const concreteTex = () => canvasTex(1024, (g, s) => {
+  g.fillStyle = '#8a8884'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 9000; i++) {
+    const v = 100 + Math.random() * 70 | 0; g.fillStyle = `rgba(${v},${v - 2},${v - 5},${Math.random() * 0.12})`;
+    g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 2 + Math.random() * 40, 0, 7); g.fill();
+  }
+}, 12);
+function sweepGeo() {
+  const g = new THREE.PlaneGeometry(30, 30, 1, 200); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position, z0 = -2.5, R = 3;
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i); if (z >= z0) continue;
+    const s = z0 - z;
+    if (s < R * Math.PI / 2) { const a = s / R; p.setZ(i, z0 - R * Math.sin(a)); p.setY(i, R * (1 - Math.cos(a))); }
+    else { p.setZ(i, z0 - R); p.setY(i, R + s - R * Math.PI / 2); }
+  }
+  g.computeVertexNormals(); return g;
+}
+const flatGeo = new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2);
+const FLOORS = {
+  'Grid · white / black lines':  () => ({ map: gridTex('#e9e7e2', '#141414'), roughness: 0.7 }),
+  'Grid · black / white lines':  () => ({ map: gridTex('#141414', '#e8e8e8'), roughness: 0.6 }),
+  'Grid · grey / orange lines':  () => ({ map: gridTex('#5f5f5f', ACCENT), roughness: 0.65 }),
+  'Grid · cutting-mat green':    () => ({ map: gridTex('#1f5a4f', '#d8efe8'), roughness: 0.55 }),
+  'Studio sweep (cyc)':          () => ({ color: '#c4c4c4', roughness: 0.9, geo: 'sweep' }),
+  'Glossy black':                () => ({ color: '#0a0a0a', roughness: 0.12 }),
+  'Checker':                     () => ({ map: checkerTex(), roughness: 0.5 }),
+  'Concrete':                    () => ({ map: concreteTex(), roughness: 0.92 }),
+  'None (floating)':             () => null,
+};
+const floor = new THREE.Mesh(flatGeo, new THREE.MeshStandardMaterial());
+floor.receiveShadow = true;
+scene.add(floor);
+let sweep;
+function setFloor() {
+  const f = FLOORS[P.floor]();
+  floor.visible = !!f; if (!f) return;
+  floor.material.map?.dispose();
+  floor.material.dispose();
+  floor.material = new THREE.MeshStandardMaterial({ color: f.color ?? '#ffffff', map: f.map ?? null, roughness: f.roughness, metalness: 0 });
+  floor.geometry = f.geo === 'sweep' ? (sweep ??= sweepGeo()) : flatGeo;
+}
+
+// ---------- materials ----------
+const MATS = {
+  'Original': null,
+  'Clay grey':        () => new THREE.MeshStandardMaterial({ color: '#9a9a9a', roughness: 0.85 }),
+  'Chrome':           () => new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1, roughness: 0.05 }),
+  'Brushed gold':     () => new THREE.MeshPhysicalMaterial({ color: '#e8b860', metalness: 1, roughness: 0.3, anisotropy: 0.7 }),
+  'Glass':            () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.02, transmission: 1, thickness: 0.4, ior: 1.5 }),
+  'Tooth enamel':     () => new THREE.MeshPhysicalMaterial({ color: '#f1e9d6', roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, transmission: 0.12, thickness: 0.6, sheen: 0.3, sheenColor: '#fff6e8' }),
+  'Orange candy':     () => new THREE.MeshPhysicalMaterial({ color: ACCENT, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 }),
+  'Matte rubber':     () => new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.95 }),
+  'Waxy candy (vertex colour)': () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, sheen: 0.4, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
+};
+const matCache = new Map();
+const mat = name => { if (!matCache.has(name)) matCache.set(name, MATS[name]()); return matCache.get(name); };
+const matFor = (name, orig) => name === 'Original' ? (orig ?? mat('Clay grey')) : mat(name);
+
+// ---------- built-in geometry ----------
+function gyroidGeo() {
+  const res = 72, mc = new MarchingCubes(res, new THREE.MeshBasicMaterial(), false, false, 400000);
+  mc.isolation = 0;
+  const k = Math.PI * 2 * 0.85, f = mc.field;
+  for (let z = 0; z < res; z++) for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) {
+    const px = x / (res - 1) * 2 - 1, py = y / (res - 1) * 2 - 1, pz = z / (res - 1) * 2 - 1;
+    const g = Math.sin(k * px) * Math.cos(k * py) + Math.sin(k * py) * Math.cos(k * pz) + Math.sin(k * pz) * Math.cos(k * px);
+    const sheet = 0.55 - Math.abs(g);
+    const box = 0.86 - Math.max(Math.abs(px), Math.abs(py) * 0.92, Math.abs(pz));
+    f[x + y * res + z * res * res] = Math.min(sheet, box * 4);
+  }
+  mc.update();
+  const n = mc.count * 3, geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(mc.positionArray.slice(0, n), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(mc.normalArray.slice(0, n), 3));
+  return geo;
+}
+function candyCornGeo() {
+  const curve = new THREE.CatmullRomCurve3([
+    [0, 0], [0.38, 0], [0.47, 0.05], [0.5, 0.15], [0.45, 0.36], [0.35, 0.6], [0.21, 0.85], [0.09, 1.02], [0, 1.08],
+  ].map(([r, y]) => new THREE.Vector3(r, y, 0)));
+  const prof = curve.getPoints(48).map(v => new THREE.Vector2(Math.max(0, v.x), v.y));
+  const g = new THREE.LatheGeometry(prof, 40);
+  g.scale(1, 1, 0.62);
+  g.computeVertexNormals();
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  const Y = new THREE.Color('#ffbf1a'), O = new THREE.Color('#ff6400'), W = new THREE.Color('#fff3e2');
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    c.copy(y < 0.4 ? Y : y < 0.76 ? O : W);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+// ---------- assets ----------
+const BUILTIN = [{ name: 'Candy corn (procedural)', builtin: 'candycorn', size: 0.11 }];
+let ASSETS = [...BUILTIN];
+const gltfLoader = new GLTFLoader();
+const partsCache = new Map();
+async function getParts(entry) {
+  if (partsCache.has(entry.name)) return partsCache.get(entry.name);
+  const job = (async () => {
+    let parts = [];
+    if (entry.builtin === 'candycorn') parts = [{ geometry: candyCornGeo(), material: mat('Waxy candy (vertex colour)') }];
+    else {
+      const gltf = await gltfLoader.loadAsync(entry.url);
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); parts.push({ geometry: g, material: o.material }); } });
+    }
+    // normalise: centred, longest side = 1
+    const box = new THREE.Box3();
+    parts.forEach(p => { p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox); });
+    const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), k = 1 / Math.max(sz.x, sz.y, sz.z);
+    parts.forEach(p => {
+      p.geometry.translate(-c.x, -c.y, -c.z); p.geometry.scale(k, k, k);
+      if (!p.geometry.attributes.normal) p.geometry.computeVertexNormals();
+      p.geometry.computeBoundingBox(); p.geometry.computeBoundingSphere();
+    });
+    const hull = [];
+    parts.forEach(p => { const a = p.geometry.attributes.position, step = Math.max(1, Math.floor(a.count / 300)); for (let i = 0; i < a.count; i += step) hull.push(a.getX(i), a.getY(i), a.getZ(i)); });
+    return { parts, hull: new Float32Array(hull), halfH: sz.y * k / 2 };
+  })();
+  partsCache.set(entry.name, job);
+  job.catch(() => partsCache.delete(entry.name));
+  return job;
+}
+async function loadManifest() {
+  try {
+    const j = await (await fetch('assets/assets.json', { cache: 'no-store' })).json();
+    const dropped = ASSETS.filter(a => a.dropped);
+    ASSETS = [...BUILTIN, ...j.assets, ...dropped];
+  } catch (e) { console.warn('no assets/assets.json (serve over http, not file://)', e); }
+  refreshAssetMenus();
+}
+
+// ---------- hero ----------
+const HERO_BUILTIN = ['Gyroid lattice', 'Torus knot', 'Material spheres', 'None'];
+let hero = new THREE.Group(); scene.add(hero);
+let heroGyroid;
+async function buildHero() {
+  scene.remove(hero);
+  hero = new THREE.Group();
+  const name = P.hero;
+  if (name === 'Gyroid lattice') {
+    const m = new THREE.Mesh(heroGyroid ??= gyroidGeo()); m.scale.setScalar(P.heroSize / 2); m.rotation.set(0.2, 0.5, 0.12); hero.add(m);
+  } else if (name === 'Torus knot') {
+    const m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.32, 0.11, 300, 48)); m.scale.setScalar(P.heroSize / 1.1); hero.add(m);
+  } else if (name === 'Material spheres') {
+    const names = ['Clay grey', 'Chrome', 'Brushed gold', 'Glass', 'Tooth enamel', 'Orange candy', 'Matte rubber'];
+    const sg = new THREE.SphereGeometry(0.2, 64, 32);
+    names.forEach((n, i) => { const m = new THREE.Mesh(sg, mat(n)); m.userData.keep = true; m.position.set((i - (names.length - 1) / 2) * 0.46, 0.2, 0); hero.add(m); });
+  } else if (name !== 'None') {
+    const e = ASSETS.find(a => a.name === name);
+    if (e) { const A = await getParts(e); A.parts.forEach(p => { const m = new THREE.Mesh(p.geometry); m.userData.orig = p.material; m.scale.setScalar(P.heroSize); hero.add(m); }); }
+  }
+  hero.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+  applyHeroMat();
+  hero.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(hero);
+  if (!b.isEmpty()) hero.position.y = -b.min.y;
+  scene.add(hero);
+}
+function applyHeroMat() {
+  hero.traverse(o => { if (o.isMesh && !o.userData.keep) o.material = matFor(P.material, o.userData.orig); });
+}
+
+// ---------- instances + RBD sim + replicate + forces ----------
+let RAPIER = null, world = null, events = null;
+const CAP = 2000;                       // instance buffer size in sim mode
+const inst = { meshes: [], n: 0, s: 1, A: null, cap: 0, bodies: [], meta: [], h2i: new Map(), t: 0, hull: null };
+// replicator ball (the "metaball" from the tokeru setup)
+const zone = new THREE.Group();
+zone.add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.12, depthWrite: false })));
+zone.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: ACCENT, wireframe: true, transparent: true, opacity: 0.35 })));
+zone.visible = false; scene.add(zone);
+
+function clearInstances() {
+  inst.meshes.forEach(m => { scene.remove(m); m.dispose(); });
+  Object.assign(inst, { meshes: [], n: 0, bodies: [], meta: [] }); inst.h2i.clear();
+  world?.free(); world = null; events?.free?.(); events = null; zone.visible = false; drawHud();
+}
+async function buildInstances() {
+  clearInstances();
+  const e = ASSETS.find(a => a.name === P.inst.asset); if (!e) return;
+  const A = await getParts(e), s = e.size * P.inst.scale;
+  const sim = P.inst.mode === 'RBD sim', cap = sim ? CAP : Math.max(1, P.inst.count);
+  inst.meshes = A.parts.map(p => {
+    const m = new THREE.InstancedMesh(p.geometry, matFor(P.inst.material, p.material), cap);
+    m.userData.orig = p.material; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m;
+  });
+  Object.assign(inst, { s, A, cap });
+  if (sim) await startRBD(); else layoutStatic();
+  drawHud();
+}
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _d = new THREE.Vector3(), _v = new THREE.Vector3();
+function setAll(i) { inst.meshes.forEach(m => m.setMatrixAt(i, _m)); }
+function layoutStatic() {
+  const { s, A } = inst, N = P.inst.count; _s.setScalar(s);
+  const grid = P.inst.mode === 'Grid array', side = Math.ceil(Math.sqrt(N)), gap = s * 1.35;
+  const hasHero = P.hero !== 'None';
+  for (let i = 0; i < N; i++) {
+    if (grid) {
+      _p.set((i % side - (side - 1) / 2) * gap, A.halfH * s, (Math.floor(i / side) - (side - 1) / 2) * gap + (hasHero ? 0.9 + side * gap / 2 : 0));
+      _q.identity();
+    } else {
+      const r = (hasHero ? 0.95 : 0) + Math.sqrt(Math.random()) * 1.6, a = Math.random() * Math.PI * 2;
+      _p.set(Math.cos(a) * r, A.halfH * s, Math.sin(a) * r);
+      _q.setFromEuler(_e.set(0, Math.random() * Math.PI * 2, 0));
+    }
+    _m.compose(_p, _q, _s); setAll(i);
+  }
+  inst.n = N;
+  inst.meshes.forEach(m => { m.count = N; m.instanceMatrix.needsUpdate = true; });
+}
+async function startRBD() {
+  if (!RAPIER) {
+    hud.note = 'loading Rapier physics…'; drawHud();
+    const mod = await import('rapier'); RAPIER = mod.default ?? mod; await RAPIER.init();
+    hud.note = '';
+  }
+  world = new RAPIER.World({ x: 0, y: -9.81 * P.force.gravity, z: 0 });
+  events = new RAPIER.EventQueue(true);
+  world.createCollider(RAPIER.ColliderDesc.cuboid(30, 0.5, 30).setTranslation(0, -0.5, 0).setFriction(0.8));
+  if (P.inst.hitHero) {
+    hero.updateMatrixWorld(true);
+    hero.traverse(o => {
+      if (!o.isMesh) return;
+      // copy positions into a plain attribute (glTF often uses interleaved buffers)
+      const src = o.geometry.attributes.position, pos = new Float32Array(src.count * 3);
+      for (let i = 0; i < src.count; i++) pos.set([src.getX(i), src.getY(i), src.getZ(i)], i * 3);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      if (o.geometry.index) g.setIndex(Array.from(o.geometry.index.array));
+      g.applyMatrix4(o.matrixWorld);
+      const mg = mergeVertices(g, 1e-4);
+      const idx = mg.index ? new Uint32Array(mg.index.array) : Uint32Array.from({ length: mg.attributes.position.count }, (_, i) => i);
+      world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(mg.attributes.position.array), idx).setFriction(0.6));
+    });
+  }
+  inst.hull = inst.A.hull.map(v => v * inst.s);
+  inst.t = 0;
+  const top = hero.children.length ? new THREE.Box3().setFromObject(hero).max.y : 0;
+  const N = Math.min(P.inst.count, P.rep.max), zoneOn = P.rep.mode === 'Zone ball';
+  for (let i = 0; i < N; i++) {
+    if (zoneOn) { const a = Math.random() * Math.PI * 2, r = 1.6 + (Math.random() - 0.5) * 0.4; _p.set(Math.cos(a) * r, 0.4 + Math.random() * 0.8, Math.sin(a) * r); }
+    else { const r = Math.sqrt(Math.random()) * 0.55, a = Math.random() * Math.PI * 2; _p.set(Math.cos(a) * r, top + 0.5 + i * inst.s * 0.22, Math.sin(a) * r); }
+    spawn(_p, _q.random(), { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+  }
+  writeMatrices();
+}
+function spawn(p, q, lv, av) {
+  if (inst.n >= Math.min(inst.cap, P.rep.max)) return -1;
+  const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+    .setTranslation(p.x, p.y, p.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
+    .setLinvel(lv.x, lv.y, lv.z).setAngvel(av));
+  const cd = (RAPIER.ColliderDesc.convexHull(inst.hull) ?? RAPIER.ColliderDesc.ball(inst.s * 0.4))
+    .setFriction(0.6).setRestitution(0.15).setDensity(1).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
+  const c = world.createCollider(cd, b);
+  const i = inst.n++;
+  inst.bodies[i] = b;
+  inst.meta[i] = { born: inst.t, cool: P.rep.cooldown * (0.3 + Math.random()), hit: false, dead: false, col: c.handle };
+  inst.h2i.set(c.handle, i);
+  return i;
+}
+function removeBody(i) {
+  const last = inst.n - 1;
+  inst.h2i.delete(inst.meta[i].col);
+  world.removeRigidBody(inst.bodies[i]);
+  if (i !== last) { inst.bodies[i] = inst.bodies[last]; inst.meta[i] = inst.meta[last]; inst.h2i.set(inst.meta[i].col, i); }
+  inst.bodies.length = last; inst.meta.length = last; inst.n = last;
+}
+const rnd = k => (Math.random() - 0.5) * k;
+function replicate(i) {
+  const b = inst.bodies[i], t = b.translation(), lv = b.linvel(), k = P.rep.kick;
+  _d.randomDirection();
+  _p.set(t.x, t.y, t.z).addScaledVector(_d, inst.s * 1.05);
+  if (_p.y < inst.s * 0.5) _p.y = inst.s * 0.5;
+  const j = spawn(_p, _q.random(), { x: lv.x + _d.x * k, y: lv.y + _d.y * k + k * 0.6, z: lv.z + _d.z * k }, { x: rnd(10), y: rnd(10), z: rnd(10) });
+  if (j < 0) return;
+  const m = b.mass();
+  b.applyImpulse({ x: -_d.x * k * m * 0.5, y: k * m * 0.3, z: -_d.z * k * m * 0.5 }, true);   // recoil
+  inst.meta[i].cool = P.rep.cooldown * (0.6 + Math.random() * 0.8);
+  inst.meta[j].cool = P.rep.cooldown * (0.6 + Math.random() * 0.8);
+}
+function pulse() {
+  if (!world) return;
+  const k = P.force.pulse;
+  for (let i = 0; i < inst.n; i++) {
+    const b = inst.bodies[i], t = b.translation(), m = b.mass(), r = Math.hypot(t.x, t.z) + 0.1;
+    b.applyImpulse({ x: t.x / r * k * m, y: k * m * (1 + Math.random()), z: t.z / r * k * m }, true);
+    b.applyTorqueImpulse({ x: rnd(0.002), y: rnd(0.002), z: rnd(0.002) }, true);
+  }
+}
+function seedMore() {
+  if (!world) return;
+  for (let i = 0; i < 10; i++) {
+    _p.set(zone.position.x + rnd(0.3), Math.max(0.3, zone.position.y) + 0.6 + Math.random() * 0.4, zone.position.z + rnd(0.3));
+    spawn(_p, _q.random(), { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+  }
+}
+function stepRBD() {
+  if (!world) return;
+  const dt = 1 / 60, F = P.force, R = P.rep;
+  const t = (inst.t += dt);
+  world.gravity = { x: 0, y: -9.81 * F.gravity, z: 0 };
+  // replicator ball
+  zone.visible = R.mode === 'Zone ball' && R.showZone;
+  if (R.zoneMove) zone.position.set(Math.cos(t * 0.4) * 1.6, 0.45 + Math.sin(t * 0.9) * 0.3, Math.sin(t * 0.4) * 1.6);
+  zone.scale.setScalar(R.radius);
+  const toRep = [], r2 = R.radius * R.radius;
+  for (let i = 0; i < inst.n; i++) {
+    const b = inst.bodies[i], m = inst.meta[i], p = b.translation();
+    // ---- forces (accelerations, scaled by mass) ----
+    let fx = F.wind, fy = 0, fz = 0;
+    if (F.vortex) {
+      const r = Math.hypot(p.x, p.z) + 0.25;
+      fx += (-p.z - p.x * 0.35) / r * F.vortex;
+      fz += (p.x - p.z * 0.35) / r * F.vortex;
+      fy += F.vortex * 0.9 * Math.max(0, 1 - r / 2.2);           // tornado lift near the axis
+    }
+    if (F.attract) {
+      const dx = -p.x, dy = F.attractY - p.y, dz = -p.z, d = Math.hypot(dx, dy, dz) + 0.3;
+      fx += dx / d * F.attract; fy += dy / d * F.attract; fz += dz / d * F.attract;
+    }
+    if (F.turb) {
+      const s = F.turbScale;
+      fx += F.turb * Math.sin(p.y * s + t * 1.3) * Math.cos(p.z * s * 0.8 - t * 0.7);
+      fy += F.turb * Math.sin(p.z * s * 1.1 + t * 0.9) * Math.cos(p.x * s);
+      fz += F.turb * Math.sin(p.x * s * 0.9 - t * 1.1) * Math.cos(p.y * s * 1.2);
+    }
+    b.resetForces(false);
+    if (fx || fy || fz) { const mass = b.mass(); b.addForce({ x: fx * mass, y: fy * mass, z: fz * mass }, true); }
+    // ---- replicate ----
+    m.cool -= dt;
+    if (R.mode !== 'Off' && m.cool <= 0) {
+      let go = false;
+      if (R.mode === 'Zone ball') go = _v.set(p.x, p.y, p.z).distanceToSquared(zone.position) < r2;
+      else if (R.mode === 'Timer split') go = true;
+      else if (R.mode === 'On contact') go = m.hit;
+      if (go && Math.random() < R.rate * dt) toRep.push(i);
+    }
+    m.hit = false;
+    if (p.y < -3 || Math.abs(p.x) > 25 || Math.abs(p.z) > 25 || p.y > 40) m.dead = true;
+  }
+  for (const i of toRep) replicate(i);
+  for (let i = inst.n - 1; i >= 0; i--) if (inst.meta[i].dead) removeBody(i);
+  world.step(events);
+  events.drainCollisionEvents((h1, h2, started) => {
+    if (!started) return;
+    const a = inst.h2i.get(h1), b = inst.h2i.get(h2);
+    if (a !== undefined) inst.meta[a].hit = true;
+    if (b !== undefined) inst.meta[b].hit = true;
+  });
+  writeMatrices();
+}
+function writeMatrices() {
+  for (let i = 0; i < inst.n; i++) {
+    const b = inst.bodies[i], t = b.translation(), r = b.rotation(), age = inst.t - inst.meta[i].born;
+    _p.set(t.x, t.y, t.z); _q.set(r.x, r.y, r.z, r.w);
+    _s.setScalar(inst.s * Math.min(1, 0.3 + age * 4));            // new kernels pop in
+    _m.compose(_p, _q, _s); setAll(i);
+  }
+  inst.meshes.forEach(m => { m.count = inst.n; m.instanceMatrix.needsUpdate = true; });
+}
+
+// ---------- export passes (for ComfyUI ControlNet etc.) ----------
+const depthMat = new THREE.ShaderMaterial({
+  uniforms: { near: { value: 1 }, far: { value: 6 } },
+  vertexShader: `varying float vD; void main(){ vec4 p = vec4(position,1.0);
+    #ifdef USE_INSTANCING
+      p = instanceMatrix * p;
+    #endif
+    vec4 mv = modelViewMatrix * p; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float near, far; varying float vD; void main(){ float d = 1.0 - clamp((vD-near)/(far-near),0.0,1.0); gl_FragColor = vec4(vec3(d),1.0); }`,
+});
+depthMat.toneMapped = false;
+const normalMat = new THREE.MeshNormalMaterial(); normalMat.toneMapped = false;
+function download(url, kind) { const a = document.createElement('a'); a.href = url; a.download = `renderlab_${kind}_${Date.now()}.png`; a.click(); }
+function snap(kind) {
+  const zv = zone.visible; zone.visible = false;
+  try { snapInner(kind); } finally { zone.visible = zv; }
+}
+function snapInner(kind) {
+  if (kind === 'beauty') { composer.render(); return download(renderer.domElement.toDataURL('image/png'), kind); }
+  const keep = { bg: scene.background, fog: scene.fog, tm: renderer.toneMapping };
+  const d = camera.position.distanceTo(controls.target);
+  depthMat.uniforms.near.value = Math.max(0.05, d - P.depthRange * 0.4);
+  depthMat.uniforms.far.value = d + P.depthRange * 0.6;
+  scene.fog = null; scene.background = new THREE.Color(kind === 'depth' ? '#000000' : '#8080ff');
+  scene.overrideMaterial = kind === 'depth' ? depthMat : normalMat;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.render(scene, camera);
+  download(renderer.domElement.toDataURL('image/png'), kind);
+  scene.overrideMaterial = null; scene.background = keep.bg; scene.fog = keep.fog; renderer.toneMapping = keep.tm;
+}
+
+// ---------- quality ----------
+const QUALITY = {
+  'High':     { pr: Math.min(devicePixelRatio, 2),    ao: true,  dof: true,  sh: 2048 },
+  'Balanced': { pr: Math.min(devicePixelRatio, 1.25), ao: true,  dof: true,  sh: 2048 },
+  'Fast':     { pr: 1,                                 ao: false, dof: false, sh: 1024 },
+  'Potato':   { pr: 0.75,                              ao: false, dof: false, sh: 512 },
+};
+function setQuality() {
+  const q = QUALITY[P.quality];
+  renderer.setPixelRatio(q.pr); composer.setPixelRatio(q.pr);
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  P.ao = q.ao; gtao.enabled = q.ao; P.dof = q.dof; bokeh.enabled = q.dof;
+  key.shadow.mapSize.set(q.sh, q.sh); key.shadow.map?.dispose(); key.shadow.map = null;
+  gui?.controllersRecursive().forEach(c => c.updateDisplay());
+}
+
+// ---------- GUI ----------
+const gui = new GUI({ title: 'Render Lab v03' }); if (innerWidth < 700) gui.close(); // phones: tap the title to open
+gui.add(P, 'quality', Object.keys(QUALITY)).name('render quality').onChange(setQuality);
+const fs = gui.addFolder('Scene');
+fs.add(P, 'floor', Object.keys(FLOORS)).name('floor / set').onChange(setFloor);
+fs.add(P, 'light', Object.keys(LIGHTS)).name('lighting').onChange(setLighting);
+fs.add(P, 'hdriBg').name('HDRI as background').onChange(setLighting);
+fs.add(P, 'fog').name('horizon fog').onChange(setLighting);
+let heroCtl = fs.add(P, 'hero', HERO_BUILTIN).name('hero object').onChange(buildHero);
+fs.add(P, 'heroSize', 0.3, 3, 0.05).name('hero size').onFinishChange(buildHero);
+fs.add(P, 'material', Object.keys(MATS)).name('hero material').onChange(applyHeroMat);
+
+const fc = gui.addFolder('Camera / lens');
+fc.add(P, 'exposure', 0.2, 3, 0.01).onChange(v => renderer.toneMappingExposure = v);
+fc.add(P, 'fov', 12, 80, 1).name('fov (°)').onChange(v => { camera.fov = v; camera.updateProjectionMatrix(); });
+fc.add(P, 'dof').name('depth of field').onChange(v => bokeh.enabled = v);
+fc.add(P, 'aperture', 0, 10, 0.1).name('aperture (blur)');
+fc.add(P, 'autofocus').name('focus on orbit target');
+fc.add(P, 'ao').name('ambient occlusion').onChange(v => gtao.enabled = v);
+fc.add(P, 'turntable').onChange(v => controls.autoRotate = v);
+
+const fi = gui.addFolder('Instances / RBD');
+let instAssetCtl = fi.add(P.inst, 'asset', ASSETS.map(a => a.name)).onChange(buildInstances);
+fi.add(P.inst, 'count', 0, 1000, 1).name('count (sim: seeds)').onFinishChange(buildInstances);
+fi.add(P.inst, 'scale', 0.2, 4, 0.05).onFinishChange(buildInstances);
+fi.add(P.inst, 'material', Object.keys(MATS)).onChange(v => inst.meshes.forEach(m => m.material = matFor(v, m.userData.orig)));
+fi.add(P.inst, 'mode', ['RBD sim', 'Scatter on floor', 'Grid array']).onChange(buildInstances);
+fi.add(P.inst, 'hitHero').name('RBD collides with hero');
+fi.add({ go: buildInstances }, 'go').name('▶ restart sim / rebuild');
+fi.add({ clear: clearInstances }, 'clear').name('clear instances');
+
+const fr = gui.addFolder('Replicate');
+fr.add(P.rep, 'mode', ['Zone ball', 'Timer split', 'On contact', 'Off']).name('trigger');
+fr.add(P.rep, 'rate', 0, 20, 0.1).name('split rate');
+fr.add(P.rep, 'cooldown', 0.05, 5, 0.05).name('cooldown (s)');
+fr.add(P.rep, 'kick', 0, 6, 0.1).name('split kick');
+fr.add(P.rep, 'max', 10, CAP, 10).name('max pieces');
+fr.add(P.rep, 'radius', 0.1, 2, 0.05).name('zone radius');
+fr.add(P.rep, 'zoneMove').name('zone orbits');
+fr.add(P.rep, 'showZone').name('show zone');
+fr.add({ s: seedMore }, 's').name('+ seed 10 at zone');
+
+const ff = gui.addFolder('Forces');
+ff.add(P.force, 'gravity', -0.5, 2, 0.01);
+ff.add(P.force, 'vortex', 0, 10, 0.1).name('vortex (tornado)');
+ff.add(P.force, 'attract', -10, 10, 0.1).name('attract (− = repel)');
+ff.add(P.force, 'attractY', 0, 3, 0.05).name('attract height');
+ff.add(P.force, 'wind', -10, 10, 0.1).name('wind (x)');
+ff.add(P.force, 'turb', 0, 10, 0.1).name('turbulence');
+ff.add(P.force, 'turbScale', 0.2, 8, 0.1).name('turbulence scale');
+ff.add(P.force, 'pulse', 0, 10, 0.1).name('pulse strength');
+ff.add({ p: pulse }, 'p').name('💥 pulse (space)');
+addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); pulse(); } });
+
+const fe = gui.addFolder('Export (ComfyUI)');
+fe.add({ b: () => snap('beauty') }, 'b').name('save beauty PNG');
+fe.add({ d: () => snap('depth') }, 'd').name('save depth PNG');
+fe.add({ n: () => snap('normal') }, 'n').name('save normal PNG');
+fe.add(P, 'depthRange', 1, 20, 0.5).name('depth range');
+fe.add({ r: loadManifest }, 'r').name('reload assets.json');
+fe.close();
+
+function refreshAssetMenus() {
+  const names = ASSETS.map(a => a.name);
+  heroCtl = heroCtl.options([...HERO_BUILTIN, ...names]).name('hero object').onChange(buildHero);
+  instAssetCtl = instAssetCtl.options(names).name('asset').onChange(buildInstances);
+}
+
+// ---------- drag & drop ----------
+const dropEl = document.getElementById('drop');
+addEventListener('dragover', e => { e.preventDefault(); dropEl.style.display = 'flex'; });
+addEventListener('dragleave', e => { if (!e.relatedTarget) dropEl.style.display = 'none'; });
+addEventListener('drop', async e => {
+  e.preventDefault(); dropEl.style.display = 'none';
+  for (const f of e.dataTransfer.files) {
+    if (!/\.(glb|gltf)$/i.test(f.name)) continue;
+    const name = f.name.replace(/\.(glb|gltf)$/i, '') + ' (dropped)';
+    if (!ASSETS.some(a => a.name === name)) ASSETS.push({ name, url: URL.createObjectURL(f), size: 0.25, dropped: true });
+    P.inst.asset = name;
+  }
+  refreshAssetMenus(); buildInstances();
+});
+
+// ---------- HUD / loop ----------
+const hudEl = document.getElementById('hud');
+const hud = { note: '', fps: 0, frames: 0, last: performance.now() };
+function drawHud() {
+  hudEl.innerHTML = `<b>${inst.n}</b> × ${P.inst.asset} · ${P.inst.mode}${P.inst.mode === 'RBD sim' ? ' · replicate: ' + P.rep.mode : ''} · <b>${hud.fps}</b> fps${hud.note ? ' · ' + hud.note : ''}<br>drag a .glb onto the page · add permanent assets in assets/assets.json`;
+}
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => {
+  controls.update();
+  stepRBD();
+  if (P.autofocus) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
+  bokeh.uniforms.aperture.value = P.aperture * 0.001;
+  composer.render();
+  hud.frames++;
+  const now = performance.now();
+  if (now - hud.last > 500) { hud.fps = Math.round(hud.frames * 1000 / (now - hud.last)); hud.frames = 0; hud.last = now; drawHud(); }
+});
+
+window.renderlab = { P, inst, stepRBD, pulse, buildInstances };   // console poking
+setQuality();
+setFloor();
+setLighting();
+await loadManifest();
+await buildHero();
+buildInstances();
+</script>
+</body>
+</html>

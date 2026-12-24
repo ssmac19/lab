@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>puffpack v01</title>
+<style>
+  :root { --dough: #00c400; --ink: #050705; --text: #e9ede8; --dim: #98a097; --line: #2c322b; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--ink); color: var(--text); font: 14px/1.35 system-ui, sans-serif; display: flex; }
+  #stage { flex: 1; min-width: 0; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas.held { cursor: grabbing; }
+  #panel { width: 248px; flex: none; padding: 20px 18px; overflow-y: auto; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 15px; }
+  #panel > * { flex: none; }
+  .pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+  button { font: inherit; color: var(--text); background: transparent; border: 1px solid #4a5248; border-radius: 7px; min-height: 36px; padding: 0 8px; cursor: pointer; }
+  button:hover { border-color: var(--text); }
+  button[aria-pressed=true] { background: var(--text); color: var(--ink); border-color: var(--text); }
+  :focus-visible { outline: 2px solid var(--dough); outline-offset: 2px; }
+  label.row { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; }
+  label.row output { color: var(--dim); font-variant-numeric: tabular-nums; }
+  label.row input[type=range] { grid-column: 1 / -1; width: 100%; margin: 0; height: 22px; accent-color: var(--dough); }
+  label.inline { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--dough); margin: 0; }
+  input[type=color] { width: 52px; height: 30px; padding: 0; border: 1px solid #4a5248; border-radius: 6px; background: none; }
+  input[type=text] { font: inherit; font-size: 16px; width: 100%; height: 40px; padding: 0 10px; color: var(--text); background: #141813; border: 1px solid #4a5248; border-radius: 7px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 720px) {
+    body { flex-direction: column; }
+    #stage { flex: none; height: 58vh; height: 58svh; }
+    #panel { width: 100%; flex: 1; min-height: 0; border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px 24px; gap: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" aria-label="Soft shapes packed in a frame. Drag to push them around."></canvas></div>
+<div id="panel">
+  <div class="pair" id="modes">
+    <button data-mode="blobs">Blobs</button>
+    <button data-mode="letters">Letters</button>
+  </div>
+  <div class="pair" id="looks" hidden>
+    <button data-look="flat">Flat</button>
+    <button data-look="puff">Inflated</button>
+  </div>
+  <div class="pair" id="presets">
+    <button data-preset="balloon">Balloon</button>
+    <button data-preset="latex">Latex</button>
+    <button data-preset="vinyl">Vinyl</button>
+  </div>
+  <input type="text" id="text" maxlength="28" aria-label="Word or phrase" placeholder="Type a word" autocomplete="off" spellcheck="false">
+  <div class="pair">
+    <button id="shuffle">Shuffle</button>
+    <button id="pause" aria-pressed="false">Pause</button>
+  </div>
+  <label class="row">Swell <output></output><input type="range" id="swell" min="0" max="100"></label>
+  <label class="row">Softness <output></output><input type="range" id="soft" min="0" max="100"></label>
+  <label class="row" id="countRow">Shapes <output></output><input type="range" id="count" min="2" max="40"></label>
+  <label class="row" id="repeatRow">Repeat word <output></output><input type="range" id="repeat" min="1" max="5"></label>
+  <label class="row">Seam width <output></output><input type="range" id="seam" min="1.5" max="16" step="0.5"></label>
+  <label class="row" id="puffRow">Puff <output></output><input type="range" id="puff" min="0" max="100"></label>
+  <label class="row" id="shineRow">Shine <output></output><input type="range" id="shine" min="0" max="100"></label>
+  <label class="row" id="glowRow">Glow <output></output><input type="range" id="glow" min="0" max="100"></label>
+  <label class="row" id="wrinkleRow">Wrinkles <output></output><input type="range" id="wrinkle" min="0" max="100"></label>
+  <label class="row" id="depthRow">Depth <output></output><input type="range" id="depth" min="0" max="100"></label>
+  <label class="row" id="overlapRow">Overlap <output></output><input type="range" id="overlap" min="0" max="36"></label>
+  <label class="inline" id="hiRow">Highlights <input type="checkbox" id="hi"></label>
+  <label class="inline">Colour <input type="color" id="color"></label>
+  <div class="pair" id="frames">
+    <button data-frame="tall">Tall</button>
+    <button data-frame="square">Square</button>
+    <button data-frame="wide">Wide</button>
+  </div>
+  <div class="pair">
+    <button id="svg" hidden>Save SVG</button>
+    <button id="png">Save PNG</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* puffpack v01
+   Every shape is one or more closed rings of points. Each step a ring is
+   pushed out by pressure, rounded by skin tension, pulled toward its remembered
+   shape, then kept off its neighbours, off itself and inside the frame.
+   Seams are not drawn: they are the gap left between shapes. */
+
+const $ = id => document.getElementById(id);
+const S = { mode: 'letters', text: 'DOUGH PACK', swell: 82, soft: 50, count: 13, repeat: 1,
+            seam: 4, hi: true, color: '#00c400', look: 'puff', puff: 75, shine: 40, glow: 65, wrinkle: 25, depth: 60, overlap: 16, puffColor: '#ff6420', frame: 'tall', paused: false, seed: 7 };
+const INK = '#050705', WHITE = '#f3fff0';
+const FRAMES = { tall: [860, 1160], square: [1000, 1000], wide: [1160, 860] };
+const EDGE = 9;               // dark border inside the frame
+const FONT = '"Arial Rounded MT Bold","Arial Black",Roboto,"Helvetica Neue",Arial,sans-serif';
+let W = 860, H = 1160;
+
+let seed = 1;
+const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const rr = (a, b) => a + (b - a) * rnd();
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+/* ---------- state: flat arrays over all points ---------- */
+let N = 0, X, Y, PX, PY, VX, VY, NX, NY, QX, QY, ARC, U, prev, next, bodyOf, ringOf;
+let bodies = [], rings = [];
+
+function build(defs) {
+  // defs: [{rings:[[x,y,...]...], cx, cy, share, start, creases}]  ring points relative to cx,cy
+  N = 0; for (const d of defs) for (const r of d.rings) N += r.length / 2;
+  const F = () => new Float64Array(N);
+  X = F(); Y = F(); PX = F(); PY = F(); VX = F(); VY = F(); NX = F(); NY = F(); QX = F(); QY = F(); ARC = F(); U = F();
+  prev = new Int32Array(N); next = new Int32Array(N); bodyOf = new Int32Array(N); ringOf = new Int32Array(N);
+  bodies = []; rings = [];
+  let k = 0;
+  defs.forEach((d, bi) => {
+    const b = { i0: k, i1: 0, share: d.share, ang: 0, rings: [], creases: d.creases || [], letter: !!d.letter,
+                hx: d.cx, hy: d.cy, cx: d.cx, cy: d.cy, area: 1, target: 1, c: 1, s: 0 };
+    for (const r of d.rings) {
+      const n = r.length / 2, i0 = k;
+      let a = 0;
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; a += r[2*i] * r[2*j+1] - r[2*j] * r[2*i+1]; }
+      a /= 2;
+      const ring = { i0, i1: i0 + n, hole: a < 0, rest: Math.abs(a), area: a, body: bi, table: r };
+      for (let i = 0; i < n; i++, k++) {
+        QX[k] = r[2*i]; QY[k] = r[2*i+1]; U[k] = i;
+        prev[k] = i0 + (i + n - 1) % n; next[k] = i0 + (i + 1) % n;
+        bodyOf[k] = bi; ringOf[k] = rings.length;
+      }
+      b.rings.push(ring); rings.push(ring);
+    }
+    b.i1 = k;
+    for (let i = b.i0; i < b.i1; i++) { X[i] = d.cx + QX[i] * d.start; Y[i] = d.cy + QY[i] * d.start; }
+    memory(b);
+    b.restArea = b.rings.reduce((t, r) => t + (r.hole ? 0 : r.rest), 0);
+    for (const c of b.creases) bindCrease(b, c);
+    bodies.push(b);
+  });
+  hold = null; quiet = 0; age = 0; good = older = null; fails = 0;
+}
+
+/* centre and spread of the remembered points, needed for fitting it to the squashed shape */
+function memory(b) {
+  let mx = 0, my = 0, xx = 0, xy = 0, yy = 0; const n = b.i1 - b.i0;
+  for (let i = b.i0; i < b.i1; i++) { mx += QX[i]; my += QY[i]; }
+  mx /= n; my /= n;
+  for (let i = b.i0; i < b.i1; i++) { const x = QX[i] - mx, y = QY[i] - my; xx += x * x; xy += x * y; yy += y * y; }
+  const det = xx * yy - xy * xy || 1; b.mx = mx; b.my = my; b.inv = [yy / det, -xy / det, xx / det];
+}
+/* Points drift and bunch up as shapes slide. Space them evenly again; each
+   point keeps its address (U) on the original outline, so memory is not worn down. */
+function respace() {
+  for (const r of rings) {
+    const n = r.i1 - r.i0;
+    // measure length with extra weight round inward folds, so tips keep enough points to stay smooth
+    if (bodies[r.body].letter) {
+      const w = new Float64Array(n);
+      for (let k = 0; k < n; k++) { const i = r.i0 + k, a = r.i0 + (k + n - 2) % n, c = r.i0 + (k + 2) % n; w[k] = smooth(0.3, 0.9, NX[c] * NY[a] - NY[c] * NX[a]) + (NX[a] * NX[c] + NY[a] * NY[c] < 0 && !r.hole && (X[a] + X[c] - 2 * X[i]) * NX[i] + (Y[a] + Y[c] - 2 * Y[i]) * NY[i] > 0 ? 1 : 0); }
+      let s = 0;
+      for (let k = 0; k < n; k++) { const i = r.i0 + k; let m = 0; for (let j = -3; j <= 4; j++) m = Math.max(m, Math.min(1, w[(k + j + n) % n]) * (1 - Math.abs(j - 0.5) / 5));
+        ARC[i] = s; s += Math.hypot(X[next[i]] - X[i], Y[next[i]] - Y[i]) * (1 + 2.5 * m); }
+      r.len = s;
+    }
+    const mean = r.len / n; let lo = 1e9, hi = 0;
+    for (let i = r.i0; i < r.i1; i++) { const l = (next[i] === r.i0 ? r.len : ARC[next[i]]) - ARC[i]; if (l < lo) lo = l; if (l > hi) hi = l; }
+    if (lo > mean * 0.35 && hi < mean * 1.8) continue;
+    const old = [X, Y, VX, VY, U].map(a => a.slice(r.i0, r.i1)), arc = ARC.slice(r.i0, r.i1), T = r.table;
+    for (let k = 0, i = 0; k < n; k++) {
+      const s = r.len * k / n; while (i < n - 1 && arc[i + 1] <= s) i++;
+      const j = (i + 1) % n, end = i === n - 1 ? r.len : arc[i + 1], t = clamp((s - arc[i]) / (end - arc[i] || 1), 0, 1), q = r.i0 + k;
+      X[q] = lerp(old[0][i], old[0][j], t); Y[q] = lerp(old[1][i], old[1][j], t);
+      VX[q] = lerp(old[2][i], old[2][j], t); VY[q] = lerp(old[3][i], old[3][j], t);
+      let du = old[4][j] - old[4][i]; du -= Math.round(du / n) * n;
+      const u = ((old[4][i] + du * t) % n + n) % n, a = Math.floor(u) % n, c = (a + 1) % n, f = u - Math.floor(u);
+      U[q] = u; QX[q] = lerp(T[2*a], T[2*c], f); QY[q] = lerp(T[2*a+1], T[2*c+1], f);
+    }
+    const b = bodies[r.body]; memory(b);
+    for (const c of b.creases) c.stale = true;       // re-pinned when next drawn
+  }
+}
+
+/* ---------- step ---------- */
+const CELL = 20;
+let gw = 0, gh = 0, heads = null, links = new Int32Array(0), items = new Int32Array(0), nItems = 0;
+
+function normals() {
+  for (let i = 0; i < N; i++) {
+    const p = prev[i], n = next[i];
+    let tx = X[n] - X[p], ty = Y[n] - Y[p]; const l = Math.hypot(tx, ty) || 1e-9;
+    NX[i] = ty / l; NY[i] = -tx / l;
+  }
+  for (const r of rings) { let s = 0; for (let i = r.i0; i < r.i1; i++) { ARC[i] = s; s += Math.hypot(X[next[i]] - X[i], Y[next[i]] - Y[i]); } r.len = s; }
+}
+
+function hash() {
+  gw = Math.ceil(W / CELL) + 1; gh = Math.ceil(H / CELL) + 1;
+  if (!heads || heads.length !== gw * gh) heads = new Int32Array(gw * gh);
+  heads.fill(-1); nItems = 0;
+  if (items.length < N * 12) { items = new Int32Array(N * 12); links = new Int32Array(N * 12); }
+  for (let i = 0; i < N; i++) {
+    const j = next[i];
+    const x0 = clamp(Math.min(X[i], X[j]) / CELL | 0, 0, gw - 1), x1 = clamp(Math.max(X[i], X[j]) / CELL | 0, 0, gw - 1);
+    const y0 = clamp(Math.min(Y[i], Y[j]) / CELL | 0, 0, gh - 1), y1 = clamp(Math.max(Y[i], Y[j]) / CELL | 0, 0, gh - 1);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (nItems >= items.length) return;
+      items[nItems] = i; links[nItems] = heads[y * gw + x]; heads[y * gw + x] = nItems++;
+    }
+  }
+}
+
+const nearB = new Int32Array(8), nearS = new Int32Array(8), nearD = new Float64Array(8), nearT = new Float64Array(8), nearF = new Float64Array(8);
+function contacts(h) {
+  const R = h + 7, R2 = R * R, fold = Math.min(h, 7), thin = S.mode === 'letters' ? 6 : Math.min(h, 5) / 2;
+  for (let i = 0; i < N; i++) {
+    const px = X[i], py = Y[i], bi = bodyOf[i], nx = NX[i], ny = NY[i], hole = rings[ringOf[i]].hole;
+    const x0 = clamp((px - R) / CELL | 0, 0, gw - 1), x1 = clamp((px + R) / CELL | 0, 0, gw - 1);
+    const y0 = clamp((py - R) / CELL | 0, 0, gh - 1), y1 = clamp((py + R) / CELL | 0, 0, gh - 1);
+    let m = 0;
+    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++)
+      for (let e = heads[gy * gw + gx]; e >= 0; e = links[e]) {
+        const a = items[e], b = next[a];
+        if (a === i || b === i) continue;
+        const same = bodyOf[a] === bi; let want = same ? fold : h;
+        if (!same && (hole || rings[ringOf[a]].hole)) continue;
+        const ax = X[a], ay = Y[a], ex = X[b] - ax, ey = Y[b] - ay;
+        const t = clamp(((px - ax) * ex + (py - ay) * ey) / (ex * ex + ey * ey + 1e-12), 0, 1);
+        const dx = px - ax - ex * t, dy = py - ay - ey * t, d2 = dx * dx + dy * dy;
+        if (d2 > R2) continue;
+        if (same) {
+          // only the facing wall of a fold counts; the far side of a thin stroke does not
+          if (NX[a] * nx + NY[a] * ny > -0.35) continue;
+          const back = dx * nx + dy * ny;             // > 0: that wall is behind us, so either we slipped through or it is our own far side
+          if (back > thin) continue;
+          if (ringOf[a] === ringOf[i]) {       // round the tip of a fold, points may sit as close as a small arc allows
+            let s = Math.abs(ARC[a] - ARC[i]); s = Math.min(s, rings[ringOf[i]].len - s);
+            if (back > 0 && s < 30) continue;         // just a tight outer corner
+            if (s < fold) continue;                   // right at the tip of a fold: neighbours, not a collision
+            want = Math.min(fold, 0.6 * s);
+          }
+        }
+        const key = bodyOf[a]; let s = 0;
+        while (s < m && nearB[s] !== key) s++;
+        if (s === m) { if (m === 8) continue; nearB[m] = key; nearD[m++] = Infinity; }
+        const gap = Math.sqrt(d2) - want;
+        if (gap < nearD[s]) { nearD[s] = gap; nearS[s] = a; nearT[s] = t; nearF[s] = want; }
+      }
+    for (let s = 0; s < m; s++) {
+      const a = nearS[s], b = next[a], t = nearT[s];
+      const ex = X[b] - X[a], ey = Y[b] - Y[a], el = Math.hypot(ex, ey) || 1e-9;
+      let sx = ey / el, sy = -ex / el;
+      if (t === 0) { sx = NX[a]; sy = NY[a]; } else if (t === 1) { sx = NX[b]; sy = NY[b]; }
+      const dx = X[i] - X[a] - ex * t, dy = Y[i] - Y[a] - ey * t, d = Math.sqrt(dx * dx + dy * dy);
+      let sd = dx * sx + dy * sy >= 0 ? d : -d, ux, uy;
+      if (sd > 0.3) { ux = dx / d; uy = dy / d; } else { ux = sx; uy = sy; }
+      const c = nearF[s] - sd; if (c <= 0) continue;
+      const k = Math.min(c, 5) * 0.5, w0 = 1 - t, w1 = t, ww = k / (w0 * w0 + w1 * w1);
+      X[i] += ux * k; Y[i] += uy * k;
+      X[a] -= ux * ww * w0; Y[a] -= uy * ww * w0;
+      X[b] -= ux * ww * w1; Y[b] -= uy * ww * w1;
+    }
+  }
+  walls();
+}
+function walls() {
+  for (let i = 0; i < N; i++) { X[i] = clamp(X[i], EDGE, W - EDGE); Y[i] = clamp(Y[i], EDGE, H - EDGE); }
+}
+
+/* Remove point-to-point zigzag only; real curves, even tight ones, pass through untouched. */
+let zigX, zigY;
+function iron() {
+  const f = S.mode === 'letters' ? 0.15 : 0.35;
+  if (!zigX || zigX.length !== N) { zigX = new Float64Array(N); zigY = new Float64Array(N); }
+  for (let i = 0; i < N; i++) { const l = prev[i], m = next[i]; zigX[i] = (X[l] + X[m]) / 2 - X[i]; zigY[i] = (Y[l] + Y[m]) / 2 - Y[i]; }
+  for (let i = 0; i < N; i++) { const l = prev[i], m = next[i];
+    X[i] += f * (zigX[i] - (zigX[l] + zigX[m]) / 2); Y[i] += f * (zigY[i] - (zigY[l] + zigY[m]) / 2); }
+}
+/* If a ring crosses itself within a few points, iron the little loop flat. */
+function unknot() {
+  for (const r of rings) {
+    const n = r.i1 - r.i0, at = k => r.i0 + k % n, reach = Math.min(14, n / 3 | 0);
+    for (let k = 0; k < n; k++) {
+      const a = at(k), b = next[a], ax = X[a], ay = Y[a], ux = X[b] - ax, uy = Y[b] - ay;
+      for (let j = reach; j >= 2; j--) {
+        const c = at(k + j), d = next[c], vx = X[d] - X[c], vy = Y[d] - Y[c], z = ux * vy - uy * vx;
+        if (Math.abs(z) < 1e-12) continue;
+        const wx = X[c] - ax, wy = Y[c] - ay, t = (wx * vy - wy * vx) / z, u = (wx * uy - wy * ux) / z;
+        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        for (let m = 1; m <= j; m++) { const q = at(k + m), f = m / (j + 1); X[q] = lerp(ax, X[d], f); Y[q] = lerp(ay, Y[d], f); PX[q] = X[q]; PY[q] = Y[q]; VX[q] = VY[q] = 0; }
+        break;
+      }
+    }
+  }
+}
+
+let hold = null, quiet = 0, moved = 0, age = 0, calm = 1;       // calm: 1 = lively, eases to 0 when left alone
+function step() {
+  const sw = S.swell / 100, so = S.soft / 100, h = S.seam;
+  const inner = (W - 2 * EDGE) * (H - 2 * EDGE);
+  const fill = lerp(0.42, 1.06, Math.pow(sw, 0.65));
+  const push = lerp(0.55, 1.0, sw), damp = lerp(0.45, 0.7, so);
+  const tension = lerp(0.42, 0.16, so), lim = clamp(h * 0.4 + 0.8, 1.2, 2.6) * Math.min(1, 0.3 + age++ / 80);     // gentle first moments
+  normals(); if (age % 3 === 0) { respace(); normals(); }
+  for (const b of bodies) {
+    const n = b.i1 - b.i0;
+    let cx = 0, cy = 0, area = 0;
+    for (let i = b.i0; i < b.i1; i++) { cx += X[i]; cy += Y[i]; }
+    cx /= n; cy /= n; b.cx = cx; b.cy = cy;
+    for (const r of b.rings) {
+      let a = 0; for (let i = r.i0; i < r.i1; i++) { const j = next[i]; a += (X[i]-cx) * (Y[j]-cy) - (X[j]-cx) * (Y[i]-cy); }
+      r.area = a / 2; if (!r.hole) area += r.area;
+    }
+    b.area = area; b.target = b.share * inner * fill;
+    // best linear fit of the remembered shape, part rigid and part stretch
+    let a = 0, c = 0, d = 0, e = 0;
+    for (let i = b.i0; i < b.i1; i++) {
+      const x = X[i] - cx, y = Y[i] - cy; const qx = QX[i] - b.mx, qy = QY[i] - b.my;
+      a += x * qx; c += x * qy; d += y * qx; e += y * qy;
+    }
+    const ang = Math.atan2(d - c, a + e) * (b.letter ? 0.75 : 1), co = Math.cos(ang), si = Math.sin(ang);
+    b.c = co; b.s = si;
+    const I = b.inv;
+    let A = a * I[0] + c * I[1], B = a * I[1] + c * I[2], C = d * I[0] + e * I[1], D = d * I[1] + e * I[2];
+    const det = Math.abs(A * D - B * C) || 1;
+    const grow = b.letter ? clamp(Math.sqrt(b.target / b.restArea), 0.6, 1.0) : Math.sqrt(b.target / b.restArea);
+    const q = grow / Math.sqrt(det), mix = det > 0.02 ? lerp(0.25, 0.7, so) : 0;
+    A = lerp(co * grow, A * q, mix); B = lerp(-si * grow, B * q, mix);
+    C = lerp(si * grow, C * q, mix); D = lerp(co * grow, D * q, mix);
+    const ks = b.letter ? lerp(0.05, 0.012, Math.sqrt(so)) : lerp(0.02, 0.0025, Math.sqrt(so)), most = push * (b.letter ? lerp(0.75, 0.4, so) : 1);
+    const rate = b.was ? (area - b.was) / b.target : 0; b.was = area;
+    const p = push * clamp((b.target - area) / b.target * 6 - rate * 18, -1, area < b.target * 0.7 ? 1.8 : 1);
+    let gx = 0, gy = 0, held = hold && hold.b === b;
+    if (held) {
+      gx = hold.x - (cx + co * hold.lx - si * hold.ly); gy = hold.y - (cy + si * hold.lx + co * hold.ly);
+      const g = Math.hypot(gx, gy), m = hold.grip * 0.06 / (1 + g * 0.06 / 1.5); gx *= m; gy *= m;       // a firm push, never enough to crush
+    }
+    let ox = 0, oy = 0;                 // letters lean back to their place in the word; a dragged one stays where it is dropped
+    if (held) { b.hx = cx; b.hy = cy; } else if (b.letter) {
+      ox = b.hx - cx; oy = b.hy - cy; const g = Math.hypot(ox, oy), m = 0.02 / (1 + g * 0.02 / 0.35); ox *= m; oy *= m;
+    }
+    const sig = b.target * 0.24;
+    for (const r of b.rings) {
+      // counters keep some opening so letters stay readable
+      const pr = r.hole ? 0.8 * clamp((-r.area / r.rest - lerp(1, 0.3, sw)) * 4, -1, 1) : p;
+      for (let i = r.i0; i < r.i1; i++) {
+        const l = prev[i], m = next[i], nx = NX[i], ny = NY[i];
+        const lx = (X[l] + X[m]) / 2 - X[i], ly = (Y[l] + Y[m]) / 2 - Y[i];
+        const ln = lx * nx + ly * ny, lt = -lx * ny + ly * nx;
+        // stop pushing into a fold once its tip is as tight as the seam
+        const hx = X[m] - X[l], hy = Y[m] - Y[l], bow = 8 * ln / (hx * hx + hy * hy + 0.5);
+        const tight = bow > 0 ? smooth(0.4, 1.3, bow * h * 0.8) : 0, pp = pr * (1 - tight), pull = b.letter && ln > 0 ? Math.min(2 * tension * ln, 0.15) : 2 * lerp(tension, 0.45, tight) * ln;   // capped, or tension unzips the folds that make a letter readable
+        const kf = r.hole ? ks * 2.5 : ks; let kx = kf * (cx + A * (QX[i] - b.mx) + B * (QY[i] - b.my) - X[i]), ky = kf * (cy + C * (QX[i] - b.mx) + D * (QY[i] - b.my) - Y[i]);
+        const kk = 1 / (1 + Math.hypot(kx, ky) / (r.hole ? most * 2 : most)); kx *= kk; ky *= kk;      // memory has a limited grip, so pressure can still fill gaps
+        let dx = VX[i] * damp + nx * (pp + pull) - ny * lt * 0.5 + kx + ox;
+        let dy = VY[i] * damp + ny * (pp + pull) + nx * lt * 0.5 + ky + oy;
+        if (held) { const u = X[i] - hold.x, v = Y[i] - hold.y, w = 0.45 + 0.8 * Math.exp(-(u*u + v*v) / sig); dx += gx * w; dy += gy * w; }
+        dx *= calm; dy *= calm;
+        const s = Math.hypot(dx, dy); if (s > lim) { dx *= lim / s; dy *= lim / s; }
+        PX[i] = X[i]; PY[i] = Y[i]; X[i] += dx; Y[i] += dy; VX[i] = dx; VY[i] = dy;
+      }
+    }
+  }
+  walls(); hash(); normals();
+  for (let k = 0; k < 4; k++) contacts(h);
+  iron(); unknot();
+  moved = 0;
+  for (let i = 0; i < N; i++) {
+    const v = Math.hypot(VX[i], VY[i]); let dx = X[i] - PX[i], dy = Y[i] - PY[i], m = Math.hypot(dx, dy);
+    if (m > v) { dx *= v / m; dy *= v / m; }           // contact may stop or turn a point, never speed it up
+    VX[i] = dx; VY[i] = dy; if (m > moved) moved = m;
+  }
+  if (++tick % 4 === 0) guard();
+}
+
+/* Safety net: every few steps, look for shapes that crossed. If any did, step
+   back to the last clean moment and ease off the finger. */
+let good = null, older = null, tick = 0, fails = 0, total = 0;
+const crossed = () => {
+  for (const b of bodies) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = b.i0; i < b.i1; i++) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); }
+    b.box = [x0, x1, y0, y1];
+    if (!(b.area > b.target * 0.12)) return true;
+  }
+  for (const b of bodies) for (const r of b.rings) if (!r.hole) for (let i = 0; i < N; i++) {
+    if (bodyOf[i] === r.body || X[i] <= b.box[0] || X[i] >= b.box[1] || Y[i] <= b.box[2] || Y[i] >= b.box[3] || rings[ringOf[i]].hole) continue;
+    if (inside(X, Y, r.i0, r.i1, X[i], Y[i])) return true;
+  }
+  if (S.mode !== 'letters') return false;
+  hash();                               // a fold that slipped through itself
+  for (let c = 0; c < heads.length; c++) for (let e = heads[c]; e >= 0; e = links[e]) for (let f = links[e]; f >= 0; f = links[f]) {
+    const i = items[e], j = items[f], a = next[i], b = next[j];
+    if (bodyOf[i] !== bodyOf[j] || i === j || a === j || b === i) continue;
+    const ux = X[a] - X[i], uy = Y[a] - Y[i], vx = X[b] - X[j], vy = Y[b] - Y[j], wx = X[j] - X[i], wy = Y[j] - Y[i], z = ux * vy - uy * vx;
+    if (Math.abs(z) < 1e-9) continue;
+    const t = (wx * vy - wy * vx) / z, u = (wx * uy - wy * ux) / z;
+    if (t > 0 && t < 1 && u > 0 && u < 1) return true;
+  }
+  return false;
+};
+const snap = () => [X, Y, QX, QY, U].map(a => a.slice());
+function guard() {
+  if (crossed()) {
+    fails++; total++;
+    const from = fails > 3 && older ? older : good;
+    if (from) { [X, Y, QX, QY, U].forEach((a, k) => a.set(from[k])); VX.fill(0); VY.fill(0);
+      for (const b of bodies) { memory(b); b.was = 0; for (const c of b.creases) c.stale = true; } }
+    if (hold) { hold.grip *= 0.6; if (fails > 3) hold.grip = 0; }
+    if (fails > 3) { good = older; fails = 0; }
+  } else {
+    if (tick % 40 === 0) older = good;
+    good = snap(); fails = 0; if (hold) hold.grip = Math.min(1, hold.grip + 0.02);
+  }
+}
+
+/* ---------- making blobs ---------- */
+function resample(P, spacing, min) {
+  const n = P.length / 2, L = [0];
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; L.push(L[i] + Math.hypot(P[2*j] - P[2*i], P[2*j+1] - P[2*i+1])); }
+  const m = Math.max(min || 12, Math.round(L[n] / spacing)), out = [];
+  for (let k = 0, i = 0; k < m; k++) {
+    const s = L[n] * k / m; while (L[i + 1] < s) i++;
+    const t = (s - L[i]) / (L[i+1] - L[i] || 1), j = (i + 1) % n;
+    out.push(lerp(P[2*i], P[2*j], t), lerp(P[2*i+1], P[2*j+1], t));
+  }
+  return out;
+}
+
+function makeBlobs() {
+  const n = S.count, inner = W * H, defs = [], w = [];
+  for (let i = 0; i < n; i++) w.push(Math.exp(rr(-1.15, 1.0)));
+  w.sort((a, b) => b - a);
+  const sum = w.reduce((a, b) => a + b);
+  const seeds = [];
+  for (let i = 0; i < n; i++) {
+    const share = w[i] / sum, r = Math.sqrt(share * inner / Math.PI);
+    let best = null, bs = -1e9;
+    for (let k = 0; k < 500; k++) {
+      const e = Math.max(r * 0.55, 34), x = rr(e, W - e), y = rr(e, H - e); let m = 1e9;
+      for (const q of seeds) m = Math.min(m, (Math.hypot(q.x - x, q.y - y)) / (q.r + r));
+      m = Math.min(m, 1.0) + rnd() * 0.03;
+      if (m > bs) { bs = m; best = { x, y, r, share }; }
+    }
+    seeds.push(best);
+  }
+  const spacing = clamp(Math.sqrt(n / 13) * 6.5, 5, 9);
+  for (const q of seeds) {
+    // a lumpy bean, mostly lying down
+    const asp = Math.exp(rr(0, 0.55)), ang = rr(-0.7, 0.7) + (rnd() < 0.25 ? 1.4 : 0), bend = rr(-0.5, 0.5);
+    const h2 = rr(0, 0.12), p2 = rr(0, 6.28), h3 = rr(0.03, 0.12), p3 = rr(0, 6.28), P = [], ca = Math.cos(ang), sa = Math.sin(ang);
+    for (let i = 0; i < 400; i++) {
+      const t = i / 400 * Math.PI * 2, f = q.r * (1 + h2 * Math.cos(2 * t + p2) + h3 * Math.cos(3 * t + p3));
+      let x = Math.cos(t) * f * asp, y = Math.sin(t) * f / asp; y += bend * (x * x / (q.r * asp * asp) - q.r * 0.35) / asp;
+      P.push(x * ca - y * sa, x * sa + y * ca);
+    }
+    // start small enough not to touch anyone
+    let gap = 1e9; for (const o of seeds) if (o !== q) gap = Math.min(gap, Math.hypot(o.x - q.x, o.y - q.y) * q.r / (q.r + o.r));
+    let far = 0; for (let i = 0; i < 400; i++) far = Math.max(far, Math.hypot(P[2*i], P[2*i+1]));
+    const start = clamp(Math.min(gap * 0.92, q.x - 12, q.y - 12, W - q.x - 12, H - q.y - 12) / far, 0.03, 0.62);
+    defs.push({ rings: [resample(P, spacing, 40)], cx: q.x, cy: q.y, share: q.share, start, creases: makeCreases(q.r, asp, ang) });
+  }
+  build(defs);
+}
+
+/* Loose creases ride inside a blob, placed relative to its outline. */
+function makeCreases(r, asp, ang) {
+  const out = [], big = r / Math.sqrt(W * H);
+  if (big < 0.09) return out;
+  const slits = big > 0.13 && rnd() < 0.5;
+  if (!slits && rnd() < 0.8) out.push({ kind: 'in', at: rnd(), len: r * rr(0.8, 1.35), turn: rr(-0.6, 0.6), curl: rr(-1.3, 1.3) });
+  if (slits) {
+    const k = big > 0.17 ? 2 + (rnd() * 2 | 0) : 1, a = -ang * 0.3 + rr(-0.15, 0.15), len = r * rr(0.65, 0.9), ox = r * rr(-0.2, 0.2);
+    for (let i = 0; i < k; i++) out.push({ kind: 'slit', x: ox + rr(-0.06, 0.06) * r, y: (i - (k - 1) / 2) * r * 0.4 / Math.sqrt(asp),
+      a: a + rr(-0.06, 0.06), len: len * rr(0.8, 1.1), curl: rr(-0.3, 0.3) });
+  }
+  return out;
+}
+function bindCrease(b, c) {
+  const M = 16, pts = [];
+  if (c.kind === 'in') {
+    const n = b.i1 - b.i0, want = c.at * n; let i = b.i0, bd = 1e9;
+    for (let k = b.i0; k < b.i1; k++) { let d = Math.abs(U[k] - want); d = Math.min(d, n - d); if (d < bd) { bd = d; i = k; } }
+    c.vert = i;
+    const p = prev[i], q = next[i], tx = QX[q] - QX[p], ty = QY[q] - QY[p], l = Math.hypot(tx, ty);
+    let a = Math.atan2(tx / l, -ty / l) + c.turn, x = QX[i], y = QY[i];
+    for (let k = 0; k < M; k++) { const s = c.len / M; x += Math.cos(a) * s; y += Math.sin(a) * s; a += c.curl / M; pts.push([x, y]); }
+  } else {
+    for (let k = 0; k < M; k++) { const t = k / (M - 1) - 0.5, u = t * c.len, v = c.curl * c.len * 0.28 * Math.sin(t * 6.28);
+      pts.push([c.x + u * Math.cos(c.a) - v * Math.sin(c.a), c.y + u * Math.sin(c.a) + v * Math.cos(c.a)]); }
+  }
+  c.w = [];
+  for (const [x, y] of pts) {
+    if (!inside(QX, QY, b.i0, b.i1, x, y)) break;
+    // mean value coordinates
+    const w = new Float64Array(b.i1 - b.i0); let sum = 0, near = 1e9;
+    for (let i = b.i0; i < b.i1; i++) {
+      const T = (i, j) => { const ax = QX[i]-x, ay = QY[i]-y, bx = QX[j]-x, by = QY[j]-y; return Math.tan(Math.atan2(ax*by - ay*bx, ax*bx + ay*by) / 2); };
+      const d = Math.hypot(QX[i] - x, QY[i] - y) || 1e-6; near = Math.min(near, d);
+      sum += w[i - b.i0] = (T(prev[i], i) + T(i, next[i])) / d;
+    }
+    if (near < c.len * 0.14 && c.w.length > 4) break;       // stop before the far side
+    for (let i = 0; i < w.length; i++) w[i] /= sum;
+    c.w.push(w);
+  }
+  c.ok = c.w.length > 7;
+}
+function inside(XX, YY, i0, i1, x, y) {
+  let r = false;
+  for (let i = i0, j = i1 - 1; i < i1; j = i++)
+    if ((YY[i] > y) !== (YY[j] > y) && x < (XX[j] - XX[i]) * (y - YY[i]) / (YY[j] - YY[i]) + XX[i]) r = !r;
+  return r;
+}
+
+/* ---------- making letters ---------- */
+const glyphs = {};
+function glyph(ch) {
+  if (glyphs[ch]) return glyphs[ch];
+  const G = 260, cv = document.createElement('canvas'); cv.width = cv.height = G;
+  const x = cv.getContext('2d', { willReadFrequently: true });
+  x.font = '700 150px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText(ch, G / 2, 180);
+  const d = x.getImageData(0, 0, G, G).data, v = (i, j) => d[(j * G + i) * 4 + 3] / 255 - 0.5;
+  // marching squares, ink kept on the same side so holes come out reversed
+  const seg = new Map(), pt = (i, j, e) => {
+    let a, b;
+    if (e === 0) { a = v(i, j); b = v(i+1, j); return [i + a / (a - b), j]; }
+    if (e === 1) { a = v(i+1, j); b = v(i+1, j+1); return [i + 1, j + a / (a - b)]; }
+    if (e === 2) { a = v(i, j+1); b = v(i+1, j+1); return [i + a / (a - b), j + 1]; }
+    a = v(i, j); b = v(i, j+1); return [i, j + a / (a - b)];
+  };
+  const id = (i, j, e) => e === 0 ? `h${i},${j}` : e === 2 ? `h${i},${j+1}` : e === 3 ? `v${i},${j}` : `v${i+1},${j}`;
+  const T = [[],[3,0],[0,1],[3,1],[1,2],[3,0,1,2],[0,2],[3,2],[2,3],[2,0],[0,1,2,3],[2,1],[1,3],[1,0],[0,3],[]];
+  for (let j = 0; j < G - 1; j++) for (let i = 0; i < G - 1; i++) {
+    const c = (v(i,j) > 0) | (v(i+1,j) > 0) << 1 | (v(i+1,j+1) > 0) << 2 | (v(i,j+1) > 0) << 3, t = T[c];
+    for (let k = 0; k < t.length; k += 2) seg.set(id(i, j, t[k]), [id(i, j, t[k+1]), pt(i, j, t[k])]);
+  }
+  let loops = [];
+  while (seg.size) {
+    let k = seg.keys().next().value; const P = [];
+    while (seg.has(k)) { const s = seg.get(k); seg.delete(k); P.push(s[1][0], s[1][1]); k = s[0]; }
+    if (P.length > 30) loops.push(P);
+  }
+  if (!loops.length) return glyphs[ch] = null;
+  const area = P => { let a = 0; const n = P.length / 2; for (let i = 0; i < n; i++) { const j = (i+1) % n; a += P[2*i]*P[2*j+1] - P[2*j]*P[2*i+1]; } return a / 2; };
+  const big = loops.reduce((a, b) => Math.abs(area(a)) > Math.abs(area(b)) ? a : b);
+  if (area(big) < 0) loops = loops.map(P => { const o = []; for (let i = P.length - 2; i >= 0; i -= 2) o.push(P[i], P[i+1]); return o; });
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const P of loops) for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i+1]); y1 = Math.max(y1, P[i+1]); }
+  return glyphs[ch] = { loops, x0, y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/* Break the phrase into rows that suit the frame; splitting inside a word costs extra. */
+function rowsOf(text, rep) {
+  const L = []; let gap = false;
+  for (let r = 0; r < rep; r++) { gap = 'rep';
+    for (const ch of text) { if (/\s/.test(ch)) { gap = gap || 'word'; continue; }
+      const g = glyph(ch); if (g) { L.push({ ch, g, gap, w: Math.max(g.w, 42) + 14 }); gap = false; } } }
+  if (!L.length) return [];
+  const n = L.length, sum = [0]; L.forEach((l, i) => sum.push(sum[i] + l.w));
+  let best = null, bc = 1e9;
+  for (let k = 1; k <= Math.min(n, 12); k++) {
+    const rh = H / k, cost = Array.from({ length: k + 1 }, () => Array(n + 1).fill(1e9)), from = cost.map(r => r.slice());
+    cost[0][0] = 0;
+    for (let r = 1; r <= k; r++) for (let j = r; j <= n; j++) for (let i = r - 1; i < j; i++) {
+      if (cost[r-1][i] > 1e8) continue;
+      const stretch = Math.log(rh / 122 / (W / (sum[j] - sum[i])) / 1.15);     // 0 = natural proportions, a bit tall
+      const brk = i === 0 || L[i].gap ? 0 : 1.5;
+      const c = cost[r-1][i] + stretch * stretch * (j - i) / n * (stretch < 0 ? 2.2 : 1) + brk;
+      if (c < cost[r][j]) { cost[r][j] = c; from[r][j] = i; }
+    }
+    if (cost[k][n] < bc) { bc = cost[k][n]; best = []; for (let r = k, j = n; r > 0; r--) { const i = from[r][j]; best.unshift(L.slice(i, j)); j = i; } }
+  }
+  return best;
+}
+
+function makeLetters() {
+  const rows = rowsOf(S.text, S.repeat), defs = [], iw = W - 2 * EDGE, ih = H - 2 * EDGE;
+  const n = rows.reduce((t, r) => t + r.length, 0);
+  const spacing = clamp(Math.sqrt(n / 10) * 6.5, 5.5, 8.5);
+  // rows with wider letters come out a little shorter
+  const natural = rows.map(r => Math.pow(1 / r.reduce((t, l) => t + l.w, 0), 0.4)), ns = natural.reduce((a, b) => a + b, 0);
+  let y = EDGE;
+  rows.forEach((row, ri) => {
+    const h = ih * natural[ri] / ns, sum = row.reduce((t, l) => t + l.w, 0); let x = EDGE;
+    for (const l of row) {
+      const w = iw * l.w / sum, g = l.g, small = g.h < 55;
+      const pad = Math.min(w, h) * 0.07;
+      let sx = (w - 2 * pad) / g.w, sy = (h - 2 * pad) / g.h, oy = 0;
+      if (small) { sx = sy = Math.min(sx, h / 150); oy = ((g.y0 + g.h / 2) - 126) * h / 150; }   // . , - ' stay put
+      if (sx > sy * 1.5) sx = sy * 1.5;
+      const cx = x + w / 2, cy = clamp(y + h / 2 + oy, y + pad + g.h * sy / 2, y + h - pad - g.h * sy / 2);
+      const tilt = S.seed === 7 ? 0 : rr(-0.1, 0.1), ca = Math.cos(tilt), sa = Math.sin(tilt), fit = S.seed === 7 ? 1 : rr(0.86, 1);
+      const R = g.loops.map(P => { const o = []; for (let i = 0; i < P.length; i += 2) {
+        const u = (P[i] - g.x0 - g.w / 2) * sx * fit, v = (P[i+1] - g.y0 - g.h / 2) * sy * fit; o.push(u * ca - v * sa, u * sa + v * ca); }
+        return resample(o, spacing, 16); });
+      defs.push({ rings: R, cx, cy, share: w * h / (iw * ih) * (S.seed === 7 ? 1 : rr(0.8, 1.25)), start: 0.7, letter: true });
+      x += w;
+    }
+    y += h;
+  });
+  const t = defs.reduce((a, d) => a + d.share, 0); for (const d of defs) d.share /= t;
+  build(defs);
+}
+
+function remake() {
+  seed = S.seed * 7919; [W, H] = FRAMES[S.frame];
+  S.mode === 'letters' ? makeLetters() : makeBlobs();
+  fit(); wake();
+}
+
+/* ---------- outlines ---------- */
+function outline(r) {               // smoothed ring as [x,y,...]
+  const o = new Array(2 * (r.i1 - r.i0)); let k = 0;
+  for (let i = r.i0; i < r.i1; i++) { const p = prev[i], n = next[i];
+    o[k++] = (X[p] + 6 * X[i] + X[n]) / 8; o[k++] = (Y[p] + 6 * Y[i] + Y[n]) / 8; }
+  return o;
+}
+const LX = -0.66, LY = -0.75;       // light from the upper left
+function highlightsOf(r, size) {
+  const n = r.i1 - r.i0; if (r.hole || n < 20) return [];
+  const O = outline(r), sx = new Float64Array(n), sy = new Float64Array(n), wd = new Float64Array(n);
+  const ds = (() => { let l = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; l += Math.hypot(O[2*j]-O[2*i], O[2*j+1]-O[2*i+1]); } return l / n; })();
+  const k = Math.max(2, Math.round(16 / ds)), at = i => ((i % n) + n) % n;
+  for (let i = 0; i < n; i++) {
+    let x = 0, y = 0; for (let j = -k; j <= k; j++) { x += NX[r.i0 + at(i + j)]; y += NY[r.i0 + at(i + j)]; }
+    const l = Math.hypot(x, y) || 1; sx[i] = x / l; sy[i] = y / l;
+  }
+  const max = clamp(size * 0.036, 2.5, 8), inset = clamp(size * 0.036, 4, 9), kc = Math.max(3, Math.round(26 / ds));
+  for (let i = 0; i < n; i++) {
+    const a = at(i - kc), b = at(i + kc);
+    const turn = Math.asin(clamp(sx[a] * sy[b] - sy[a] * sx[b], -1, 1));       // + = convex
+    const lit = smooth(0.5, 1.0, sx[i] * LX + sy[i] * LY);
+    wd[i] = max * lit * smooth(0.1, 1.0, turn);
+  }
+  // widen each stroke along the edge so it trails off instead of stopping
+  const tr = Math.max(3, Math.round(size * 0.13 / ds)), w2 = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let m = 0, t = 0; for (let j = -tr; j <= tr; j++) { const f = 1 - Math.abs(j) / (tr + 1); m += wd[at(i + j)] * f; t += f; } w2[i] = m / t * 1.5; }
+  const out = []; let s0 = 0; while (s0 < n && w2[s0] > 0.35) s0++;
+  if (s0 === n) return out;
+  for (let c = 1; c <= n; c++) {
+    let i = s0 + c; if (w2[at(i)] <= 0.35) continue;
+    const A = [], B = []; let len = 0, top = 0;
+    for (; c <= n && w2[at(i)] > 0.35; c++, i++) {
+      const j = at(i), w = Math.min(w2[j], max) - 0.35, x = O[2*j], y = O[2*j+1]; top = Math.max(top, w); len += ds;
+      A.push(x - sx[j] * inset, y - sy[j] * inset); B.push(x - sx[j] * (inset + w), y - sy[j] * (inset + w));
+    }
+    if (len < 22 || top < 0.9) continue;
+    const P = A; for (let j = B.length - 2; j >= 0; j -= 2) P.push(B[j], B[j+1]);
+    out.push(P);
+  }
+  return out;
+}
+/* A crease is a closed sliver: flared where it leaves the edge, thin along the run, blunt drop at the tip. */
+function creaseShapes(b, c) {
+  if (c.stale) { bindCrease(b, c); c.stale = false; }
+  if (!c.ok) return null;
+  const P = [], h = S.seam, big = Math.sqrt(b.area);
+  if (c.kind === 'in') { const i = c.vert; P.push([X[i] + NX[i] * h * 0.6, Y[i] + NY[i] * h * 0.6], [X[i] - NX[i] * 2, Y[i] - NY[i] * 2]); }
+  for (const w of c.w) { let x = 0, y = 0; for (let i = 0; i < w.length; i++) { x += w[i] * X[b.i0 + i]; y += w[i] * Y[b.i0 + i]; } P.push([x, y]); }
+  // even, dense centre line
+  let Q = []; for (let k = 0; k < P.length - 1; k++) for (let s = 0; s < 3; s++) {
+    const p0 = P[Math.max(0, k-1)], p1 = P[k], p2 = P[k+1], p3 = P[Math.min(P.length-1, k+2)], t = s / 3;
+    Q.push([0, 1].map(d => 0.5 * (2*p1[d] + (p2[d]-p0[d])*t + (2*p0[d]-5*p1[d]+4*p2[d]-p3[d])*t*t + (3*p1[d]-p0[d]-3*p2[d]+p3[d])*t*t*t)));
+  }
+  Q.push(P[P.length-1]);
+  // a badly bent shape can throw its crease outside itself: keep only the part that is inside
+  { let from = 0, best = [0, 0]; const skip = c.kind === 'in' ? 6 : 0;
+    for (let i = 0; i <= Q.length; i++) if (i === Q.length || (i >= skip && !inside(X, Y, b.i0, b.i1, Q[i][0], Q[i][1]))) { if (i - from > best[1] - best[0]) best = [from, i]; from = i + 1; if (skip) break; }
+    Q = Q.slice(best[0], best[1]); if (Q.length < 8) return null; }
+  const n = Q.length, L = [0]; for (let i = 1; i < n; i++) L.push(L[i-1] + Math.hypot(Q[i][0]-Q[i-1][0], Q[i][1]-Q[i-1][1]));
+  const len = L[n-1], drop = clamp(h * 0.45 + big * 0.01, 2, 8), thinW = Math.max(h * 0.42, 0.9), A = [], B = [], hiA = [], hiB = [];
+  const tip = d => { const u = d / (drop * 5); return u < 0.16 ? Math.sqrt(1 - (1 - u / 0.16) ** 2) : 1 - smooth(0.16, 1, u); };
+  const dir = i => { const p = Q[Math.max(0, i-1)], q = Q[Math.min(n-1, i+1)], l = Math.hypot(q[0]-p[0], q[1]-p[1]) || 1; return [(q[0]-p[0])/l, (q[1]-p[1])/l]; };
+  for (let i = 0; i < n; i++) {
+    const [tx, ty] = dir(i), end = len - L[i];
+    const cap = d => { const u = clamp(d / drop, 0, 1); return Math.sqrt(1 - (1 - u) * (1 - u)); };
+    let w = thinW * cap(end) + (drop - thinW) * tip(end);
+    if (c.kind === 'in') w += Math.exp(-L[i] / (drop * 1.6)) * drop * 1.5; else w = Math.max(w * cap(L[i]), (thinW + (drop * 0.75 - thinW) * tip(L[i])) * cap(L[i]));
+    w = Math.max(w, 0.05);
+    A.push(Q[i][0] + ty * w, Q[i][1] - tx * w); B.push(Q[i][0] - ty * w, Q[i][1] + tx * w);
+    const u = L[i] / len;
+    if (u > 0.5) { const k = Math.sin(Math.PI * Math.pow((u - 0.5) / 0.5, 1.5)) * drop * 0.65, o = w + 2.5 + drop * 0.35;
+      let nx = ty, ny = -tx; if (nx * LX + ny * LY > 0) { nx = -nx; ny = -ny; }
+      hiA.push(Q[i][0] + nx * o, Q[i][1] + ny * o); hiB.push(Q[i][0] + nx * (o + k), Q[i][1] + ny * (o + k)); }
+  }
+  const rev = (a, b) => { const o = a.slice(); for (let j = b.length - 2; j >= 0; j -= 2) o.push(b[j], b[j+1]); return o; };
+  return { dark: rev(A, B), light: hiA.length > 6 ? rev(hiA, hiB) : null };
+}
+
+/* ---------- drawing ---------- */
+const cv = $('c'), ctx = cv.getContext('2d');
+let view = { k: 1, x: 0, y: 0, d: 1 };
+function fit() {
+  const r = $('stage').getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  const pad = r.width < 500 ? 8 : 22, k = Math.min((r.width - 2 * pad) / W, (r.height - 2 * pad) / H);
+  view = { k, x: (r.width - W * k) / 2, y: (r.height - H * k) / 2, d };
+}
+function trace(g, P) {              // closed quadratic through the midpoints
+  const n = P.length; let mx = (P[n-2] + P[0]) / 2, my = (P[n-1] + P[1]) / 2; g.moveTo(mx, my);
+  for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; g.quadraticCurveTo(P[i], P[i+1], (P[i] + P[j]) / 2, (P[i+1] + P[j+1]) / 2); }
+  g.closePath();
+}
+function poly(g, P) { g.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) g.lineTo(P[i], P[i+1]); g.closePath(); }
+function paintFlat(g) {
+  g.fillStyle = INK; g.fillRect(0, 0, W, H);
+  normals();
+  g.fillStyle = S.color;
+  for (const b of bodies) { g.beginPath(); for (const r of b.rings) trace(g, outline(r)); g.fill('evenodd'); }
+  const cr = []; for (const b of bodies) for (const c of b.creases) { const s = creaseShapes(b, c); if (s) cr.push(s); }
+  g.fillStyle = INK; for (const s of cr) { g.beginPath(); poly(g, s.dark); g.fill(); }
+  if (S.hi) {
+    g.fillStyle = WHITE; g.beginPath();
+    for (const b of bodies) for (const r of b.rings) for (const P of highlightsOf(r, Math.sqrt(b.area))) poly(g, P);
+    for (const s of cr) if (s.light) poly(g, s.light);
+    g.fill();
+  }
+}
+/* ---------- inflated look ----------
+   The flat drawing becomes a mask. A membrane is blown up over it, held down
+   at every seam (a Poisson solve, coarse to fine, on the graphics card). Its
+   height gives the normals, and those get lit like thin rubber.
+   A shape squeezed below its natural size bulges higher, and a finger dents it. */
+const puff = (() => {
+  const glc = document.createElement('canvas'), mk = document.createElement('canvas'), mg = mk.getContext('2d');
+  let gl = null, solve, shade, maskTex, levels = [], size = '', fmt, tips = [];
+  const VS = `#version 300 es
+void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+  const HEAD = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D mask, field; uniform vec2 dim; out vec4 o;
+`;
+  const SOLVE = HEAD + `uniform float cell, lod; uniform int first; uniform vec2 from;
+vec4 at(ivec2 p){ return any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, ivec2(dim))) ? vec4(0) : texelFetch(field, p, 0); }
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); vec2 uv = gl_FragCoord.xy / dim;
+  if (first == 1) {                       // start from the coarser level
+    vec2 q = uv * from - .5; ivec2 i = ivec2(floor(q)), m = ivec2(from) - 1; vec2 f = q - floor(q);
+    #define T(a,b) texelFetch(field, clamp(i + ivec2(a,b), ivec2(0), m), 0)
+    o = mix(mix(T(0,0), T(1,0), f.x), mix(T(0,1), T(1,1), f.x), f.y); return;
+  }
+  vec4 k = textureLod(mask, uv, lod); float src = k.g * 4. - 1., m = k.r;
+  vec4 s = at(p + ivec2(1,0)) + at(p - ivec2(1,0)) + at(p + ivec2(0,1)) + at(p - ivec2(0,1));
+  float u = max(0., (s.x + 4. * src * m * cell * cell) / (4. + 40. * (1. - m)));
+  float w = 100. * cell * cell;           // second channel: how crowded it is around here
+  float v = 2.5 * cell * cell;             // third and fourth: how far forward the neighbourhood sits, over a wider area
+  o = vec4(u, (s.y * .25 + w * m) / (1. + w), (s.zw * .25 + v * k.br) / (1. + v));
+}`;
+  const SHADE = HEAD + `uniform vec2 px; uniform float cell, amount, shine, lumen, wrinkle, depth, level; uniform vec3 tint;
+uniform vec2 world; uniform int tips; uniform vec4 tip[48], tipDir[48];   // x, y, reach, shape number / direction, strength, seed
+void main(){
+  vec2 uv = vec2(gl_FragCoord.x, px.y - gl_FragCoord.y) / px;
+  float cov = textureLod(mask, uv, 0.).r;
+  // smooth lookup of height, slope and crowding
+  vec2 q = uv * dim - .5, f = fract(q); ivec2 i = ivec2(floor(q)), top = ivec2(dim) - 1;
+  vec2 f2 = f * f, f3 = f2 * f, g = 1. - f;
+  vec2 w[4], d[4];
+  w[0] = g*g*g/6.; w[1] = (4. - 6.*f2 + 3.*f3)/6.; w[2] = (1. + 3.*f + 3.*f2 - 3.*f3)/6.; w[3] = f3/6.;
+  d[0] = -.5*g*g; d[1] = -2.*f + 1.5*f2; d[2] = .5 + f - 1.5*f2; d[3] = .5*f2;
+  float u = 0., crowd = 0.; vec2 near2 = vec2(0), s = vec2(0);
+  for (int b = 0; b < 4; b++) for (int a = 0; a < 4; a++) {
+    vec4 t = texelFetch(field, clamp(i + ivec2(a - 1, b - 1), ivec2(0), top), 0); near2 += t.zw * w[a].x * w[b].y;
+    u += t.x * w[a].x * w[b].y; crowd += t.y * w[a].x * w[b].y;
+    s += t.x * vec2(d[a].x * w[b].y, w[a].x * d[b].y);
+  }
+  s /= cell;
+  vec3 n = normalize(vec3(-s * .5 * amount, sqrt(max(u, 0.)) + .015));
+
+  // puckers: folds that fan out from where a crease ends, fading as they go
+  float valley = 0.;
+  if (wrinkle > 0.) {
+    vec2 at = uv * world, push = vec2(0); float me = texelFetch(mask, ivec2(uv * px), 0).b * 255.;
+    for (int k = 0; k < tips; k++) {
+      if (abs(tip[k].w - me) > .5) continue;
+      vec2 d = at - tip[k].xy; float R = tip[k].z, l = length(d); if (l > R * 4. || l < .01) continue;
+      d /= l; float th = atan(d.y, d.x), e = tipDir[k].w;
+      float ahead = .3 + .7 * smoothstep(-.5, .6, dot(d, tipDir[k].xy));
+      float reach = R * (.75 + .3 * sin(th * 3. + e * 1.7) + .25 * sin(th * 5. + e * 4.1));
+      float bend = .16 * sin(l / R * 1.1 + e), near = exp(-l / R * 1.3);      // small folds die out first, a few long ones carry on
+      float a = 5. * (th + bend) + e, b = 9. * (th + bend * .7) + e * 2.3, c = 16. * th + e * 3.1;
+      float f = .6 * cos(a) + .45 * cos(b) * (.35 + near) + .5 * cos(c) * near;
+      float df = -.6 * 5. * sin(a) - .45 * 9. * sin(b) * (.35 + near) - .5 * 16. * sin(c) * near;
+      float w = tipDir[k].z * ahead * exp(-l / reach) * smoothstep(0., .25, l / R) * smoothstep(4., 2., l / R);
+      float sharp = .8 + .5 * smoothstep(0., -1., f);              // valleys a little tighter than the rounds
+      push += vec2(-d.y, d.x) * df * sharp * w; valley += max(0., -f) * w;
+    }
+    n = normalize(n - vec3(push * wrinkle * .2, 0.) * (n.z + .15));
+    valley = min(valley * wrinkle, 1.);
+  }
+
+  float peak = max(tint.r, max(tint.g, tint.b)) + .001;
+  vec3 hue = tint / peak;
+  vec3 deep = pow(hue, vec3(1.75)) * peak * .62;      // light that has gone through a lot of rubber
+  vec3 pale = pow(hue, vec3(.42)) * mix(peak, 1., .3);
+  float key = dot(n, normalize(vec3(-.36, -.55, .75))) * .5 + .5;
+  float fill = dot(n, normalize(vec3(.7, .45, .55))) * .5 + .5;
+  float close = max(smoothstep(.5, .95, crowd), .55);
+  vec3 c = mix(deep * .55, tint, smoothstep(.15, .85, key));
+  float lit = clamp((key - .55) / .45, 0., 1.);
+  c = mix(c, pale, lit * lit * .9);
+  c += deep * fill * fill * .3;
+  float edge = 1. - smoothstep(0., .8, n.z); edge *= edge;
+  vec3 glow = pow(hue, vec3(1.35)) * peak * .95;
+  c = mix(c, mix(deep * .4, glow, close), edge * .9);  // glows where dough meets dough, falls dark at open gaps
+  // light inside the rubber: pale where it faces us, hot and saturated where it turns away
+  float face = smoothstep(.25, .98, n.z);
+  vec3 inner = mix(pow(hue, vec3(1.15)) * peak * 1.05, pow(hue, vec3(.5)) * mix(peak, 1., .25), face * face) * mix(.72, 1.06, key);
+  inner = mix(inner, pow(hue, vec3(1.6)) * peak * .75, (1. - close) * edge * .8);
+  c = mix(c, inner, lumen * .8);
+  c *= mix(vec3(1.), hue * .55 + .1, valley * .55);
+  {                                       // one big soft window, tighter and brighter as shine goes up
+    vec3 r = reflect(vec3(0., 0., -1.), n);
+    vec2 a = (r.xy - vec2(-.42, -.6)) * mat2(.82, -.57, .57, .82) / vec2(.40, .24);
+    float d = length(a * a), wide = mix(3.4, 1.2, shine);
+    float box = 1. - smoothstep(mix(-.6, .4, shine), wide, d);
+    float back = 1. - smoothstep(0., 1.4, length((r.xy - vec2(.72, .5)) / vec2(.24, .32)));
+    c += smoothstep(0., .25, shine) * smoothstep(-.75, .25, r.z) * (mix(vec3(1.), pow(hue, vec3(.2)), .5) * box * box * mix(.16, .75, shine) + pale * back * .2 * shine);
+  }
+  // depth: shapes further back are darker and redder, and sit in the shade of the ones in front
+  float id = floor(texelFetch(mask, ivec2(uv * px), 0).b * 255. + .5), own = clamp(level * .85 + fract(id * .618) * .15, 0., 1.);
+  float back = (1. - smoothstep(.1, .85, own)) * depth;
+  c *= pow(hue + .004, vec3(back * .42)) * (1. - back * .28) * (1. + .08 * depth * own);
+  vec2 fall = (uv - vec2(.42, .36)) * vec2(1., 1.1);
+  c *= mix(vec3(1.), pow(hue + .004, vec3(.4)) * .62, smoothstep(.2, 1., length(fall)) * depth);
+  // soft shade thrown on whatever lies below, a little down and to the right
+  vec2 sq = (uv - vec2(5., 9.) / world) * dim - .5, sf = fract(sq); ivec2 si = ivec2(floor(sq));
+  #define F(a,b) texelFetch(field, clamp(si + ivec2(a,b), ivec2(0), top), 0).w
+  float shade = smoothstep(.03, .75, mix(mix(F(0,0), F(1,0), sf.x), mix(F(0,1), F(1,1), sf.x), sf.y)) * mix(.35, .95, depth);
+  vec3 under = pow(hue, vec3(1.7)) * peak * .05 * lumen;
+  c = c / (1. + max(0., max(c.r, max(c.g, c.b)) - .85) * .3);
+  c = pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+  c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.;
+  o = vec4(c * cov + pow(under, vec3(1. / 2.2)) * shade * (1. - cov), cov + (1. - cov) * shade);
+}`;
+  function program(fs) {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h);
+      if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
+    gl.linkProgram(p); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0;
+    for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); }
+    return { p, u };
+  }
+  function init() {
+    gl = glc.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }); if (!gl) return;
+    const full = gl.getExtension('EXT_color_buffer_float');
+    if (!full && !gl.getExtension('EXT_color_buffer_half_float')) { gl = null; return; }
+    fmt = full ? [gl.RGBA32F, gl.FLOAT] : [gl.RGBA16F, gl.HALF_FLOAT];
+    solve = program(SOLVE); shade = program(SHADE); gl.bindVertexArray(gl.createVertexArray());
+    maskTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    levels = []; size = '';
+  }
+  function grid() {
+    if (size === W + 'x' + H) return; size = W + 'x' + H;
+    for (const l of levels) for (const t of l.t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+    levels = [[32, 30], [16, 24], [8, 20], [4, 16], [2, 14]].map(([c, runs]) => {
+      const w = Math.round(W / c), h = Math.round(H / c), t = [0, 1].map(() => {
+        const tex = gl.createTexture(), fb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt[0], w, h);
+        for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return { tex, fb }; });
+      return { w, h, runs, cell: W / w, t };
+    });
+  }
+  /* Which shape and how far forward are two separate things here: b.num says
+     which, b.layer says how far. Neighbours get different layers where possible. */
+  const LAYERS = 4; let sorted = null, age2 = 0;
+  function layer() {
+    const fresh = sorted !== bodies; if (!fresh && ++age2 % 45) return; if (fresh) { sorted = bodies; age2 = 0; bodies.forEach((b, i) => { b.num = i + 1; b.layer = -1; }); }
+    const reach = S.seam + 9, near = bodies.map(() => []);
+    const box = bodies.map(b => { let q = [1e9, -1e9, 1e9, -1e9]; for (let i = b.i0; i < b.i1; i++) q = [Math.min(q[0], X[i]), Math.max(q[1], X[i]), Math.min(q[2], Y[i]), Math.max(q[3], Y[i])]; return q; });
+    bodies.forEach((a, i) => bodies.forEach((b, j) => { if (j <= i) return; const p = box[i], q = box[j];
+      if (p[0] > q[1] + reach || q[0] > p[1] + reach || p[2] > q[3] + reach || q[2] > p[3] + reach) return;
+      let c = 0; for (let k = a.i0; k < a.i1; k += 2) for (let l = b.i0; l < b.i1; l += 2) if ((X[k] - X[l]) ** 2 + (Y[k] - Y[l]) ** 2 < reach * reach) { c++; break; }
+      if (c) { near[i].push([j, c]); near[j].push([i, c]); } }));
+    bodies.map((b, i) => i).sort((a, b) => near[b].length - near[a].length || a - b).forEach(i => { const b = bodies[i];
+      const cost = [0, 0, 0, 0]; for (const [j, c] of near[i]) if (bodies[j].layer >= 0) cost[bodies[j].layer] += c;
+      let best = b.layer < 0 ? (b.num * 7 + 2) % LAYERS : b.layer; const from = best;       // stays put unless it clashes
+      for (let k = 1; k < LAYERS; k++) { const t = (from + k) % LAYERS; if (cost[t] < cost[best] - (b.layer < 0 ? 0 : 3)) best = t; } b.layer = best; });
+  }
+  const code = v => Math.round(clamp((v + 1) / 4, 0, 1) * 255);
+  /* Outlines for drawing. Where a shape faces one that lies further back, its
+     edge swells out over it, easing in and out along the edge. Its own folds
+     and holes face nobody, so they stay open. */
+  function outlines() {
+    normals(); hash(); const reach = S.seam + 12, R2 = reach * reach, span = Math.ceil(reach / CELL);
+    for (const b of bodies) { b.path = new Path2D(); b.holes = null;
+      for (const r of b.rings) {
+        const O = outline(r); if (r.hole) { trace(b.holes ||= new Path2D(), O); continue; }
+        const n = r.i1 - r.i0; let w = new Float64Array(n), any = false;
+        if (S.overlap && b.layer) for (let i = 0; i < n; i++) { const p = r.i0 + i, cx = X[p] / CELL | 0, cy = Y[p] / CELL | 0; let best = R2;
+          for (let y = Math.max(0, cy - span); y <= Math.min(gh - 1, cy + span); y++) for (let x = Math.max(0, cx - span); x <= Math.min(gw - 1, cx + span); x++)
+            for (let e = heads[y * gw + x]; e >= 0; e = links[e]) { const q = items[e], o = bodies[bodyOf[q]]; if (o === b || o.layer >= b.layer) continue; const d = (X[q] - X[p]) ** 2 + (Y[q] - Y[p]) ** 2; if (d < best) best = d; }
+          if (best < R2) { w[i] = 1; any = true; } }
+        if (any) { const k = Math.max(2, Math.round(S.overlap * 1.5 / (r.len / n)));
+          for (let pass = 0; pass < 3; pass++) { const v = new Float64Array(n); let sum = 0; for (let j = -k; j <= k; j++) sum += w[((j % n) + n) % n]; for (let i = 0; i < n; i++) { v[i] = sum / (2 * k + 1); sum += w[(i + k + 1) % n] - w[(i - k + n * 4) % n]; } w = v; }
+          for (let i = 0; i < n; i++) { let x = 0, y = 0; for (let j = -4; j <= 4; j++) { const q = r.i0 + (((i + j) % n) + n) % n; x += NX[q]; y += NY[q]; } const l = Math.hypot(x, y) || 1, d = S.overlap * w[i]; O[2*i] += x / l * d; O[2*i+1] += y / l * d; } }
+        trace(b.path, O);
+      } }
+  }
+  function mask(k, L) {
+    const w = Math.round(W * k), h = Math.round(H * k); if (mk.width !== w || mk.height !== h) { mk.width = w; mk.height = h; }
+    mg.setTransform(w / W, 0, 0, h / H, 0, 0); mg.fillStyle = `rgb(0,${code(1)},0)`; mg.fillRect(0, 0, W, H);
+    tips = []; const mine = bodies.filter(b => b.layer === L), up = b => clamp(Math.pow(b.target / b.area || 1, 1.6), 0.75, 1.9);
+    mine.forEach(b => { const num = b.num, u = up(b);
+      if (hold && hold.b === b) {        // the finger dents it, the rest swells to make up for it
+        const r = Math.sqrt(b.area) * 0.42, g = mg.createRadialGradient(hold.x, hold.y, r * 0.15, hold.x, hold.y, r);
+        g.addColorStop(0, `rgb(255,${code(-0.9)},${num})`); g.addColorStop(0.55, `rgb(255,${code(u)},${num})`); g.addColorStop(1, `rgb(255,${code(u * 1.35)},${num})`); mg.fillStyle = g;
+      } else mg.fillStyle = `rgb(255,${code(u)},${num})`;
+      mg.fill(b.path); if (b.holes) { mg.fillStyle = `rgb(0,${code(1)},0)`; mg.fill(b.holes); }
+      if (S.wrinkle && b.letter) foldTips(b, num, u);
+    });
+    mg.fillStyle = `rgb(0,${code(1)},0)`;
+    mine.forEach(b => { for (const c of b.creases) { const s = creaseShapes(b, c); if (!s) continue;
+      mg.beginPath(); poly(mg, s.dark); mg.fill();
+      const P = s.dark, n = P.length / 4, mid = k => [(P[2*k] + P[4*n - 2 - 2*k]) / 2, (P[2*k+1] + P[4*n - 1 - 2*k]) / 2], R = Math.sqrt(b.area) * 0.2, up = clamp(b.target / b.area || 1, 0.8, 1.6);
+      const end = (k, j) => { const [x, y] = mid(k), [u, v] = mid(j), l = Math.hypot(x - u, y - v) || 1; tips.push(x, y, R, b.num, (x - u) / l, (y - v) / l, up, b.seedling ??= Math.random() * 6.28); };
+      end(n - 1, n - 4); if (c.kind !== 'in') end(0, 3); } });
+  }
+  // where a letter folds into itself: sharp inward turns of the outline
+  function foldTips(b, num, up) {
+    for (const r of b.rings) {
+      const n = r.i1 - r.i0, k = Math.max(2, Math.round(9 / (5))), T = new Float64Array(n), id = i => r.i0 + ((i % n) + n) % n;
+      for (let i = 0; i < n; i++) { const p = id(i - k), q = id(i + k); T[i] = -Math.atan2(NX[p] * NY[q] - NY[p] * NX[q], NX[p] * NX[q] + NY[p] * NY[q]); }
+      for (let i = 0; i < n; i++) { if (T[i] < 0.7) continue; let best = true; for (let j = 1; j <= k * 2 && best; j++) best = T[i] >= T[(i + j) % n] && T[i] > T[(i - j + n) % n]; if (!best) continue;
+        const p = id(i); tips.push(X[p], Y[p], Math.sqrt(b.area) * 0.15, num, -NX[p], -NY[p], up * smooth(0.7, 1.7, T[i]), b.seedling ??= Math.random() * 6.28); }
+    }
+  }
+  function render(k) {
+    if (!gl || gl.isContextLost()) return null;
+    grid(); layer(); outlines(); mask(k, 0); glc.width === mk.width || (glc.width = mk.width); glc.height === mk.height || (glc.height = mk.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0.012, 0.009, 0.008, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    for (let L = 0; L < LAYERS; L++) { if (!bodies.some(b => b.layer === L)) continue; if (L) mask(k, L); drawLayer(k, L); }
+    return glc;
+  }
+  function drawLayer(k, L) {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, mk); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE1); gl.useProgram(solve.p); let u = solve.u, was = null;
+    gl.uniform1i(u.mask, 0); gl.uniform1i(u.field, 1);
+    for (const l of levels) {
+      gl.viewport(0, 0, l.w, l.h); gl.uniform2f(u.dim, l.w, l.h); gl.uniform1f(u.cell, l.cell / 100); gl.uniform1f(u.lod, Math.max(0, Math.log2(l.cell * k)));
+      if (was) { gl.uniform1i(u.first, 1); gl.uniform2f(u.from, was.w, was.h); gl.bindTexture(gl.TEXTURE_2D, was.t[0].tex); gl.bindFramebuffer(gl.FRAMEBUFFER, l.t[0].fb); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      else { gl.bindFramebuffer(gl.FRAMEBUFFER, l.t[0].fb); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+      gl.uniform1i(u.first, 0);
+      for (let i = 0; i < l.runs; i++) { gl.bindTexture(gl.TEXTURE_2D, l.t[i & 1].tex); gl.bindFramebuffer(gl.FRAMEBUFFER, l.t[1 - (i & 1)].fb); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      was = l;                           // even number of runs, so the answer is back in t[0]
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glc.width, glc.height); gl.useProgram(shade.p); u = shade.u;
+    gl.uniform1i(u.mask, 0); gl.uniform1i(u.field, 1); gl.bindTexture(gl.TEXTURE_2D, was.t[0].tex);
+    gl.uniform2f(u.dim, was.w, was.h); gl.uniform2f(u.px, glc.width, glc.height); gl.uniform1f(u.cell, was.cell / 100);
+    gl.uniform1f(u.amount, lerp(0.35, 1.6, S.puff / 100)); gl.uniform1f(u.shine, S.shine / 100); gl.uniform1f(u.lumen, S.glow / 100); gl.uniform1f(u.wrinkle, S.wrinkle / 100); gl.uniform1f(u.depth, S.depth / 100); gl.uniform1f(u.level, L / (LAYERS - 1));
+    gl.uniform2f(u.world, W, H); const m = Math.min(48, tips.length / 8); gl.uniform1i(u.tips, m);
+    if (m) { const a = [], b = []; for (let i = 0; i < m; i++) { a.push(...tips.slice(i * 8, i * 8 + 4)); b.push(...tips.slice(i * 8 + 4, i * 8 + 8)); } gl.uniform4fv(u['tip[0]'], a); gl.uniform4fv(u['tipDir[0]'], b); }
+    const c = parseInt(S.puffColor.slice(1), 16); gl.uniform3f(u.tint, ...[c >> 16, c >> 8 & 255, c & 255].map(v => Math.pow(v / 255, 2.2)));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
+  }
+  glc.addEventListener('webglcontextlost', e => e.preventDefault());
+  glc.addEventListener('webglcontextrestored', () => { init(); dirty = true; });
+  try { init(); } catch (e) { console.error(e); gl = null; }
+  return { render, get ok() { return !!gl; } };
+})();
+const colour = () => S.look === 'puff' ? S.puffColor : S.color;
+function paint(g, k) {
+  if (S.look === 'puff') { const im = puff.render(k); if (im) { g.drawImage(im, 0, 0, W, H); return; } }
+  paintFlat(g);
+}
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = INK; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(view.k * view.d, 0, 0, view.k * view.d, view.x * view.d, view.y * view.d);
+  paint(ctx, Math.min(view.k * view.d, 2));
+}
+
+let dirty = true;
+function wake() { quiet = 0; dirty = true; calm = 1; }
+let last = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  if (t - last < 12) return; last = t;            // don't run double speed on fast screens
+  if (!S.paused && calm > 0 && N) {
+    calm = 1 - smooth(2000, 2900, quiet);     // about 8 s after the last touch it settles and stops working
+    const t0 = performance.now();
+    for (let i = 0; i < 4 && performance.now() - t0 < (S.look === 'puff' ? 8 : 11); i++) { step(); quiet = hold ? 0 : quiet + 1; }
+    dirty = true;
+  }
+  if (dirty) { draw(); dirty = false; }
+}
+
+/* ---------- export ---------- */
+/* Schneider curve fit: a few smooth bezier nodes per shape instead of hundreds. */
+function fitClosed(P, tol, sharp) {
+  const n = P.length / 2, pts = []; for (let i = 0; i <= n; i++) { const j = i % n; pts.push([P[2*j], P[2*j+1]]); }
+  const sub = (a, b) => [a[0]-b[0], a[1]-b[1]], add = (a, b, k) => [a[0]+b[0]*k, a[1]+b[1]*k], dot = (a, b) => a[0]*b[0]+a[1]*b[1];
+  const unit = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0]/l, a[1]/l]; }, out = [];
+  const bez = (c, t) => { const m = 1 - t; return [0,1].map(d => m*m*m*c[0][d] + 3*m*m*t*c[1][d] + 3*m*t*t*c[2][d] + t*t*t*c[3][d]); };
+  const cubic = (a, b, t1, t2) => {
+    const L = Math.hypot(pts[b][0]-pts[a][0], pts[b][1]-pts[a][1]);
+    if (b - a === 1) { out.push([pts[a], add(pts[a], t1, L/3), add(pts[b], t2, L/3), pts[b]]); return; }
+    let u = [0]; for (let i = a + 1; i <= b; i++) u.push(u[u.length-1] + Math.hypot(...sub(pts[i], pts[i-1]))); u = u.map(v => v / u[u.length-1]);
+    let split = (a + b) >> 1;
+    for (let it = 0; it < 5; it++) {
+      let c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0;
+      u.forEach((t, i) => { const m = 1-t, b1 = 3*m*m*t, b2 = 3*m*t*t, A1 = [t1[0]*b1, t1[1]*b1], A2 = [t2[0]*b2, t2[1]*b2];
+        const q = sub(pts[a+i], [0,1].map(d => pts[a][d]*(m*m*m+b1) + pts[b][d]*(t*t*t+b2)));
+        c00 += dot(A1,A1); c01 += dot(A1,A2); c11 += dot(A2,A2); x0 += dot(A1,q); x1 += dot(A2,q); });
+      const det = c00*c11 - c01*c01; let al = det ? (x0*c11 - x1*c01)/det : 0, ar = det ? (c00*x1 - c01*x0)/det : 0;
+      if (al < L*0.01 || ar < L*0.01) al = ar = L/3;
+      const c = [pts[a], add(pts[a], t1, al), add(pts[b], t2, ar), pts[b]]; let worst = 0;
+      u.forEach((t, i) => { const e = sub(bez(c, t), pts[a+i]), d = dot(e, e); if (d > worst) { worst = d; if (i > 0 && i < b - a) split = a + i; } });
+      if (worst < tol*tol) { out.push(c); return; }
+      if (worst > tol*tol*30) break;
+      u = u.map((t, i) => { const m = 1-t, e = sub(bez(c, t), pts[a+i]);
+        const d1 = [0,1].map(d => 3*(m*m*(c[1][d]-c[0][d]) + 2*m*t*(c[2][d]-c[1][d]) + t*t*(c[3][d]-c[2][d])));
+        const d2 = [0,1].map(d => 6*(m*(c[2][d]-2*c[1][d]+c[0][d]) + t*(c[3][d]-2*c[2][d]+c[1][d])));
+        const q = dot(d1,d1) + dot(e,d2); return q ? clamp(t - dot(e,d1)/q, 0, 1) : t; });
+    }
+    const tc = unit(sub(pts[split-1], pts[split+1])); cubic(a, split, t1, tc); cubic(split, b, [-tc[0], -tc[1]], t2);
+  };
+  if (sharp) { const m = n >> 1;       // slivers: two pointed or blunt ends, two long sides
+    cubic(0, m - 1, unit(sub(pts[1], pts[0])), unit(sub(pts[m-2], pts[m-1]))); cubic(m - 1, m, unit(sub(pts[m], pts[m-1])), unit(sub(pts[m-1], pts[m])));
+    cubic(m, n - 1, unit(sub(pts[m+1], pts[m])), unit(sub(pts[n-2], pts[n-1]))); cubic(n - 1, n, unit(sub(pts[n], pts[n-1])), unit(sub(pts[n-1], pts[n])));
+  } else { const t = unit(sub(pts[1], pts[n-1])); cubic(0, n >> 1, t, unit(sub(pts[(n>>1)-1], pts[(n>>1)+1])));
+    cubic(n >> 1, n, unit(sub(pts[(n>>1)+1], pts[(n>>1)-1])), [-t[0], -t[1]]); }
+  const f = v => +v.toFixed(2);
+  return `M${f(out[0][0][0])} ${f(out[0][0][1])}` + out.map(c => `C${c.slice(1).map(p => f(p[0]) + ' ' + f(p[1])).join(' ')}`).join('') + 'Z';
+}
+function svgText() {
+  if (good && crossed()) guard();
+  normals();
+  const mm = 200 / Math.min(W, H), dark = [], light = [], shapes = [];
+  bodies.forEach((b, i) => {
+    shapes.push(`<path id="shape-${i + 1}" d="${b.rings.map(r => fitClosed(outline(r), 0.3)).join('')}"/>`);
+    for (const c of b.creases) { const s = creaseShapes(b, c); if (s) { dark.push(`<path d="${fitClosed(s.dark, 0.2, true)}"/>`); if (s.light) light.push(`<path d="${fitClosed(s.light, 0.2, true)}"/>`); } }
+    for (const r of b.rings) for (const P of highlightsOf(r, Math.sqrt(b.area))) light.push(`<path d="${fitClosed(P, 0.2, true)}"/>`);
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${(W*mm).toFixed(1)}mm" height="${(H*mm).toFixed(1)}mm" viewBox="0 0 ${W} ${H}">
+<rect id="frame" width="${W}" height="${H}" fill="${INK}"/>
+<g id="shapes" fill="${colour()}" fill-rule="evenodd">
+${shapes.join('\n')}
+</g>
+${dark.length ? `<g id="creases" fill="${INK}">\n${dark.join('\n')}\n</g>\n` : ''}${S.hi ? `<g id="highlights" fill="${WHITE}">\n${light.join('\n')}\n</g>\n` : ''}</svg>`;
+}
+function save(blob, ext) {
+  const a = document.createElement('a'), name = S.mode === 'letters' ? S.text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'letters' : 'blobs';
+  a.href = URL.createObjectURL(blob); a.download = `puffpack_${name}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$('svg').onclick = () => save(new Blob([svgText()], { type: 'image/svg+xml' }), 'svg');
+$('png').onclick = () => { if (good && crossed()) guard(); const c = document.createElement('canvas'), k = 3; c.width = W * k; c.height = H * k;
+  const g = c.getContext('2d'); g.scale(k, k); paint(g, k); dirty = true; c.toBlob(b => save(b, 'png')); };
+
+/* ---------- controls ---------- */
+const PRESETS = {
+  balloon: { puff: 75, shine: 40, glow: 65, wrinkle: 25, depth: 60 },
+  latex: { puff: 85, shine: 5, glow: 35, wrinkle: 80, depth: 45 },
+  vinyl: { puff: 60, shine: 85, glow: 10, wrinkle: 0, depth: 30 } };
+function sync() {
+  for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'puff', 'shine', 'glow', 'wrinkle', 'depth', 'overlap']) { const e = $(id); e.value = S[id]; e.parentElement.querySelector('output').textContent = S[id]; }
+  $('hi').checked = S.hi; $('color').value = colour(); if ($('text').value !== S.text) $('text').value = S.text;
+  document.documentElement.style.setProperty('--dough', colour());
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === S.mode);
+  for (const b of $('looks').children) b.setAttribute('aria-pressed', b.dataset.look === S.look);
+  $('hiRow').hidden = S.look === 'puff'; $('presets').hidden = $('puffRow').hidden = $('shineRow').hidden = $('glowRow').hidden = $('wrinkleRow').hidden = $('depthRow').hidden = S.look !== 'puff';
+  for (const b of $('presets').children) b.setAttribute('aria-pressed', Object.entries(PRESETS[b.dataset.preset]).every(([k, v]) => S[k] === v));
+  for (const b of $('frames').children) b.setAttribute('aria-pressed', b.dataset.frame === S.frame);
+  $('text').hidden = $('repeatRow').hidden = S.mode !== 'letters'; $('countRow').hidden = S.mode !== 'blobs';
+  $('pause').setAttribute('aria-pressed', S.paused); $('pause').textContent = S.paused ? 'Play' : 'Pause';
+}
+const REMAKE = new Set(['count', 'repeat']);
+for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'puff', 'shine', 'glow', 'wrinkle', 'depth', 'overlap']) $(id).oninput = e => { S[id] = +e.target.value; sync(); REMAKE.has(id) ? remake() : wake(); };
+$('hi').onchange = e => { S.hi = e.target.checked; wake(); };
+$('color').oninput = e => { S[S.look === 'puff' ? 'puffColor' : 'color'] = e.target.value; sync(); wake(); };
+$('text').oninput = e => { S.text = e.target.value; remake(); };
+for (const b of $('looks').children) b.onclick = () => { S.look = b.dataset.look; sync(); dirty = true; };
+for (const b of $('presets').children) b.onclick = () => { Object.assign(S, PRESETS[b.dataset.preset]); sync(); dirty = true; };
+for (const b of $('modes').children) b.onclick = () => { S.mode = b.dataset.mode; sync(); remake(); };
+for (const b of $('frames').children) b.onclick = () => { S.frame = b.dataset.frame; sync(); remake(); };
+$('shuffle').onclick = () => { S.seed = 8 + Math.random() * 1e6 | 0; if (S.paused) { S.paused = false; sync(); } remake(); };
+$('pause').onclick = () => { S.paused = !S.paused; sync(); wake(); };
+
+const world = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - view.x) / view.k, (e.clientY - r.top - view.y) / view.k]; };
+cv.onpointerdown = e => {
+  if (hold || !N) return;
+  const [x, y] = world(e); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) return;
+  let best = null, bd = 1e18;
+  for (const b of bodies) for (const r of b.rings) { if (r.hole) continue;
+    if (inside(X, Y, r.i0, r.i1, x, y)) { best = b; bd = -1; }
+    if (bd >= 0) for (let i = r.i0; i < r.i1; i++) { const d = (X[i]-x) ** 2 + (Y[i]-y) ** 2; if (d < bd) { bd = d; best = b; } } }
+  const u = x - best.cx, v = y - best.cy;
+  hold = { b: best, x, y, lx: u * best.c + v * best.s, ly: -u * best.s + v * best.c, id: e.pointerId, grip: 1 };
+  cv.setPointerCapture(e.pointerId); cv.classList.add('held'); wake();
+};
+cv.onpointermove = e => { if (hold && e.pointerId === hold.id) { const [x, y] = world(e); hold.x = clamp(x, 0, W); hold.y = clamp(y, 0, H); wake(); } };
+cv.onpointerup = cv.onpointercancel = e => { if (hold && e.pointerId === hold.id) { hold = null; cv.classList.remove('held'); wake(); } };
+new ResizeObserver(() => { fit(); dirty = true; draw(); }).observe($('stage'));
+
+/* console helper: dough.run(600), dough.check() */
+window.dough = {
+  glyph,
+  get fails() { return total; },
+  get _() { return { X, Y, VX, VY, PX, PY, bodies, rings, bodyOf, ringOf, prev, next }; }, step,
+  S, remake, sync, svgText, draw, run(n) { for (let i = 0; i < n; i++) step(); draw(); return moved; },
+  check() {                          // drawn outlines: overlap, filled share, broken numbers
+    let over = 0, deep = 0, bad = 0, fill = 0; const O = bodies.map(b => b.rings.filter(r => !r.hole).map(outline));
+    for (const b of bodies) for (const r of b.rings) fill += r.area;
+    O.forEach((A, i) => { for (const P of A) for (let k = 0; k < P.length; k += 2) { if (!isFinite(P[k] + P[k+1])) { bad++; continue; }
+      O.forEach((B, j) => { if (i !== j) for (const Q of B) { let r = false, m = 1e9; const n = Q.length;
+        for (let a = 0, c = n - 2; a < n; c = a, a += 2) { if ((Q[a+1] > P[k+1]) !== (Q[c+1] > P[k+1]) && P[k] < (Q[c]-Q[a]) * (P[k+1]-Q[a+1]) / (Q[c+1]-Q[a+1]) + Q[a]) r = !r; m = Math.min(m, Math.hypot(Q[a]-P[k], Q[a+1]-P[k+1])); }
+        if (r) { over++; deep = Math.max(deep, m); } } }); } });
+    let self = 0;                    // a ring crossing itself
+    for (const r of rings) { const Q = outline(r), n = Q.length / 2, P = i => [Q[2 * (i % n)], Q[2 * (i % n) + 1]], o = (a, b, c) => (b[0]-a[0]) * (c[1]-a[1]) - (b[1]-a[1]) * (c[0]-a[0]);
+      for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) { if (i === 0 && j === n - 1) continue; const a = P(i), b = P(i+1), c = P(j), d = P(j+1);
+        if (o(a,b,c) * o(a,b,d) < 0 && o(c,d,a) * o(c,d,b) < 0) self++; } }
+    return { points: N, over, self, deep: +deep.toFixed(2), bad, fill: +(fill / (W * H)).toFixed(3), moved: +moved.toFixed(3) };
+  }
+};
+if (!puff.ok) { S.look = 'flat'; $('looks').hidden = true; }
+sync(); remake(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

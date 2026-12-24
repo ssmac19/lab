@@ -1,22 +1,34 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Super Cape</title>
+<title>Super Cape v02</title>
 <style>
 html,body{height:100%;margin:0;overflow:hidden;background:#5c94fc}
 canvas{display:block;width:100vw;height:100vh;cursor:crosshair;touch-action:none}
-.ui{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:6px}
-button{font:700 13px system-ui,sans-serif;padding:8px 12px;border:2px solid #222;border-radius:6px;background:#fff;color:#222;cursor:pointer;box-shadow:0 2px 0 #222}
+html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:700 13px system-ui,sans-serif;min-height:40px;padding:0 13px;border:2px solid #222;border-radius:8px;background:#fff;color:#222;cursor:pointer;box-shadow:0 2px 0 #222;touch-action:manipulation}
 button[aria-pressed=true]{background:#f8c800}
+/* controls stay folded away in the corner */
+#corner{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:6px;z-index:2}
+#corner button{width:44px;height:44px;padding:0;font-size:19px;opacity:.7}#corner button:hover,#corner button[aria-expanded=true]{opacity:1}
+#menu{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 54px);width:min(300px,calc(100vw - 20px));box-sizing:border-box;background:#fffdf4;color:#222;border:2px solid #222;border-radius:12px;box-shadow:0 3px 0 #222;padding:10px;display:grid;gap:9px;z-index:2;max-height:calc(100dvh - 80px);overflow:auto;font:700 12px system-ui,sans-serif}
+#menu[hidden]{display:none}#menu>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#menu span{flex:0 0 100%}#menu small{font-weight:600;color:#666}
+#suits button{width:44px;padding:0;height:40px;font-size:18px}#suits button[aria-pressed=true]{outline:3px solid #f8c800;outline-offset:1px}
+#exit{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;z-index:3;overflow:hidden;border-radius:99px;background:#fffc;transition:opacity .5s;touch-action:none}
+#exit i{position:absolute;inset:0;width:0;background:#f8c800;z-index:-1}
+body.mash #corner,body.mash #menu,body.mash #hint{display:none}body.mash #exit{display:block}#exit.dim{opacity:.28}
 #hint{position:fixed;top:max(18px,env(safe-area-inset-top));width:100%;text-align:center;font:700 15px system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #2a4fb0;pointer-events:none;transition:opacity 1.5s}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hint">pull up to catch air · flick down then up to pump · dive for speed</div>
-<div class="ui">
-  <button id="bGuy" aria-pressed="true">Guy</button>
-  <button id="bCape" aria-pressed="false">Cape only</button>
-  <button id="bTrail" aria-pressed="false">Trail</button>
+<div id="corner"><button id="bMenu" aria-label="Controls" aria-expanded="false" title="Controls">☰</button><button id="bFull" aria-label="Full screen" title="Full screen: mash away">⛶</button></div>
+<div id="menu" hidden>
+  <div><span>Fly with</span><button data-fly="cape">Cape</button><button data-fly="smoke">Smoke</button></div>
+  <div id="suits"><span>Suit</span></div>
+  <div><span>Extras</span><button id="bGuy">Guy</button><button id="bTrail">Trail</button><button id="bJoy">Joystick</button></div>
+  <small id="joyNote">Joystick: drag anywhere to steer, tap to pop up.<br>Super Cape v02</small>
 </div>
+<button id="exit"><i></i>Hold to exit</button>
 <script>
 'use strict';
 // ---------- tuning: these set how floaty or punchy it feels ----------
@@ -28,7 +40,16 @@ const PUMP_GAIN=0.9, PUMP_BOOST=220, PUMP_MAX=900, TAKEOFF=560; // TAKEOFF: kick
 const STALL_NOSE=0.45;   // when stalled the nose sags to this angle (rad) below level
 const STALL_DIVE=0.3;    // share of a dive's speed gain while fully stalled (the cape is parachuting)
 const CAPE_GRAV=420, CAPE_AIR=8, CAPE_N=11, CAPE_SEG=8;
-const CAPE_COL='#f8c800', CAPE_DARK='#c48c00', INK='#222';
+const INK='#222';
+// a = main colour, b = darker parts, c = visor and core glow, cape = [cape, fold line], smoke = puff colours
+const SUITS={
+  classic:{name:'Classic',cape:['#f8c800','#c48c00'],smoke:['#ffffff','#e6eefc','#cfdcf2']},
+  orange:{name:'Orange',a:'#ff7f16',b:'#e25a00',c:'#fff2b8',cape:['#ff8f2b','#c44c00'],smoke:['#ff8a1f','#ffb25c','#f0660a']},
+  blue:{name:'Blue',a:'#2f7bff',b:'#1746b8',c:'#d5fbff',cape:['#4b91ff','#1746b8'],smoke:['#4e95ff','#9cc6ff','#2a62e0']},
+  black:{name:'Black',a:'#3b3f4a',b:'#1d1f26',c:'#ff5148',cape:['#2c2f38','#6a7080'],smoke:['#4a4e5a','#7b8090','#2b2e37']},
+  xmas:{name:'Christmas: snow',a:'#e02b34',b:'#17924a',c:'#fff6c9',cape:['#e02b34','#8f1019'],smoke:['#e8414a','#2fae62','#ffffff'],hat:1,snow:1},
+};
+const SCROLL=.5; // how much the ground slides by; layers further back slide less
 const SPRITE='', SPRITE_H=56; // put a right-facing PNG called guy.png beside this file and it replaces the placeholder
 
 const c=document.getElementById('c'), x=c.getContext('2d');
@@ -41,26 +62,72 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const f={x:W*.2,y:H*.3,th:0.2,v:420,face:1,vx:0,vy:0,lift:1,rot:0,tuck:0,armed:true,cool:0,puff:0};
 const puffs=[];
 const aim={x:W*.8,y:H*.55};
-let capeOnly=false, trailOn=false, camX=0, t=0, sprite=null;
+let capeOnly=false, trailOn=false, joy=false, fly='cape', suit='classic', camX=0, camY=0, t=0, sprite=null;
+const smoke=[]; let emit=0;
 const trail=[];
 const cape=Array.from({length:CAPE_N},(_,i)=>({x:f.x-i*CAPE_SEG,y:f.y,px:f.x-i*CAPE_SEG,py:f.y}));
-window.capeDebug={f,aim}; // handy in the console
+window.capeDebug={f,aim,smoke,get suit(){return suit},get fly(){return fly}}; // handy in the console
 
 const img=new Image(); img.onload=()=>sprite=img; if(SPRITE)img.src=SPRITE;
 
 let s=11; const rnd=()=>(s=s*16807%2147483647)/2147483647;
 const clouds=Array.from({length:8},()=>({u:rnd(),y:.06+rnd()*.5,r:18+rnd()*26,p:.15+rnd()*.35}));
-const hills=Array.from({length:6},(_,i)=>({u:i/6+rnd()*.08,r:70+rnd()*90}));
+// ---------- steering ----------
+// one finger leads: the newest one down. Joystick: drag anywhere, the pull sets the direction from wherever the flier is.
+const $=id=>document.getElementById(id);
+let lead=null; const stick={on:false,x0:0,y0:0,x:0,y:0,moved:0,t:0};
+c.addEventListener('pointerdown',e=>{lead=e.pointerId;$('hint').style.opacity=0;openMenu(false);
+  if(joy){Object.assign(stick,{on:true,x0:e.clientX,y0:e.clientY,x:0,y:0,moved:0,t:performance.now()})}else{aim.x=e.clientX;aim.y=e.clientY}});
+addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse'&&e.pointerId!==lead)return;
+  if(!joy){aim.x=e.clientX;aim.y=e.clientY;$('hint').style.opacity=0;return}
+  if(!stick.on||e.pointerId!==lead)return;
+  let dx=e.clientX-stick.x0, dy=e.clientY-stick.y0; const l=Math.hypot(dx,dy); stick.moved=Math.max(stick.moved,l);
+  if(l>60){stick.x0+=dx*(1-60/l);stick.y0+=dy*(1-60/l);dx*=60/l;dy*=60/l} // the base follows a long drag
+  stick.x=dx;stick.y=dy;
+});
+const lift0=e=>{if(e.pointerId!==lead)return; if(joy&&stick.on&&stick.moved<10&&performance.now()-stick.t<300&&f.cool<=0)catchAir(f.y>=groundY()); stick.on=false};
+addEventListener('pointerup',lift0); addEventListener('pointercancel',lift0);
+c.addEventListener('touchstart',e=>e.preventDefault(),{passive:false}); // no zoom, no magnifier
+for(const n of ['gesturestart','contextmenu','selectstart','dblclick'])addEventListener(n,e=>e.preventDefault());
 
-const setAim=e=>{aim.x=e.clientX;aim.y=e.clientY;hint.style.opacity=0};
-addEventListener('pointermove',setAim); c.addEventListener('pointerdown',setAim);
+// ---------- controls ----------
 const press=(b,on)=>b.setAttribute('aria-pressed',on);
-bGuy.onclick=()=>{capeOnly=false;press(bGuy,true);press(bCape,false)};
-bCape.onclick=()=>{capeOnly=true;press(bGuy,false);press(bCape,true)};
-bTrail.onclick=()=>{trailOn=!trailOn;press(bTrail,trailOn);trail.length=0};
+function openMenu(on){$('menu').hidden=!on;$('bMenu').setAttribute('aria-expanded',on)}
+function sync(){
+  document.querySelectorAll('[data-fly]').forEach(b=>press(b,b.dataset.fly===fly)); document.querySelectorAll('[data-suit]').forEach(b=>press(b,b.dataset.suit===suit));
+  press($('bGuy'),!capeOnly); press($('bTrail'),trailOn); press($('bJoy'),joy);
+  try{localStorage.setItem('supercape',JSON.stringify({fly,suit,capeOnly,trailOn,joy}))}catch{}
+}
+for(const k in SUITS){const b=document.createElement('button'),u=SUITS[k];b.dataset.suit=k;b.title=u.name;b.setAttribute('aria-label',u.name);
+  b.style.background=k==='classic'?'linear-gradient(#ffd7b0 33%,#e8524a 33% 66%,#3a5bd0 66%)':k==='xmas'?'linear-gradient(135deg,#e02b34 50%,#17924a 50%)':u.a; if(k==='xmas')b.textContent='🎅';
+  b.onclick=()=>{suit=k;sync()};$('suits').append(b)}
+document.querySelectorAll('[data-fly]').forEach(b=>b.onclick=()=>{fly=b.dataset.fly;if(fly==='smoke'&&suit==='classic')suit='orange';sync()}); // smoke starts in the orange suit
+$('bGuy').onclick=()=>{capeOnly=!capeOnly;sync()}; $('bTrail').onclick=()=>{trailOn=!trailOn;trail.length=0;sync()};
+$('bJoy').onclick=()=>{joy=!joy;stick.on=false;sync()}; $('bMenu').onclick=()=>openMenu($('menu').hidden);
+try{const o=JSON.parse(localStorage.getItem('supercape'))||{};if(o.fly==='smoke')fly='smoke';if(SUITS[o.suit])suit=o.suit;capeOnly=!!o.capeOnly;trailOn=!!o.trailOn;joy=!!o.joy}catch{}
+
+// ---------- full screen, for mashing ----------
+// Real full screen where the browser has it. iPhone doesn't, so there it clears every button away, the gallery's bar included.
+let mash=false; const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function shellBar(show){try{if(parent===window)return;for(const id of ['bar','tab']){const b=parent.document.getElementById(id);if(b)show?b.style.removeProperty('display'):b.style.setProperty('display','none','important')}}catch{}}
+let dimT=0; const dim=()=>{$('exit').classList.remove('dim');clearTimeout(dimT);dimT=setTimeout(()=>$('exit').classList.add('dim'),2500)};
+function setMash(on){
+  if(mash===on)return; mash=on; document.body.classList.toggle('mash',on); openMenu(false); shellBar(!on); if(on)dim();
+  const d=document, el=d.documentElement;
+  try{ if(on){const q=el.requestFullscreen||el.webkitRequestFullscreen; q?.call(el)?.catch?.(()=>{})} else if(fsEl())(d.exitFullscreen||d.webkitExitFullscreen).call(d)?.catch?.(()=>{}) }catch{}
+}
+$('bFull').onclick=()=>setMash(true);
+for(const n of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!fsEl())setMash(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape')setMash(false)}); addEventListener('pagehide',()=>shellBar(true));
+{ const ex=$('exit'), bar=ex.firstElementChild; let t0=0, raf=0; // hold about a second, so mashing can't leave by accident
+  const stop=()=>{cancelAnimationFrame(raf);bar.style.width=0}, go=()=>{const k=(performance.now()-t0)/900;bar.style.width=Math.min(1,k)*100+'%';if(k>=1){stop();setMash(false)}else raf=requestAnimationFrame(go)};
+  ex.addEventListener('pointerdown',e=>{e.preventDefault();dim();t0=performance.now();try{ex.setPointerCapture(e.pointerId)}catch{}go()});
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])ex.addEventListener(n,stop); }
 
 // ---------- flight ----------
 function step(h){
+  if(joy){const w=stick.on&&stick.moved>8; aim.x=f.x+(w?stick.x*5:f.face*200); aim.y=f.y+(w?stick.y*5:0)} // let go: glide straight on
   const lift=f.lift=clamp(f.v/STALL,0,1);
   const gy=groundY(), dx=aim.x-f.x, dy=Math.min(aim.y,gy)-f.y; // a cursor in the dirt counts as ground level
   const grounded=f.y>=gy;
@@ -83,24 +150,40 @@ function step(h){
   f.vx=Math.cos(f.th)*f.v; f.vy=sn*f.v+SINK*(1-lift);
   f.x+=f.vx*h; f.y+=f.vy*h; camX+=f.vx*h;
   if(f.y>=gy){f.y=gy;f.vy=0;if(sn>0)f.th=f.face>0?0:Math.PI;f.v*=Math.exp(-2.5*h)} // slide to a duck, can't nose in
-  if(f.y<-80){f.y=-80;f.vy=Math.max(f.vy,0)}
+  if(f.y<30){f.y=30;f.vy=Math.max(f.vy,0)} // stays in view however hard you mash
   let sh=0; if(f.x<-60)sh=W+120; else if(f.x>W+60)sh=-(W+120);
   if(sh){f.x+=sh;for(const p of cape){p.x+=sh;p.px+=sh}trail.push(NaN,NaN,0)}
   // pose: stretched out along the heading when flying; tucked (cape from the hips) when ducking, catching or floating
   const tuckT=f.y>=gy||f.puff>0?1:clamp((.6-lift)/.4,0,1); f.tuck+=(tuckT-f.tuck)*Math.min(1,10*h);
   const rel=ang(f.th-(f.face>0?0:Math.PI)), flyRot=rel*(.35+.65*lift)*.9, tuckRot=f.puff>0?-.35:0;
   f.rot+=(flyRot+(tuckRot-flyRot)*f.tuck-f.rot)*Math.min(1,12*h);
-  for(const p of puffs){p.x+=p.vx*h;p.y+=p.vy*h;p.a-=h*2}
+  camY+=((1-f.y/H)-camY)*Math.min(1,3*h); stepSmoke(h); stepSnow(h);
+  for(const p of puffs){p.x+=(p.vx-f.vx*SCROLL)*h;p.y+=p.vy*h;p.a-=h*2}
   while(puffs.length&&puffs[0].a<=0)puffs.shift();
   stepCape(h);
 }
 
 function catchAir(ground){
-  const up=ground?TAKEOFF:Math.min(f.vy*PUMP_GAIN+PUMP_BOOST,PUMP_MAX);
+  const up=ground?TAKEOFF:clamp(f.vy*PUMP_GAIN+PUMP_BOOST,PUMP_BOOST,PUMP_MAX);
   const vx=ground?f.face*Math.max(Math.abs(f.vx),150):f.vx*.7;
   f.th=Math.atan2(-up,vx); f.v=Math.hypot(vx,up); f.cool=.3; f.puff=1;
+  if(fly==='smoke'){for(let i=0;i<16;i++)addSmoke((Math.random()-.5)*230,90+Math.random()*190,1.5);return}
   for(let i=0;i<5;i++)puffs.push({x:f.x+(i-2)*9,y:f.y+14,vx:(i-2)*45,vy:50+i%2*40,a:1});
 }
+
+function boots(){const lx=(-23+17*f.tuck)*f.face, ly=8+9*f.tuck, co=Math.cos(f.rot), si=Math.sin(f.rot);return[f.x+lx*co-ly*si,f.y+lx*si+ly*co]}
+function addSmoke(vx,vy,k=1){
+  if(smoke.length>300)smoke.shift(); const[bx,by]=boots(), q=SUITS[suit].smoke;
+  smoke.push({x:bx+(Math.random()-.5)*6,y:by+(Math.random()-.5)*6,vx,vy,a:1,k:k*(.75+Math.random()*.5),col:q[Math.random()*q.length|0]});
+}
+function stepSmoke(h){
+  if(fly==='smoke'&&f.y<groundY()){emit+=h*(45+f.v*.13); // the faster, the thicker
+    while(emit>1){emit--;const j=f.tuck,co=Math.cos(f.th),si=Math.sin(f.th),b=-70*(1-j);addSmoke(co*b+(Math.random()-.5)*40,si*b+110*j+(Math.random()-.5)*40)}}
+  for(const p of smoke){const d=1-2.2*h;p.vx*=d;p.vy=p.vy*d-14*h;p.x+=(p.vx-f.vx*SCROLL)*h;p.y+=p.vy*h;p.a-=h*.85;const g=groundY()+10;if(p.y>g){p.y=g;p.vy=0;p.vx*=1.02}}
+  while(smoke.length&&smoke[0].a<=0)smoke.shift();
+}
+const flakes=Array.from({length:150},()=>({x:Math.random(),y:Math.random(),z:.3+Math.random()*.7,w:Math.random()*7}));
+function stepSnow(h){if(!SUITS[suit].snow)return;for(const k of flakes){k.y+=(50+90*k.z)*h/H;k.x+=(Math.sin(t*1.3+k.w)*18-f.vx*SCROLL*k.z*1.3)*h/W;if(k.y>1.02){k.y=-.02;k.x=Math.random()}k.x-=Math.floor(k.x)}}
 
 function shoulder(){
   if(capeOnly)return[f.x,f.y];
@@ -133,7 +216,7 @@ function drawCape(){
   const pts=L.concat(R.reverse());
   x.beginPath(); x.moveTo(...pts[0]);
   for(let i=1;i<pts.length-1;i++){const m=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2];x.quadraticCurveTo(...pts[i],...m)}
-  x.closePath(); x.fillStyle=CAPE_COL; x.fill(); x.lineJoin='round'; x.lineWidth=2.5; x.strokeStyle=INK; x.stroke();
+  x.closePath(); const CAPE_COL=SUITS[suit].cape[0], CAPE_DARK=SUITS[suit].cape[1]; x.fillStyle=CAPE_COL; x.fill(); x.lineJoin='round'; x.lineWidth=2.5; x.strokeStyle=INK; x.stroke();
   x.beginPath(); x.moveTo(cape[1].x,cape[1].y); for(let i=2;i<CAPE_N-1;i++)x.lineTo(cape[i].x,cape[i].y);
   x.lineWidth=2; x.strokeStyle=CAPE_DARK; x.stroke();
   if(capeOnly){ // rounded hood on the leading edge
@@ -147,6 +230,7 @@ function drawGuy(){ // placeholder character: swap this for your own, centred on
   x.save(); x.translate(f.x,f.y); x.rotate(f.rot); x.scale(f.face,1);
   if(sprite){const w=sprite.width*SPRITE_H/sprite.height;x.drawImage(sprite,-w/2,-SPRITE_H/2,w,SPRITE_H);x.restore();return}
   x.lineWidth=2.5; x.strokeStyle=INK; x.lineJoin='round';
+  if(suit!=='classic'){drawSuit(SUITS[suit]);x.restore();return}
   const k=f.tuck, m=(a,b)=>a+(b-a)*k; // m(flying, tucked)
   const blob=(cx,cy,rx,ry,col)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,7);x.fillStyle=col;x.fill();x.stroke()};
   blob(m(-15,-3),m(6,11),m(7,7),m(4,4.5),'#3a5bd0');  // legs: trailing, or folded under
@@ -157,21 +241,82 @@ function drawGuy(){ // placeholder character: swap this for your own, centred on
   x.restore();
 }
 
-function puff(cx,cy,r){x.beginPath();x.arc(cx,cy,r,0,7);x.arc(cx+r*.95,cy+r*.25,r*.72,0,7);x.arc(cx-r*.95,cy+r*.3,r*.62,0,7);x.fill()}
-const loop=(v,m)=>((v%m)+m)%m;
+function drawSuit(u){ // armoured flyer: same poses as the placeholder, a bit bigger
+  x.scale(1.2,1.2); x.lineWidth=2.1;
+  const k=f.tuck, m=(a,b)=>a+(b-a)*k;
+  const blob=(cx,cy,rx,ry,col,a=0)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,a,0,7);x.fillStyle=col;x.fill();x.stroke()};
+  const glow=(cx,cy,r)=>{x.fillStyle=u.c;x.globalAlpha=.35;x.beginPath();x.arc(cx,cy,r*1.9,0,7);x.fill();x.globalAlpha=1;x.beginPath();x.arc(cx,cy,r,0,7);x.fill()};
+  blob(m(-13,-5),m(4,9),m(7,6),m(3.6,4.5),u.a);  blob(m(-19,-5),m(5,13.5),m(4.5,5),m(4,3),u.b);    // far leg and boot
+  blob(m(-12,1),m(8,10),m(7,6),m(3.8,4.5),u.a);  blob(m(-18.5,2),m(9,14.5),m(4.8,5.2),m(4.2,3.2),u.b); // near leg and boot
+  blob(-2,m(3,3),m(12,9.5),m(7.6,9),u.a);                                   // body
+  x.beginPath();x.moveTo(m(-7,-9),m(-2,5));x.quadraticCurveTo(-3,m(3,8),m(-6,7),m(9,6));x.stroke(); // waist seam
+  glow(m(4,3),m(5,3),2.3);                                                  // core
+  blob(m(13,5),m(2,5),m(7,5),m(3,3.2),u.a,m(-.1,.6)); blob(m(21,11),m(1,7.5),4.4,3.9,u.b);            // arm and gauntlet
+  blob(m(3,0),m(-2,1),4.8,4,u.b);                                            // shoulder
+  const hx=m(11,8), hy=m(-6,-7); blob(hx,hy,8.6,8.4,u.a);                     // helmet
+  x.beginPath();x.moveTo(hx-1,hy-8);x.quadraticCurveTo(hx-5,hy,hx-1.5,hy+8);x.stroke();
+  x.fillStyle=u.b;x.beginPath();x.ellipse(hx-6,hy+1,2.2,3,0,0,7);x.fill();
+  x.lineCap='round';x.strokeStyle=INK;x.lineWidth=5;x.beginPath();x.moveTo(hx+1.8,hy-.6);x.lineTo(hx+6,hy-.9);x.stroke();
+  x.strokeStyle=u.c;x.lineWidth=2.4;x.stroke();x.strokeStyle=INK;x.lineWidth=2.1;
+  if(u.hat){const w=Math.sin(t*(5+f.v*.02))*2.5, bx=hx-15-6*clamp(f.v/700,0,1), by=hy-13+w+5*clamp(f.v/700,0,1);  // santa hat, tip streams back
+    x.beginPath();x.moveTo(hx-7.5,hy-5);x.quadraticCurveTo(hx-6,hy-19,bx,by);x.quadraticCurveTo(hx,hy-20,hx+7,hy-7);x.closePath();x.fillStyle='#e02b34';x.fill();x.stroke();
+    x.beginPath();x.moveTo(hx-8,hy-4.5);x.lineTo(hx+7.2,hy-6.5);x.lineWidth=7.4;x.stroke();x.strokeStyle='#fff';x.lineWidth=4;x.stroke();x.strokeStyle=INK;x.lineWidth=2;
+    blob(bx,by,3.4,3.4,'#fff')}
+}
+function drawSmoke(){
+  for(const p of smoke){x.globalAlpha=clamp(p.a*1.5,0,1);const r=(3.5+(1-p.a)*17)*p.k;x.fillStyle='#0002';x.beginPath();x.arc(p.x+1.5,p.y+2.5,r,0,7);x.fill();x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill()}
+  x.globalAlpha=1; if(fly!=='smoke'||f.y>=groundY())return;
+  const[bx,by]=boots(), a=f.th+(Math.PI/2-f.th)*f.tuck+(f.tuck>.5?0:Math.PI), l=12+clamp(f.v/900,0,1)*20+f.puff*22+Math.sin(t*70)*3; // jet flame
+  x.save();x.translate(bx,by);x.rotate(a);for(const[w,k,col]of[[7,1,SUITS[suit].smoke[0]],[4.5,.65,'#ffe27a'],[2.4,.35,'#fff']]){x.fillStyle=col;x.beginPath();x.moveTo(0,-w);x.quadraticCurveTo(l*k*.7,-w,l*k,0);x.quadraticCurveTo(l*k*.7,w,0,w);x.arc(0,0,w,Math.PI/2,Math.PI*1.5);x.fill()}x.restore();
+}
 
+function puff(cx,cy,r){x.beginPath();x.arc(cx,cy,r,0,7);x.arc(cx+r*.95,cy+r*.25,r*.72,0,7);x.arc(cx-r*.95,cy+r*.3,r*.62,0,7);x.fill()}
+const loop=(v,m)=>((v%m)+m)%m, hash=i=>{const v=Math.sin(i*127.1+11.7)*43758.5453;return v-Math.floor(v)};
+
+// ---------- background: every layer slides at its own speed (p) and sinks by its own amount (d) as you climb ----------
+const DAY={sky:['#3f74ee','#7fb0ff','#cfe6ff'],sun:'#fff3b0',far:'#8fb2ee',farCap:'#e6f0ff',mid:'#5f9fc0',hill:['#58b858','#2c7a2c'],near:['#3f9f4a','#1f6630'],tree:['#2f8a43','#1b5a2b'],trunk:'#7a4a24',grass:'#3aa13a',dirt:['#c8803a','#a8602a'],cloud:['#c8dcff','#fff']};
+const SNOWY={sky:['#16254f','#3f5f9f','#b4c8ea'],sun:'#f4f7ff',far:'#5f7ab3',farCap:'#f3f8ff',mid:'#7d9ac9',hill:['#e4eefc','#8fa8d0'],near:['#cfe0f7','#7d97c4'],tree:['#1f6b4a','#0f3f2c'],trunk:'#4a3024',grass:'#ffffff',dirt:['#b9cdea','#9ab2d8'],cloud:['#7f97c6','#dfe9fb']};
+function ridge(p,d,base,amp,fn,fill,line){
+  const o=camX*p, y0=groundY()+14+camY*d; x.beginPath(); x.moveTo(-10,H); for(let sx=-10;sx<=W+16;sx+=8)x.lineTo(sx,y0-base-amp*fn((sx+o)/100)); x.lineTo(W+16,H); x.closePath(); x.fillStyle=fill; x.fill(); if(line){x.lineWidth=3;x.strokeStyle=line;x.stroke()}
+}
+const rolling=v=>.5+.28*Math.sin(v*1.1)+.16*Math.sin(v*2.3+1)+.06*Math.sin(v*4.1);
+function mountains(p,d,step,h0,col,cap){ // separate peaks, each with a cap
+  const o=camX*p, y0=groundY()+14+camY*d;
+  for(let i=Math.floor((o-step*2)/step);i*step-o<W+step*2;i++){
+    const cx=i*step-o+(hash(i)-.5)*step*.5, h=h0*(.6+.55*hash(i+50)), w=h*1.05, L=(k,q)=>[cx+w*k,y0-h*q];
+    x.fillStyle=col;x.beginPath();x.moveTo(...L(-1,0));x.lineTo(...L(-.42,.62));x.lineTo(...L(-.3,.6));x.lineTo(...L(0,1));x.lineTo(...L(.34,.58));x.lineTo(...L(.45,.6));x.lineTo(...L(1,0));x.fill();
+    x.fillStyle='#0000000f';x.beginPath();x.moveTo(...L(0,1));x.lineTo(...L(.34,.58));x.lineTo(...L(.45,.6));x.lineTo(...L(1,0));x.lineTo(...L(.1,0));x.lineTo(...L(.12,.5));x.fill();
+    x.fillStyle=cap;x.beginPath();x.moveTo(...L(0,1));x.lineTo(...L(.2,.75));x.lineTo(...L(.1,.79));x.lineTo(...L(.02,.7));x.lineTo(...L(-.08,.78));x.lineTo(...L(-.19,.745));x.fill();
+  }
+}
+function trees(p,d,step,s,T,snow){
+  const o=camX*p, y0=groundY()+15+camY*d;
+  for(let i=Math.floor((o-80)/step);i*step-o<W+80;i++){
+    if(hash(i+7)<.28)continue; const cx=i*step-o+(hash(i)-.5)*step*.6, k=s*(.7+.6*hash(i+20)), pine=snow||hash(i+31)>.5;
+    x.fillStyle=T.trunk;x.fillRect(cx-3*k,y0-16*k,6*k,18*k); x.strokeStyle=T.tree[1]; x.lineWidth=2.5; x.lineJoin='round';
+    if(pine)for(let j=0;j<3;j++){const w=(24-6*j)*k,y=y0-(12+17*j)*k;x.fillStyle=T.tree[0];x.beginPath();x.moveTo(cx-w,y);x.lineTo(cx,y-27*k);x.lineTo(cx+w,y);x.closePath();x.fill();x.stroke();
+      if(snow){x.fillStyle='#fff';x.beginPath();x.moveTo(cx-w*.52,y-13*k);x.lineTo(cx,y-27*k);x.lineTo(cx+w*.52,y-13*k);x.lineTo(cx+w*.2,y-10*k);x.lineTo(cx,y-14*k);x.lineTo(cx-w*.25,y-10*k);x.fill()}}
+    else{x.fillStyle=T.tree[0];x.beginPath();x.arc(cx,y0-34*k,20*k,0,7);x.fill();x.stroke();x.fillStyle='#ffffff26';x.beginPath();x.arc(cx-6*k,y0-41*k,8*k,0,7);x.fill()}
+  }
+}
 function draw(){
-  const sky=x.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#4078f0'); sky.addColorStop(1,'#a0c4ff');
-  x.fillStyle=sky; x.fillRect(0,0,W,H);
-  const span=W+240;
-  for(const k of clouds){const cx=loop(k.u*span-camX*k.p*.25-t*8*k.p,span)-120,cy=k.y*H;
-    x.fillStyle='#c8dcff';puff(cx+4,cy+5,k.r);x.fillStyle='#fff';puff(cx,cy,k.r)}
-  const gy=groundY()+14;
-  x.fillStyle='#58b858'; x.strokeStyle='#2c7a2c'; x.lineWidth=3;
-  for(const k of hills){const hx=loop(k.u*span-camX*.08,span)-120;x.beginPath();x.arc(hx,gy,k.r,Math.PI,0);x.fill();x.stroke()}
-  x.fillStyle='#3aa13a'; x.fillRect(0,gy,W,9); x.fillStyle='#c8803a'; x.fillRect(0,gy+9,W,H-gy);
-  x.fillStyle='#a8602a'; for(let i=0;i<W;i+=32)x.fillRect(i+((i/32)%2)*16,gy+22,12,6);
-  x.fillStyle=INK; x.fillRect(0,gy,W,2);
+  const snow=!!SUITS[suit].snow, T=snow?SNOWY:DAY, gy=groundY()+14, big=clamp(H/800,.6,1.25);
+  const sky=x.createLinearGradient(0,0,0,H); T.sky.forEach((q,i)=>sky.addColorStop(i/2,q)); x.fillStyle=sky; x.fillRect(0,0,W,H);
+  x.fillStyle=T.sun;x.globalAlpha=.25;x.beginPath();x.arc(W*.76,H*.2+camY*8,54*big,0,7);x.fill();x.globalAlpha=1;x.beginPath();x.arc(W*.76,H*.2+camY*8,36*big,0,7);x.fill();
+  if(snow){x.fillStyle='#fff';for(let i=0;i<40;i++)x.fillRect(hash(i)*W,hash(i+90)*H*.45,2,2)}
+  const span=W+240, clo=k=>{const cx=loop(k.u*span-camX*k.p*.3-t*8*k.p,span)-120,cy=k.y*H+camY*30*k.p;x.fillStyle=T.cloud[0];puff(cx+4,cy+5,k.r);x.fillStyle=T.cloud[1];puff(cx,cy,k.r)};
+  clouds.forEach((k,i)=>i%2&&clo(k));
+  mountains(.03,14,230*big,250*big,T.far,T.farCap);
+  ridge(.07,24,30*big,105*big,rolling,T.mid);
+  clouds.forEach((k,i)=>i%2||clo(k));
+  ridge(.14,36,10*big,88*big,v=>rolling(v*1.25+4),T.hill[0],T.hill[1]);
+  trees(.22,40,96,.72*big,T,snow);
+  ridge(.32,46,2,44*big,v=>rolling(v*1.6+9),T.near[0],T.near[1]);
+  trees(.42,40,170,1.15*big,T,snow);
+  x.fillStyle=T.grass; x.fillRect(0,gy,W,snow?13:9); x.fillStyle=T.dirt[0]; x.fillRect(0,gy+(snow?13:9),W,H-gy);
+  const off=loop(camX*SCROLL,32); x.fillStyle=T.dirt[1]; for(let bx=-32-off;bx<W+32;bx+=32){x.fillRect(bx,gy+20,12,6);x.fillRect(bx+16,gy+34,12,6)}
+  x.fillStyle=snow?'#8fa8d0':INK; x.fillRect(0,gy,W,2);
+  if(snow){x.fillStyle='#fff';for(const k of flakes)if(k.z<.7){x.globalAlpha=.75;x.beginPath();x.arc(k.x*W,k.y*H,k.z*3,0,7);x.fill()}x.globalAlpha=1}
   if(trailOn&&trail.length>6){ // yellow = flying, white = stalled
     x.lineWidth=3; x.lineCap='round';
     for(let i=3;i<trail.length;i+=3){if(!(trail[i]===trail[i]&&trail[i-3]===trail[i-3]))continue;
@@ -183,7 +328,9 @@ function draw(){
     for(let i=0;i<5;i++){const o=(i-2)*10,j=loop(t*900+i*37,60),px=f.x+si*o-co*(24+j),py=f.y-co*o-si*(24+j),len=20+a*70;
       x.beginPath();x.moveTo(px,py);x.lineTo(px-co*len,py-si*len);x.stroke()}}
   for(const p of puffs){x.fillStyle=`rgba(255,255,255,${p.a*.8})`;x.beginPath();x.arc(p.x,p.y,4+(1-p.a)*10,0,7);x.fill()}
-  drawCape(); if(!capeOnly)drawGuy();
+  drawSmoke(); if(fly==='cape')drawCape(); if(!capeOnly)drawGuy();
+  if(snow){x.fillStyle='#fff';for(const k of flakes)if(k.z>=.7){x.beginPath();x.arc(k.x*W,k.y*H,k.z*4,0,7);x.fill()}}
+  if(joy&&stick.on){x.lineWidth=3;x.strokeStyle='#fff9';x.fillStyle='#fff3';x.beginPath();x.arc(stick.x0,stick.y0,60,0,7);x.fill();x.stroke();x.fillStyle='#fffc';x.beginPath();x.arc(stick.x0+stick.x,stick.y0+stick.y,22,0,7);x.fill()}
   x.fillStyle='rgba(0,0,0,.25)'; x.fillRect(W-134,H-28,118,8);
   x.fillStyle=f.v<STALL?'#fff':'#f8c800'; x.fillRect(W-134,H-28,118*clamp(f.v/1000,0,1),8);
 }
@@ -195,6 +342,6 @@ function frame(now){
     if(trailOn&&++tick%3===0){trail.push(f.x,f.y,f.lift);if(trail.length>540)trail.splice(0,3)}}
   draw(); requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+sync(); requestAnimationFrame(frame);
 </script>
 </body></html>
