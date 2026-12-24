@@ -7,11 +7,11 @@
 <meta name="description" content="Pull and sculpt a sheet of cloth, slice it into contour lines, and save SVG or G-code for a pen plotter.">
 <meta property="og:title" content="makerlines: sculpt cloth, slice to plotter lines">
 <meta property="og:description" content="Pull and sculpt a sheet of cloth, slice it into contour lines, and save SVG or G-code for a pen plotter.">
-<meta property="og:image" content="https://webexperiments.smacadams.com/makerlines/og.png">
+<meta property="og:image" content="https://webexperiments.smacadams.com/makerlines/img/share.jpg">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://webexperiments.smacadams.com/makerlines/og.png">
-<link rel="icon" href="https://media.smacadams.com/brand/favicon.svg" type="image/svg+xml">
+<meta name="twitter:image" content="https://webexperiments.smacadams.com/makerlines/img/share.jpg">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <script>try{if(window.top!==window.self)document.documentElement.classList.add('framed')}catch(e){document.documentElement.classList.add('framed')}</script>
 <style>
 :root{--gs:#ff9e64;--gm:#d68bea;--gc:#5ec4b6;--gv:#6cb6ff;--gp:#e6c35c;--ge:#7fd08a;--bg:#0f1012;--pn:#16171a;--pn2:#1e2024;--bd:#2a2c31;--tx:#dcdad4;--mu:#8b8a86;--ac:#ff7a45;--ac2:#3db3ff;--act:#1d0e05;--on:color-mix(in srgb,var(--ac) 14%,var(--pn));--glass:color-mix(in srgb,var(--pn) 93%,transparent);--glass2:color-mix(in srgb,var(--bg) 78%,transparent)}
@@ -121,7 +121,7 @@ kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v13</div>
+<div id="ver" title="makerlines version">v14</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -2001,7 +2001,7 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
     ['puss', 'Rumplepuss logo', 'ball + ears, bold yarn lines, A4 ready'],
   ];
   for (const [id, t, d] of list) { const e = el('button', 'preset', `<b>${t}</b><span>${d}</span>`); e.onclick = () => applyPreset(id); g.append(e); }
-  note(b, 'Workflow: shape the cloth → freeze → tune lines → <b>Plot</b> tab → download SVG / G-code.');
+  note(b, 'Workflow: shape the cloth → freeze → tune lines → <b>Plot</b> tab → download SVG / G-code.<br><a href="card.html" target="_blank" rel="noopener" style="color:var(--ac)">How it works, with Rumplepuss ↗</a>');
 }
 /* --- Brush --- */
 {
