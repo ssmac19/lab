@@ -57,7 +57,7 @@ window.EXPERIMENTS = [
   { id: 'studio', title: 'Studio', version: 'v02', isNew: true,
     url: 'studio/',
     thumb: 'studio/thumb.jpg' },
-  { id: 'dohpaq', title: 'DOH PAQ', version: 'v01', isNew: true,
+  { id: 'dohpaq', title: 'DOH PAQ', version: 'v02', isNew: true,
     url: 'dohpaq/',
     thumb: 'dohpaq/thumb.jpg' },
   { id: 'skywriter', title: 'Sky Writer', version: 'v01', isNew: true,
