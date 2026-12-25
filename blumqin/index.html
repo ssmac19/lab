@@ -8,7 +8,7 @@
 </head>
 <body>
 <!-- The embed is everything from here to its closing div. This is the readable version; (no compact version yet) is the same thing made small. -->
-<div class="doughpack" data-title='BLUM QIN' data-version='fluid v03' data-controls="on" data-config='{}'>
+<div class="doughpack" data-title='BLUM QIN' data-version='fluid v04' data-controls="on" data-config='{}'>
 <style>
   /* The look. Change these here; anything you delete falls back to its default. */
   .doughpack {
@@ -45,7 +45,7 @@
   :host { all: initial; display: block; position: relative; height: var(--dp-height, 100dvh); }
   * { box-sizing: border-box; }
   #liquid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  #c { position: relative; }
+  #c { z-index: 1; }      /* above the liquid; as position: relative it made the page grow forever on phones */
   #app { all: initial; --dough: #00c400; --accent: var(--dp-accent, var(--dough)); --ink: var(--dp-panel, #050705); --text: var(--dp-text, #e9ede8); --dim: var(--dp-dim, #98a097); --line: var(--dp-line, #2c322b); --edge: var(--dp-button-line, #4a5248);
     height: 100%; position: relative; overflow: hidden; display: flex; color: var(--text); font: var(--dp-size, 14px)/1.35 var(--dp-font, system-ui, sans-serif); }
   header { padding-bottom: 2px; }
@@ -113,6 +113,10 @@
   <label class="row">Colour mixing <input type="number" inputmode="decimal"><input type="range" id="mix" min="0" max="100"></label>
   <label class="row">Rocking <input type="number" inputmode="decimal"><input type="range" id="rock" min="0" max="100"></label>
   <label class="row">Gravity <input type="number" inputmode="decimal"><input type="range" id="grav" min="0" max="100"></label>
+  <label class="row">Cursor gravity <input type="number" inputmode="decimal"><input type="range" id="tug" min="0" max="100"></label>
+  <label class="row">Trading <input type="number" inputmode="decimal"><input type="range" id="trade" min="0" max="100"></label>
+  <label class="row">Trade reach <input type="number" inputmode="decimal"><input type="range" id="spread" min="0" max="100"></label>
+  <label class="row">Trade distance from cursor <input type="number" inputmode="decimal"><input type="range" id="near" min="40" max="500"></label>
   <div class="inline">Liquids <span><input type="color" id="ink1" aria-label="Liquid 1"><input type="color" id="ink2" aria-label="Liquid 2"><input type="color" id="ink3" aria-label="Liquid 3"><input type="color" id="ink4" aria-label="Liquid 4"></span></div>
   <label class="row">Infection speed <input type="number" inputmode="decimal"><input type="range" id="germ" min="0" max="100"></label>
   <label class="row">Catching <input type="number" inputmode="decimal"><input type="range" id="catching" min="0" max="100"></label>
@@ -151,7 +155,7 @@ if (!host || host.shadowRoot) return;
 const INSIDE = host.innerHTML;          // kept for the copy buttons
 const root = host.attachShadow({ mode: 'open' });
 root.append(host.querySelector('template').content.cloneNode(true));
-/* BLUM QIN fluid v03 = v02 with the phone layout fixed (controls sit under the letters). v02, from v01 (doughpack v16). New: infection and healing, so the mix never just finishes: see "infection".
+/* BLUM QIN fluid v04 = v03 plus: holding a letter pulls the liquid to the cursor, and walls that newly meet near the cursor trade liquids, see "the trade". v03 = v02 with the phone layout fixed (controls sit under the letters). v02, from v01 (doughpack v16). New: infection and healing, so the mix never just finishes: see "infection".
  Every letter is a container of liquid: see "the liquid".
    Every shape is one or more closed rings of points. Each step a ring is
    pushed out by pressure, rounded by skin tension, pulled toward its remembered
@@ -160,7 +164,7 @@ root.append(host.querySelector('template').content.cloneNode(true));
 
 const $ = id => root.getElementById(id), app = $('app');
 const S = { mode: 'letters', text: 'BLUM QIN', words: 'BLUM QIN, DOH PAQ, PUD TUG, PUD TUGGER', swell: 95, soft: 100, count: 13, repeat: 1,
-            seam: 4, memory: 25, form: 50, bg: '#050705', clear: false, idle: 60, fill: 55, thick: 20, mix: 5, rock: 75, grav: 50, germ: 50, catching: 50, rest: 3, ink1: '#00c400', ink2: '#ff2f7d', ink3: '#ffd21f', ink4: '#2f6bff', pusher: false, ball: 70, hi: true, color: '#00c400', frame: 'wide', paused: false, seed: 7 };
+            seam: 4, memory: 25, form: 50, bg: '#050705', clear: false, idle: 60, fill: 55, thick: 20, mix: 5, rock: 75, grav: 50, tug: 50, trade: 60, spread: 60, near: 220, germ: 50, catching: 50, rest: 3, ink1: '#00c400', ink2: '#ff2f7d', ink3: '#ffd21f', ink4: '#2f6bff', pusher: false, ball: 70, hi: true, color: '#00c400', frame: 'wide', paused: false, seed: 7 };
 const START = { ...S };
 try { Object.assign(S, JSON.parse(host.dataset.config || '{}')); } catch (e) { console.warn('doughpack: data-config is not valid JSON, using the defaults', e); }
 const WHITE = '#f3fff0';
@@ -1044,6 +1048,7 @@ function paint(g) {
   g.beginPath(); for (const b of bodies) for (const r of b.rings) trace(g, outline(r));
   g.strokeStyle = S.color; g.lineWidth = S.clear ? 4 : 9; g.lineJoin = 'round'; g.stroke();      // the container wall
   if (!S.clear) { g.rect(-4000, -4000, 9000, 9000); g.fillStyle = S.bg; g.fill('evenodd'); }     // the page, with the letters cut out of it
+  paintDoors(g);
   const cr = []; for (const b of bodies) for (const c of b.creases) { const s = creaseShapes(b, c); if (s) cr.push(s); }
   g.fillStyle = S.bg; if (S.clear) g.globalCompositeOperation = 'destination-out';
   for (const s of cr) { g.beginPath(); poly(g, s.dark); g.fill(); }
@@ -1074,11 +1079,11 @@ const fhome = new Uint8Array(MOST), fsick = new Uint8Array(MOST), fturn = new In
 let nf = 0, fAge = 0, rockT = 0, tiltG = null, stir = null, gdx = 0, gdy = 1;
 const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.pow(v / 255, 2.2)); };
 const inks = () => [S.ink1, S.ink2, S.ink3, S.ink4].map(hexRGB);
-function pour() { nf = 0; fAge = 0; for (const b of bodies) { b.poured = 0; b.spout = -1; b.ill = null; } wake(); }
+function pour() { nf = 0; fAge = 0; closeDoors(); for (const b of bodies) b.trading = false; for (const b of bodies) { b.poured = 0; b.spout = -1; b.ill = null; } wake(); }
 function inBody(b, x, y) { let c = false; for (const r of b.rings) if (inside(X, Y, r.i0, r.i1, x, y)) c = !c; return c; }
-function drop(i) { const j = --nf; if (i === j) return; for (const a of [fx, fy, fu, fv, ox_, oy_, fr, fg, fb, fb_, fhome, fsick, fturn]) a[i] = a[j]; }
+function drop(i) { const j = --nf; if (i === j) return; for (const a of [fx, fy, fu, fv, ox_, oy_, fr, fg, fb, fb_, fhome, fsick, fturn, fk, fs, fheld, hr, hg, hb]) a[i] = a[j]; }
 /* nearest wall of the letter a point belongs to: how far outside it is, and the way out */
-const wall = { d: -99, x: 0, y: 0 };
+const wall = { d: -99, x: 0, y: 0, a: 0 };
 function nearestWall(bi, px, py) {
   const cx = clamp(px / CELL | 0, 0, gw - 1), cy = clamp(py / CELL | 0, 0, gh - 1); let best = 1e9;
   for (let gy = Math.max(0, cy - 1); gy <= Math.min(gh - 1, cy + 1); gy++) for (let gx = Math.max(0, cx - 1); gx <= Math.min(gw - 1, cx + 1); gx++)
@@ -1087,7 +1092,7 @@ function nearestWall(bi, px, py) {
       const b = next[a], ex = X[b] - X[a], ey = Y[b] - Y[a]; let t = ((px - X[a]) * ex + (py - Y[a]) * ey) / (ex * ex + ey * ey + 1e-9); t = t < 0 ? 0 : t > 1 ? 1 : t;
       const dx = px - X[a] - ex * t, dy = py - Y[a] - ey * t, d2 = dx * dx + dy * dy; if (d2 >= best) continue;
       best = d2; const mx = NX[a] * (1 - t) + NX[b] * t, my = NY[a] * (1 - t) + NY[b] * t, d = Math.sqrt(d2), s = dx * mx + dy * my >= 0 ? 1 : -1;
-      wall.d = d * s; if (d > 0.2) { wall.x = dx / d * s; wall.y = dy / d * s; } else { const l = Math.hypot(mx, my) || 1; wall.x = mx / l; wall.y = my / l; }
+      wall.a = t < 0.5 ? a : b; wall.d = d * s; if (d > 0.2) { wall.x = dx / d * s; wall.y = dy / d * s; } else { const l = Math.hypot(mx, my) || 1; wall.x = mx / l; wall.y = my / l; }
     }
   return best < 1e9;
 }
@@ -1101,8 +1106,8 @@ function supply() {                     // keep every letter filled to the slide
       if (b.spout < 0 || fAge % 90 === 0) { let top = 1e9; const r = b.rings.find(r => !r.hole) || b.rings[0]; for (let i = r.i0; i < r.i1; i++) { const h = X[i] * gdx + Y[i] * gdy; if (NX[i] * gdx + NY[i] * gdy < -0.6 && h < top) { top = h; b.spout = i; } } }
       for (let q = 0; q < 3 && have[bi] < want && nf < MOST; q++) {
         const s = b.spout < 0 ? b.i0 : b.spout, x = X[s] - NX[s] * 12 + (Math.random() - 0.5) * 16, y = Y[s] - NY[s] * 12 + (Math.random() - 0.5) * 12; if (!inBody(b, x, y)) continue;
-        const layer = Math.floor((b.poured || 0) / Math.max(1, want) * 2), ink = (bi + (layer % 2) * (1 + bi % 3)) % 4, c = C[ink]; b.poured = (b.poured || 0) + 1;
-        const i = nf++; fx[i] = ox_[i] = x; fy[i] = oy_[i] = y; fu[i] = gdx * 2; fv[i] = gdy * 2; [fr[i], fg[i], fb[i]] = c; fb_[i] = bi; fhome[i] = ink; fsick[i] = 0; fturn[i] = -99; have[bi]++;
+        const layer = Math.floor((b.poured || 0) / Math.max(1, want) * 2), ink = b.ill ? (layer % 2 ? b.ill.b : b.ill.a) : (bi + (layer % 2) * (1 + bi % 3)) % 4, c = C[ink]; b.poured = (b.poured || 0) + 1;
+        const i = nf++; fx[i] = ox_[i] = x; fy[i] = oy_[i] = y; fu[i] = gdx * 2; fv[i] = gdy * 2; [fr[i], fg[i], fb[i]] = c; fb_[i] = bi; fhome[i] = ink; fsick[i] = 0; fs[i] = fheld[i] = 0; fturn[i] = -99; have[bi]++;
       }
     } else if (have[bi] > want + 6) { for (let q = 0; q < 3; q++) { const s = Math.random() * nf | 0; if (fb_[s] === bi) { drop(s); } } }
   });
@@ -1118,9 +1123,12 @@ function findPairs() {
   }
 }
 function fluidStep() {
-  const G = 0.2 * S.grav / 50, thick = S.thick / 100, mixing = Math.pow(S.mix / 100, 2) * 0.12, top = REACH * 0.42;
+  const G = 0.2 * S.grav / 50, tug = 0.36 * S.tug / 50, thick = S.thick / 100, mixing = Math.pow(S.mix / 100, 2) * 0.12, top = REACH * 0.42;
   for (let i = 0; i < nf; i++) {
-    fu[i] += gdx * G; fv[i] += gdy * G;
+    if (pullT > 0.01) {                 // a held letter: down is toward the cursor, strongest close to it
+      const dx = pullX - fx[i], dy = pullY - fy[i], d = Math.hypot(dx, dy) + 1e-6, w = pullT * (0.3 + 0.7 * Math.exp(-d * d / 180000)), t = w * tug * Math.min(1, d / 45) / d;
+      fu[i] += gdx * G * (1 - w) + dx * t; fv[i] += gdy * G * (1 - w) + dy * t;
+    } else { fu[i] += gdx * G; fv[i] += gdy * G; }
     if (stir) { const dx = fx[i] - stir.x, dy = fy[i] - stir.y, w = Math.exp(-(dx * dx + dy * dy) / 3600) * 0.25; fu[i] += (stir.u - fu[i]) * w; fv[i] += (stir.v - fv[i]) * w; }
   }
   // neighbours drag each other along (thickness) and share colour (mixing)
@@ -1170,7 +1178,7 @@ function infection() {
   bodies.forEach((b, bi) => { b.ill ||= newIll(bi); b.ill.t++; });
   // drop to drop, through touching neighbours: quick in some patches and slow in others
   for (let p = 0; p < np; p++) {
-    let i = pairs[p * 2], j = pairs[p * 2 + 1]; if (i >= nf || j >= nf || fsick[i] === fsick[j]) continue;
+    let i = pairs[p * 2], j = pairs[p * 2 + 1]; if (i >= nf || j >= nf || fsick[i] === fsick[j] || caught(i) || caught(j)) continue;
     const s = bodies[fb_[i]]?.ill; if (!s || s.ph === 'mix') continue; const goal = s.ph === 'sick' ? 1 : 2; if (fsick[j] === goal) { const k = i; i = j; j = k; } if (fsick[i] !== goal || fAge - fturn[i] < 4) continue;
     const patch = 0.5 + 0.5 * Math.sin(fx[j] * 0.043 + fAge * 0.011 + s.strain * 2) * Math.sin(fy[j] * 0.051 - fAge * 0.008 + s.rounds);
     if (Math.random() < Math.max(rate, 0.02) * pairQ[p] * (0.12 + 1.5 * patch * patch)) goal === 1 ? sicken(j) : cured(j, s);
@@ -1178,12 +1186,12 @@ function infection() {
   // colours: infected and healed drops are pulled to their clean colour, the rest only mix
   const mr = new Float32Array(M), mg = new Float32Array(M), mb = new Float32Array(M), off = new Float32Array(M);
   for (let i = 0; i < nf; i++) { const bi = fb_[i], s = bodies[bi]?.ill; if (!s) continue; n[bi]++; if (fsick[i] === 1) ill[bi]++; else if (fsick[i] === 2) ok[bi]++;
-    if (fsick[i]) { const c = C[fsick[i] === 1 ? s.strain : fhome[i]], k = 0.09; fr[i] += (c[0] - fr[i]) * k; fg[i] += (c[1] - fg[i]) * k; fb[i] += (c[2] - fb[i]) * k; }
+    if (fsick[i] && !caught(i)) { const c = C[fsick[i] === 1 ? s.strain : fhome[i]], k = 0.09; fr[i] += (c[0] - fr[i]) * k; fg[i] += (c[1] - fg[i]) * k; fb[i] += (c[2] - fb[i]) * k; }
     mr[bi] += fr[i]; mg[bi] += fg[i]; mb[bi] += fb[i]; }
   const look = fAge % 12 === 0; if (look) for (let i = 0; i < nf; i++) { const b = fb_[i], m = n[b]; off[b] += Math.hypot(fr[i] - mr[b] / m, fg[i] - mg[b] / m, fb[i] - mb[b] / m) / m; }
   bodies.forEach((b, bi) => { const s = b.ill; if (!n[bi]) return;
     if (s.ph === 'mix') {
-      s.share = 0; if (!b.full) { s.t = 0; s.solved = false; return; }
+      s.share = 0; if (!b.full || b.trading) { s.t = 0; s.solved = false; return; }
       if (look && !s.solved) { const p = C[s.a], q = C[s.b], apart = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / 2; if (off[bi] < apart * 0.42 || s.t > 720) { s.solved = true; s.t = 0; } }
       if (S.germ && s.solved && s.t > S.rest * 60 + s.late) infect(bi, someDrop(bi));
     } else if (s.ph === 'sick') { s.share = ill[bi] / n[bi];
@@ -1204,12 +1212,108 @@ function fluidFrame() {
   if (!N) return; fAge++; hash(); normals();
   rockT += 0.013; const a = S.rock / 100 * 0.9 * Math.sin(rockT) * Math.sin(rockT * 0.37 + 1);
   let tx = Math.sin(a), ty = Math.cos(a); if (tiltG) { tx = tiltG[0]; ty = tiltG[1]; } gdx += (tx - gdx) * 0.15; gdy += (ty - gdy) * 0.15;
-  supply(); fluidStep(); fluidStep(); infection();
+  if (hold) { pullX = hold.x; pullY = hold.y; } pullT += ((hold && S.tug ? 1 : 0) - pullT) * 0.12;
+  supply(); fluidStep(); fluidStep(); trade(); infection();
   if (stir) { stir.u *= 0.8; stir.v *= 0.8; if (Math.hypot(stir.u, stir.v) < 0.1) stir = null; }
   // a drop that slipped out of its letter goes back in at a random place in the same liquid
   for (let i = fAge % 8; i < nf; i += 8) { const b = bodies[fb_[i]]; if (!b) { drop(i); continue; } if (!isFinite(fx[i] + fy[i]) || !inBody(b, fx[i], fy[i])) { slips++; let to = -1; for (let q = 0; q < 40 && to < 0; q++) { const j = Math.random() * nf | 0; if (j !== i && fb_[j] === fb_[i] && inBody(b, fx[j], fy[j])) to = j; } if (to < 0) { drop(i); continue; } fx[i] = fx[to] + Math.random() - 0.5; fy[i] = fy[to] + Math.random() - 0.5; fu[i] = fv[i] = 0; } }
 }
 let slips = 0;
+
+/* ---------- the trade ----------
+   From Gear Guys Swap, done with drops instead of a skin map. Picking a letter up remembers which wall faces which.
+   While you hold it, any wall near the cursor that meets a wall it was not facing before opens, and if the two letters
+   hold different liquids each side catches one of the other's:
+   catch   drops at the open wall take the other liquid at full strength and are pushed in, squirming
+   grow    strength passes from drop to drop, thinner each time (Trade reach), quicker in some patches so it fingers
+   keep    held strongly for 2 seconds, the new liquid becomes the drop's own; where it never got a hold it turns back
+   When it dies down the letter keeps what it caught: healing after an infection brings back the new pair. */
+const KEEP = 120, FULL = 0.65, LONGEST = 600;       // frames to keep it, share of a letter that may be caught, frames a pair may trade
+const fk = new Uint8Array(MOST), fs = F32(), fheld = F32(), hr = F32(), hg = F32(), hb = F32();       // liquid caught, strength, frames held, colour before
+let wasB = new Int16Array(0), wasA, open_, openK, life, doors = new Map(), pullT = 0, pullX = 0, pullY = 0;
+function closeDoors() { doors.clear(); wasB = new Int16Array(N).fill(-1); wasA = new Float32Array(N); open_ = new Float32Array(N); openK = new Int8Array(N).fill(-1); life = new Int16Array(N); }
+const far_ = { a: -1, b: -1, at: 0 };
+function facing(i, R) {                 // the closest wall of another letter looking back at this point
+  const px = X[i], py = Y[i], bi = bodyOf[i]; let best = R * R; far_.a = far_.b = -1;
+  const x0 = clamp((px - R) / CELL | 0, 0, gw - 1), x1 = clamp((px + R) / CELL | 0, 0, gw - 1), y0 = clamp((py - R) / CELL | 0, 0, gh - 1), y1 = clamp((py + R) / CELL | 0, 0, gh - 1);
+  for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) for (let e = heads[gy * gw + gx]; e >= 0; e = links[e]) {
+    const a = items[e]; if (bodyOf[a] === bi || rings[ringOf[a]].hole || NX[a] * NX[i] + NY[a] * NY[i] > -0.35) continue;
+    const b = next[a], ex = X[b] - X[a], ey = Y[b] - Y[a], t = clamp(((px - X[a]) * ex + (py - Y[a]) * ey) / (ex * ex + ey * ey + 1e-9), 0, 1), dx = px - X[a] - ex * t, dy = py - Y[a] - ey * t, d2 = dx * dx + dy * dy;
+    if (d2 < best) { best = d2; far_.a = a; }
+  }
+  if (far_.a < 0) return false;
+  const r = rings[ringOf[far_.a]]; far_.b = bodyOf[far_.a]; far_.at = U[far_.a] / (r.i1 - r.i0) * r.len; return true;
+}
+const slot = (i, k) => { const r = rings[ringOf[i]], n = r.i1 - r.i0; return r.i0 + (Math.round(U[i]) + k + n) % n; };     // points slide along the outline, their address does not
+function watch() {                      // remember who faces whom, with some slack so a trembling wall is not news
+  if (wasB.length !== N) closeDoors(); hash(); normals(); wasB.fill(-1);
+  for (let i = 0; i < N; i++) if (!rings[ringOf[i]].hole && facing(i, S.seam + 12)) { const k = slot(i, 0); wasB[k] = far_.b; wasA[k] = far_.at; }
+}
+function isNew(i) {
+  const len = rings[ringOf[far_.a]].len;
+  for (let k = -3; k <= 3; k++) { const s = slot(i, k); if (wasB[s] !== far_.b) continue; let d = Math.abs(wasA[s] - far_.at); d = Math.min(d, len - d); if (d < 45) return false; }
+  return true;
+}
+const holds = bi => { const s = bodies[bi].ill; return !s ? [] : s.ph === 'sick' || s.ph === 'full' ? [s.strain, s.a, s.b] : [s.a, s.b]; };
+const gives = (from, to) => { const has = holds(to), k = holds(from).find(k => !has.includes(k)); return k === undefined ? -1 : k; };
+function catchInk(i, k, s) {
+  if (fk[i] !== k || fs[i] < 0.05 && !fheld[i]) { if (!fheld[i]) { hr[i] = fr[i]; hg[i] = fg[i]; hb[i] = fb[i]; } fk[i] = k; fheld[i] = fhome[i] === k ? 0 : 1; }
+  if (s > fs[i]) fs[i] = s;
+}
+function trade() {
+  if (wasB.length !== N) closeDoors();
+  const grow = S.trade / 100, reach = S.spread / 100, M = bodies.length, near2 = S.near * S.near; let any = false;
+  for (const d of doors.values()) { d.t++; d.idle++; }
+  // walls
+  for (let i = 0; i < N; i++) {
+    const inside_ = hold && grow && (X[i] - hold.x) ** 2 + (Y[i] - hold.y) ** 2 < near2; if (!inside_ && open_[i] <= 0) continue;
+    if (rings[ringOf[i]].hole || !facing(i, S.seam + 6)) { open_[i] = Math.max(0, open_[i] - 0.08); life[i] = 0; continue; }
+    const bi = bodyOf[i], lo = Math.min(bi, far_.b), hi = Math.max(bi, far_.b), key = lo * 1000 + hi; let d = doors.get(key);
+    if (inside_ && bodies[bi].full && bodies[far_.b].full && isNew(i)) {
+      if (!d) { const up = gives(lo, hi), down = gives(hi, lo); if (up >= 0 || down >= 0) doors.set(key, d = { lo, hi, up, down, t: 0, idle: 0 }); }     // same liquids: nothing to trade
+      if (d) life[i] = 150;
+    }
+    if (!d || life[i] <= 0) { open_[i] = Math.max(0, open_[i] - 0.03); continue; }
+    life[i]--; d.idle = 0; openK[i] = bi === lo ? d.down : d.up; open_[i] = openK[i] < 0 ? 0 : Math.min(1, open_[i] + 0.06); any = true;
+  }
+  let fresh = false; for (const [k, d] of doors) if (d.idle > 60) doors.delete(k); else if (d.t > LONGEST) { doors.delete(k); fresh = true; for (let i = 0; i < N; i++) if (bodyOf[i] === d.lo || bodyOf[i] === d.hi) life[i] = 0; }
+  if (fresh) watch();                   // traded long enough: these walls are old news until they move again
+  // drops at an open wall
+  const n = new Int32Array(M), took = new Int32Array(M), live = new Int32Array(M);
+  for (let i = 0; i < nf; i++) { const b = fb_[i]; if (b >= M) continue; n[b]++; if (fs[i] > 0.12) took[b]++; if (caught(i)) live[b]++; }
+  if (any) { const at = new Uint8Array(M); for (const d of doors.values()) at[d.lo] = at[d.hi] = 1;
+    for (let i = 0; i < nf; i++) { const bi = fb_[i]; if (!at[bi] || !nearestWall(bi, fx[i], fy[i]) || wall.d < -DROP * 1.7) continue; const p = wall.a, o = open_[p], k = openK[p]; if (o < 0.2 || k < 0) continue;
+      const w = o * grow, side = Math.sin((fx[i] * -wall.y + fy[i] * wall.x) * 0.09 + fAge * 0.05); if (took[bi] < n[bi] * FULL) catchInk(i, k, o);
+      fu[i] += (-wall.x * 0.5 - wall.y * side * 0.9) * w; fv[i] += (-wall.y * 0.5 + wall.x * side * 0.9) * w; } }
+  // drop to drop
+  const loss = lerp(0.42, 0.05, Math.sqrt(reach));
+  for (let p = 0; p < np; p++) {
+    let i = pairs[p * 2], j = pairs[p * 2 + 1]; if (i >= nf || j >= nf) continue; if (fs[j] > fs[i]) { const k = i; i = j; j = k; } if (fs[i] < 0.12) continue;
+    const patch = 0.5 + 0.5 * Math.sin(fx[j] * 0.05 + fAge * 0.006 + fk[i] * 2) * Math.sin(fy[j] * 0.06 - fAge * 0.005), goal = fs[i] - loss * (1.7 - 1.4 * patch); if (goal <= fs[j] || (fs[j] <= 0.12 && took[fb_[j]] >= n[fb_[j]] * FULL)) continue;
+    catchInk(j, fk[i], fs[j] + (goal - fs[j]) * Math.min(1, 0.12 * grow * 2 * pairQ[p]));
+  }
+  // drops themselves
+  const C = inks(), fade = Math.exp(-lerp(1.1, 0.12, reach) / 60);
+  for (let i = 0; i < nf; i++) { if (fs[i] <= 0 && !fheld[i]) continue; const c = C[fk[i]];
+    fs[i] *= fade; if (fs[i] < 0.02) fs[i] = 0;
+    const strong = smooth(0.12, 0.42, fs[i]);
+    if (strong > 0) { const k = strong * 0.14 * Math.min(1, grow * 2); fr[i] += (c[0] - fr[i]) * k; fg[i] += (c[1] - fg[i]) * k; fb[i] += (c[2] - fb[i]) * k;
+      const a = Math.sin(fy[i] * 0.045 + fAge * 0.021) * 0.13 * strong * grow, b = Math.sin(fx[i] * 0.045 - fAge * 0.017) * 0.13 * strong * grow; fu[i] += a; fv[i] += b; }        // it churns where the trade is alive
+    if (!fheld[i]) continue;
+    if (strong > 0.5) { if (++fheld[i] > KEEP) { fhome[i] = fk[i]; fsick[i] = 0; fheld[i] = 0; } }
+    else if (strong <= 0) { const k = 0.05; fr[i] += (hr[i] - fr[i]) * k; fg[i] += (hg[i] - fg[i]) * k; fb[i] += (hb[i] - fb[i]) * k; if (!fs[i] && Math.random() < 0.02) { fheld[i] = 0; fs[i] = 0; } }
+  }
+  // a letter that has gone quiet keeps the liquid it caught in place of the one it has least of
+  bodies.forEach((b, bi) => { const was = b.trading; b.trading = live[bi] > n[bi] * 0.04; if (!was || b.trading || !b.ill || !n[bi]) return;
+    const c = [0, 0, 0, 0], s = b.ill; for (let i = 0; i < nf; i++) if (fb_[i] === bi) c[fhome[i]]++;
+    const k = [0, 1, 2, 3].filter(k => k !== s.a && k !== s.b).sort((p, q) => c[q] - c[p])[0]; if (c[k] > n[bi] * 0.15) { c[s.a] < c[s.b] ? s.a = k : s.b = k; b.trades = (b.trades || 0) + 1; if (s.ph === 'mix') { s.t = 0; s.solved = false; } } });
+}
+const caught = i => fs[i] > 0.05 || fheld[i] > 0;
+function paintDoors(g) {                // an open wall shows the liquid coming through it
+  if (!open_ || open_.length !== N) return; g.lineCap = 'round'; g.lineWidth = S.seam + 5;
+  for (let i = 0; i < N; i++) { const o = Math.min(open_[i], open_[next[i]]); if (o < 0.05 || openK[i] < 0) continue; g.globalAlpha = o; g.strokeStyle = S['ink' + (openK[i] + 1)]; g.beginPath(); g.moveTo(X[i], Y[i]); g.lineTo(X[next[i]], Y[next[i]]); g.stroke(); }
+  g.globalAlpha = 1;
+}
 
 /* drawing the liquid: soft blobs added up on the graphics card, cut where they are thick enough, each kept to its own letter */
 const glc = $('liquid'), gl = glc.getContext('webgl2', { alpha: true, antialias: false, stencil: false });
@@ -1358,7 +1462,7 @@ const TITLE = host.dataset.title || 'BLUM QIN', VERSION = host.dataset.version |
 $('title').textContent = TITLE; $('version').textContent = VERSION; $('version').hidden = !VERSION;
 const list = () => S.words.split(',').map(w => w.trim().slice(0, 28)).filter(Boolean);
 function sync() {
-  for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav', 'germ', 'catching', 'rest']) { const e = $(id); e.value = S[id]; const q = e.parentElement.querySelector('[type=number]'); if (q !== root.activeElement || !q.value) q.value = S[id]; }
+  for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav', 'tug', 'trade', 'spread', 'near', 'germ', 'catching', 'rest']) { const e = $(id); e.value = S[id]; const q = e.parentElement.querySelector('[type=number]'); if (q !== root.activeElement || !q.value) q.value = S[id]; }
   for (const id of ['ink1', 'ink2', 'ink3', 'ink4']) $(id).value = S[id];
   $('pusher').checked = S.pusher; $('ballRow').hidden = !S.pusher; $('hi').checked = S.hi; $('color').value = S.color; $('bg').value = S.bg; $('clear').checked = S.clear; $('bgRow').hidden = S.clear; $('stage').classList.toggle('clear', S.clear); if ($('text').value !== S.words) $('text').value = S.words; $('word').hidden = S.mode !== 'letters'; $('word').disabled = list().length < 2;
   app.style.setProperty('--dough', S.color);
@@ -1370,7 +1474,7 @@ function sync() {
   $('pause').setAttribute('aria-pressed', S.paused); $('pause').textContent = S.paused ? 'Play' : 'Pause';
 }
 const REMAKE = new Set(['count', 'repeat']);
-for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav', 'germ', 'catching', 'rest']) $(id).oninput = e => { S[id] = +e.target.value; sync(); REMAKE.has(id) ? remake() : wake(); };
+for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball', 'fill', 'thick', 'mix', 'rock', 'grav', 'tug', 'trade', 'spread', 'near', 'germ', 'catching', 'rest']) $(id).oninput = e => { S[id] = +e.target.value; sync(); REMAKE.has(id) ? remake() : wake(); };
 for (const id of ['ink1', 'ink2', 'ink3', 'ink4']) $(id).oninput = e => { const was = hexRGB(S[id]), now = hexRGB(e.target.value); S[id] = e.target.value; for (let i = 0; i < nf; i++) if (Math.abs(fr[i] - was[0]) + Math.abs(fg[i] - was[1]) + Math.abs(fb[i] - was[2]) < 0.12) { fr[i] = now[0]; fg[i] = now[1]; fb[i] = now[2]; } dirty = true; };
 $('pour').onclick = pour;
 $('infect').onclick = () => { if (!S.germ) { S.germ = 50; sync(); } const L = bodies.map((b, i) => i).filter(i => bodies[i].full && bodies[i].ill?.ph === 'mix'); if (L.length) { const bi = L[Math.random() * L.length | 0]; infect(bi, someDrop(bi)); } };
@@ -1421,7 +1525,7 @@ cv.onpointerdown = e => {
   if (bd > 900) return;                 // empty space: let the page have the touch
   const u = x - best.cx, v = y - best.cy;
   hold = { b: best, x, y, lx: u * best.c + v * best.s, ly: -u * best.s + v * best.c, id: e.pointerId, grip: 1, tap: [e.clientX, e.clientY, performance.now()] };
-  grab(e); cv.classList.add('held'); wake();
+  watch(); grab(e); cv.classList.add('held'); wake();
 };
 let lastPt = null;
 cv.onpointermove = e => { { const [x, y] = world(e), t = performance.now(); if (lastPt && t - lastPt[2] < 90) { const d = Math.max(8, t - lastPt[2]) / 8; stir = { x, y, u: clamp((x - lastPt[0]) / d, -9, 9), v: clamp((y - lastPt[1]) / d, -9, 9) }; } lastPt = [x, y, t]; }
@@ -1457,6 +1561,8 @@ $('copyOn').onclick = () => copy('on'); $('copyOff').onclick = () => copy('off')
 host.dough = window.dough = {
   glyph,
   ball, get fails() { return total; }, pour, fluidFrame, get liquid() { let out = 0, sp = 0; for (let i = 0; i < nf; i++) { if (!inBody(bodies[fb_[i]], fx[i], fy[i])) out++; sp += Math.hypot(fu[i], fv[i]); } return { drops: nf, out, slips, speed: +(sp / nf).toFixed(2), gl: !!GL }; }, get ill() { return bodies.map(b => b.ill && { ph: b.ill.ph, t: b.ill.t, share: +b.ill.share.toFixed(2), solved: b.ill.solved, strain: b.ill.strain, rounds: b.ill.rounds }); }, infect, heal,
+  get trades() { let c = 0, o = 0; for (let i = 0; i < nf; i++) if (caught(i)) c++; for (const v of open_) if (v > 0.2) o++; return { doors: [...doors.values()].map(d => ({ ...d })), openPoints: o, caught: c, pull: +pullT.toFixed(2), inks: bodies.map(b => b.ill && [b.ill.a, b.ill.b]), done: bodies.map(b => b.trades || 0) }; },
+  get drops() { return { n: nf, x: fx, y: fy, b: fb_ }; },
   get _() { return { X, Y, VX, VY, PX, PY, bodies, rings, bodyOf, ringOf, prev, next }; }, step,
   S, remake, sync, svgText, draw, run(n) { for (let i = 0; i < n; i++) step(); draw(); return moved; },
   check() {                          // drawn outlines: overlap, filled share, broken numbers
