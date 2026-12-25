@@ -6,3 +6,9 @@
 # Unlisted previews taken down 2026-12-24 (copies in E:/webExperiments/_parked).
 /previews-c8b392fe / 302
 /previews-c8b392fe/* / 302
+
+# Puff Pack and Gear Guys Slide taken down 2026-12-24. Remove a pair of lines before publishing that one again.
+/puffpack / 302
+/puffpack/* / 302
+/gearguys-slide / 302
+/gearguys-slide/* / 302

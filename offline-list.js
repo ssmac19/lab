@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 41,
+"mb": 39,
 "files": [
 "./",
 "blumqin/",
@@ -13,10 +13,6 @@ window.OFFLINE = {
 "fractal/",
 "fractal/mott2capcap.png",
 "fractal/thumb.png",
-"gearguys-slide/",
-"gearguys-slide/studio-tex.js",
-"gearguys-slide/studio.js",
-"gearguys-slide/thumb.jpg",
 "gearguys-swap/",
 "gearguys-swap/studio-tex.js",
 "gearguys-swap/studio.js",
@@ -67,8 +63,6 @@ window.OFFLINE = {
 "panoforms/",
 "panoforms/thumb-v10.jpg",
 "panoforms/thumb.png",
-"puffpack/",
-"puffpack/thumb.jpg",
 "renderlab/",
 "renderlab/assets/assets.json",
 "renderlab/thumb.jpg",
