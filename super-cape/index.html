@@ -1,11 +1,16 @@
-<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Super Cape / 04</title>
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Super Cape / 05</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none}body{overscroll-behavior:none;margin:0;color:white;background:#65a8da;font:600 14px system-ui;overflow:hidden}canvas{display:block}header,footer,aside,#help{position:absolute;left:14px;right:14px;display:flex;flex-wrap:wrap;gap:5px}header{top:14px}footer{bottom:16px;justify-content:center}button,select,aside,#help{background:#081e36e6;color:white;border:1px solid #ffffff45;border-radius:12px;padding:11px;font:bold 13px system-ui;cursor:pointer}button.on,button:active{background:#ffe163;color:#112239}aside{top:76px;right:auto;width:230px;display:block;font-size:12px}b{font-size:19px}meter{width:50%;float:right}#help{bottom:75px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;pointer-events:none;font-size:12px} [hidden]{display:none!important}input{width:100%;padding:7px;touch-action:auto;user-select:text}#charge{position:absolute;top:0;background:#ffde36;height:6px}
 @media(max-width:600px){header,footer{left:5px;right:5px;gap:3px}button,select{padding:10px 7px;font-size:12px}aside{top:60px;width:95%;left:2.5%}#help{bottom:104px}}
+#stick{pointer-events:none;position:fixed;width:120px;height:120px;border-radius:50%;border:2px solid white;background:#1235;transform:translate(-50%,-50%)}
+#knob{position:absolute;top:38px;left:38px;width:40px;height:40px;border-radius:50%;background:#ffe163;border:3px solid #fff}
+#help{transition:opacity .3s}footer{bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-width:560px){footer{display:grid;grid-template-columns:repeat(4,1fr)}footer button{padding:12px 2px}#shuffle{grid-column:span 2}header{justify-content:center}#help{bottom:108px;font-size:11px}}
+@media(max-height:480px){#help{display:none}footer{bottom:4px}header{top:4px}button,select{padding:8px}aside{max-height:64vh;overflow:auto;touch-action:pan-y}}
 </style>
-<small style="position:absolute;bottom:2px;left:4px;color:#123">v04</small><header><select id="craft"></select><button id="paint">● Blue</button><button id="sheet">Specs</button><button id="cam">Side ↻</button></header>
+<small style="position:absolute;bottom:2px;left:4px;color:#123">v05</small><header><select id="craft"></select><button id="paint">● Blue</button><button id="sheet">Specs</button><button id="cam">Side ↻</button></header>
 <aside hidden id="card"></aside><div id="help"></div><div id="charge"></div>
-<footer><button>Free</button><button>Cruise</button><button>Stunts</button><button id="shuffle">⤨ Shuffle</button><button id="boost">⚡ Turbo</button><button id="orbit">Orbit</button></footer>
+<div id="stick" hidden><div id="knob"></div></div><footer><button>Free</button><button>Cruise</button><button>Stunts</button><button style="order:-1">Joystick</button><button id="shuffle">⤨ Shuffle</button><button id="boost">⚡ Turbo</button><button id="orbit">Orbit</button></footer>
 <script src="three.min.js"></script><script>
 const $=id=>document.getElementById(id),T=THREE,V=T.Vector3,R=new T.WebGLRenderer({antialias:true}),c=R.domElement,S=new T.Scene,C=new T.PerspectiveCamera(42,1,.05,350),pi=Math.PI
 document.body.append(c);R.setPixelRatio(Math.min(devicePixelRatio,1.7))
@@ -22,7 +27,7 @@ let g=group(world);g.position.set(Math.random()*150-75,-6-Math.random()*22,Math.
 if(i%4===0){part(g,2,0x445489,0,-6,0,13,12,12,pi);part(g,3,0x39bcab,0,0,0,15,1,14);part(g,3,0xff6645,0,2,0,1,4,1);part(g,3,0xfffbdd,0,4,0,1.5,1,1.5);part(g,2,0xeb4022,0,5,0,2,1,2)}
 else for(let j=-1;j<=1;j++)part(g,1,0xfffaff,j*4,0,0,9,j?4:8,7)}
 const names=['Wasp','Raptor','Phantom','Wasp suit','Raptor suit','Phantom suit','Santa'],colors=[0x124aff,0xff5608,0x252936],dark=0x101629,white=0xf8faff,gold=0xffae16,red=0xdc1528
-let id=0,livery=0,jet=true,n=0,engines=[],arms=[],mode=0,view=0,inspect=false,manual=false
+let id=0,livery=0,jet=true,n=0,engines=[],arms=[],mode=3,view=0,inspect=false,manual=false
 names.forEach(x=>$('craft').add(new Option(x)))
 function build(){
 body.clear();engines=[];arms=[];jet=id<3;n=id%3;let santa=id===6,A=santa?red:colors[livery],B=santa?0x006141:dark
@@ -60,71 +65,148 @@ let key='cape04-'+id,read=()=>{try{return localStorage.getItem(key)||''}catch{re
 $('card').innerHTML='<b>'+names[id]+'</b> / '+(id===6?'Christmas bonus':['Interceptor','Heavy strike','Stealth recon'][n])+'<p>'+(id===6?'One night. Every roof.':['First in. First out.','Overwhelming force.','Never seen. Always there.'][n])+'</p>'+['Speed','Agility','Armor','Firepower','Stealth','Range'].map((a,i)=>a+' <meter max="10" value="'+(id===6?[9,9,7,1,10,10]:[[9,10,5,7,6,6],[7,6,9,10,5,8],[10,8,6,8,10,9]][n])[i]+'"></meter><br>').join('')+'<p>'+['Twin fins · quick turns','Wide wings · heavy lift','Long nose · high speed','Shoulder vanes · tight spins','Arm turbines · power bursts','Blade wings · quiet glide','Twin gift rockets · rooftop stops'][id]+'</p><input id="power" placeholder="Invent a superpower…"><button id="idle">Idle</button> <button id="demo">Turbo</button> <button id="show">Stunt</button>'
 $('power').value=read();$('power').oninput=e=>{try{localStorage.setItem(key,e.target.value)}catch{}}
 $('idle').onclick=()=>turbo=stunt=0;$('demo').onclick=()=>turbo=1.6;$('show').onclick=shuffle}
-function reset(){x=y=heading=0;drag=null;path=[];stunt=turbo=0;yaw=pitch=zoom=pan=up=0}
-function ui(){
-$('card').hidden=!inspect;btn.slice(0,3).forEach((b,i)=>b.classList.toggle('on',!inspect&&mode===i))
+function reset(){startFlight();second=null;x=y=heading=0;drag=null;path=[];stunt=turbo=0;yaw=pitch=zoom=pan=up=0}
+function ui(){hintUntil=t+4;
+$('card').hidden=!inspect;btn.slice(0,4).forEach((b,i)=>b.classList.toggle('on',!inspect&&mode===i))
 $('sheet').classList.toggle('on',inspect);$('orbit').classList.toggle('on',manual);$('cam').textContent=views[view]+' ↻'
-$('help').textContent=manual||inspect?'Drag to orbit · Two fingers or Shift to pan · Scroll to zoom':mode===0?'Trace a path · Tap to dart · Hold hero to charge':mode===1?'Autopilot · Drag to look around':'Swipe ↔ roll · ↑ loop · ↓ flip · Tap to shuffle'}
+$('help').textContent=manual||inspect?'Drag to orbit · Two fingers or Shift to pan · Scroll to zoom':mode===3?'Drag anywhere to steer · Tap to pop up · Release to glide':mode===0?'Trace a path · Tap to dart · Hold hero to charge':mode===1?'Autopilot · Drag to look around':'Swipe ↔ roll · ↑ loop · ↓ flip · Tap to shuffle'}
 function perform(i){trick=i;stunt=1.45;$('help').textContent=tricks[i]}
 function shuffle(){perform((trick+1+Math.floor(Math.random()*3))%4)}
-btn.slice(0,3).forEach((b,i)=>b.onclick=()=>{mode=i;manual=inspect=false;reset();ui()})
+btn.slice(0,4).forEach((b,i)=>b.onclick=()=>{mode=i;manual=inspect=false;reset();ui()})
 $('shuffle').onclick=shuffle;$('boost').onclick=()=>turbo=1.6
 $('sheet').onclick=()=>{inspect=!inspect;reset();ui()}
 $('cam').onclick=()=>{view=(view+1)%5;reset();ui()}
-$('orbit').onclick=()=>{manual=!manual;ui()}
+$('orbit').onclick=()=>{manual=!manual;drag=second=null;ui()}
 $('craft').onchange=e=>{id=e.target.selectedIndex;livery=id%3;reset();build();ui()}
 $('paint').onclick=()=>{livery=(livery+1)%3;build()}
+const G=900, THRUST=140, DRAG=0.0005, STALL=260, SINK=90, VMAX=1400;
+const TURN_SLOW=1.4, TURN_FAST=5, DEADZONE=36; // rad/s at zero and full speed; px around the flier where steering stops
+// the cape catch: while falling, flick the cursor below the flier then above it and the cape grabs air.
+// upward kick = fall speed * PUMP_GAIN + PUMP_BOOST (capped at PUMP_MAX), so a short dive then a catch gains height: that's the pump
+const PUMP_GAIN=0.9, PUMP_BOOST=220, PUMP_MAX=900, TAKEOFF=560; // TAKEOFF: kick when you pull up from the ground
+const STALL_NOSE=0.45;   // when stalled the nose sags to this angle (rad) below level
+const STALL_DIVE=0.3;    // share of a dive's speed gain while fully stalled (the cape is parachuting)
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
+let bank=0,hintUntil=4,W=w,H=h,joy=true,aim={},stick={on:false},f={}
+const groundY=()=>H-(w<561?132:76)
+function startFlight(){
+ Object.assign(f,{x:w*.35,y:h*.42,th:.2,v:420,face:1,vx:0,vy:0,armed:true,cool:0,puff:0})
+ stick.on=false
+}
+startFlight()
+function step(h){
+  if(joy){const w=stick.on&&stick.moved>8; aim.x=f.x+(w?stick.x*5:f.face*200); aim.y=f.y+(w?stick.y*5:0)} // let go: glide straight on
+  const lift=f.lift=clamp(f.v/STALL,0,1);
+  const gy=groundY(), dx=aim.x-f.x, dy=Math.min(aim.y,gy)-f.y; // a cursor in the dirt counts as ground level
+  const grounded=f.y>=gy;
+  if((grounded||lift<.5)&&Math.abs(dx)>80&&Math.sign(dx)!==(Math.cos(f.th)>=0?1:-1)){ // slow or grounded: turn round to face the cursor
+    f.th=ang(Math.PI-f.th); f.face=Math.sign(dx); if(grounded)f.v*=.6;
+  }
+  // the catch: cursor dips below the flier (arms it), then comes back above while falling
+  const above=aim.y<f.y-30; if(aim.y>f.y+15)f.armed=true;
+  f.cool-=h; f.puff=Math.max(0,f.puff-h*2.5);
+  if(above&&f.cool<=0&&(grounded?aim.y<f.y-60:f.armed&&f.vy>30)){catchAir(grounded);f.armed=false}
+  if(Math.hypot(dx,dy)>DEADZONE){
+    const turn=(TURN_SLOW+(TURN_FAST-TURN_SLOW)*clamp(f.v/700,0,1))*(1-f.puff)*h; // no steering mid-catch: let the pop carry
+    f.th+=clamp(ang(Math.atan2(dy,dx)-f.th),-turn,turn);
+  }
+  const cs=Math.cos(f.th); if(cs>.2)f.face=1; else if(cs<-.2)f.face=-1;
+  if(lift<1) f.th+=clamp(ang((cs>=0?STALL_NOSE:Math.PI-STALL_NOSE)-f.th)*3,-2.5,2.5)*(1-lift)*h; // stalled: nose falls on the side it leans
+  f.th=ang(f.th);
+  const sn=Math.sin(f.th), pull=sn>0?G*sn*(STALL_DIVE+(1-STALL_DIVE)*lift):G*sn; // dive builds speed, climb bleeds it
+  f.v=clamp(f.v+(pull+(grounded?0:THRUST)-DRAG*f.v*f.v)*h,0,VMAX);
+  f.vx=Math.cos(f.th)*f.v; f.vy=sn*f.v+SINK*(1-lift);
+  f.x+=f.vx*h*(turbo?1.65:1); f.y+=f.vy*h;
+  if(f.y>=gy){f.y=gy;f.vy=0;if(sn>0)f.th=f.face>0?0:Math.PI;f.v*=Math.exp(-2.5*h);if(!stick.on&&f.cool<=0)catchAir(true)} // recover on release
+   // stays in view however hard you mash
+
+  if(f.y<76){f.y=76;f.vy=Math.max(f.vy,0)}
+  if(f.x<-32)f.x=W+32
+  if(f.x>W+32)f.x=-32
+}
+function catchAir(ground){
+  const up=ground?TAKEOFF:clamp(f.vy*PUMP_GAIN+PUMP_BOOST,PUMP_BOOST,PUMP_MAX);
+  const vx=ground?f.face*Math.max(Math.abs(f.vx),150):f.vx*.7;
+  f.th=Math.atan2(-up,vx); f.v=Math.hypot(vx,up); f.cool=.3; f.puff=1;
+}
+function joystick(dt,d){
+ W=w;H=h
+ stick.on=!!d&&!d.look
+ $('stick').hidden=!stick.on
+ if(stick.on){
+  let dx=d.u-d.a,dy=d.v-d.b,l=Math.hypot(dx,dy),k=Math.min(1,60/(l||1))
+  d.a+=dx*(1-k);d.b+=dy*(1-k)
+  stick.x=dx*k;stick.y=dy*k;stick.moved=d.move?60:0
+  $('stick').style.left=d.a+'px';$('stick').style.top=d.b+'px'
+  $('knob').style.transform='translate('+stick.x+'px,'+stick.y+'px)'
+ }
+ for(let left=dt;left>0;left-=1/120)step(Math.min(left,1/120))
+}
 const project=()=>{let a=root.position.clone().project(C);return [(a.x+1)*w/2,(1-a.y)*h/2]}
 c.oncontextmenu=e=>e.preventDefault()
 c.onpointerdown=e=>{
-c.setPointerCapture(e.pointerId);if(drag){second={id:e.pointerId,x:e.clientX,y:e.clientY};drag.look=true;return}lockedAngle=null;let a=e.clientX,b=e.clientY,[u,v]=project()
-drag={a,b,u:a,v:b,time:t,look:manual||inspect||mode===1||e.button!==0,pan:e.shiftKey||e.button===2,hero:Math.hypot(a-u,b-v)<Math.max(38,h/dist),move:false};path=[]}
+hintUntil=0;c.setPointerCapture(e.pointerId)
+if(drag&&mode===3&&!manual&&!inspect)return
+if(drag){second={id:e.pointerId,x:e.clientX,y:e.clientY};drag.look=true;return}lockedAngle=null;let a=e.clientX,b=e.clientY,[u,v]=project()
+drag={pointer:e.pointerId,a,b,u:a,v:b,time:t,look:manual||inspect||mode===1||e.button!==0,pan:e.shiftKey||e.button===2,hero:Math.hypot(a-u,b-v)<Math.max(38,h/dist),move:false};path=[]}
 c.onpointermove=e=>{
 if(!drag)return;if(second&&second.id===e.pointerId){pan-=(e.clientX-second.x)*dist/h;up+=(e.clientY-second.y)*dist/h;second.x=e.clientX;second.y=e.clientY;return}
-let d=drag,a=e.clientX,b=e.clientY,dx=a-d.u,dy=b-d.v;d.u=a;d.v=b
+if(e.pointerId!==drag.pointer)return;let d=drag,a=e.clientX,b=e.clientY,dx=a-d.u,dy=b-d.v;d.u=a;d.v=b
 if(Math.hypot(a-d.a,b-d.b)>7)d.move=true
 if(d.look){if(d.pan){pan-=dx*dist/h;up+=dy*dist/h}else{yaw+=dx*.009;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*.008))}}
-else if(!mode&&d.move){path.push([a,b]);if(path.length>18)path.shift()}}
-c.onpointerup=e=>{if(second?.id===e.pointerId){second=null;return}second=null;release()};function release(){let d=drag;if(!d)return
-if(!d.look){if(mode===2) d.move?perform(Math.abs(d.u-d.a)>Math.abs(d.v-d.b)?0:d.v<d.b?1:3):shuffle()
+else if(!mode&&d.move){path=[[a,b]]}}
+c.onpointerup=e=>{if(second?.id===e.pointerId){second=null;return}if(e.pointerId!==drag?.pointer)return;second=null;release()};function release(){let d=drag;if(!d)return
+if(!d.look){if(mode===3){
+ if(!d.move&&t-d.time<.3&&f.cool<=0)catchAir(f.y>=groundY())
+}else if(mode===2) d.move?perform(Math.abs(d.u-d.a)>Math.abs(d.v-d.b)?0:d.v<d.b?1:3):shuffle()
 else if(!d.move){if(d.hero&&t-d.time>.22)turbo=Math.min(2.5,.6+t-d.time);else if(t-d.time<=.23||d.hero)path.push([d.a,d.b])}}
 drag=null}
-c.onpointercancel=()=>drag=null
+c.onpointercancel=onblur=()=>{drag=second=null;path=[]}
 c.onwheel=e=>{lastZoom=t;zoom=Math.max(-.52,Math.min(1.4,zoom+e.deltaY*.001))}
 let clock=new T.Clock(),spring=[0,0,0,0,0]
+function flightSpeed(){return f.vx*.025}
 function frame(){
-let dt=Math.min(.033,clock.getDelta());t+=dt;let d=drag,hold=d&&!d.look&&!d.move&&!mode&&t-d.time>.23
+let dt=Math.min(.05,clock.getDelta());t+=dt;let d=drag,hold=d&&!d.look&&!d.move&&!mode&&t-d.time>.23
 $('charge').style.width=(hold&&d.hero?Math.min(100,(t-d.time)*75):0)+'%'
 turbo=Math.max(0,turbo-dt);if(stunt>0){stunt=Math.max(0,stunt-dt);if(!stunt)ui()}
-let f=1-Math.exp(-dt*5),angle=[0,-1.37,-.75,0,1.27][view],height=[.18,.21,.44,1.48,.12][view]
-camAngle+=(angle-camAngle)*f;camHeight+=(height-camHeight)*f
-dist+=((inspect?(jet?7:6.2):jet?[15,19,21][n]:10)*Math.max(1,.85*h/w)*(turbo?1.18:1)-dist)*f
+let ease=1-Math.exp(-dt*5),angle=[0,-1.37,-.75,0,1.27][view],height=[.18,.21,.44,1.48,.12][view]
+camAngle+=(angle-camAngle)*ease;camHeight+=(height-camHeight)*ease
+dist+=((inspect?(jet?7:6.2):jet?[15,19,21][n]:10)*Math.max(1,.85*h/w)*(turbo?1.18:1)-dist)*ease
 let vals=[yaw,pitch,pan,up,zoom]
 vals.forEach((v,i)=>{spring[i]=(d?.look||i===4&&t-lastZoom<.45)?0:spring[i]+(-80*v-13*spring[i])*dt;vals[i]+=spring[i]*dt})
 ;[yaw,pitch,pan,up,zoom]=vals
 let az=camAngle+yaw,el=Math.max(-1.52,Math.min(1.52,camHeight+pitch)),radius=dist*(1+zoom)
 C.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(radius);C.lookAt(0,0,0);C.translateX(pan);C.translateY(up);C.updateMatrixWorld()
-let unit=dist*.767/h,X=w*unit/2,Y=h*unit/2
-if(!hold)lockedAngle=null;if(!inspect&&!mode&&!manual){
+$('help').style.opacity=t<hintUntil||inspect?1:0
+$('stick').hidden=true
+let unit=radius*2*Math.tan(C.fov*pi/360)/h,X=w*unit/2,Y=h*unit/2
+if(!hold)lockedAngle=null
+if(!inspect&&mode===3&&!manual){
+ joystick(dt,d)
+ x=(f.x-w/2)*unit;y=(h/2-f.y)*unit;heading=-f.th
+}else if(!inspect&&!mode&&!manual){
 if(hold&&!d.hero){let [a,b]=project();lockedAngle??=Math.atan2(b-d.v,d.u-a);heading=lockedAngle;path=[]}
 if(path.length){
-let [a,b]=path[0],dx=(a-w/2)*unit-x,dy=(h/2-b)*unit-y,L=Math.hypot(dx,dy),step=dt*Math.max(24,L*15,path.length*6)
+let [a,b]=path[0],dx=(a-w/2)*unit-x,dy=(h/2-b)*unit-y,L=Math.hypot(dx,dy),step=d?.move?L:dt*Math.max(45,L*22)
 if(L>.02)heading=Math.atan2(dy,dx)
 x+=dx*Math.min(1,step/(L||1));y+=dy*Math.min(1,step/(L||1));if(step>=L)path.shift()
 }else if(turbo||hold&&!d.hero){let speed=dt*(turbo?26:9);x+=Math.cos(heading)*speed;y+=Math.sin(heading)*speed}
-if(Math.abs(x)>X+1)x=-Math.sign(x)*(X+.98);if(Math.abs(y)>Y+1)y=-Math.sign(y)*(Y+.98)
-}else if(!manual){x*=1-f;y*=1-f;heading=0}
+if(Math.abs(x)>X)x=-Math.sign(x)*(X-.02);if(Math.abs(y)>Y)y=-Math.sign(y)*(Y-.02)
+}else if(!manual){x*=1-ease;y*=1-ease;heading=0}
 let p=stunt?1-stunt/1.45:0,q=2*pi*p*p*(3-2*p),r=inspect?0:Math.min(X,Y)*.31
 root.position.set(x+(trick===1?r*Math.sin(q):0),y+(trick===1?r*(1-Math.cos(q)):trick===2?r*Math.sin(q):0),0).applyQuaternion(C.quaternion)
 if(inspect){root.position.x+=w>600?.7:0;root.position.y-=w>600?0:dist*.082}
-root.position.y+=.085*Math.sin(3*t)
+if(inspect||mode===1||mode===2)root.position.y+=.085*Math.sin(3*t)
 root.rotation.z=heading+(inspect&&!jet?pi/2:0)
-body.rotation.set((trick===0||trick===2?q:0)+.18*Math.sin(t*2),inspect&&!jet?-1.15+.27:inspect?-.45+.27*Math.sin(t):0,trick===1?q:trick===3?-q:0,'ZYX')
+bank+=((!inspect&&Math.cos(heading)<-.12?pi:0)-bank)*Math.min(1,dt*12);body.rotation.set(bank+(trick===0||trick===2?q:0)+.18*Math.sin(t*2),inspect&&!jet?-1.15+.27:inspect?-.45+.27*Math.sin(t):0,trick===1?q:trick===3?-q:0,'ZYX')
 arms.forEach((a,i)=>a.rotation.y=(i?1:-1)*(turbo?.06:.24+.12*Math.sin(3*t)+.65*Math.sin(q/2)))
 engines.forEach(e=>{e.scale.y=(turbo?2.9:hold&&d.hero?.14:.55)*(.93+.12*Math.random());e.position.x=e.userData.base??=e.position.x;e.position.x+=.3-e.scale.y/2})
-for(let g of world.children){g.position.x-=inspect?0:dt*(turbo?47:mode?12:3);if(g.position.x<-75)g.position.x+=150}
+for(let g of world.children){g.position.x-=inspect?0:dt*(turbo?47:mode===3&&!manual?clamp(flightSpeed(),-18,18):mode?12:3);if(g.position.x<-75)g.position.x+=150;if(g.position.x>75)g.position.x-=150}
 R.autoClear=false;R.clear();root.visible=false;world.visible=true;R.render(S,C);R.clearDepth();let bg=S.background;S.background=null;root.visible=true;world.visible=false;R.render(S,C);S.background=bg;requestAnimationFrame(frame)}
 build();ui();frame()
 </script>
+
+
+
 
 
