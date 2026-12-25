@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v06</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v07</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#86c7da;color:white;overflow:hidden;overscroll-behavior:none;font:600 14px system-ui;text-shadow:0 1px 6px #1325469c}
@@ -89,8 +89,23 @@ button:active,#fly{background:#ffcf4e;color:#091939}
 #stick{pointer-events:none;border:2px solid #fff9;background:#172f541f;width:120px;height:120px;border-radius:50%;transform:translate(-50%,-50%)}#knob{position:absolute;left:40px;top:40px;width:36px;height:36px;background:#ffcc53bd;border:2px solid #fff;border-radius:50%}
 [hidden]{display:none!important}#hud #hint{position:absolute;bottom:calc(4vh + 62px);align-self:center;text-shadow:0 1px 6px #124;letter-spacing:0;font:600 12px system-ui}
 @media(max-width:540px){button{padding:12px 13px}}@media(max-height:480px){#hint{display:none}h1{font-size:32px}button{padding:9px 15px}}
+#data{position:absolute;bottom:calc(4vh + 68px);width:min(90vw,420px);align-self:center;display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}
+#data div{display:grid;grid-template-columns:68px 1fr 19px;font:700 11px monospace;align-items:center;text-transform:uppercase;text-shadow:none}
+#data b{text-align:right;color:#fff}#data i{height:6px;background:linear-gradient(90deg,#ffcf4e var(--score),#ffffff36 var(--score));mask:repeating-linear-gradient(to right,#000 0 8%,transparent 8% 10%)}
+#ability{pointer-events:auto;text-align:left;padding:8px 0;border:none;border-radius:0;background:none;color:#ffda69;max-width:80vw;overflow-wrap:anywhere}
+#hud.spec{background:linear-gradient(#071f3dd9,transparent 32%,transparent 58%,#071c38ed 82%)}
+#hud.spec #hint{display:none}
+#feature{grid-column:1/-1;text-align:center;font-size:13px;font-weight:650;margin-bottom:6px}
+#hud nav{justify-content:center;max-width:98vw;flex-wrap:wrap}
+#hud button{white-space:nowrap}
+@media(max-width:480px){#hud nav{gap:4px}nav button{padding:13px 10px;font-size:12px}}
+@media(max-width:355px){nav button{padding:12px 7px;font-size:11px}#data{gap:5px 10px}}
+@media(max-aspect-ratio:1/1) and (max-height:655px){#hud{padding-top:12px}#data{bottom:83px;gap:6px 16px}h1{font-size:30px}}
+@media(min-aspect-ratio:1/1){#hud.spec{background:linear-gradient(90deg,#081f3fe6,transparent 44%),linear-gradient(transparent 75%,#051c38b0)}
+#data{align-self:flex-start;top:36%;bottom:auto;width:min(29vw,280px);grid-template-columns:1fr;gap:10px}#feature{text-align:left;max-width:100%}#ability{max-width:30vw}}
+@media(min-aspect-ratio:1/1) and (max-height:510px){#data{gap:4px;top:39%}#feature{font-size:11px;margin:0}#hud{padding:10px 3vw}#hud.spec h1{font-size:24px}#ability{padding:4px 0}#data div{font-size:10px}}
 </style>
-<div id=hud><div><small>01 &nbsp; / &nbsp; INTERCEPTOR &nbsp; · &nbsp; v06</small><h1>WASP<em>.</em></h1>First in. First out.</div><span id=hint>Drag to orbit • Pinch or scroll to zoom</span><nav><button id=view>View ↻</button><button id=roll>Stunt</button><button id=boost>Turbo</button><button id=fly>Fly ▸</button></nav></div>
+<div id=hud><div><small>01 &nbsp; / &nbsp; INTERCEPTOR &nbsp; · &nbsp; v07</small><h1>WASP<em>.</em></h1>First in. First out.<br><button id=ability hidden>＋ Invent a power</button></div><section id=data hidden><span id=feature></span></section><span id=hint>Drag to orbit • Pinch or scroll to zoom</span><nav><button id=view>View ↻</button><button id=roll>Stunts</button><button id=boost>Turbo</button><button id=spec>Specs</button><button id=fly>Fly ▸</button></nav></div>
 <button id=exit hidden>Hold to exit</button><div id=meter></div><div id=stick hidden><div id=knob></div></div>
 <script>
 const c=R.domElement,clock=new T.Clock(),flames=[],glows=[],points=new Map()
@@ -115,32 +130,75 @@ let boost=0,t=0,turbo=0,stunt=0,sequence=0,mode=0,view=0,drag=null,exitAt=0,came
 const presets=[[.73,.42],[2.69,.24],[1.51,.15],[.03,1.41],[-.64,.27]]
 let speeds=[0,0,0,0,0]
 function shell(show){try{if(parent!==window)for(let id of ['bar','tab']){let b=parent.document.getElementById(id);if(b)show?b.style.removeProperty('display'):b.style.setProperty('display','none','important')}}catch{}}
+let page='home', nextTrick=0, sign=1, duration=1.65, featureTime=0, power=''
+const traits=['Speed','Agility','Armor','Firepower','Stealth','Range']
+for(const [i,value] of [9,10,5,7,6,6].entries()){
+ const row=document.createElement('div')
+ row.innerHTML=traits[i]+'<i style="--score:'+value*10+'%"></i><b>'+value+'</b>'
+ $('data').append(row)
+}
+try{power=localStorage.getItem('cape04-0')||''}catch{}
+function showPower(){$('ability').textContent=power?'✦ '+power+'  ✎':'＋ Invent a power'}
+showPower()
+$('ability').onclick=()=>{
+ const name=prompt('What can your Wasp do?',power)
+ if(name===null)return
+ power=name.trim().slice(0,48);showPower()
+ try{localStorage.setItem('cape04-0',power)}catch{}
+}
+function trick(which,dir=1){
+ if(stunt>.15&&mode)return
+ if(which<0)which=(sequence+1+Math.floor(Math.random()*3))%4
+ sequence=which;sign=dir;duration=which===2?2.35:1.68;stunt=duration
+ nextTrick=t+duration+3.5
+ if(!mode){$('hint').hidden=false;$('hint').textContent=['Corkscrew','Barrel roll','Loop','Knife edge'][which]}
+}
 function selectMode(m){
  mode=m;drag=null;points.clear();shell(!m);$('hud').hidden=!!m;$('exit').hidden=!m;$('stick').hidden=true
  exitAt=0;az=el=tx=ty=stunt=charge=turbo=burst=0;zoom=1;speeds.fill(0);startFlight()
+ $('exit').textContent=m===3?'Tap to shuffle · Hold to exit':m===4?'Swipe to stunt · Hold to exit':'Hold to exit'
  if(m===2){f.x=w/2;f.y=h/2;heading=0}
- $('fly').textContent='Fly ▸';$('view').textContent='View ↻';$('roll').textContent='Stunt';$('boost').textContent='Turbo'
- $('hint').textContent='Drag to orbit • Pinch or scroll to zoom';$('hint').hidden=!!m
+ nextTrick=t+3.8;bank=0;menu('home')
 }
-let picking=false
-$('fly').onclick=()=>{picking=!picking;if(!picking)return selectMode(0)
- $('view').textContent='Joystick';$('roll').textContent='Trace';$('boost').textContent='Cruise';$('fly').textContent='Back'
- $('hint').hidden=false;$('hint').textContent='Drag to steer, draw a path or sit back'}
-$('view').onclick=()=>{if(picking){picking=false;return selectMode(1)}view=(view+1)%presets.length;az=el=tx=ty=0;zoom=1;$('hint').hidden=true}
-$('roll').onclick=()=>{if(picking){picking=false;return selectMode(2)}stunt=1.65;sequence=(sequence+1)%3}
-$('boost').onclick=()=>{if(picking){picking=false;return selectMode(3)}turbo=2.4}
+const ids=['view','roll','boost','spec','fly']
+const menus={
+ home:['View ↻','Stunts','Turbo','Specs','Fly ▸','Drag to orbit • Pinch or scroll to zoom'],
+ fly:['Joystick','Trace','Cruise','Stunts','Back','Cruise flies itself • Swipe in Stunts'],
+ stunts:['Roll','Loop','Knife edge','Shuffle','Back','Choose a move or shuffle'],
+ specs:['Idle','Turbo','Stunt','View ↻','Back','']
+}
+function menu(name){
+ page=name
+ const rows=menus[page]
+ ids.forEach((id,i)=>$(id).textContent=rows[i])
+ $('hint').textContent=rows[5];$('hint').hidden=false
+ $('hud').classList.toggle('spec',page==='specs')
+ $('data').hidden=$('ability').hidden=page!=='specs'
+ if(page==='specs'){view=0;featureTime=t;stunt=turbo=0}
+}
+function changeView(){view=(view+1)%presets.length;az=el=tx=ty=0;zoom=1;$('hint').hidden=true}
+ids.forEach((id,i)=>$(id).onclick=()=>{
+ if(page==='home')return [changeView,()=>menu('stunts'),()=>turbo=2.4,()=>menu('specs'),()=>menu('fly')][i]()
+ if(i===4){stunt=turbo=0;return menu('home')}
+ if(page==='fly')return selectMode(i+1)
+ if(page==='stunts')return trick([1,2,3,-1][i])
+ if(i===0){stunt=turbo=0;featureTime=t}
+ if(i===1){stunt=0;turbo=2.4;view=1}
+ if(i===2){turbo=0;trick(-1)}
+ if(i===3)changeView()
+})
 $('exit').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);exitAt=performance.now();$('exit').style.opacity=1}
 function cancelExit(){exitAt=0;$('exit').style.opacity=''}
 $('exit').onpointercancel=$('exit').onpointerup=cancelExit
 $('exit').onpointermove=e=>{if(e.clientY>85||Math.abs(e.clientX-w/2)>78)cancelExit()}
-onpagehide=()=>shell(true);onkeydown=e=>{if(e.key==='Escape'){picking=false;selectMode(0)}}
+onpagehide=()=>shell(true);onkeydown=e=>{if(e.key==='Escape'){selectMode(0)}}
 oncontextmenu=e=>e.preventDefault()
 function point(e){return {x:e.clientX,y:e.clientY}}
 c.onpointerdown=e=>{
  c.setPointerCapture(e.pointerId)
  if(drag&&!drag.tap&&(mode===1||mode===2))return
  points.set(e.pointerId,point(e))
- if(!picking)$('hint').hidden=true
+ if(page!=='fly')$('hint').hidden=true
  const {x,y}=point(e)
  drag={id:e.pointerId,a:x,b:y,u:x,v:y,move:false,at:t,hero:Math.hypot(x-f.x,y-f.y)<55,pan:e.button===2||e.shiftKey}
  burst=0
@@ -151,7 +209,7 @@ c.onpointermove=e=>{
  points.set(e.pointerId,{x,y})
  let d=drag;d.u=x;d.v=y
  if(Math.hypot(x-d.a,y-d.b)>7)d.move=true
- if(mode===1||mode===2)return
+ if(mode===1||mode===2||mode===4)return
  let other=[...points].find(([id])=>id!==e.pointerId)?.[1]
  if(other||d.pan){
  tx+=dx/w*(other?.5:1);ty+=dy/h*(other?.5:1)
@@ -163,10 +221,20 @@ c.onpointerup=e=>{
  let d=drag
  if(points.size)return
  if(mode===1&&!d.move&&t-d.at<.3&&f.cool<=0)catchAir(f.y>=groundY())
+ if(mode===2&&!d.move&&Math.hypot(e.clientX-d.a,e.clientY-d.b)>7)d.move=true
  if(mode===2&&!d.move){
  if(d.hero&&t-d.at>.24){turbo=1.8;burst=.78}
  else if(t-d.at<=.24){d.move=true;d.tap=true;drag=d;return}}
- if(mode===3&&!d.move){sequence=(sequence+1)%3;stunt=1.65}
+ if(mode===2&&d.move){
+  d.u=e.clientX;d.v=e.clientY;trace(0)
+ }
+ if(mode===3&&!d.move&&points.size===0)trick(-1)
+ if(mode===4){
+ let dx=d.u-d.a,dy=d.v-d.b
+ if(!d.move)trick(-1)
+ else if(Math.abs(dx)>Math.abs(dy))trick(1,Math.sign(dx))
+ else trick(dy<0?2:0)
+ }
  drag=null;relax=t+.2
 }
 c.onpointercancel=onblur=()=>{points.clear();drag=null;cancelExit()}
@@ -215,16 +283,27 @@ function contrails(active){
 function frame(){
  let dt=Math.min(clock.getDelta(),.05);t+=dt;let a=1-Math.exp(-dt*4.8)
  charge=0;turbo=Math.max(0,turbo-dt);stunt=Math.max(0,stunt-dt)
- boost=Math.min(1,turbo*2);let progress=1-stunt/1.65,q=2*pi*progress*progress*(3-2*progress)
+ boost=Math.min(1,turbo*2);let progress=1-stunt/duration,q=2*pi*progress*progress*(3-2*progress)
  if(exitAt&&performance.now()-exitAt>950){cancelExit();selectMode(0)}
  const flying=mode===1||mode===2
+ if(mode===2&&!drag){f.x=clamp(f.x,0,w);f.y=clamp(f.y,0,h)}
  let vals=[az,el,zoom-1,tx,ty]
  for(let i=0;i<vals.length;i++){speeds[i]=drag||t<relax?0:speeds[i]+(-55*vals[i]-10*speeds[i])*dt;vals[i]+=speeds[i]*dt}
  ;[az,el,zoom,tx,ty]=vals;zoom++
  let [A,B]=presets[view]
+ if(mode===3&&t>=nextTrick&&!drag)trick(-1)
+ if(mode===4){A=2.38;B=.32}
  if(mode===3){A=1.5+1.34*Math.sin(t*.32);B=.39+.26*Math.sin(t*.44)}
  cameraA+=ang(A-cameraA)*a;cameraB+=(B-cameraB)*a
  let aspect=w/h,dist=Math.max(16.9,19.6/aspect)*zoom*(1+.14*boost)
+ let specs=page==='specs'
+ if(specs){
+ const text=turbo?'Twin afterburners  /  Burst acceleration':stunt?'Short wings  /  Tight turns':['Twin fins  /  Steady at speed','Light hull  /  Quick takeoff','Short wings  /  Tight turns'][Math.floor((t-featureTime)/3)%3]
+ if($('feature').textContent!==text)$('feature').textContent=text
+ dist=Math.max(16.8,(h<656?20.3:18.8)/aspect,aspect>=1?27/aspect:0)*zoom*(1+.15*boost)
+ }
+ let arc=Math.sin(q/2)**2
+ if(!specs&&stunt)dist*=1+arc*.28
  if(flying){
  if(mode===1){joystick(dt,drag);heading=f.th}else trace(dt)
  dist=Math.max(34,Math.min(129,16*h/110))
@@ -237,8 +316,14 @@ function frame(){
  }else{
  pose(cameraA+az+.065*Math.sin(t*.48),clamp(cameraB+el+.029*Math.sin(t*.67),-1.53,1.53),dist)
  cam.translateX(-tx*dist*.555*aspect);cam.translateY(ty*dist*.555)
+ if(specs){if(aspect>=1)cam.translateX(-.145*dist*.555*aspect);else cam.translateY(.017*dist*.555)}
  root.position.set(0,.12*Math.sin(t*1.9),0);root.rotation.set(0,0,0)
- ship.rotation.set(-.04*Math.sin(t*1.4)+(sequence===2?q:0),sequence===0?q:0,.082*Math.sin(t*1.28)+(sequence===1?q:0),'YXZ')
+ if(!specs&&stunt){
+ if(sequence===2)root.position.add(new T.Vector3(0,1.75*(1-Math.cos(q)),1.75*Math.sin(q)))
+ if(sequence===0)root.position.add(new T.Vector3(1.5*Math.sin(q),1.4*(1-Math.cos(q)),0))
+ if(sequence===3)root.position.x=2.2*Math.sin(q)*arc
+ }
+ ship.rotation.set(-.04*Math.sin(t*1.4)-(sequence===2?q:0),sequence===0?.35*Math.sin(q):0,.082*Math.sin(t*1.28)+(sequence===1?sign*q:sequence===3?arc*pi*.5:sequence===0?-q:0),'YXZ')
  }
  $('meter').style.width=(exitAt?(performance.now()-exitAt)/9.5:charge*100)+'%'
  for(let m of flames){m.scale.y=(1.72+boost*5.7)*(1+.1*Math.sin(t*51));m.position.z=-3.48-m.scale.y*.5}
