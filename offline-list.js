@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 41,
+"mb": 42,
 "files": [
 "./",
 "blumqin/",
@@ -79,7 +79,10 @@ window.OFFLINE = {
 "super-cape/three.min.js",
 "super-cape/thumb-v02.jpg",
 "super-cape/thumb-v03.jpg",
+"super-cape/thumb-v06.jpg",
 "super-cape/thumb.jpg",
+"super-cape/wasp-sky.webp",
+"super-cape/wasp06.js",
 "tear-wall-screen/",
 "tear-wall-screen/thumb.jpg",
 "tear-wall/",

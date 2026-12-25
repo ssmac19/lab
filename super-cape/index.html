@@ -1,84 +1,20 @@
-<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Super Cape / 05</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v06</title>
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none}body{overscroll-behavior:none;margin:0;color:white;background:#65a8da;font:600 14px system-ui;overflow:hidden}canvas{display:block}header,footer,aside,#help{position:absolute;left:14px;right:14px;display:flex;flex-wrap:wrap;gap:5px}header{top:14px}footer{bottom:16px;justify-content:center}button,select,aside,#help{background:#081e36e6;color:white;border:1px solid #ffffff45;border-radius:12px;padding:11px;font:bold 13px system-ui;cursor:pointer}button.on,button:active{background:#ffe163;color:#112239}aside{top:76px;right:auto;width:230px;display:block;font-size:12px}b{font-size:19px}meter{width:50%;float:right}#help{bottom:75px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;pointer-events:none;font-size:12px} [hidden]{display:none!important}input{width:100%;padding:7px;touch-action:auto;user-select:text}#charge{position:absolute;top:0;background:#ffde36;height:6px}
-@media(max-width:600px){header,footer{left:5px;right:5px;gap:3px}button,select{padding:10px 7px;font-size:12px}aside{top:60px;width:95%;left:2.5%}#help{bottom:104px}}
-#stick{pointer-events:none;position:fixed;width:120px;height:120px;border-radius:50%;border:2px solid white;background:#1235;transform:translate(-50%,-50%)}
-#knob{position:absolute;top:38px;left:38px;width:40px;height:40px;border-radius:50%;background:#ffe163;border:3px solid #fff}
-#help{transition:opacity .3s}footer{bottom:max(12px,env(safe-area-inset-bottom))}
-@media(max-width:560px){footer{display:grid;grid-template-columns:repeat(4,1fr)}footer button{padding:12px 2px}#shuffle{grid-column:span 2}header{justify-content:center}#help{bottom:108px;font-size:11px}}
-@media(max-height:480px){#help{display:none}footer{bottom:4px}header{top:4px}button,select{padding:8px}aside{max-height:64vh;overflow:auto;touch-action:pan-y}}
-</style>
-<small style="position:absolute;bottom:2px;left:4px;color:#123">v05</small><header><select id="craft"></select><button id="paint">● Blue</button><button id="sheet">Specs</button><button id="cam">Side ↻</button></header>
-<aside hidden id="card"></aside><div id="help"></div><div id="charge"></div>
-<div id="stick" hidden><div id="knob"></div></div><footer><button>Free</button><button>Cruise</button><button>Stunts</button><button style="order:-1">Joystick</button><button id="shuffle">⤨ Shuffle</button><button id="boost">⚡ Turbo</button><button id="orbit">Orbit</button></footer>
-<script src="three.min.js"></script><script>
-const $=id=>document.getElementById(id),T=THREE,V=T.Vector3,R=new T.WebGLRenderer({antialias:true}),c=R.domElement,S=new T.Scene,C=new T.PerspectiveCamera(42,1,.05,350),pi=Math.PI
-document.body.append(c);R.setPixelRatio(Math.min(devicePixelRatio,1.7))
-let w,h;onresize=()=>{w=innerWidth;h=innerHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix()};onresize()
-S.background=new T.Color(0x75bcef);S.fog=new T.FogExp2(0xa6dcff,.019)
-S.add(new T.HemisphereLight(0xfffaff,0x998fc7,2))
-let sun=new T.DirectionalLight(0xffefcb,3);sun.position.set(5,9,4);S.add(sun)
-const group=p=>{let g=new T.Group;p.add(g);return g},root=group(S),body=group(root),world=group(S)
-const geo=[new T.BoxGeometry(),new T.DodecahedronGeometry(.55),new T.ConeGeometry(.6,1,6),new T.CylinderGeometry(.5,.5,1,8)],mats={}
-function part(p,k,color,x,y,z,a,b,d,rz=0,ry=0){
-let m=new T.Mesh(geo[k],mats[color]??=new T.MeshStandardMaterial({color,flatShading:true,roughness:.45}));m.position.set(x,y,z);m.scale.set(a,b,d);m.rotation.set(0,ry,rz);p.add(m);return m}
-for(let i=0;i<84;i++){
-let g=group(world);g.position.set(Math.random()*150-75,-6-Math.random()*22,Math.random()*134-67)
-if(i%4===0){part(g,2,0x445489,0,-6,0,13,12,12,pi);part(g,3,0x39bcab,0,0,0,15,1,14);part(g,3,0xff6645,0,2,0,1,4,1);part(g,3,0xfffbdd,0,4,0,1.5,1,1.5);part(g,2,0xeb4022,0,5,0,2,1,2)}
-else for(let j=-1;j<=1;j++)part(g,1,0xfffaff,j*4,0,0,9,j?4:8,7)}
-const names=['Wasp','Raptor','Phantom','Wasp suit','Raptor suit','Phantom suit','Santa'],colors=[0x124aff,0xff5608,0x252936],dark=0x101629,white=0xf8faff,gold=0xffae16,red=0xdc1528
-let id=0,livery=0,jet=true,n=0,engines=[],arms=[],mode=3,view=0,inspect=false,manual=false
-names.forEach(x=>$('craft').add(new Option(x)))
-function build(){
-body.clear();engines=[];arms=[];jet=id<3;n=id%3;let santa=id===6,A=santa?red:colors[livery],B=santa?0x006141:dark
-function engine(x,y,z,r){part(body,3,B,x,y,z,r,.46,r,pi/2);part(body,3,gold,x-.23,y,z,r*.8,.04,r*.8,pi/2);let e=part(body,2,white,x-.53,y,z,r*.68,.6,r*.68,pi/2);engines.push(e)}
-if(jet){
-let span=[1.45,2.1,1.67][n],len=[1.22,1.48,1.88][n]
-part(body,1,A,0,0,0,2.85,.59,.95);part(body,2,A,.81,0,0,.54,len,.69,-pi/2)
-part(body,1,dark,.49,.225,0,1.18,.39,.49)
-for(let s of [-1,1]){
-part(body,0,A,-.26,0,s*span*.51,n===1?.92:.63,.12,span,0,-s*[.41,.24,.65][n])
-part(body,0,white,-.45,.01,s*span*.84,.57,.13,.16,0,-s*.4)
-part(body,0,A,-.48,.04,s*.49,1.44,.37,.39)
-part(body,0,white,-.45,.23,s*.49,.91,.028,.09)
-part(body,0,A,-.94,.43,s*.47,.41,.65,.08,.46)
-part(body,0,gold,.265,.05,s*.49,.04,.1,.28);engine(-1.13,0,s*.47,n===1?.5:.35)}
-}else{
-let fat=n===1||santa
-part(body,1,A,0,0,0,1.12,fat?.88:.57,fat?.98:.68)
-part(body,1,A,.69,.06,0,.57,.52,.52);part(body,1,dark,.79,-.02,0,.43,.36,.55)
-if(santa){part(body,1,white,.62,-.22,0,.68,.37,.53);part(body,2,red,.44,.41,0,.5,.85,.5,1.1);part(body,1,white,.06,.61,0,.2,.2,.2)}
-for(let s of [-1,1]){
-part(body,1,B,-.68,0,s*.17,.86,.28,.31);part(body,1,A,-1.02,0,s*.17,.58,.34,.34);engine(-1.21,0,s*.17,.27)
-let arm=group(body);arms.push(arm);arm.position.set(.28,0,s*(fat?.52:.38))
-part(arm,1,A,0,0,0,.45,.42,.38);part(arm,1,B,-.34,0,0,.71,.25,.26);part(arm,3,A,-.62,0,0,fat?.42:.29,.48,fat?.42:.29,pi/2);part(arm,3,gold,-.86,0,0,.21,.03,.21,pi/2)
-part(body,0,white,.12,.27,s*.18,.63,.09,.1)
-if(fat)engine(-.34,.41,s*.32,.42)
-else part(body,0,A,-.16,.29,s*.62,.29,.09,n===2?1.38:.87,0,-s*(n===2?.91:.36))
-}}
-$('paint').hidden=santa;$('paint').textContent='● '+['Blue','Orange','Charcoal'][livery];stats()}
-
-let lockedAngle=null,lastZoom=-1,second=null;let x=0,y=0,heading=0,t=0,turbo=0,stunt=0,trick=0,drag=null,path=[],yaw=0,pitch=0,pan=0,up=0,zoom=0,camAngle=0,camHeight=.18,dist=12,keys={},auto=0
-const btn=[...document.querySelectorAll('footer button')],views=['Side','Chase','Wing','Above','Front'],tricks=['Roll','Loop','Corkscrew','Flip']
-function stats(){
-let key='cape04-'+id,read=()=>{try{return localStorage.getItem(key)||''}catch{return ''}}
-$('card').innerHTML='<b>'+names[id]+'</b> / '+(id===6?'Christmas bonus':['Interceptor','Heavy strike','Stealth recon'][n])+'<p>'+(id===6?'One night. Every roof.':['First in. First out.','Overwhelming force.','Never seen. Always there.'][n])+'</p>'+['Speed','Agility','Armor','Firepower','Stealth','Range'].map((a,i)=>a+' <meter max="10" value="'+(id===6?[9,9,7,1,10,10]:[[9,10,5,7,6,6],[7,6,9,10,5,8],[10,8,6,8,10,9]][n])[i]+'"></meter><br>').join('')+'<p>'+['Twin fins · quick turns','Wide wings · heavy lift','Long nose · high speed','Shoulder vanes · tight spins','Arm turbines · power bursts','Blade wings · quiet glide','Twin gift rockets · rooftop stops'][id]+'</p><input id="power" placeholder="Invent a superpower…"><button id="idle">Idle</button> <button id="demo">Turbo</button> <button id="show">Stunt</button>'
-$('power').value=read();$('power').oninput=e=>{try{localStorage.setItem(key,e.target.value)}catch{}}
-$('idle').onclick=()=>turbo=stunt=0;$('demo').onclick=()=>turbo=1.6;$('show').onclick=shuffle}
-function reset(){startFlight();second=null;x=y=heading=0;drag=null;path=[];stunt=turbo=0;yaw=pitch=zoom=pan=up=0}
-function ui(){hintUntil=t+4;
-$('card').hidden=!inspect;btn.slice(0,4).forEach((b,i)=>b.classList.toggle('on',!inspect&&mode===i))
-$('sheet').classList.toggle('on',inspect);$('orbit').classList.toggle('on',manual);$('cam').textContent=views[view]+' ↻'
-$('help').textContent=manual||inspect?'Drag to orbit · Two fingers or Shift to pan · Scroll to zoom':mode===3?'Drag anywhere to steer · Tap to pop up · Release to glide':mode===0?'Trace a path · Tap to dart · Hold hero to charge':mode===1?'Autopilot · Drag to look around':'Swipe ↔ roll · ↑ loop · ↓ flip · Tap to shuffle'}
-function perform(i){trick=i;stunt=1.45;$('help').textContent=tricks[i]}
-function shuffle(){perform((trick+1+Math.floor(Math.random()*3))%4)}
-btn.slice(0,4).forEach((b,i)=>b.onclick=()=>{mode=i;manual=inspect=false;reset();ui()})
-$('shuffle').onclick=shuffle;$('boost').onclick=()=>turbo=1.6
-$('sheet').onclick=()=>{inspect=!inspect;reset();ui()}
-$('cam').onclick=()=>{view=(view+1)%5;reset();ui()}
-$('orbit').onclick=()=>{manual=!manual;drag=second=null;ui()}
-$('craft').onchange=e=>{id=e.target.selectedIndex;livery=id%3;reset();build();ui()}
-$('paint').onclick=()=>{livery=(livery+1)%3;build()}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#86c7da;color:white;overflow:hidden;overscroll-behavior:none;font:600 14px system-ui;text-shadow:0 1px 6px #1325469c}
+#sky{position:fixed;inset:-9%;background:url(wasp-sky.webp) center/cover;will-change:transform}
+canvas{position:fixed;inset:0}
+</style><div id=sky></div>
+<script src=three.min.js></script><script src=wasp06.js></script>
+<script>
+const T=THREE,$=id=>document.getElementById(id),pi=Math.PI,R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(31,1,.1,400),ship=buildWasp(T),root=new T.Group()
+document.body.append(R.domElement);root.add(ship);scene.add(root)
+let w,h
+onresize=()=>{w=innerWidth;h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()};onresize()
+scene.add(new T.HemisphereLight(0xd9ecff,0xb1a5ca,1.38))
+function key(c,x,y,z,i){let l=new T.DirectionalLight(c,i);l.position.set(x,y,z);scene.add(l)}
+key(0xffe2bd,-6,6,3,2.35);key(0xb0dfff,2,2,-4,1.22);key(0xffeddd,5,1,2,.6)
+function pose(a,b,r){cam.position.set(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)).multiplyScalar(r);cam.lookAt(0,0,0);cam.updateMatrixWorld()}
 const G=900, THRUST=140, DRAG=0.0005, STALL=260, SINK=90, VMAX=1400;
 const TURN_SLOW=1.4, TURN_FAST=5, DEADZONE=36; // rad/s at zero and full speed; px around the flier where steering stops
 // the cape catch: while falling, flick the cursor below the flier then above it and the cape grabs air.
@@ -87,8 +23,8 @@ const PUMP_GAIN=0.9, PUMP_BOOST=220, PUMP_MAX=900, TAKEOFF=560; // TAKEOFF: kick
 const STALL_NOSE=0.45;   // when stalled the nose sags to this angle (rad) below level
 const STALL_DIVE=0.3;    // share of a dive's speed gain while fully stalled (the cape is parachuting)
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
-let bank=0,hintUntil=4,W=w,H=h,joy=true,aim={},stick={on:false},f={}
-const groundY=()=>H-(w<561?132:76)
+let bank=0,W=w,H=h,joy=true,aim={},stick={on:false},f={}
+const groundY=()=>H-45
 function startFlight(){
  Object.assign(f,{x:w*.35,y:h*.42,th:.2,v:420,face:1,vx:0,vy:0,armed:true,cool:0,puff:0})
  stick.on=false
@@ -120,7 +56,7 @@ function step(h){
   if(f.y>=gy){f.y=gy;f.vy=0;if(sn>0)f.th=f.face>0?0:Math.PI;f.v*=Math.exp(-2.5*h);if(!stick.on&&f.cool<=0)catchAir(true)} // recover on release
    // stays in view however hard you mash
 
-  if(f.y<76){f.y=76;f.vy=Math.max(f.vy,0)}
+  if(f.y<46){f.y=46;f.vy=Math.max(f.vy,0)}
   if(f.x<-32)f.x=W+32
   if(f.x>W+32)f.x=-32
 }
@@ -142,71 +78,174 @@ function joystick(dt,d){
  }
  for(let left=dt;left>0;left-=1/120)step(Math.min(left,1/120))
 }
-const project=()=>{let a=root.position.clone().project(C);return [(a.x+1)*w/2,(1-a.y)*h/2]}
-c.oncontextmenu=e=>e.preventDefault()
-c.onpointerdown=e=>{
-hintUntil=0;c.setPointerCapture(e.pointerId)
-if(drag&&mode===3&&!manual&&!inspect)return
-if(drag){second={id:e.pointerId,x:e.clientX,y:e.clientY};drag.look=true;return}lockedAngle=null;let a=e.clientX,b=e.clientY,[u,v]=project()
-drag={pointer:e.pointerId,a,b,u:a,v:b,time:t,look:manual||inspect||mode===1||e.button!==0,pan:e.shiftKey||e.button===2,hero:Math.hypot(a-u,b-v)<Math.max(38,h/dist),move:false};path=[]}
-c.onpointermove=e=>{
-if(!drag)return;if(second&&second.id===e.pointerId){pan-=(e.clientX-second.x)*dist/h;up+=(e.clientY-second.y)*dist/h;second.x=e.clientX;second.y=e.clientY;return}
-if(e.pointerId!==drag.pointer)return;let d=drag,a=e.clientX,b=e.clientY,dx=a-d.u,dy=b-d.v;d.u=a;d.v=b
-if(Math.hypot(a-d.a,b-d.b)>7)d.move=true
-if(d.look){if(d.pan){pan-=dx*dist/h;up+=dy*dist/h}else{yaw+=dx*.009;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*.008))}}
-else if(!mode&&d.move){path=[[a,b]]}}
-c.onpointerup=e=>{if(second?.id===e.pointerId){second=null;return}if(e.pointerId!==drag?.pointer)return;second=null;release()};function release(){let d=drag;if(!d)return
-if(!d.look){if(mode===3){
- if(!d.move&&t-d.time<.3&&f.cool<=0)catchAir(f.y>=groundY())
-}else if(mode===2) d.move?perform(Math.abs(d.u-d.a)>Math.abs(d.v-d.b)?0:d.v<d.b?1:3):shuffle()
-else if(!d.move){if(d.hero&&t-d.time>.22)turbo=Math.min(2.5,.6+t-d.time);else if(t-d.time<=.23||d.hero)path.push([d.a,d.b])}}
-drag=null}
-c.onpointercancel=onblur=()=>{drag=second=null;path=[]}
-c.onwheel=e=>{lastZoom=t;zoom=Math.max(-.52,Math.min(1.4,zoom+e.deltaY*.001))}
-let clock=new T.Clock(),spring=[0,0,0,0,0]
-function flightSpeed(){return f.vx*.025}
-function frame(){
-let dt=Math.min(.05,clock.getDelta());t+=dt;let d=drag,hold=d&&!d.look&&!d.move&&!mode&&t-d.time>.23
-$('charge').style.width=(hold&&d.hero?Math.min(100,(t-d.time)*75):0)+'%'
-turbo=Math.max(0,turbo-dt);if(stunt>0){stunt=Math.max(0,stunt-dt);if(!stunt)ui()}
-let ease=1-Math.exp(-dt*5),angle=[0,-1.37,-.75,0,1.27][view],height=[.18,.21,.44,1.48,.12][view]
-camAngle+=(angle-camAngle)*ease;camHeight+=(height-camHeight)*ease
-dist+=((inspect?(jet?7:6.2):jet?[15,19,21][n]:10)*Math.max(1,.85*h/w)*(turbo?1.18:1)-dist)*ease
-let vals=[yaw,pitch,pan,up,zoom]
-vals.forEach((v,i)=>{spring[i]=(d?.look||i===4&&t-lastZoom<.45)?0:spring[i]+(-80*v-13*spring[i])*dt;vals[i]+=spring[i]*dt})
-;[yaw,pitch,pan,up,zoom]=vals
-let az=camAngle+yaw,el=Math.max(-1.52,Math.min(1.52,camHeight+pitch)),radius=dist*(1+zoom)
-C.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(radius);C.lookAt(0,0,0);C.translateX(pan);C.translateY(up);C.updateMatrixWorld()
-$('help').style.opacity=t<hintUntil||inspect?1:0
-$('stick').hidden=true
-let unit=radius*2*Math.tan(C.fov*pi/360)/h,X=w*unit/2,Y=h*unit/2
-if(!hold)lockedAngle=null
-if(!inspect&&mode===3&&!manual){
- joystick(dt,d)
- x=(f.x-w/2)*unit;y=(h/2-f.y)*unit;heading=-f.th
-}else if(!inspect&&!mode&&!manual){
-if(hold&&!d.hero){let [a,b]=project();lockedAngle??=Math.atan2(b-d.v,d.u-a);heading=lockedAngle;path=[]}
-if(path.length){
-let [a,b]=path[0],dx=(a-w/2)*unit-x,dy=(h/2-b)*unit-y,L=Math.hypot(dx,dy),step=d?.move?L:dt*Math.max(45,L*22)
-if(L>.02)heading=Math.atan2(dy,dx)
-x+=dx*Math.min(1,step/(L||1));y+=dy*Math.min(1,step/(L||1));if(step>=L)path.shift()
-}else if(turbo||hold&&!d.hero){let speed=dt*(turbo?26:9);x+=Math.cos(heading)*speed;y+=Math.sin(heading)*speed}
-if(Math.abs(x)>X)x=-Math.sign(x)*(X-.02);if(Math.abs(y)>Y)y=-Math.sign(y)*(Y-.02)
-}else if(!manual){x*=1-ease;y*=1-ease;heading=0}
-let p=stunt?1-stunt/1.45:0,q=2*pi*p*p*(3-2*p),r=inspect?0:Math.min(X,Y)*.31
-root.position.set(x+(trick===1?r*Math.sin(q):0),y+(trick===1?r*(1-Math.cos(q)):trick===2?r*Math.sin(q):0),0).applyQuaternion(C.quaternion)
-if(inspect){root.position.x+=w>600?.7:0;root.position.y-=w>600?0:dist*.082}
-if(inspect||mode===1||mode===2)root.position.y+=.085*Math.sin(3*t)
-root.rotation.z=heading+(inspect&&!jet?pi/2:0)
-bank+=((!inspect&&Math.cos(heading)<-.12?pi:0)-bank)*Math.min(1,dt*12);body.rotation.set(bank+(trick===0||trick===2?q:0)+.18*Math.sin(t*2),inspect&&!jet?-1.15+.27:inspect?-.45+.27*Math.sin(t):0,trick===1?q:trick===3?-q:0,'ZYX')
-arms.forEach((a,i)=>a.rotation.y=(i?1:-1)*(turbo?.06:.24+.12*Math.sin(3*t)+.65*Math.sin(q/2)))
-engines.forEach(e=>{e.scale.y=(turbo?2.9:hold&&d.hero?.14:.55)*(.93+.12*Math.random());e.position.x=e.userData.base??=e.position.x;e.position.x+=.3-e.scale.y/2})
-for(let g of world.children){g.position.x-=inspect?0:dt*(turbo?47:mode===3&&!manual?clamp(flightSpeed(),-18,18):mode?12:3);if(g.position.x<-75)g.position.x+=150;if(g.position.x>75)g.position.x-=150}
-R.autoClear=false;R.clear();root.visible=false;world.visible=true;R.render(S,C);R.clearDepth();let bg=S.background;S.background=null;root.visible=true;world.visible=false;R.render(S,C);S.background=bg;requestAnimationFrame(frame)}
-build();ui();frame()
+
 </script>
+<style>
+#hud,#exit,#stick,#meter{position:fixed;z-index:3}#hud{inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(5vh,env(safe-area-inset-top)) 5vw max(4vh,env(safe-area-inset-bottom));background:linear-gradient(#08234496,transparent 30%,transparent 72%,#091837a6)}
+#hud>*{align-self:flex-start}h1{font:italic 1000 clamp(38px,6vw,80px)/.96 Arial,sans-serif;letter-spacing:-.07em;margin:6px 0;text-shadow:0 3px 16px #12194140}small{font:700 11px monospace;letter-spacing:.13em}em{color:#ffcf4e;font-style:inherit}#hud nav{display:flex;align-self:center;gap:6px;pointer-events:auto}button{cursor:pointer;font:bold 13px system-ui;color:white;background:#0a1c38de;border:1px solid #ffffff46;padding:13px 18px;border-radius:30px}
+button:active,#fly{background:#ffcf4e;color:#091939}
+#exit{left:50%;top:max(9px,env(safe-area-inset-top));transform:translateX(-50%);opacity:.29;font-size:11px;padding:10px 15px}
+#meter{top:0;height:5px;left:0;background:#ffc440}
+#stick{pointer-events:none;border:2px solid #fff9;background:#172f541f;width:120px;height:120px;border-radius:50%;transform:translate(-50%,-50%)}#knob{position:absolute;left:40px;top:40px;width:36px;height:36px;background:#ffcc53bd;border:2px solid #fff;border-radius:50%}
+[hidden]{display:none!important}#hud #hint{position:absolute;bottom:calc(4vh + 62px);align-self:center;text-shadow:0 1px 6px #124;letter-spacing:0;font:600 12px system-ui}
+@media(max-width:540px){button{padding:12px 13px}}@media(max-height:480px){#hint{display:none}h1{font-size:32px}button{padding:9px 15px}}
+</style>
+<div id=hud><div><small>01 &nbsp; / &nbsp; INTERCEPTOR &nbsp; · &nbsp; v06</small><h1>WASP<em>.</em></h1>First in. First out.</div><span id=hint>Drag to orbit • Pinch or scroll to zoom</span><nav><button id=view>View ↻</button><button id=roll>Stunt</button><button id=boost>Turbo</button><button id=fly>Fly ▸</button></nav></div>
+<button id=exit hidden>Hold to exit</button><div id=meter></div><div id=stick hidden><div id=knob></div></div>
+<script>
+const c=R.domElement,clock=new T.Clock(),flames=[],glows=[],points=new Map()
+const tex=document.createElement('canvas');tex.width=tex.height=128
+let context=tex.getContext('2d'),gr=context.createRadialGradient(64,64,0,64,64,64)
+for(let [r,k] of [[0,1],[.12,.83],[.3,.29],[.6,.07],[1,0]])gr.addColorStop(r,'rgba(255,255,255,'+k+')')
+context.fillStyle=gr;context.fillRect(0,0,128,128)
+let halo=new T.CanvasTexture(tex)
+function glow(x,y,z,r,color){
+ let g=new T.Sprite(new T.SpriteMaterial({map:halo,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false}))
+ g.position.set(x,y,z);g.scale.setScalar(r);ship.add(g);glows.push(g)}
+for(let s of [-1,1]){
+ glow(1.28*s,-.045,1.47,1.03,0xff930d);glow(4.39*s,-.01,-.74,.54,0xffb128)
+ glow(1.23*s,0,-3.65,1.78,0xff7a19)
+ let flame=new T.Mesh(new T.CylinderGeometry(.018,.28,1,16,1,true),new T.ShaderMaterial({
+ transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
+ vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec2 v;void main(){float q=1.-v.y;gl_FragColor=vec4(mix(vec3(.12,.43,1.),vec3(1.,.6,.17),pow(q,5.)),q*q*.88);}' }))
+ flame.rotation.x=-pi/2;flame.position.x=1.23*s;flames.push(flame);ship.add(flame)
+}
+let boost=0,t=0,turbo=0,stunt=0,sequence=0,mode=0,view=0,drag=null,exitAt=0,cameraA=.73,cameraB=.42,zoom=1,az=0,el=0,tx=0,ty=0,relax=0,heading=0,charge=0,burst=0
+const presets=[[.73,.42],[2.69,.24],[1.51,.15],[.03,1.41],[-.64,.27]]
+let speeds=[0,0,0,0,0]
+function shell(show){try{if(parent!==window)for(let id of ['bar','tab']){let b=parent.document.getElementById(id);if(b)show?b.style.removeProperty('display'):b.style.setProperty('display','none','important')}}catch{}}
+function selectMode(m){
+ mode=m;drag=null;points.clear();shell(!m);$('hud').hidden=!!m;$('exit').hidden=!m;$('stick').hidden=true
+ exitAt=0;az=el=tx=ty=stunt=charge=turbo=burst=0;zoom=1;speeds.fill(0);startFlight()
+ if(m===2){f.x=w/2;f.y=h/2;heading=0}
+ $('fly').textContent='Fly ▸';$('view').textContent='View ↻';$('roll').textContent='Stunt';$('boost').textContent='Turbo'
+ $('hint').textContent='Drag to orbit • Pinch or scroll to zoom';$('hint').hidden=!!m
+}
+let picking=false
+$('fly').onclick=()=>{picking=!picking;if(!picking)return selectMode(0)
+ $('view').textContent='Joystick';$('roll').textContent='Trace';$('boost').textContent='Cruise';$('fly').textContent='Back'
+ $('hint').hidden=false;$('hint').textContent='Drag to steer, draw a path or sit back'}
+$('view').onclick=()=>{if(picking){picking=false;return selectMode(1)}view=(view+1)%presets.length;az=el=tx=ty=0;zoom=1;$('hint').hidden=true}
+$('roll').onclick=()=>{if(picking){picking=false;return selectMode(2)}stunt=1.65;sequence=(sequence+1)%3}
+$('boost').onclick=()=>{if(picking){picking=false;return selectMode(3)}turbo=2.4}
+$('exit').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);exitAt=performance.now();$('exit').style.opacity=1}
+function cancelExit(){exitAt=0;$('exit').style.opacity=''}
+$('exit').onpointercancel=$('exit').onpointerup=cancelExit
+$('exit').onpointermove=e=>{if(e.clientY>85||Math.abs(e.clientX-w/2)>78)cancelExit()}
+onpagehide=()=>shell(true);onkeydown=e=>{if(e.key==='Escape'){picking=false;selectMode(0)}}
+oncontextmenu=e=>e.preventDefault()
+function point(e){return {x:e.clientX,y:e.clientY}}
+c.onpointerdown=e=>{
+ c.setPointerCapture(e.pointerId)
+ if(drag&&!drag.tap&&(mode===1||mode===2))return
+ points.set(e.pointerId,point(e))
+ if(!picking)$('hint').hidden=true
+ const {x,y}=point(e)
+ drag={id:e.pointerId,a:x,b:y,u:x,v:y,move:false,at:t,hero:Math.hypot(x-f.x,y-f.y)<55,pan:e.button===2||e.shiftKey}
+ burst=0
+}
+c.onpointermove=e=>{
+ if(!drag||!points.has(e.pointerId))return
+ let old=points.get(e.pointerId),{x,y}=point(e),dx=x-old.x,dy=y-old.y
+ points.set(e.pointerId,{x,y})
+ let d=drag;d.u=x;d.v=y
+ if(Math.hypot(x-d.a,y-d.b)>7)d.move=true
+ if(mode===1||mode===2)return
+ let other=[...points].find(([id])=>id!==e.pointerId)?.[1]
+ if(other||d.pan){
+ tx+=dx/w*(other?.5:1);ty+=dy/h*(other?.5:1)
+ if(other)zoom=clamp(zoom*Math.hypot(old.x-other.x,old.y-other.y)/Math.max(1,Math.hypot(x-other.x,y-other.y)),.45,1.9)
+ }else{az-=dx*.009;el=clamp(el+dy*.008,-1.6,1.5)}
+}
+c.onpointerup=e=>{
+ if(!points.delete(e.pointerId)||!drag)return
+ let d=drag
+ if(points.size)return
+ if(mode===1&&!d.move&&t-d.at<.3&&f.cool<=0)catchAir(f.y>=groundY())
+ if(mode===2&&!d.move){
+ if(d.hero&&t-d.at>.24){turbo=1.8;burst=.78}
+ else if(t-d.at<=.24){d.move=true;d.tap=true;drag=d;return}}
+ if(mode===3&&!d.move){sequence=(sequence+1)%3;stunt=1.65}
+ drag=null;relax=t+.2
+}
+c.onpointercancel=onblur=()=>{points.clear();drag=null;cancelExit()}
+c.onwheel=e=>{zoom=clamp(zoom*Math.exp(e.deltaY*.001),.45,1.9);relax=t+.65}
+function trace(dt){
+ let d=drag
+ if(d?.move){
+ let dx=d.u-f.x,dy=d.v-f.y,l=Math.hypot(dx,dy)
+ if(l>1)heading=Math.atan2(dy,dx)
+ let k=d.tap?Math.min(1,dt*Math.max(19,1100/(l||1))):1
+ f.x+=dx*k;f.y+=dy*k;if(d.tap&&k===1)drag=null
+ }else if(d&&t-d.at>.24){
+ if(d.hero)charge=clamp((t-d.at)*.87,0,1)
+ else{d.angle??=Math.atan2(d.v-f.y,d.u-f.x);heading=d.angle;burst=.035}
+ }
+ if(burst>0){burst-=dt;let speed=turbo?950:340
+ f.x=(f.x+Math.cos(heading)*speed*dt+w)%w;f.y=(f.y+Math.sin(heading)*speed*dt+h)%h}
+}
 
-
-
-
+// Engine ribbons stay in the flight plane. Break the strip when the aircraft wraps.
+const ribbons=[-1,1].map(side=>{
+ let geo=new T.BufferGeometry(),data=new Float32Array(150*6*3)
+ geo.setAttribute('position',new T.BufferAttribute(data,3).setUsage(T.DynamicDrawUsage))
+ const m=new T.Mesh(geo,new T.MeshBasicMaterial({transparent:true,opacity:.42,color:0xe8ffff,side:T.DoubleSide,depthWrite:false}))
+ m.frustumCulled=false;scene.add(m)
+ return {m,data,geo,side,path:[]}
+})
+function contrails(active){
+ for(let {data,m,geo,side,path} of ribbons){
+ m.visible=active
+ if(!active){path.length=0;continue}
+ let pos=ship.localToWorld(new T.Vector3(side*1.23,0,-3.8))
+ pos.z=-4
+ if(!path.length||pos.distanceTo(path.at(-1).pos)>.08)path.push({pos,time:t})
+ while(path.length>150||path.length&&t-path[0].time>.85)path.shift()
+ let o=0
+ for(let i=1;i<path.length;i++){
+ let a=path[i-1],b=path[i],dx=b.pos.x-a.pos.x,dy=b.pos.y-a.pos.y,l=Math.hypot(dx,dy)
+ if(l<.01||l>5.8)continue
+ function add(k,z){let r=z*(.16+boost*.13)*Math.max(0,1-(t-k.time)/.85);data[o++]=k.pos.x-r*dy/l;data[o++]=k.pos.y+r*dx/l;data[o++]=-4}
+ add(a,1);add(a,-1);add(b,1);add(b,1);add(b,-1);add(a,-1)
+ }
+ geo.setDrawRange(0,o/3);geo.attributes.position.needsUpdate=true
+ }
+}
+function frame(){
+ let dt=Math.min(clock.getDelta(),.05);t+=dt;let a=1-Math.exp(-dt*4.8)
+ charge=0;turbo=Math.max(0,turbo-dt);stunt=Math.max(0,stunt-dt)
+ boost=Math.min(1,turbo*2);let progress=1-stunt/1.65,q=2*pi*progress*progress*(3-2*progress)
+ if(exitAt&&performance.now()-exitAt>950){cancelExit();selectMode(0)}
+ const flying=mode===1||mode===2
+ let vals=[az,el,zoom-1,tx,ty]
+ for(let i=0;i<vals.length;i++){speeds[i]=drag||t<relax?0:speeds[i]+(-55*vals[i]-10*speeds[i])*dt;vals[i]+=speeds[i]*dt}
+ ;[az,el,zoom,tx,ty]=vals;zoom++
+ let [A,B]=presets[view]
+ if(mode===3){A=1.5+1.34*Math.sin(t*.32);B=.39+.26*Math.sin(t*.44)}
+ cameraA+=ang(A-cameraA)*a;cameraB+=(B-cameraB)*a
+ let aspect=w/h,dist=Math.max(16.9,19.6/aspect)*zoom*(1+.14*boost)
+ if(flying){
+ if(mode===1){joystick(dt,drag);heading=f.th}else trace(dt)
+ dist=Math.max(34,Math.min(129,16*h/110))
+ pose(0,0,dist)
+ let scale=dist*2*Math.tan(15.5*pi/180)/h
+ root.position.set((f.x-w/2)*scale,(h/2-f.y)*scale,0)
+ root.rotation.set(0,0,-heading)
+ bank+=((Math.cos(heading)<0?pi:0)-bank)*Math.min(1,10*dt)
+ ship.rotation.set(0,pi/2,bank+.47+Math.sin(t*2)*.09,'YZX')
+ }else{
+ pose(cameraA+az+.065*Math.sin(t*.48),clamp(cameraB+el+.029*Math.sin(t*.67),-1.53,1.53),dist)
+ cam.translateX(-tx*dist*.555*aspect);cam.translateY(ty*dist*.555)
+ root.position.set(0,.12*Math.sin(t*1.9),0);root.rotation.set(0,0,0)
+ ship.rotation.set(-.04*Math.sin(t*1.4)+(sequence===2?q:0),sequence===0?q:0,.082*Math.sin(t*1.28)+(sequence===1?q:0),'YXZ')
+ }
+ $('meter').style.width=(exitAt?(performance.now()-exitAt)/9.5:charge*100)+'%'
+ for(let m of flames){m.scale.y=(1.72+boost*5.7)*(1+.1*Math.sin(t*51));m.position.z=-3.48-m.scale.y*.5}
+ for(let m of glows)m.material.opacity=.87+.12*Math.sin(t*11)
+ $('sky').style.transform='translate('+(-2.5*Math.sin(cameraA+az)+1.3*Math.sin(t*.4))+'%,'+(2*Math.sin(cameraB+el)+1.2*Math.sin(t*.76))+'%) scale('+(1+.1*boost)+') rotate('+(.9*Math.sin(t*.8))+'deg)'
+ contrails(flying);R.render(scene,cam);requestAnimationFrame(frame)
+}
+frame()
+</script></html>
 
