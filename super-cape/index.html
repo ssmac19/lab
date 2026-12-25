@@ -1,11 +1,11 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v08</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v09</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#86c7da;color:white;overflow:hidden;overscroll-behavior:none;font:600 14px system-ui;text-shadow:0 1px 6px #1325469c}
 #sky{position:fixed;inset:-9%;background:url(wasp-sky.webp) center/cover;will-change:transform}
 canvas{position:fixed;inset:0}
 </style><div id=sky></div>
-<script src=three.min.js></script><script src=jets08.js></script>
+<script src=three.min.js></script><script src=jets08.js></script><script src=suits09.js></script>
 <script>
 const T=THREE,$=id=>document.getElementById(id),pi=Math.PI,R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(31,1,.1,400),ship=new T.Group(),root=new T.Group()
 document.body.append(R.domElement);root.add(ship);scene.add(root)
@@ -116,8 +116,12 @@ button:active,#fly{background:#ffcf4e;color:#091939}
 @media(max-width:420px){#hud.home h1{font-size:29px}#hud.home small{font-size:10px}#choose{right:3vw}#next{margin-left:6px}#choose button{width:32px}}
 @media(max-width:355px){#choose{top:calc(5vh + 85px);right:auto;left:5vw}}
 @media(max-height:480px){#hud.home h1{font-size:28px}#choose{top:10px}}
+#switch{position:absolute;right:4vw;top:calc(max(5vh,env(safe-area-inset-top)) + 48px);pointer-events:auto;padding:9px 14px;font-size:12px}
+#hud:not(.home) #switch{display:none}
+@media(max-width:355px){#switch{top:calc(5vh + 86px)}}
+@media(max-height:480px){#switch{top:56px}}
 </style>
-<div id=hud><div><small id=role></small><h1><span id=name></span><em>.</em><button id=next aria-label="Next aircraft">›</button></h1><span id=motto></span><br><button id=ability hidden>＋ Invent a power</button></div><div id=choose><button aria-label="Blue" style="--color:#1757f4"><b></b></button><button aria-label="Orange" style="--color:#fa6015"><b></b></button><button aria-label="Charcoal" style="--color:#282937"><b></b></button></div><section id=data hidden><span id=feature></span></section><span id=hint>Drag to orbit • Pinch or scroll to zoom</span><nav><button id=view>View ↻</button><button id=roll>Stunts</button><button id=boost>Turbo</button><button id=spec>Specs</button><button id=fly>Fly ▸</button></nav></div>
+<div id=hud><div><small id=role></small><h1><span id=name></span><em>.</em><button id=next aria-label="Next aircraft">›</button></h1><span id=motto></span><br><button id=ability hidden>＋ Invent a power</button></div><div id=choose><button aria-label="Blue" style="--color:#1757f4"><b></b></button><button aria-label="Orange" style="--color:#fa6015"><b></b></button><button aria-label="Charcoal" style="--color:#282937"><b></b></button></div><button id=switch>Fly suits ↗</button><section id=data hidden><span id=feature></span></section><span id=hint>Drag to orbit • Pinch or scroll to zoom</span><nav><button id=view>View ↻</button><button id=roll>Stunts</button><button id=boost>Turbo</button><button id=spec>Specs</button><button id=fly>Fly ▸</button></nav></div>
 <button id=exit hidden>Hold to exit</button><div id=meter></div><div id=stick hidden><div id=knob></div></div>
 <script>
 const c=R.domElement,clock=new T.Clock(),flames=[],glows=[],points=new Map()
@@ -149,19 +153,40 @@ const fleet=[
  {name:'Raptor',role:'Heavy strike',motto:'Overwhelming force.',stats:[7,6,9,10,5,8],size:1.32,scale:.832,tip:[5.67,.04,-.09],details:['Reinforced hull  /  Heavy armor','Wide wings  /  Heavy lift','Split flaps  /  Controlled banks','Twin turbines  /  Full-load boost']},
  {name:'Phantom',role:'Stealth recon',motto:'Never seen. Always there.',stats:[10,8,6,8,10,9],size:1.17,scale:.812,tip:[4.86,.17,-1.64],details:['Long nose  /  Precision sensors','Low profile  /  Stealth flight','Swept wings  /  High-speed turns','Slipstream drive  /  Top speed']}
 ]
-let kind=0,paint=0,jet,aircraft
+fleet.push(
+ {name:'Wasp',role:'Agility suit',motto:'First in. First out.',stats:[9,10,5,7,6,6],size:.64,scale:1,details:['Shoulder fins  /  Instant turns','Flex boots  /  Quick launches','Wing vanes  /  Snap rolls','Rocket fist  /  Sprint mode']},
+ {name:'Raptor',role:'Power suit',motto:'Overwhelming force.',stats:[7,6,9,10,5,8],size:.84,scale:1,details:['Arm turbines  /  Heavy lift','Layered plates  /  Impact armor','Thrust control  /  Power rolls','Twin boosters  /  Vertical launch']},
+ {name:'Phantom',role:'Scout suit',motto:'Never seen. Always there.',stats:[10,8,6,8,10,9],size:.72,scale:1,details:['Swept blades  /  Silent glide','Dark visor  /  Night vision','Split vanes  /  Fast reversals','Heel jets  /  Silent dash']},
+ {name:'Santa',role:'Christmas bonus',motto:'One night. Every roof.',stats:[9,9,7,1,10,10],size:.81,scale:1,details:['Gift tanks  /  All-night range','Fur lining  /  Arctic flight','Snow boots  /  Rooftop spins','North Pole express  /  Sleigh speed']}
+)
+let kind=0,paint=0,jet,aircraft,suited=false,lean=0
+function exhaust(i){
+ const j=jet.userData.jets[i]
+ return ship.worldToLocal(j.node.localToWorld(j.pos.clone()))
+}
 function loadJet(index,livery){
  kind=index;paint=livery;aircraft=fleet[kind]
- if(jet){ship.remove(jet);jet.children.forEach(child=>{child.geometry.dispose();child.material.dispose()})}
- jet=buildJet(T,kind,paint);ship.add(jet);ship.scale.setScalar(aircraft.scale)
+ if(jet){ship.remove(jet);let mats=new Set()
+ jet.traverse(child=>{if(child.geometry)child.geometry.dispose();if(child.material)mats.add(child.material)})
+ mats.forEach(m=>m.dispose())}
+ suited=kind>=3;lean=0;stunt=turbo=boost=0;view=0
+ jet=suited?buildSuit(T,kind,paint):buildJet(T,kind,paint);ship.add(jet);ship.scale.setScalar(aircraft.scale)
+ $('switch').textContent=suited?'Fly jets ↗':'Fly suits ↗'
+ $('choose').hidden=kind===6
+ $('next').setAttribute('aria-label',suited?'Next suit':'Next aircraft')
  for(let i=0;i<2;i++){
+ const s=i?1:-1
+ glows[3*i].visible=glows[3*i+1].visible=!suited
+ if(!suited){
  const [x,y,z]=aircraft.tip
- glows[3*i+1].position.set(x*(i?1:-1),y,z)
+ glows[3*i+1].position.set(x*s,y,z)
+ glows[3*i+2].position.set(1.23*s,0,-3.65)
+ }
  }
  $('name').textContent=aircraft.name.toUpperCase()
- $('role').textContent='0'+(kind+1)+'  /  '+aircraft.role.toUpperCase()+'  ·  v08'
+ $('role').textContent='0'+(kind+1)+'  /  '+aircraft.role.toUpperCase()+'  ·  v09'
  $('motto').textContent=aircraft.motto
- document.title=aircraft.name+' • Super Cape v08'
+ document.title=aircraft.name+' • Super Cape v09'
  $('choose').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(paint===i)))
  $('data').querySelectorAll('div').forEach(el=>el.remove())
  for(const [i,value] of aircraft.stats.entries()){
@@ -174,7 +199,8 @@ function loadJet(index,livery){
  showPower()
 }
 $('choose').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>loadJet(kind,i))
-$('next').onclick=()=>{let k=(kind+1)%fleet.length;loadJet(k,k)}
+$('next').onclick=()=>{let k=suited?3+(kind-2)%4:(kind+1)%3;loadJet(k,k%3)}
+$('switch').onclick=()=>loadJet(suited?kind%3:kind+3,paint)
 loadJet(0,0)
 function showPower(){$('ability').textContent=power?'✦ '+power+'  ✎':'＋ Invent a power'}
 showPower()
@@ -304,7 +330,7 @@ function contrails(active){
  for(let {data,m,geo,side,path} of ribbons){
  m.visible=active
  if(!active){path.length=0;continue}
- let pos=ship.localToWorld(new T.Vector3(side*1.23,0,-3.8))
+ let pos=ship.localToWorld(suited?exhaust(side===1?1:0):new T.Vector3(side*1.23,0,-3.8))
  pos.z=-4
  if(!path.length||pos.distanceTo(path.at(-1).pos)>.08)path.push({pos,time:t})
  while(path.length>150||path.length&&t-path[0].time>.85)path.shift()
@@ -329,6 +355,7 @@ function frame(){
  for(let i=0;i<vals.length;i++){speeds[i]=drag||t<relax?0:speeds[i]+(-55*vals[i]-10*speeds[i])*dt;vals[i]+=speeds[i]*dt}
  ;[az,el,zoom,tx,ty]=vals;zoom++
  let [A,B]=presets[view]
+ if(suited&&view===0&&!mode){A=.44;B=.067}
  if(mode===3&&t>=nextTrick&&!drag)trick(-1)
  if(mode===4){A=2.38;B=.32}
  if(mode===3){A=1.5+1.34*Math.sin(t*.32);B=.39+.26*Math.sin(t*.44)}
@@ -341,6 +368,17 @@ function frame(){
  dist=Math.max(16.8,(h<656?20.3:18.8)/aspect,aspect>=1?27/aspect:0)*zoom*(1+.15*boost)
  }
  let arc=Math.sin(q/2)**2
+ if(suited){
+ const target=mode?1:Math.max(boost,Math.min(1,arc*4))
+ lean+= (target-lean)*(1-Math.exp(-dt*8))
+ if(flying)lean=1
+ jet.userData.pose(t,lean,boost,arc)
+ // Reserve space for the header, legend and bottom controls on compact browsers.
+ let reserve=specs?323:238
+ let fit=aspect>=1?Math.max(20.5,14.6*h/Math.max(140,h-107)):15.2*h/Math.max(154,h-reserve)
+ let upright=Math.max(19,fit,12.5/aspect,specs&&aspect>=1?18/aspect:0)*zoom
+ dist=dist*lean+upright*(1-lean)
+ }
  if(!specs&&stunt)dist*=1+arc*.28
  if(flying){
  if(mode===1){joystick(dt,drag);heading=f.th}else trace(dt)
@@ -354,7 +392,8 @@ function frame(){
  }else{
  pose(cameraA+az+.065*Math.sin(t*.48),clamp(cameraB+el+.029*Math.sin(t*.67),-1.53,1.53),dist)
  cam.translateX(-tx*dist*.555*aspect);cam.translateY(ty*dist*.555)
- if(specs){if(aspect>=1)cam.translateX(-.145*dist*.555*aspect);else cam.translateY(.017*dist*.555)}
+ if(specs){if(aspect>=1)cam.translateX(-.145*dist*.555*aspect);else cam.translateY((suited?-.055:.017)*dist*.555)}
+ if(suited&&aspect>=1)cam.translateY(-.042*dist*.555)
  root.position.set(0,.12*Math.sin(t*1.9),0);root.rotation.set(0,0,0)
  if(!specs&&stunt){
  if(sequence===2)root.position.add(new T.Vector3(0,1.75*(1-Math.cos(q)),1.75*Math.sin(q)))
@@ -364,11 +403,25 @@ function frame(){
  ship.rotation.set(-.04*Math.sin(t*1.4)-(sequence===2?q:0),sequence===0?.35*Math.sin(q):0,.082*Math.sin(t*1.28)+(sequence===1?sign*q:sequence===3?arc*pi*.5:sequence===0?-q:0),'YXZ')
  }
  $('meter').style.width=(exitAt?(performance.now()-exitAt)/9.5:charge*100)+'%'
- for(let m of flames){m.scale.y=(1.72+boost*5.7)*(1+.1*Math.sin(t*51));m.position.z=-3.48-m.scale.y*.5}
+ flames.forEach((m,i)=>{
+ let len=(1.72+boost*5.7)*(1+.1*Math.sin(t*51))
+ if(suited){
+ let p=exhaust(i),axis=new T.Vector3(0,-Math.cos(lean*pi/2),-Math.sin(lean*pi/2))
+ len*=.42+.36*lean
+ m.scale.set(.64,len,.64)
+ m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis)
+ m.position.copy(p).addScaledVector(axis,len*.5)
+ glows[3*i+2].position.copy(p);glows[3*i+2].scale.setScalar(1.06)
+ }else{
+ m.scale.set(1,len,1);m.rotation.set(-pi/2,0,0)
+ m.position.set((i?1:-1)*1.23,0,-3.48-len*.5);glows[3*i+2].scale.setScalar(1.78)
+ }
+ })
  for(let m of glows)m.material.opacity=.87+.12*Math.sin(t*11)
  $('sky').style.transform='translate('+(-2.5*Math.sin(cameraA+az)+1.3*Math.sin(t*.4))+'%,'+(2*Math.sin(cameraB+el)+1.2*Math.sin(t*.76))+'%) scale('+(1+.1*boost)+') rotate('+(.9*Math.sin(t*.8))+'deg)'
  contrails(flying);R.render(scene,cam);requestAnimationFrame(frame)
 }
 menu('home');frame()
 </script></html>
+
 
