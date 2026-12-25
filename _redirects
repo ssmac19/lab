@@ -2,3 +2,7 @@
 # Remove these lines if Sky Writer is ever published again.
 /skywriter / 302
 /skywriter/* / 302
+
+# Unlisted previews taken down 2026-12-24 (copies in E:/webExperiments/_parked).
+/previews-c8b392fe / 302
+/previews-c8b392fe/* / 302
