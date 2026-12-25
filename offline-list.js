@@ -75,6 +75,7 @@ window.OFFLINE = {
 "studio/thumb.jpg",
 "super-cape/",
 "super-cape/flykit.js",
+"super-cape/jets08.js",
 "super-cape/three-LICENSE.txt",
 "super-cape/three.min.js",
 "super-cape/thumb-v02.jpg",

@@ -1,13 +1,13 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v07</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v08</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#86c7da;color:white;overflow:hidden;overscroll-behavior:none;font:600 14px system-ui;text-shadow:0 1px 6px #1325469c}
 #sky{position:fixed;inset:-9%;background:url(wasp-sky.webp) center/cover;will-change:transform}
 canvas{position:fixed;inset:0}
 </style><div id=sky></div>
-<script src=three.min.js></script><script src=wasp06.js></script>
+<script src=three.min.js></script><script src=jets08.js></script>
 <script>
-const T=THREE,$=id=>document.getElementById(id),pi=Math.PI,R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(31,1,.1,400),ship=buildWasp(T),root=new T.Group()
+const T=THREE,$=id=>document.getElementById(id),pi=Math.PI,R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(31,1,.1,400),ship=new T.Group(),root=new T.Group()
 document.body.append(R.domElement);root.add(ship);scene.add(root)
 let w,h
 onresize=()=>{w=innerWidth;h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()};onresize()
@@ -43,7 +43,7 @@ function step(h){
   f.cool-=h; f.puff=Math.max(0,f.puff-h*2.5);
   if(above&&f.cool<=0&&(grounded?aim.y<f.y-60:f.armed&&f.vy>30)){catchAir(grounded);f.armed=false}
   if(Math.hypot(dx,dy)>DEADZONE){
-    const turn=(TURN_SLOW+(TURN_FAST-TURN_SLOW)*clamp(f.v/700,0,1))*(1-f.puff)*h; // no steering mid-catch: let the pop carry
+    const turn=(TURN_SLOW+(TURN_FAST-TURN_SLOW)*clamp(f.v/700,0,1))*(1-f.puff)*h*(.55+.045*aircraft.stats[1]); // no steering mid-catch: let the pop carry
     f.th+=clamp(ang(Math.atan2(dy,dx)-f.th),-turn,turn);
   }
   const cs=Math.cos(f.th); if(cs>.2)f.face=1; else if(cs<-.2)f.face=-1;
@@ -52,13 +52,14 @@ function step(h){
   const sn=Math.sin(f.th), pull=sn>0?G*sn*(STALL_DIVE+(1-STALL_DIVE)*lift):G*sn; // dive builds speed, climb bleeds it
   f.v=clamp(f.v+(pull+(grounded?0:THRUST)-DRAG*f.v*f.v)*h,0,VMAX);
   f.vx=Math.cos(f.th)*f.v; f.vy=sn*f.v+SINK*(1-lift);
-  f.x+=f.vx*h*(turbo?1.65:1); f.y+=f.vy*h;
+  f.x+=f.vx*h*(turbo?1.65:1)/aircraft.size; f.y+=f.vy*h;
   if(f.y>=gy){f.y=gy;f.vy=0;if(sn>0)f.th=f.face>0?0:Math.PI;f.v*=Math.exp(-2.5*h);if(!stick.on&&f.cool<=0)catchAir(true)} // recover on release
    // stays in view however hard you mash
 
   if(f.y<46){f.y=46;f.vy=Math.max(f.vy,0)}
-  if(f.x<-32)f.x=W+32
-  if(f.x>W+32)f.x=-32
+  const margin=32*aircraft.size
+  if(f.x<-margin)f.x=W+margin
+  if(f.x>W+margin)f.x=-margin
 }
 function catchAir(ground){
   const up=ground?TAKEOFF:clamp(f.vy*PUMP_GAIN+PUMP_BOOST,PUMP_BOOST,PUMP_MAX);
@@ -104,8 +105,19 @@ button:active,#fly{background:#ffcf4e;color:#091939}
 @media(min-aspect-ratio:1/1){#hud.spec{background:linear-gradient(90deg,#081f3fe6,transparent 44%),linear-gradient(transparent 75%,#051c38b0)}
 #data{align-self:flex-start;top:36%;bottom:auto;width:min(29vw,280px);grid-template-columns:1fr;gap:10px}#feature{text-align:left;max-width:100%}#ability{max-width:30vw}}
 @media(min-aspect-ratio:1/1) and (max-height:510px){#data{gap:4px;top:39%}#feature{font-size:11px;margin:0}#hud{padding:10px 3vw}#hud.spec h1{font-size:24px}#ability{padding:4px 0}#data div{font-size:10px}}
+#choose{position:absolute;right:4vw;top:max(5vh,env(safe-area-inset-top));pointer-events:auto;display:flex;align-items:center;gap:4px;padding:3px;border-radius:40px;background:#092044aa}
+#choose button{display:grid;place-items:center;padding:0;background:none;width:35px;height:36px;border:0}
+#choose b{height:22px;width:22px;border:1px solid #ffffff63;border-radius:50%;background:var(--color)}
+#choose button[aria-pressed=true] b{outline:2px solid white;outline-offset:2px}
+#hud:not(.home) #choose,#hud:not(.home) #next{display:none}
+#next{pointer-events:auto;vertical-align:middle;background:#0a224477;border:1px solid #fff7;width:36px;height:36px;padding:0;margin-left:12px;line-height:24px;font-size:25px}
+#hud.home h1{font-size:clamp(33px,7vw,70px)}
+#hud.home small{letter-spacing:.06em}
+@media(max-width:420px){#hud.home h1{font-size:29px}#hud.home small{font-size:10px}#choose{right:3vw}#next{margin-left:6px}#choose button{width:32px}}
+@media(max-width:355px){#choose{top:calc(5vh + 85px);right:auto;left:5vw}}
+@media(max-height:480px){#hud.home h1{font-size:28px}#choose{top:10px}}
 </style>
-<div id=hud><div><small>01 &nbsp; / &nbsp; INTERCEPTOR &nbsp; · &nbsp; v07</small><h1>WASP<em>.</em></h1>First in. First out.<br><button id=ability hidden>＋ Invent a power</button></div><section id=data hidden><span id=feature></span></section><span id=hint>Drag to orbit • Pinch or scroll to zoom</span><nav><button id=view>View ↻</button><button id=roll>Stunts</button><button id=boost>Turbo</button><button id=spec>Specs</button><button id=fly>Fly ▸</button></nav></div>
+<div id=hud><div><small id=role></small><h1><span id=name></span><em>.</em><button id=next aria-label="Next aircraft">›</button></h1><span id=motto></span><br><button id=ability hidden>＋ Invent a power</button></div><div id=choose><button aria-label="Blue" style="--color:#1757f4"><b></b></button><button aria-label="Orange" style="--color:#fa6015"><b></b></button><button aria-label="Charcoal" style="--color:#282937"><b></b></button></div><section id=data hidden><span id=feature></span></section><span id=hint>Drag to orbit • Pinch or scroll to zoom</span><nav><button id=view>View ↻</button><button id=roll>Stunts</button><button id=boost>Turbo</button><button id=spec>Specs</button><button id=fly>Fly ▸</button></nav></div>
 <button id=exit hidden>Hold to exit</button><div id=meter></div><div id=stick hidden><div id=knob></div></div>
 <script>
 const c=R.domElement,clock=new T.Clock(),flames=[],glows=[],points=new Map()
@@ -132,19 +144,45 @@ let speeds=[0,0,0,0,0]
 function shell(show){try{if(parent!==window)for(let id of ['bar','tab']){let b=parent.document.getElementById(id);if(b)show?b.style.removeProperty('display'):b.style.setProperty('display','none','important')}}catch{}}
 let page='home', nextTrick=0, sign=1, duration=1.65, featureTime=0, power=''
 const traits=['Speed','Agility','Armor','Firepower','Stealth','Range']
-for(const [i,value] of [9,10,5,7,6,6].entries()){
+const fleet=[
+ {name:'Wasp',role:'Interceptor',motto:'First in. First out.',stats:[9,10,5,7,6,6],size:1,scale:1,tip:[4.39,-.01,-.74],details:['Twin fins  /  Steady at speed','Light hull  /  Quick takeoff','Short wings  /  Tight turns','Twin afterburners  /  Burst acceleration']},
+ {name:'Raptor',role:'Heavy strike',motto:'Overwhelming force.',stats:[7,6,9,10,5,8],size:1.32,scale:.832,tip:[5.67,.04,-.09],details:['Reinforced hull  /  Heavy armor','Wide wings  /  Heavy lift','Split flaps  /  Controlled banks','Twin turbines  /  Full-load boost']},
+ {name:'Phantom',role:'Stealth recon',motto:'Never seen. Always there.',stats:[10,8,6,8,10,9],size:1.17,scale:.812,tip:[4.86,.17,-1.64],details:['Long nose  /  Precision sensors','Low profile  /  Stealth flight','Swept wings  /  High-speed turns','Slipstream drive  /  Top speed']}
+]
+let kind=0,paint=0,jet,aircraft
+function loadJet(index,livery){
+ kind=index;paint=livery;aircraft=fleet[kind]
+ if(jet){ship.remove(jet);jet.children.forEach(child=>{child.geometry.dispose();child.material.dispose()})}
+ jet=buildJet(T,kind,paint);ship.add(jet);ship.scale.setScalar(aircraft.scale)
+ for(let i=0;i<2;i++){
+ const [x,y,z]=aircraft.tip
+ glows[3*i+1].position.set(x*(i?1:-1),y,z)
+ }
+ $('name').textContent=aircraft.name.toUpperCase()
+ $('role').textContent='0'+(kind+1)+'  /  '+aircraft.role.toUpperCase()+'  ·  v08'
+ $('motto').textContent=aircraft.motto
+ document.title=aircraft.name+' • Super Cape v08'
+ $('choose').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(paint===i)))
+ $('data').querySelectorAll('div').forEach(el=>el.remove())
+ for(const [i,value] of aircraft.stats.entries()){
  const row=document.createElement('div')
  row.innerHTML=traits[i]+'<i style="--score:'+value*10+'%"></i><b>'+value+'</b>'
  $('data').append(row)
+ }
+ power=''
+ try{power=localStorage.getItem('cape04-'+kind)||''}catch{}
+ showPower()
 }
-try{power=localStorage.getItem('cape04-0')||''}catch{}
+$('choose').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>loadJet(kind,i))
+$('next').onclick=()=>{let k=(kind+1)%fleet.length;loadJet(k,k)}
+loadJet(0,0)
 function showPower(){$('ability').textContent=power?'✦ '+power+'  ✎':'＋ Invent a power'}
 showPower()
 $('ability').onclick=()=>{
- const name=prompt('What can your Wasp do?',power)
+ const name=prompt('What can your '+aircraft.name+' do?',power)
  if(name===null)return
  power=name.trim().slice(0,48);showPower()
- try{localStorage.setItem('cape04-0',power)}catch{}
+ try{localStorage.setItem('cape04-'+kind,power)}catch{}
 }
 function trick(which,dir=1){
  if(stunt>.15&&mode)return
@@ -168,7 +206,7 @@ const menus={
  specs:['Idle','Turbo','Stunt','View ↻','Back','']
 }
 function menu(name){
- page=name
+ page=name;$('hud').classList.toggle('home',name==='home')
  const rows=menus[page]
  ids.forEach((id,i)=>$(id).textContent=rows[i])
  $('hint').textContent=rows[5];$('hint').hidden=false
@@ -250,7 +288,7 @@ function trace(dt){
  if(d.hero)charge=clamp((t-d.at)*.87,0,1)
  else{d.angle??=Math.atan2(d.v-f.y,d.u-f.x);heading=d.angle;burst=.035}
  }
- if(burst>0){burst-=dt;let speed=turbo?950:340
+ if(burst>0){burst-=dt;let speed=(turbo?950:340)*aircraft.stats[0]/9
  f.x=(f.x+Math.cos(heading)*speed*dt+w)%w;f.y=(f.y+Math.sin(heading)*speed*dt+h)%h}
 }
 
@@ -298,7 +336,7 @@ function frame(){
  let aspect=w/h,dist=Math.max(16.9,19.6/aspect)*zoom*(1+.14*boost)
  let specs=page==='specs'
  if(specs){
- const text=turbo?'Twin afterburners  /  Burst acceleration':stunt?'Short wings  /  Tight turns':['Twin fins  /  Steady at speed','Light hull  /  Quick takeoff','Short wings  /  Tight turns'][Math.floor((t-featureTime)/3)%3]
+ const text=aircraft.details[turbo?3:stunt?2:Math.floor((t-featureTime)/3)%3]
  if($('feature').textContent!==text)$('feature').textContent=text
  dist=Math.max(16.8,(h<656?20.3:18.8)/aspect,aspect>=1?27/aspect:0)*zoom*(1+.15*boost)
  }
@@ -306,7 +344,7 @@ function frame(){
  if(!specs&&stunt)dist*=1+arc*.28
  if(flying){
  if(mode===1){joystick(dt,drag);heading=f.th}else trace(dt)
- dist=Math.max(34,Math.min(129,16*h/110))
+ dist=Math.max(34,Math.min(129,16*h/(110*Math.sqrt(aircraft.size))))
  pose(0,0,dist)
  let scale=dist*2*Math.tan(15.5*pi/180)/h
  root.position.set((f.x-w/2)*scale,(h/2-f.y)*scale,0)
@@ -331,6 +369,6 @@ function frame(){
  $('sky').style.transform='translate('+(-2.5*Math.sin(cameraA+az)+1.3*Math.sin(t*.4))+'%,'+(2*Math.sin(cameraB+el)+1.2*Math.sin(t*.76))+'%) scale('+(1+.1*boost)+') rotate('+(.9*Math.sin(t*.8))+'deg)'
  contrails(flying);R.render(scene,cam);requestAnimationFrame(frame)
 }
-frame()
+menu('home');frame()
 </script></html>
 
