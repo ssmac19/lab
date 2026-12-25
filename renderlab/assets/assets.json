@@ -1,1 +1,3 @@
-{ "assets": [] }
+{ "assets": [
+  { "name": "Totem", "url": "assets/totem375dev_web.glb", "size": 0.25 }
+] }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Render Lab v03</title>
+<title>Render Lab v04</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   :root { --accent: #ff7a45; }
@@ -26,7 +26,7 @@
 </head>
 <body>
 <div id="hud"></div>
-<div id="drop">drop .glb to add it as an asset</div>
+<div id="drop">drop .glb to show it</div>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -48,7 +48,7 @@ const ACCENT = '#ff7a45';
 const P = {
   floor: 'Grid · white / black lines',
   light: 'Studio softbox',
-  hero: 'Gyroid lattice',
+  hero: 'Totem',             // name from assets/assets.json
   material: 'Clay grey',
   heroSize: 1.2,
   hdriBg: false,
@@ -60,8 +60,8 @@ const P = {
   aperture: 2.5,      // x 0.001
   fov: 35,
   turntable: false,
-  inst: { asset: 'Candy corn (procedural)', count: 8, scale: 1, material: 'Original', mode: 'RBD sim', hitHero: true },
-  rep: { mode: 'Zone ball', rate: 6, cooldown: 0.5, radius: 0.55, kick: 1.6, max: 500, zoneMove: true, showZone: true },
+  inst: { asset: 'Candy corn (procedural)', count: 0, scale: 1, material: 'Original', mode: 'RBD sim', hitHero: true },
+  rep: { mode: 'Off', rate: 6, cooldown: 0.5, radius: 0.55, kick: 1.6, max: 500, zoneMove: true, showZone: true },
   force: { gravity: 1, vortex: 1.5, attract: 0, attractY: 1.2, wind: 0, turb: 1.2, turbScale: 2, pulse: 3 },
   quality: 'Balanced',
   depthRange: 5,
@@ -287,7 +287,7 @@ async function getParts(entry) {
     else {
       const gltf = await gltfLoader.loadAsync(entry.url);
       gltf.scene.updateMatrixWorld(true);
-      gltf.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); parts.push({ geometry: g, material: o.material }); } });
+      gltf.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (!gltf.parser.json.materials?.length) Object.assign(o.material, { metalness: 0, roughness: 0.6 }); parts.push({ geometry: g, material: o.material }); } });
     }
     // normalise: centred, longest side = 1
     const box = new THREE.Box3();
@@ -319,10 +319,12 @@ async function loadManifest() {
 const HERO_BUILTIN = ['Gyroid lattice', 'Torus knot', 'Material spheres', 'None'];
 let hero = new THREE.Group(); scene.add(hero);
 let heroGyroid;
+let heroJob = 0;
 async function buildHero() {
+  const job = ++heroJob, name = P.hero, e = ASSETS.find(a => a.name === name);
+  if (e) { hud.note = 'loading ' + name + '…'; drawHud(); try { await getParts(e); } catch (err) { console.warn(err); if (job === heroJob) { hud.note = 'could not load ' + name; drawHud(); } return; } if (job !== heroJob) return; hud.note = ''; drawHud(); }
   scene.remove(hero);
   hero = new THREE.Group();
-  const name = P.hero;
   if (name === 'Gyroid lattice') {
     const m = new THREE.Mesh(heroGyroid ??= gyroidGeo()); m.scale.setScalar(P.heroSize / 2); m.rotation.set(0.2, 0.5, 0.12); hero.add(m);
   } else if (name === 'Torus knot') {
@@ -332,7 +334,6 @@ async function buildHero() {
     const sg = new THREE.SphereGeometry(0.2, 64, 32);
     names.forEach((n, i) => { const m = new THREE.Mesh(sg, mat(n)); m.userData.keep = true; m.position.set((i - (names.length - 1) / 2) * 0.46, 0.2, 0); hero.add(m); });
   } else if (name !== 'None') {
-    const e = ASSETS.find(a => a.name === name);
     if (e) { const A = await getParts(e); A.parts.forEach(p => { const m = new THREE.Mesh(p.geometry); m.userData.orig = p.material; m.scale.setScalar(P.heroSize); hero.add(m); }); }
   }
   hero.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
@@ -361,10 +362,12 @@ function clearInstances() {
   Object.assign(inst, { meshes: [], n: 0, bodies: [], meta: [] }); inst.h2i.clear();
   world?.free(); world = null; events?.free?.(); events = null; zone.visible = false; drawHud();
 }
-async function buildInstances() {
+async function buildInstances(force) {
+  force = force === true;
   clearInstances();
   const e = ASSETS.find(a => a.name === P.inst.asset); if (!e) return;
   const A = await getParts(e), s = e.size * P.inst.scale;
+  if (!P.inst.count && !force) return drawHud();
   const sim = P.inst.mode === 'RBD sim', cap = sim ? CAP : Math.max(1, P.inst.count);
   inst.meshes = A.parts.map(p => {
     const m = new THREE.InstancedMesh(p.geometry, matFor(P.inst.material, p.material), cap);
@@ -474,8 +477,8 @@ function pulse() {
     b.applyTorqueImpulse({ x: rnd(0.002), y: rnd(0.002), z: rnd(0.002) }, true);
   }
 }
-function seedMore() {
-  if (!world) return;
+async function seedMore() {
+  if (!world) { P.inst.mode = 'RBD sim'; gui.controllersRecursive().forEach(c => c.updateDisplay()); await buildInstances(true); if (!world) return; stepRBD(); }
   for (let i = 0; i < 10; i++) {
     _p.set(zone.position.x + rnd(0.3), Math.max(0.3, zone.position.y) + 0.6 + Math.random() * 0.4, zone.position.z + rnd(0.3));
     spawn(_p, _q.random(), { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
@@ -594,7 +597,7 @@ function setQuality() {
 }
 
 // ---------- GUI ----------
-const gui = new GUI({ title: 'Render Lab v03' }); if (innerWidth < 700) gui.close(); // phones: tap the title to open
+const gui = new GUI({ title: 'Render Lab v04' }); if (innerWidth < 700) gui.close(); // phones: tap the title to open
 gui.add(P, 'quality', Object.keys(QUALITY)).name('render quality').onChange(setQuality);
 const fs = gui.addFolder('Scene');
 fs.add(P, 'floor', Object.keys(FLOORS)).name('floor / set').onChange(setFloor);
@@ -625,7 +628,7 @@ fi.add({ go: buildInstances }, 'go').name('▶ restart sim / rebuild');
 fi.add({ clear: clearInstances }, 'clear').name('clear instances');
 
 const fr = gui.addFolder('Replicate');
-fr.add(P.rep, 'mode', ['Zone ball', 'Timer split', 'On contact', 'Off']).name('trigger');
+fr.add(P.rep, 'mode', ['Zone ball', 'Timer split', 'On contact', 'Off']).name('spawning');
 fr.add(P.rep, 'rate', 0, 20, 0.1).name('split rate');
 fr.add(P.rep, 'cooldown', 0.05, 5, 0.05).name('cooldown (s)');
 fr.add(P.rep, 'kick', 0, 6, 0.1).name('split kick');
@@ -671,16 +674,16 @@ addEventListener('drop', async e => {
     if (!/\.(glb|gltf)$/i.test(f.name)) continue;
     const name = f.name.replace(/\.(glb|gltf)$/i, '') + ' (dropped)';
     if (!ASSETS.some(a => a.name === name)) ASSETS.push({ name, url: URL.createObjectURL(f), size: 0.25, dropped: true });
-    P.inst.asset = name;
+    P.hero = name; P.material = 'Original';
   }
-  refreshAssetMenus(); buildInstances();
+  refreshAssetMenus(); gui.controllersRecursive().forEach(c => c.updateDisplay()); buildHero();
 });
 
 // ---------- HUD / loop ----------
 const hudEl = document.getElementById('hud');
 const hud = { note: '', fps: 0, frames: 0, last: performance.now() };
 function drawHud() {
-  hudEl.innerHTML = `<b>${inst.n}</b> × ${P.inst.asset} · ${P.inst.mode}${P.inst.mode === 'RBD sim' ? ' · replicate: ' + P.rep.mode : ''} · <b>${hud.fps}</b> fps${hud.note ? ' · ' + hud.note : ''}<br>drag a .glb onto the page · add permanent assets in assets/assets.json`;
+  hudEl.innerHTML = `${inst.n || world ? `<b>${inst.n}</b> × ${P.inst.asset} · ${P.inst.mode}${P.inst.mode === 'RBD sim' ? ' · spawning: ' + P.rep.mode : ''}` : P.hero} · <b>${hud.fps}</b> fps${hud.note ? ' · ' + hud.note : ''}<br>drag a .glb onto the page · v04`;
 }
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -697,7 +700,7 @@ renderer.setAnimationLoop(() => {
   if (now - hud.last > 500) { hud.fps = Math.round(hud.frames * 1000 / (now - hud.last)); hud.frames = 0; hud.last = now; drawHud(); }
 });
 
-window.renderlab = { P, inst, stepRBD, pulse, buildInstances };   // console poking
+window.renderlab = { P, inst, scene, camera, controls, buildHero, applyHeroMat, setLighting, setFloor, seedMore, get hero() { return hero; }, stepRBD, pulse, buildInstances };   // console poking
 setQuality();
 setFloor();
 setLighting();

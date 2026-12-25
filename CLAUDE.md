@@ -46,7 +46,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | gearguys-swap | `gearguys-swap/` | `E:\webExperiments\gearguys web\gearguys_swap_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` from the same folder |
 | blumqin | `blumqin/` | `E:\webExperiments\doughpack\blumqin\blumqin_vNN.html` |
 | ripfoam | `ripfoam/` | `E:\webExperiments\ripfoam\ripfoam_vNN.html` |
-| renderlab | `renderlab/` | `E:\webExperiments\renderlab\renderlab_vNN.html`, with an empty `assets/assets.json` (origin of the teeth models not confirmed) |
+| renderlab | `renderlab/` | `E:\webExperiments\renderlab\renderlab_vNN.html`, plus `assets/totem375dev_web.glb` and an `assets/assets.json` listing only Totem (never the teeth: origin not confirmed) |
 
 Since 2026-12-24 the gallery uses nothing from busket except the favicon and og image. The old `webExpergies/` files stay there for old links and embeds.
 
