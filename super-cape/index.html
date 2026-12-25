@@ -1,379 +1,130 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Super Cape v03</title>
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Super Cape / 04</title>
 <style>
-html,body{height:100%;margin:0;overflow:hidden;background:#5c94fc}
-canvas{display:block;width:100vw;height:100vh;cursor:crosshair;touch-action:none}
-html,body{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-button{font:700 13px system-ui,sans-serif;min-height:40px;padding:0 13px;border:2px solid #222;border-radius:8px;background:#fff;color:#222;cursor:pointer;box-shadow:0 2px 0 #222;touch-action:manipulation}
-button[aria-pressed=true]{background:#f8c800}
-/* controls stay folded away in the corner */
-#corner{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:6px;z-index:2}
-#corner button{width:44px;height:44px;padding:0;font-size:19px;opacity:.7}#corner button:hover,#corner button[aria-expanded=true]{opacity:1}
-#menu{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 54px);width:min(300px,calc(100vw - 20px));box-sizing:border-box;background:#fffdf4;color:#222;border:2px solid #222;border-radius:12px;box-shadow:0 3px 0 #222;padding:10px;display:grid;gap:9px;z-index:2;max-height:calc(100dvh - 80px);overflow:auto;font:700 12px system-ui,sans-serif}
-#menu[hidden]{display:none}#menu>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#menu span{flex:0 0 100%}#menu small{font-weight:600;color:#666}
-.sw button{width:44px;padding:0;height:40px;font-size:18px}.sw button[aria-pressed=true]{outline:3px solid #f8c800;outline-offset:1px}
-#exit{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;z-index:3;overflow:hidden;border-radius:99px;background:#fffc;transition:opacity .5s;touch-action:none}
-#exit i{position:absolute;inset:0;width:0;background:#f8c800;z-index:-1}
-body.mash #corner,body.mash #menu,body.mash #hint{display:none}body.mash #exit{display:block}#exit.dim{opacity:.28}
-#hint{position:fixed;top:max(18px,env(safe-area-inset-top));width:100%;text-align:center;font:700 15px system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #2a4fb0;pointer-events:none;transition:opacity 1.5s}
-</style></head><body>
-<canvas id="c"></canvas>
-<div id="hint">pull up to catch air · flick down then up to pump · dive for speed</div>
-<div id="corner"><button id="bMenu" aria-label="Controls" aria-expanded="false" title="Controls">☰</button><button id="bFull" aria-label="Full screen" title="Full screen: mash away">⛶</button></div>
-<div id="menu" hidden>
-  <div><span>Fly with</span><button data-fly="cape">Cape</button><button data-fly="smoke">Smoke</button><button data-fly="jet">Jet</button></div>
-  <div id="suits" class="sw"><span>Suit</span></div>
-  <div id="worlds" class="sw"><span>World</span></div>
-  <div><span>Extras</span><button id="bGuy">Guy</button><button id="bTrail">Trail</button><button id="bJoy">Joystick</button></div>
-  <small id="joyNote">Joystick: drag anywhere to steer, tap to pop up.<br>Super Cape v03</small>
-</div>
-<button id="exit"><i></i>Hold to exit</button>
-<script src="flykit.js"></script>
-<script>
-'use strict';
-// ---------- tuning: these set how floaty or punchy it feels ----------
-const G=900, THRUST=140, DRAG=0.0005, STALL=260, SINK=90, VMAX=1400;
-const TURN_SLOW=1.4, TURN_FAST=5, DEADZONE=36; // rad/s at zero and full speed; px around the flier where steering stops
-// the cape catch: while falling, flick the cursor below the flier then above it and the cape grabs air.
-// upward kick = fall speed * PUMP_GAIN + PUMP_BOOST (capped at PUMP_MAX), so a short dive then a catch gains height: that's the pump
-const PUMP_GAIN=0.9, PUMP_BOOST=220, PUMP_MAX=900, TAKEOFF=560; // TAKEOFF: kick when you pull up from the ground
-const STALL_NOSE=0.45;   // when stalled the nose sags to this angle (rad) below level
-const STALL_DIVE=0.3;    // share of a dive's speed gain while fully stalled (the cape is parachuting)
-const CAPE_GRAV=420, CAPE_AIR=8, CAPE_N=11, CAPE_SEG=8;
-let INK='#222'; // outlines: dark by day, the edge light at night
-// a = main colour, b = darker parts, c = visor and core glow, cape = [cape, fold line], smoke = puff colours
-const SUITS={
-  classic:{name:'Classic',cape:['#f8c800','#c48c00'],smoke:['#ffffff','#e6eefc','#cfdcf2']},
-  orange:{name:'Orange',a:'#ff7f16',b:'#e25a00',c:'#fff2b8',cape:['#ff8f2b','#c44c00'],smoke:['#ff8a1f','#ffb25c','#f0660a']},
-  blue:{name:'Blue',a:'#2f7bff',b:'#1746b8',c:'#d5fbff',cape:['#4b91ff','#1746b8'],smoke:['#4e95ff','#9cc6ff','#2a62e0']},
-  black:{name:'Black',a:'#3b3f4a',b:'#1d1f26',c:'#ff5148',cape:['#2c2f38','#6a7080'],smoke:['#4a4e5a','#7b8090','#2b2e37']},
-  xmas:{name:'Christmas: snow',a:'#e02b34',b:'#17924a',c:'#fff6c9',cape:['#e02b34','#8f1019'],smoke:['#e8414a','#2fae62','#ffffff'],hat:1,snow:1},
-};
-const SCROLL=.5; // how much the ground slides by; layers further back slide less
-const SPRITE='', SPRITE_H=56; // put a right-facing PNG called guy.png beside this file and it replaces the placeholder
+*{box-sizing:border-box;touch-action:none;user-select:none}body{overscroll-behavior:none;margin:0;color:white;background:#65a8da;font:600 14px system-ui;overflow:hidden}canvas{display:block}header,footer,aside,#help{position:absolute;left:14px;right:14px;display:flex;flex-wrap:wrap;gap:5px}header{top:14px}footer{bottom:16px;justify-content:center}button,select,aside,#help{background:#081e36e6;color:white;border:1px solid #ffffff45;border-radius:12px;padding:11px;font:bold 13px system-ui;cursor:pointer}button.on,button:active{background:#ffe163;color:#112239}aside{top:76px;right:auto;width:230px;display:block;font-size:12px}b{font-size:19px}meter{width:50%;float:right}#help{bottom:75px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;pointer-events:none;font-size:12px} [hidden]{display:none!important}input{width:100%;padding:7px;touch-action:auto;user-select:text}#charge{position:absolute;top:0;background:#ffde36;height:6px}
+@media(max-width:600px){header,footer{left:5px;right:5px;gap:3px}button,select{padding:10px 7px;font-size:12px}aside{top:60px;width:95%;left:2.5%}#help{bottom:104px}}
+</style>
+<small style="position:absolute;bottom:2px;left:4px;color:#123">v04</small><header><select id="craft"></select><button id="paint">● Blue</button><button id="sheet">Specs</button><button id="cam">Side ↻</button></header>
+<aside hidden id="card"></aside><div id="help"></div><div id="charge"></div>
+<footer><button>Free</button><button>Cruise</button><button>Stunts</button><button id="shuffle">⤨ Shuffle</button><button id="boost">⚡ Turbo</button><button id="orbit">Orbit</button></footer>
+<script src="three.min.js"></script><script>
+const $=id=>document.getElementById(id),T=THREE,V=T.Vector3,R=new T.WebGLRenderer({antialias:true}),c=R.domElement,S=new T.Scene,C=new T.PerspectiveCamera(42,1,.05,350),pi=Math.PI
+document.body.append(c);R.setPixelRatio(Math.min(devicePixelRatio,1.7))
+let w,h;onresize=()=>{w=innerWidth;h=innerHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix()};onresize()
+S.background=new T.Color(0x75bcef);S.fog=new T.FogExp2(0xa6dcff,.019)
+S.add(new T.HemisphereLight(0xfffaff,0x998fc7,2))
+let sun=new T.DirectionalLight(0xffefcb,3);sun.position.set(5,9,4);S.add(sun)
+const group=p=>{let g=new T.Group;p.add(g);return g},root=group(S),body=group(root),world=group(S)
+const geo=[new T.BoxGeometry(),new T.DodecahedronGeometry(.55),new T.ConeGeometry(.6,1,6),new T.CylinderGeometry(.5,.5,1,8)],mats={}
+function part(p,k,color,x,y,z,a,b,d,rz=0,ry=0){
+let m=new T.Mesh(geo[k],mats[color]??=new T.MeshStandardMaterial({color,flatShading:true,roughness:.45}));m.position.set(x,y,z);m.scale.set(a,b,d);m.rotation.set(0,ry,rz);p.add(m);return m}
+for(let i=0;i<84;i++){
+let g=group(world);g.position.set(Math.random()*150-75,-6-Math.random()*22,Math.random()*134-67)
+if(i%4===0){part(g,2,0x445489,0,-6,0,13,12,12,pi);part(g,3,0x39bcab,0,0,0,15,1,14);part(g,3,0xff6645,0,2,0,1,4,1);part(g,3,0xfffbdd,0,4,0,1.5,1,1.5);part(g,2,0xeb4022,0,5,0,2,1,2)}
+else for(let j=-1;j<=1;j++)part(g,1,0xfffaff,j*4,0,0,9,j?4:8,7)}
+const names=['Wasp','Raptor','Phantom','Wasp suit','Raptor suit','Phantom suit','Santa'],colors=[0x124aff,0xff5608,0x252936],dark=0x101629,white=0xf8faff,gold=0xffae16,red=0xdc1528
+let id=0,livery=0,jet=true,n=0,engines=[],arms=[],mode=0,view=0,inspect=false,manual=false
+names.forEach(x=>$('craft').add(new Option(x)))
+function build(){
+body.clear();engines=[];arms=[];jet=id<3;n=id%3;let santa=id===6,A=santa?red:colors[livery],B=santa?0x006141:dark
+function engine(x,y,z,r){part(body,3,B,x,y,z,r,.46,r,pi/2);part(body,3,gold,x-.23,y,z,r*.8,.04,r*.8,pi/2);let e=part(body,2,white,x-.53,y,z,r*.68,.6,r*.68,pi/2);engines.push(e)}
+if(jet){
+let span=[1.45,2.1,1.67][n],len=[1.22,1.48,1.88][n]
+part(body,1,A,0,0,0,2.85,.59,.95);part(body,2,A,.81,0,0,.54,len,.69,-pi/2)
+part(body,1,dark,.49,.225,0,1.18,.39,.49)
+for(let s of [-1,1]){
+part(body,0,A,-.26,0,s*span*.51,n===1?.92:.63,.12,span,0,-s*[.41,.24,.65][n])
+part(body,0,white,-.45,.01,s*span*.84,.57,.13,.16,0,-s*.4)
+part(body,0,A,-.48,.04,s*.49,1.44,.37,.39)
+part(body,0,white,-.45,.23,s*.49,.91,.028,.09)
+part(body,0,A,-.94,.43,s*.47,.41,.65,.08,.46)
+part(body,0,gold,.265,.05,s*.49,.04,.1,.28);engine(-1.13,0,s*.47,n===1?.5:.35)}
+}else{
+let fat=n===1||santa
+part(body,1,A,0,0,0,1.12,fat?.88:.57,fat?.98:.68)
+part(body,1,A,.69,.06,0,.57,.52,.52);part(body,1,dark,.79,-.02,0,.43,.36,.55)
+if(santa){part(body,1,white,.62,-.22,0,.68,.37,.53);part(body,2,red,.44,.41,0,.5,.85,.5,1.1);part(body,1,white,.06,.61,0,.2,.2,.2)}
+for(let s of [-1,1]){
+part(body,1,B,-.68,0,s*.17,.86,.28,.31);part(body,1,A,-1.02,0,s*.17,.58,.34,.34);engine(-1.21,0,s*.17,.27)
+let arm=group(body);arms.push(arm);arm.position.set(.28,0,s*(fat?.52:.38))
+part(arm,1,A,0,0,0,.45,.42,.38);part(arm,1,B,-.34,0,0,.71,.25,.26);part(arm,3,A,-.62,0,0,fat?.42:.29,.48,fat?.42:.29,pi/2);part(arm,3,gold,-.86,0,0,.21,.03,.21,pi/2)
+part(body,0,white,.12,.27,s*.18,.63,.09,.1)
+if(fat)engine(-.34,.41,s*.32,.42)
+else part(body,0,A,-.16,.29,s*.62,.29,.09,n===2?1.38:.87,0,-s*(n===2?.91:.36))
+}}
+$('paint').hidden=santa;$('paint').textContent='● '+['Blue','Orange','Charcoal'][livery];stats()}
 
-const c=document.getElementById('c'), x=c.getContext('2d');
-let W, H;
-function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d|0;c.height=H*d|0;x.setTransform(d,0,0,d,0,0)}
-addEventListener('resize',resize); resize();
-const groundY=()=>H-58;
-const clamp=(v,a,b)=>v<a?a:v>b?b:v, ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
-
-const f={x:W*.2,y:H*.3,th:0.2,v:420,face:1,vx:0,vy:0,lift:1,rot:0,tuck:0,armed:true,cool:0,puff:0};
-const puffs=[];
-const aim={x:W*.8,y:H*.55};
-let capeOnly=false, trailOn=false, joy=false, fly='cape', suit='classic', world='day', camX=0, camY=0, t=0, sprite=null;
-const smoke=[], vapor=[]; let emit=0, vtick=0, cut=false;
-const trail=[];
-const cape=Array.from({length:CAPE_N},(_,i)=>({x:f.x-i*CAPE_SEG,y:f.y,px:f.x-i*CAPE_SEG,py:f.y}));
-window.capeDebug={f,aim,smoke,get suit(){return suit},get fly(){return fly}}; // handy in the console
-
-const img=new Image(); img.onload=()=>sprite=img; if(SPRITE)img.src=SPRITE;
-
-let s=11; const rnd=()=>(s=s*16807%2147483647)/2147483647;
-const clouds=Array.from({length:8},()=>({u:rnd(),y:.06+rnd()*.5,r:18+rnd()*26,p:.15+rnd()*.35}));
-// ---------- steering ----------
-// one finger leads: the newest one down. Joystick: drag anywhere, the pull sets the direction from wherever the flier is.
-const $=id=>document.getElementById(id);
-let lead=null; const stick={on:false,x0:0,y0:0,x:0,y:0,moved:0,t:0};
-c.addEventListener('pointerdown',e=>{lead=e.pointerId;$('hint').style.opacity=0;openMenu(false);
-  if(joy){Object.assign(stick,{on:true,x0:e.clientX,y0:e.clientY,x:0,y:0,moved:0,t:performance.now()})}else{aim.x=e.clientX;aim.y=e.clientY}});
-addEventListener('pointermove',e=>{
-  if(e.pointerType!=='mouse'&&e.pointerId!==lead)return;
-  if(!joy){aim.x=e.clientX;aim.y=e.clientY;$('hint').style.opacity=0;return}
-  if(!stick.on||e.pointerId!==lead)return;
-  let dx=e.clientX-stick.x0, dy=e.clientY-stick.y0; const l=Math.hypot(dx,dy); stick.moved=Math.max(stick.moved,l);
-  if(l>60){stick.x0+=dx*(1-60/l);stick.y0+=dy*(1-60/l);dx*=60/l;dy*=60/l} // the base follows a long drag
-  stick.x=dx;stick.y=dy;
-});
-const lift0=e=>{if(e.pointerId!==lead)return; if(joy&&stick.on&&stick.moved<10&&performance.now()-stick.t<300&&f.cool<=0)catchAir(f.y>=groundY()); stick.on=false};
-addEventListener('pointerup',lift0); addEventListener('pointercancel',lift0);
-c.addEventListener('touchstart',e=>e.preventDefault(),{passive:false}); // no zoom, no magnifier
-for(const n of ['gesturestart','contextmenu','selectstart','dblclick'])addEventListener(n,e=>e.preventDefault());
-
-// ---------- controls ----------
-const press=(b,on)=>b.setAttribute('aria-pressed',on);
-function openMenu(on){$('menu').hidden=!on;$('bMenu').setAttribute('aria-expanded',on)}
-function sync(){
-  document.querySelectorAll('[data-fly]').forEach(b=>press(b,b.dataset.fly===fly)); document.querySelectorAll('[data-suit]').forEach(b=>press(b,b.dataset.suit===suit)); document.querySelectorAll('[data-world]').forEach(b=>press(b,b.dataset.world===world));
-  press($('bGuy'),!capeOnly); press($('bTrail'),trailOn); press($('bJoy'),joy);
-  try{localStorage.setItem('supercape',JSON.stringify({fly,suit,world,capeOnly,trailOn,joy}))}catch{}
-}
-for(const k in SUITS){const b=document.createElement('button'),u=SUITS[k];b.dataset.suit=k;b.title=u.name;b.setAttribute('aria-label',u.name);
-  b.style.background=k==='classic'?'linear-gradient(#ffd7b0 33%,#e8524a 33% 66%,#3a5bd0 66%)':k==='xmas'?'linear-gradient(135deg,#e02b34 50%,#17924a 50%)':u.a; if(k==='xmas')b.textContent='🎅';
-  b.onclick=()=>{suit=k;sync()};$('suits').append(b)}
-for(const k of ['day',...Object.keys(Fly.THEMES)]){const b=document.createElement('button'),T=Fly.THEMES[k],n=T?T.name:'Day';b.dataset.world=k;b.title=n;b.setAttribute('aria-label',n);
-  b.style.background=T?`radial-gradient(circle at 65% 35%,${(T.disc||{c:T.lit}).c} 0 18%,#0000 19%),linear-gradient(${T.sky[0]},${T.sky[2]})`:'linear-gradient(#3f74ee,#cfe6ff 65%,#58b858 66%)';b.onclick=()=>{world=k;sync()};$('worlds').append(b)}
-document.querySelectorAll('[data-fly]').forEach(b=>b.onclick=()=>{fly=b.dataset.fly;if(fly==='smoke'&&suit==='classic')suit='orange';if(fly==='jet'&&world==='day')world='blue';vapor.length=0;sync()}); // smoke starts in the orange suit
-$('bGuy').onclick=()=>{capeOnly=!capeOnly;sync()}; $('bTrail').onclick=()=>{trailOn=!trailOn;trail.length=0;sync()};
-$('bJoy').onclick=()=>{joy=!joy;stick.on=false;sync()}; $('bMenu').onclick=()=>openMenu($('menu').hidden);
-try{const o=JSON.parse(localStorage.getItem('supercape'))||{};if(['smoke','jet'].includes(o.fly))fly=o.fly;if(Fly.THEMES[o.world])world=o.world;if(SUITS[o.suit])suit=o.suit;capeOnly=!!o.capeOnly;trailOn=!!o.trailOn;joy=!!o.joy}catch{}
-
-// ---------- full screen, for mashing ----------
-// Real full screen where the browser has it. iPhone doesn't, so there it clears every button away, the gallery's bar included.
-let mash=false; const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
-function shellBar(show){try{if(parent===window)return;for(const id of ['bar','tab']){const b=parent.document.getElementById(id);if(b)show?b.style.removeProperty('display'):b.style.setProperty('display','none','important')}}catch{}}
-let dimT=0; const dim=()=>{$('exit').classList.remove('dim');clearTimeout(dimT);dimT=setTimeout(()=>$('exit').classList.add('dim'),2500)};
-function setMash(on){
-  if(mash===on)return; mash=on; document.body.classList.toggle('mash',on); openMenu(false); shellBar(!on); if(on)dim();
-  const d=document, el=d.documentElement;
-  try{ if(on){const q=el.requestFullscreen||el.webkitRequestFullscreen; q?.call(el)?.catch?.(()=>{})} else if(fsEl())(d.exitFullscreen||d.webkitExitFullscreen).call(d)?.catch?.(()=>{}) }catch{}
-}
-$('bFull').onclick=()=>setMash(true);
-for(const n of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!fsEl())setMash(false)});
-addEventListener('keydown',e=>{if(e.key==='Escape')setMash(false)}); addEventListener('pagehide',()=>shellBar(true));
-{ const ex=$('exit'), bar=ex.firstElementChild; let t0=0, raf=0; // hold about a second, so mashing can't leave by accident
-  const stop=()=>{cancelAnimationFrame(raf);bar.style.width=0}, go=()=>{const k=(performance.now()-t0)/900;bar.style.width=Math.min(1,k)*100+'%';if(k>=1){stop();setMash(false)}else raf=requestAnimationFrame(go)};
-  ex.addEventListener('pointerdown',e=>{e.preventDefault();dim();t0=performance.now();try{ex.setPointerCapture(e.pointerId)}catch{}go()});
-  for(const n of ['pointerup','pointercancel','lostpointercapture'])ex.addEventListener(n,stop); }
-
-// ---------- flight ----------
-function step(h){
-  if(joy){const w=stick.on&&stick.moved>8; aim.x=f.x+(w?stick.x*5:f.face*200); aim.y=f.y+(w?stick.y*5:0)} // let go: glide straight on
-  const lift=f.lift=clamp(f.v/STALL,0,1);
-  const gy=groundY(), dx=aim.x-f.x, dy=Math.min(aim.y,gy)-f.y; // a cursor in the dirt counts as ground level
-  const grounded=f.y>=gy;
-  if((grounded||lift<.5)&&Math.abs(dx)>80&&Math.sign(dx)!==(Math.cos(f.th)>=0?1:-1)){ // slow or grounded: turn round to face the cursor
-    f.th=ang(Math.PI-f.th); f.face=Math.sign(dx); if(grounded)f.v*=.6;
-  }
-  // the catch: cursor dips below the flier (arms it), then comes back above while falling
-  const above=aim.y<f.y-30; if(aim.y>f.y+15)f.armed=true;
-  f.cool-=h; f.puff=Math.max(0,f.puff-h*2.5);
-  if(above&&f.cool<=0&&(grounded?aim.y<f.y-60:f.armed&&f.vy>30)){catchAir(grounded);f.armed=false}
-  if(Math.hypot(dx,dy)>DEADZONE){
-    const turn=(TURN_SLOW+(TURN_FAST-TURN_SLOW)*clamp(f.v/700,0,1))*(1-f.puff)*h; // no steering mid-catch: let the pop carry
-    f.th+=clamp(ang(Math.atan2(dy,dx)-f.th),-turn,turn);
-  }
-  const cs=Math.cos(f.th); if(cs>.2)f.face=1; else if(cs<-.2)f.face=-1;
-  if(lift<1) f.th+=clamp(ang((cs>=0?STALL_NOSE:Math.PI-STALL_NOSE)-f.th)*3,-2.5,2.5)*(1-lift)*h; // stalled: nose falls on the side it leans
-  f.th=ang(f.th);
-  const sn=Math.sin(f.th), pull=sn>0?G*sn*(STALL_DIVE+(1-STALL_DIVE)*lift):G*sn; // dive builds speed, climb bleeds it
-  f.v=clamp(f.v+(pull+(grounded?0:THRUST)-DRAG*f.v*f.v)*h,0,VMAX);
-  f.vx=Math.cos(f.th)*f.v; f.vy=sn*f.v+SINK*(1-lift);
-  f.x+=f.vx*h; f.y+=f.vy*h; camX+=f.vx*h;
-  if(f.y>=gy){f.y=gy;f.vy=0;if(sn>0)f.th=f.face>0?0:Math.PI;f.v*=Math.exp(-2.5*h)} // slide to a duck, can't nose in
-  if(f.y<30){f.y=30;f.vy=Math.max(f.vy,0)} // stays in view however hard you mash
-  if(f.v<STALL){if(f.x>W-30)f.x-=140*h;else if(f.x<30)f.x+=140*h} // stalled at the edge: drift back into view
-  let sh=0; if(f.x<-60)sh=W+120; else if(f.x>W+60)sh=-(W+120);
-  if(sh){f.x+=sh;cut=true;for(const p of cape){p.x+=sh;p.px+=sh}trail.push(NaN,NaN,0)}
-  // pose: stretched out along the heading when flying; tucked (cape from the hips) when ducking, catching or floating
-  const tuckT=f.y>=gy||f.puff>0?1:clamp((.6-lift)/.4,0,1); f.tuck+=(tuckT-f.tuck)*Math.min(1,10*h);
-  const rel=ang(f.th-(f.face>0?0:Math.PI)), flyRot=rel*(.35+.65*lift)*.9, tuckRot=f.puff>0?-.35:0;
-  f.rot+=(flyRot+(tuckRot-flyRot)*f.tuck-f.rot)*Math.min(1,12*h);
-  camY+=((1-f.y/H)-camY)*Math.min(1,3*h); stepSmoke(h); stepVapor(h); stepSnow(h);
-  for(const p of puffs){p.x+=(p.vx-f.vx*SCROLL)*h;p.y+=p.vy*h;p.a-=h*2}
-  while(puffs.length&&puffs[0].a<=0)puffs.shift();
-  stepCape(h);
-}
-
-function catchAir(ground){
-  const up=ground?TAKEOFF:clamp(f.vy*PUMP_GAIN+PUMP_BOOST,PUMP_BOOST,PUMP_MAX);
-  const vx=ground?f.face*Math.max(Math.abs(f.vx),150):f.vx*.7;
-  f.th=Math.atan2(-up,vx); f.v=Math.hypot(vx,up); f.cool=.3; f.puff=1;
-  if(fly!=='cape'){for(let i=0;i<16;i++)addSmoke((Math.random()-.5)*230,90+Math.random()*190,1.5);return}
-  for(let i=0;i<5;i++)puffs.push({x:f.x+(i-2)*9,y:f.y+14,vx:(i-2)*45,vy:50+i%2*40,a:1});
-}
-
-function at(lx,ly){lx*=f.face;const co=Math.cos(f.rot),si=Math.sin(f.rot);return[f.x+lx*co-ly*si,f.y+lx*si+ly*co]}
-function boots(){if(fly==='jet')return at(-46,1);if(world!=='day')return at(-50+16*f.tuck,3+16*f.tuck);const lx=(-23+17*f.tuck)*f.face, ly=8+9*f.tuck, co=Math.cos(f.rot), si=Math.sin(f.rot);return[f.x+lx*co-ly*si,f.y+lx*si+ly*co]}
-function addSmoke(vx,vy,k=1){
-  if(smoke.length>300)smoke.shift(); const[bx,by]=boots(), q=SUITS[suit].smoke;
-  smoke.push({x:bx+(Math.random()-.5)*6,y:by+(Math.random()-.5)*6,vx,vy,a:1,k:k*(.75+Math.random()*.5),col:q[Math.random()*q.length|0]});
-}
-const bank=()=>.55+.45*Math.cos(f.rot*1.6+Math.sin(t*1.1)*.35);
-function stepVapor(h){ // the two streaks behind the jet, and behind everyone at night
-  if(++vtick%2===0&&(fly==='jet'||world!=='day')){const a=fly==='jet'?at(-26,2+25*bank()):boots(),b=fly==='jet'?at(-42,-20):at(-4+4*f.tuck,-4);vapor.push({a:{x:a[0],y:a[1]},b:{x:b[0],y:b[1]},l:1,cut});cut=false}
-  for(const p of vapor){p.a.x-=f.vx*SCROLL*h;p.b.x-=f.vx*SCROLL*h;p.l-=h*1.05}
-  while(vapor.length&&vapor[0].l<=0)vapor.shift();
-}
-function drawVapor(){
-  const T=Fly.THEMES[world], col=T?T.rim:'#ffffff'; let run=[];
-  const flush=(k)=>{Fly.ribbon(x,run.map(p=>p.a),Fly.fade(col,k),fly==='jet'?3.2:2.4);Fly.ribbon(x,run.map(p=>p.b),Fly.fade(col,k),fly==='jet'?2.6:2);run=[]};
-  for(const p of vapor){if(p.cut)flush(.5);run.push(p)} flush(.6);
-}
-// what everyone wears at night: nearly black, lit along the edge
-function kit(){const u=SUITS[suit], T=Fly.THEMES[world], base=u.a||(fly==='jet'?'#c3ccdb':'#33435f'), dk=u.b||(fly==='jet'?'#8492aa':'#1a2338');
-  return T?{a:Fly.mix(base,T.dark,u.a?.62:.8),b:Fly.mix(dk,T.dark,.8),c:u.a?u.c:T.lit,rim:T.rim,glow:T.lit,hat:u.hat,cape:[Fly.mix(u.cape[0],T.dark,.9),T.rim]}
-          :{a:base,b:dk,c:u.c||'#fff',rim:'#222222',glow:u.a?u.smoke[1]:'#7fe0ff',hat:u.hat,cape:u.cape}}
-function stepSmoke(h){
-  if(fly==='smoke'&&f.y<groundY()){emit+=h*(45+f.v*.13); // the faster, the thicker
-    while(emit>1){emit--;const j=f.tuck,co=Math.cos(f.th),si=Math.sin(f.th),b=-70*(1-j);addSmoke(co*b+(Math.random()-.5)*40,si*b+110*j+(Math.random()-.5)*40)}}
-  for(const p of smoke){const d=1-2.2*h;p.vx*=d;p.vy=p.vy*d-14*h;p.x+=(p.vx-f.vx*SCROLL)*h;p.y+=p.vy*h;p.a-=h*.85;const g=groundY()+10;if(p.y>g){p.y=g;p.vy=0;p.vx*=1.02}}
-  while(smoke.length&&smoke[0].a<=0)smoke.shift();
-}
-const flakes=Array.from({length:150},()=>({x:Math.random(),y:Math.random(),z:.3+Math.random()*.7,w:Math.random()*7}));
-function stepSnow(h){if(!SUITS[suit].snow)return;for(const k of flakes){k.y+=(50+90*k.z)*h/H;k.x+=(Math.sin(t*1.3+k.w)*18-f.vx*SCROLL*k.z*1.3)*h/W;if(k.y>1.02){k.y=-.02;k.x=Math.random()}k.x-=Math.floor(k.x)}}
-
-function shoulder(){
-  if(world!=='day'&&!capeOnly)return at(5,-8);
-  if(capeOnly)return[f.x,f.y];
-  const lx=(-5-5*f.tuck)*f.face, ly=-7+13*f.tuck, co=Math.cos(f.rot), si=Math.sin(f.rot);
-  return[f.x+lx*co-ly*si, f.y+lx*si+ly*co];
-}
-function stepCape(h){
-  const[ax,ay]=shoulder(), a=cape[0]; a.x=a.px=ax; a.y=a.py=ay;
-  const damp=1-CAPE_AIR*h, grav=((capeOnly?CAPE_GRAV*.6:CAPE_GRAV)-f.puff*6000)*h*h, back=-f.face*f.puff*1400*h*h; // a catch throws the cape up and back
-  for(let i=1;i<CAPE_N;i++){ // verlet; damping against still air streams it out at speed, billows it when sinking
-    const p=cape[i], vx=(p.x-p.px)*damp, vy=(p.y-p.py)*damp;
-    p.px=p.x;p.py=p.y;p.x+=vx+back;p.y+=vy+grav;
-    if(p.y>groundY()+12)p.y=groundY()+12;
-  }
-  for(let k=0;k<5;k++)for(let i=1;i<CAPE_N;i++){
-    const p=cape[i-1],q=cape[i],dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||1,r=(l-(world==='day'?CAPE_SEG:13))/l;
-    if(i===1){q.x-=dx*r;q.y-=dy*r}else{p.x+=dx*r*.5;p.y+=dy*r*.5;q.x-=dx*r*.5;q.y-=dy*r*.5}
-  }
-}
-
-// ---------- drawing ----------
-function drawCape(){
-  if(world!=='day'){Fly.cape(x,cape,{a:kit().cape[0],rim:Fly.THEMES[world].rim},{w:(capeOnly?32:29)*(1+.45*f.puff+.3*f.tuck),t,amp:2+clamp(f.v/900,0,1)*3,side:f.face});return}
-  const sp=clamp(f.v/900,0,1), freq=6+sp*22, amp=1+sp*2.5, w0=capeOnly?8:2.5, L=[], R=[];
-  for(let i=0;i<CAPE_N;i++){
-    const p=cape[Math.max(i-1,0)], q=cape[Math.min(i+1,CAPE_N-1)];
-    let tx=q.x-p.x, ty=q.y-p.y; const l=Math.hypot(tx,ty)||1; tx/=l; ty/=l;
-    const k=i/(CAPE_N-1), wob=Math.sin(t*freq-i*.9)*amp*k, w=(w0+k*(capeOnly?10:11))*(1+.6*f.puff+.25*f.tuck), cx=cape[i].x-ty*wob, cy=cape[i].y+tx*wob;
-    L.push([cx-ty*w,cy+tx*w]); R.push([cx+ty*w,cy-tx*w]);
-  }
-  const pts=L.concat(R.reverse());
-  x.beginPath(); x.moveTo(...pts[0]);
-  for(let i=1;i<pts.length-1;i++){const m=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2];x.quadraticCurveTo(...pts[i],...m)}
-  x.closePath(); const CAPE_COL=SUITS[suit].cape[0], CAPE_DARK=SUITS[suit].cape[1]; x.fillStyle=CAPE_COL; x.fill(); x.lineJoin='round'; x.lineWidth=2.5; x.strokeStyle=INK; x.stroke();
-  x.beginPath(); x.moveTo(cape[1].x,cape[1].y); for(let i=2;i<CAPE_N-1;i++)x.lineTo(cape[i].x,cape[i].y);
-  x.lineWidth=2; x.strokeStyle=CAPE_DARK; x.stroke();
-  if(capeOnly){ // rounded hood on the leading edge
-    const a=Math.atan2(cape[0].y-cape[1].y,cape[0].x-cape[1].x);
-    x.beginPath();x.arc(cape[0].x,cape[0].y,w0,0,7);x.fillStyle=CAPE_COL;x.fill();
-    x.beginPath();x.arc(cape[0].x,cape[0].y,w0,a-Math.PI/2,a+Math.PI/2);x.lineWidth=2.5;x.strokeStyle=INK;x.stroke();
-  }
-}
-
-function drawGuy(){ // placeholder character: swap this for your own, centred on (0,0), facing right
-  x.save(); x.translate(f.x,f.y); x.rotate(f.rot); x.scale(f.face,1);
-  if(fly==='jet'){x.scale(1.05,1.05);const k=kit();Fly.jet(x,k,{bank:bank(),burn:clamp(f.v/800,0,1)+f.puff*1.2,t,hat:!!k.hat});x.restore();return}
-  if(world!=='day'&&!sprite){x.rotate(-.75*f.tuck);x.scale(1.18,1.18);Fly.hero(x,kit(),{t});x.restore();return}
-  if(sprite){const w=sprite.width*SPRITE_H/sprite.height;x.drawImage(sprite,-w/2,-SPRITE_H/2,w,SPRITE_H);x.restore();return}
-  x.lineWidth=2.5; x.strokeStyle=INK; x.lineJoin='round';
-  if(suit!=='classic'||world!=='day'){drawSuit(kit());x.restore();return}
-  const k=f.tuck, m=(a,b)=>a+(b-a)*k; // m(flying, tucked)
-  const blob=(cx,cy,rx,ry,col)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,7);x.fillStyle=col;x.fill();x.stroke()};
-  blob(m(-15,-3),m(6,11),m(7,7),m(4,4.5),'#3a5bd0');  // legs: trailing, or folded under
-  blob(-2,m(3,3),m(12,10),m(8,9),'#e8524a');          // body
-  blob(m(10,8),m(-5,-6),8.5,8.5,'#ffd7b0');           // head
-  blob(m(21,12),m(3,7),4,3.5,'#ffd7b0');              // fist: forward, or tucked in
-  x.beginPath(); x.arc(m(13.5,11.5),m(-6.5,-7.5),1.8,0,7); x.fillStyle=INK; x.fill();
-  x.restore();
-}
-
-function drawSuit(u){ // armoured flyer: same poses as the placeholder, a bit bigger
-  const q=world==='day'?1.2:1.32; x.scale(q,q); x.lineWidth=world==='day'?2.1:1.5;
-  const k=f.tuck, m=(a,b)=>a+(b-a)*k;
-  const blob=(cx,cy,rx,ry,col,a=0)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,a,0,7);x.fillStyle=col;x.fill();x.stroke()};
-  const glow=(cx,cy,r)=>{x.fillStyle=u.c;x.globalAlpha=.35;x.beginPath();x.arc(cx,cy,r*1.9,0,7);x.fill();x.globalAlpha=1;x.beginPath();x.arc(cx,cy,r,0,7);x.fill()};
-  blob(m(-13,-5),m(4,9),m(7,6),m(3.6,4.5),u.a);  blob(m(-19,-5),m(5,13.5),m(4.5,5),m(4,3),u.b);    // far leg and boot
-  blob(m(-12,1),m(8,10),m(7,6),m(3.8,4.5),u.a);  blob(m(-18.5,2),m(9,14.5),m(4.8,5.2),m(4.2,3.2),u.b); // near leg and boot
-  blob(-2,m(3,3),m(12,9.5),m(7.6,9),u.a);                                   // body
-  x.beginPath();x.moveTo(m(-7,-9),m(-2,5));x.quadraticCurveTo(-3,m(3,8),m(-6,7),m(9,6));x.stroke(); // waist seam
-  glow(m(4,3),m(5,3),2.3);                                                  // core
-  blob(m(13,5),m(2,5),m(7,5),m(3,3.2),u.a,m(-.1,.6)); blob(m(21,11),m(1,7.5),4.4,3.9,u.b);            // arm and gauntlet
-  blob(m(3,0),m(-2,1),4.8,4,u.b);                                            // shoulder
-  const hx=m(11,8), hy=m(-6,-7); blob(hx,hy,8.6,8.4,u.a);                     // helmet
-  x.beginPath();x.moveTo(hx-1,hy-8);x.quadraticCurveTo(hx-5,hy,hx-1.5,hy+8);x.stroke();
-  x.fillStyle=u.b;x.beginPath();x.ellipse(hx-6,hy+1,2.2,3,0,0,7);x.fill();
-  x.lineCap='round';x.strokeStyle=INK;x.lineWidth=5;x.beginPath();x.moveTo(hx+1.8,hy-.6);x.lineTo(hx+6,hy-.9);x.stroke();
-  x.strokeStyle=u.c;x.lineWidth=2.4;x.stroke();x.strokeStyle=INK;x.lineWidth=world==='day'?2.1:1.5;
-  if(u.hat){const w=Math.sin(t*(5+f.v*.02))*2.5, bx=hx-15-6*clamp(f.v/700,0,1), by=hy-13+w+5*clamp(f.v/700,0,1);  // santa hat, tip streams back
-    x.beginPath();x.moveTo(hx-7.5,hy-5);x.quadraticCurveTo(hx-6,hy-19,bx,by);x.quadraticCurveTo(hx,hy-20,hx+7,hy-7);x.closePath();x.fillStyle='#e02b34';x.fill();x.stroke();
-    x.beginPath();x.moveTo(hx-8,hy-4.5);x.lineTo(hx+7.2,hy-6.5);x.lineWidth=7.4;x.stroke();x.strokeStyle='#fff';x.lineWidth=4;x.stroke();x.strokeStyle=INK;x.lineWidth=2;
-    blob(bx,by,3.4,3.4,'#fff')}
-}
-function drawSmoke(){
-  for(const p of smoke){x.globalAlpha=clamp(p.a*1.5,0,1);const r=(3.5+(1-p.a)*17)*p.k;x.fillStyle='#0002';x.beginPath();x.arc(p.x+1.5,p.y+2.5,r,0,7);x.fill();x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill()}
-  x.globalAlpha=1; if(fly!=='smoke'||f.y>=groundY())return;
-  const[bx,by]=boots(), a=f.th+(Math.PI/2-f.th)*f.tuck+(f.tuck>.5?0:Math.PI), l=12+clamp(f.v/900,0,1)*20+f.puff*22+Math.sin(t*70)*3; // jet flame
-  x.save();x.translate(bx,by);x.rotate(a);for(const[w,k,col]of[[7,1,SUITS[suit].smoke[0]],[4.5,.65,'#ffe27a'],[2.4,.35,'#fff']]){x.fillStyle=col;x.beginPath();x.moveTo(0,-w);x.quadraticCurveTo(l*k*.7,-w,l*k,0);x.quadraticCurveTo(l*k*.7,w,0,w);x.arc(0,0,w,Math.PI/2,Math.PI*1.5);x.fill()}x.restore();
-}
-
-function puff(cx,cy,r){x.beginPath();x.arc(cx,cy,r,0,7);x.arc(cx+r*.95,cy+r*.25,r*.72,0,7);x.arc(cx-r*.95,cy+r*.3,r*.62,0,7);x.fill()}
-const loop=(v,m)=>((v%m)+m)%m, hash=i=>{const v=Math.sin(i*127.1+11.7)*43758.5453;return v-Math.floor(v)};
-
-// ---------- background: every layer slides at its own speed (p) and sinks by its own amount (d) as you climb ----------
-const DAY={sky:['#3f74ee','#7fb0ff','#cfe6ff'],sun:'#fff3b0',far:'#8fb2ee',farCap:'#e6f0ff',mid:'#5f9fc0',hill:['#58b858','#2c7a2c'],near:['#3f9f4a','#1f6630'],tree:['#2f8a43','#1b5a2b'],trunk:'#7a4a24',grass:'#3aa13a',dirt:['#c8803a','#a8602a'],cloud:['#c8dcff','#fff']};
-const SNOWY={sky:['#16254f','#3f5f9f','#b4c8ea'],sun:'#f4f7ff',far:'#5f7ab3',farCap:'#f3f8ff',mid:'#7d9ac9',hill:['#e4eefc','#8fa8d0'],near:['#cfe0f7','#7d97c4'],tree:['#1f6b4a','#0f3f2c'],trunk:'#4a3024',grass:'#ffffff',dirt:['#b9cdea','#9ab2d8'],cloud:['#7f97c6','#dfe9fb']};
-function ridge(p,d,base,amp,fn,fill,line){
-  const o=camX*p, y0=groundY()+14+camY*d; x.beginPath(); x.moveTo(-10,H); for(let sx=-10;sx<=W+16;sx+=8)x.lineTo(sx,y0-base-amp*fn((sx+o)/100)); x.lineTo(W+16,H); x.closePath(); x.fillStyle=fill; x.fill(); if(line){x.lineWidth=3;x.strokeStyle=line;x.stroke()}
-}
-const rolling=v=>.5+.28*Math.sin(v*1.1)+.16*Math.sin(v*2.3+1)+.06*Math.sin(v*4.1);
-function mountains(p,d,step,h0,col,cap){ // separate peaks, each with a cap
-  const o=camX*p, y0=groundY()+14+camY*d;
-  for(let i=Math.floor((o-step*2)/step);i*step-o<W+step*2;i++){
-    const cx=i*step-o+(hash(i)-.5)*step*.5, h=h0*(.6+.55*hash(i+50)), w=h*1.05, L=(k,q)=>[cx+w*k,y0-h*q];
-    x.fillStyle=col;x.beginPath();x.moveTo(...L(-1,0));x.lineTo(...L(-.42,.62));x.lineTo(...L(-.3,.6));x.lineTo(...L(0,1));x.lineTo(...L(.34,.58));x.lineTo(...L(.45,.6));x.lineTo(...L(1,0));x.fill();
-    x.fillStyle='#0000000f';x.beginPath();x.moveTo(...L(0,1));x.lineTo(...L(.34,.58));x.lineTo(...L(.45,.6));x.lineTo(...L(1,0));x.lineTo(...L(.1,0));x.lineTo(...L(.12,.5));x.fill();
-    x.fillStyle=cap;x.beginPath();x.moveTo(...L(0,1));x.lineTo(...L(.2,.75));x.lineTo(...L(.1,.79));x.lineTo(...L(.02,.7));x.lineTo(...L(-.08,.78));x.lineTo(...L(-.19,.745));x.fill();
-  }
-}
-function trees(p,d,step,s,T,snow){
-  const o=camX*p, y0=groundY()+15+camY*d;
-  for(let i=Math.floor((o-80)/step);i*step-o<W+80;i++){
-    if(hash(i+7)<.28)continue; const cx=i*step-o+(hash(i)-.5)*step*.6, k=s*(.7+.6*hash(i+20)), pine=snow||hash(i+31)>.5;
-    x.fillStyle=T.trunk;x.fillRect(cx-3*k,y0-16*k,6*k,18*k); x.strokeStyle=T.tree[1]; x.lineWidth=2.5; x.lineJoin='round';
-    if(pine)for(let j=0;j<3;j++){const w=(24-6*j)*k,y=y0-(12+17*j)*k;x.fillStyle=T.tree[0];x.beginPath();x.moveTo(cx-w,y);x.lineTo(cx,y-27*k);x.lineTo(cx+w,y);x.closePath();x.fill();x.stroke();
-      if(snow){x.fillStyle='#fff';x.beginPath();x.moveTo(cx-w*.52,y-13*k);x.lineTo(cx,y-27*k);x.lineTo(cx+w*.52,y-13*k);x.lineTo(cx+w*.2,y-10*k);x.lineTo(cx,y-14*k);x.lineTo(cx-w*.25,y-10*k);x.fill()}}
-    else{x.fillStyle=T.tree[0];x.beginPath();x.arc(cx,y0-34*k,20*k,0,7);x.fill();x.stroke();x.fillStyle='#ffffff26';x.beginPath();x.arc(cx-6*k,y0-41*k,8*k,0,7);x.fill()}
-  }
-}
-function draw(){
-  const snow=!!SUITS[suit].snow, gy=groundY()+14; INK=world==='day'?'#222':Fly.THEMES[world].rim;
-  if(world==='day')drawDay(snow,gy); else Fly.night(x,{W,H,gy,camX,camY,t,theme:world});
-  if(snow){x.fillStyle='#fff';for(const k of flakes)if(k.z<.7){x.globalAlpha=.75;x.beginPath();x.arc(k.x*W,k.y*H,k.z*3,0,7);x.fill()}x.globalAlpha=1}
-  drawFlyer(snow,gy);
-}
-function drawDay(snow,gy){
-  const T=snow?SNOWY:DAY, big=clamp(H/800,.6,1.25);
-  const sky=x.createLinearGradient(0,0,0,H); T.sky.forEach((q,i)=>sky.addColorStop(i/2,q)); x.fillStyle=sky; x.fillRect(0,0,W,H);
-  x.fillStyle=T.sun;x.globalAlpha=.25;x.beginPath();x.arc(W*.76,H*.2+camY*8,54*big,0,7);x.fill();x.globalAlpha=1;x.beginPath();x.arc(W*.76,H*.2+camY*8,36*big,0,7);x.fill();
-  if(snow){x.fillStyle='#fff';for(let i=0;i<40;i++)x.fillRect(hash(i)*W,hash(i+90)*H*.45,2,2)}
-  const span=W+240, clo=k=>{const cx=loop(k.u*span-camX*k.p*.3-t*8*k.p,span)-120,cy=k.y*H+camY*30*k.p;x.fillStyle=T.cloud[0];puff(cx+4,cy+5,k.r);x.fillStyle=T.cloud[1];puff(cx,cy,k.r)};
-  clouds.forEach((k,i)=>i%2&&clo(k));
-  mountains(.03,14,230*big,250*big,T.far,T.farCap);
-  ridge(.07,24,30*big,105*big,rolling,T.mid);
-  clouds.forEach((k,i)=>i%2||clo(k));
-  ridge(.14,36,10*big,88*big,v=>rolling(v*1.25+4),T.hill[0],T.hill[1]);
-  trees(.22,40,96,.72*big,T,snow);
-  ridge(.32,46,2,44*big,v=>rolling(v*1.6+9),T.near[0],T.near[1]);
-  trees(.42,40,170,1.15*big,T,snow);
-  x.fillStyle=T.grass; x.fillRect(0,gy,W,snow?13:9); x.fillStyle=T.dirt[0]; x.fillRect(0,gy+(snow?13:9),W,H-gy);
-  const off=loop(camX*SCROLL,32); x.fillStyle=T.dirt[1]; for(let bx=-32-off;bx<W+32;bx+=32){x.fillRect(bx,gy+20,12,6);x.fillRect(bx+16,gy+34,12,6)}
-  x.fillStyle=snow?'#8fa8d0':INK; x.fillRect(0,gy,W,2);
-}
-function drawFlyer(snow,gy){
-  if(trailOn&&trail.length>6){ // yellow = flying, white = stalled
-    x.lineWidth=3; x.lineCap='round';
-    for(let i=3;i<trail.length;i+=3){if(!(trail[i]===trail[i]&&trail[i-3]===trail[i-3]))continue;
-      x.strokeStyle=trail[i+2]<1?`rgba(255,255,255,${i/trail.length})`:`rgba(248,200,0,${i/trail.length})`;
-      x.beginPath();x.moveTo(trail[i-3],trail[i-2]);x.lineTo(trail[i],trail[i+1]);x.stroke()}
-  }
-  if(f.v>600){const a=clamp((f.v-600)/500,0,1),co=Math.cos(f.th),si=Math.sin(f.th);
-    x.strokeStyle=`rgba(255,255,255,${.3+a*.5})`; x.lineWidth=2;
-    for(let i=0;i<5;i++){const o=(i-2)*10,j=loop(t*900+i*37,60),px=f.x+si*o-co*(24+j),py=f.y-co*o-si*(24+j),len=20+a*70;
-      x.beginPath();x.moveTo(px,py);x.lineTo(px-co*len,py-si*len);x.stroke()}}
-  for(const p of puffs){x.fillStyle=Fly.fade(world==='day'?'#ffffff':Fly.THEMES[world].rim,p.a*.8);x.beginPath();x.arc(p.x,p.y,4+(1-p.a)*10,0,7);x.fill()}
-  drawVapor(); drawSmoke(); if(fly==='cape')drawCape(); if(!capeOnly)drawGuy();
-  if(snow){x.fillStyle='#fff';for(const k of flakes)if(k.z>=.7){x.beginPath();x.arc(k.x*W,k.y*H,k.z*4,0,7);x.fill()}}
-  if(joy&&stick.on){x.lineWidth=3;x.strokeStyle='#fff9';x.fillStyle='#fff3';x.beginPath();x.arc(stick.x0,stick.y0,60,0,7);x.fill();x.stroke();x.fillStyle='#fffc';x.beginPath();x.arc(stick.x0+stick.x,stick.y0+stick.y,22,0,7);x.fill()}
-  x.fillStyle='rgba(0,0,0,.25)'; x.fillRect(W-134,H-28,118,8);
-  x.fillStyle=f.v<STALL?'#fff':world==='day'?'#f8c800':Fly.THEMES[world].rim; x.fillRect(W-134,H-28,118*clamp(f.v/1000,0,1),8);
-}
-
-const H_STEP=1/120; let last=performance.now(), acc=0, tick=0;
-function frame(now){
-  acc+=Math.min((now-last)/1000,.1); last=now;
-  while(acc>=H_STEP){step(H_STEP);acc-=H_STEP;t+=H_STEP;
-    if(trailOn&&++tick%3===0){trail.push(f.x,f.y,f.lift);if(trail.length>540)trail.splice(0,3)}}
-  draw(); requestAnimationFrame(frame);
-}
-sync(); requestAnimationFrame(frame);
+let lockedAngle=null,lastZoom=-1,second=null;let x=0,y=0,heading=0,t=0,turbo=0,stunt=0,trick=0,drag=null,path=[],yaw=0,pitch=0,pan=0,up=0,zoom=0,camAngle=0,camHeight=.18,dist=12,keys={},auto=0
+const btn=[...document.querySelectorAll('footer button')],views=['Side','Chase','Wing','Above','Front'],tricks=['Roll','Loop','Corkscrew','Flip']
+function stats(){
+let key='cape04-'+id,read=()=>{try{return localStorage.getItem(key)||''}catch{return ''}}
+$('card').innerHTML='<b>'+names[id]+'</b> / '+(id===6?'Christmas bonus':['Interceptor','Heavy strike','Stealth recon'][n])+'<p>'+(id===6?'One night. Every roof.':['First in. First out.','Overwhelming force.','Never seen. Always there.'][n])+'</p>'+['Speed','Agility','Armor','Firepower','Stealth','Range'].map((a,i)=>a+' <meter max="10" value="'+(id===6?[9,9,7,1,10,10]:[[9,10,5,7,6,6],[7,6,9,10,5,8],[10,8,6,8,10,9]][n])[i]+'"></meter><br>').join('')+'<p>'+['Twin fins · quick turns','Wide wings · heavy lift','Long nose · high speed','Shoulder vanes · tight spins','Arm turbines · power bursts','Blade wings · quiet glide','Twin gift rockets · rooftop stops'][id]+'</p><input id="power" placeholder="Invent a superpower…"><button id="idle">Idle</button> <button id="demo">Turbo</button> <button id="show">Stunt</button>'
+$('power').value=read();$('power').oninput=e=>{try{localStorage.setItem(key,e.target.value)}catch{}}
+$('idle').onclick=()=>turbo=stunt=0;$('demo').onclick=()=>turbo=1.6;$('show').onclick=shuffle}
+function reset(){x=y=heading=0;drag=null;path=[];stunt=turbo=0;yaw=pitch=zoom=pan=up=0}
+function ui(){
+$('card').hidden=!inspect;btn.slice(0,3).forEach((b,i)=>b.classList.toggle('on',!inspect&&mode===i))
+$('sheet').classList.toggle('on',inspect);$('orbit').classList.toggle('on',manual);$('cam').textContent=views[view]+' ↻'
+$('help').textContent=manual||inspect?'Drag to orbit · Two fingers or Shift to pan · Scroll to zoom':mode===0?'Trace a path · Tap to dart · Hold hero to charge':mode===1?'Autopilot · Drag to look around':'Swipe ↔ roll · ↑ loop · ↓ flip · Tap to shuffle'}
+function perform(i){trick=i;stunt=1.45;$('help').textContent=tricks[i]}
+function shuffle(){perform((trick+1+Math.floor(Math.random()*3))%4)}
+btn.slice(0,3).forEach((b,i)=>b.onclick=()=>{mode=i;manual=inspect=false;reset();ui()})
+$('shuffle').onclick=shuffle;$('boost').onclick=()=>turbo=1.6
+$('sheet').onclick=()=>{inspect=!inspect;reset();ui()}
+$('cam').onclick=()=>{view=(view+1)%5;reset();ui()}
+$('orbit').onclick=()=>{manual=!manual;ui()}
+$('craft').onchange=e=>{id=e.target.selectedIndex;livery=id%3;reset();build();ui()}
+$('paint').onclick=()=>{livery=(livery+1)%3;build()}
+const project=()=>{let a=root.position.clone().project(C);return [(a.x+1)*w/2,(1-a.y)*h/2]}
+c.oncontextmenu=e=>e.preventDefault()
+c.onpointerdown=e=>{
+c.setPointerCapture(e.pointerId);if(drag){second={id:e.pointerId,x:e.clientX,y:e.clientY};drag.look=true;return}lockedAngle=null;let a=e.clientX,b=e.clientY,[u,v]=project()
+drag={a,b,u:a,v:b,time:t,look:manual||inspect||mode===1||e.button!==0,pan:e.shiftKey||e.button===2,hero:Math.hypot(a-u,b-v)<Math.max(38,h/dist),move:false};path=[]}
+c.onpointermove=e=>{
+if(!drag)return;if(second&&second.id===e.pointerId){pan-=(e.clientX-second.x)*dist/h;up+=(e.clientY-second.y)*dist/h;second.x=e.clientX;second.y=e.clientY;return}
+let d=drag,a=e.clientX,b=e.clientY,dx=a-d.u,dy=b-d.v;d.u=a;d.v=b
+if(Math.hypot(a-d.a,b-d.b)>7)d.move=true
+if(d.look){if(d.pan){pan-=dx*dist/h;up+=dy*dist/h}else{yaw+=dx*.009;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*.008))}}
+else if(!mode&&d.move){path.push([a,b]);if(path.length>18)path.shift()}}
+c.onpointerup=e=>{if(second?.id===e.pointerId){second=null;return}second=null;release()};function release(){let d=drag;if(!d)return
+if(!d.look){if(mode===2) d.move?perform(Math.abs(d.u-d.a)>Math.abs(d.v-d.b)?0:d.v<d.b?1:3):shuffle()
+else if(!d.move){if(d.hero&&t-d.time>.22)turbo=Math.min(2.5,.6+t-d.time);else if(t-d.time<=.23||d.hero)path.push([d.a,d.b])}}
+drag=null}
+c.onpointercancel=()=>drag=null
+c.onwheel=e=>{lastZoom=t;zoom=Math.max(-.52,Math.min(1.4,zoom+e.deltaY*.001))}
+let clock=new T.Clock(),spring=[0,0,0,0,0]
+function frame(){
+let dt=Math.min(.033,clock.getDelta());t+=dt;let d=drag,hold=d&&!d.look&&!d.move&&!mode&&t-d.time>.23
+$('charge').style.width=(hold&&d.hero?Math.min(100,(t-d.time)*75):0)+'%'
+turbo=Math.max(0,turbo-dt);if(stunt>0){stunt=Math.max(0,stunt-dt);if(!stunt)ui()}
+let f=1-Math.exp(-dt*5),angle=[0,-1.37,-.75,0,1.27][view],height=[.18,.21,.44,1.48,.12][view]
+camAngle+=(angle-camAngle)*f;camHeight+=(height-camHeight)*f
+dist+=((inspect?(jet?7:6.2):jet?[15,19,21][n]:10)*Math.max(1,.85*h/w)*(turbo?1.18:1)-dist)*f
+let vals=[yaw,pitch,pan,up,zoom]
+vals.forEach((v,i)=>{spring[i]=(d?.look||i===4&&t-lastZoom<.45)?0:spring[i]+(-80*v-13*spring[i])*dt;vals[i]+=spring[i]*dt})
+;[yaw,pitch,pan,up,zoom]=vals
+let az=camAngle+yaw,el=Math.max(-1.52,Math.min(1.52,camHeight+pitch)),radius=dist*(1+zoom)
+C.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(radius);C.lookAt(0,0,0);C.translateX(pan);C.translateY(up);C.updateMatrixWorld()
+let unit=dist*.767/h,X=w*unit/2,Y=h*unit/2
+if(!hold)lockedAngle=null;if(!inspect&&!mode&&!manual){
+if(hold&&!d.hero){let [a,b]=project();lockedAngle??=Math.atan2(b-d.v,d.u-a);heading=lockedAngle;path=[]}
+if(path.length){
+let [a,b]=path[0],dx=(a-w/2)*unit-x,dy=(h/2-b)*unit-y,L=Math.hypot(dx,dy),step=dt*Math.max(24,L*15,path.length*6)
+if(L>.02)heading=Math.atan2(dy,dx)
+x+=dx*Math.min(1,step/(L||1));y+=dy*Math.min(1,step/(L||1));if(step>=L)path.shift()
+}else if(turbo||hold&&!d.hero){let speed=dt*(turbo?26:9);x+=Math.cos(heading)*speed;y+=Math.sin(heading)*speed}
+if(Math.abs(x)>X+1)x=-Math.sign(x)*(X+.98);if(Math.abs(y)>Y+1)y=-Math.sign(y)*(Y+.98)
+}else if(!manual){x*=1-f;y*=1-f;heading=0}
+let p=stunt?1-stunt/1.45:0,q=2*pi*p*p*(3-2*p),r=inspect?0:Math.min(X,Y)*.31
+root.position.set(x+(trick===1?r*Math.sin(q):0),y+(trick===1?r*(1-Math.cos(q)):trick===2?r*Math.sin(q):0),0).applyQuaternion(C.quaternion)
+if(inspect){root.position.x+=w>600?.7:0;root.position.y-=w>600?0:dist*.082}
+root.position.y+=.085*Math.sin(3*t)
+root.rotation.z=heading+(inspect&&!jet?pi/2:0)
+body.rotation.set((trick===0||trick===2?q:0)+.18*Math.sin(t*2),inspect&&!jet?-1.15+.27:inspect?-.45+.27*Math.sin(t):0,trick===1?q:trick===3?-q:0,'ZYX')
+arms.forEach((a,i)=>a.rotation.y=(i?1:-1)*(turbo?.06:.24+.12*Math.sin(3*t)+.65*Math.sin(q/2)))
+engines.forEach(e=>{e.scale.y=(turbo?2.9:hold&&d.hero?.14:.55)*(.93+.12*Math.random());e.position.x=e.userData.base??=e.position.x;e.position.x+=.3-e.scale.y/2})
+for(let g of world.children){g.position.x-=inspect?0:dt*(turbo?47:mode?12:3);if(g.position.x<-75)g.position.x+=150}
+R.autoClear=false;R.clear();root.visible=false;world.visible=true;R.render(S,C);R.clearDepth();let bg=S.background;S.background=null;root.visible=true;world.visible=false;R.render(S,C);S.background=bg;requestAnimationFrame(frame)}
+build();ui();frame()
 </script>
-</body></html>
+
+
