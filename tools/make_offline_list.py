@@ -3,7 +3,7 @@
 import os,re,json,urllib.request,urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 L='E:/webExperiments/lab/'; J='https://cdn.jsdelivr.net'; T=J+'/npm/three@0.170.0/'
-SKIP=re.compile(r'(^|/)(\.|_headers|sw\.js|offline|thumb_old|og\.png|card\.html)|\.md$|^gearguys/tex/|^thumbs/|^tools/|^previews-')
+SKIP=re.compile(r'(^|/)(\.|_headers|_redirects|sw\.js|offline|thumb_old|og\.png|card\.html)|\.md$|^gearguys/tex/|^thumbs/|^tools/|^previews-')
 files=[];size=0;seen={};todo=set();fonts=set();skies=set()
 H='https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/'
 for d,ds,fs in os.walk(L):

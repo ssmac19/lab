@@ -1,0 +1,4 @@
+# Sky Writer was taken down 2026-12-24. Pages keeps serving deleted files for up to a week, so send old links to the gallery.
+# Remove these lines if Sky Writer is ever published again.
+/skywriter / 302
+/skywriter/* / 302
