@@ -8,7 +8,7 @@
 </head>
 <body>
 <!-- The embed is everything from here to its closing div. This is the readable version; (no compact version yet) is the same thing made small. -->
-<div class="doughpack" data-title='BLUM QIN' data-version='fluid v02' data-controls="on" data-config='{}'>
+<div class="doughpack" data-title='BLUM QIN' data-version='fluid v03' data-controls="on" data-config='{}'>
 <style>
   /* The look. Change these here; anything you delete falls back to its default. */
   .doughpack {
@@ -79,7 +79,7 @@
   [hidden] { display: none !important; }
   .quiet.bare #menu { min-height: 28px; width: 28px; padding: 0; border-radius: 50%; font-size: 0; opacity: .3; }      /* controls="off": a faint dot brings them back */
   .quiet.bare #menu:hover, .quiet.bare #menu:focus-visible { opacity: 1; }
-  .narrow { flex-direction: column; }
+  #app.narrow { flex-direction: column; }
   .narrow:not(.bare) #stage { flex: none; height: 58%; }
   .narrow #panel { width: 100%; flex: 1; min-height: 0; border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px; gap: 11px; }
 </style>
@@ -151,7 +151,7 @@ if (!host || host.shadowRoot) return;
 const INSIDE = host.innerHTML;          // kept for the copy buttons
 const root = host.attachShadow({ mode: 'open' });
 root.append(host.querySelector('template').content.cloneNode(true));
-/* BLUM QIN fluid v02, from v01 (doughpack v16). New: infection and healing, so the mix never just finishes: see "infection".
+/* BLUM QIN fluid v03 = v02 with the phone layout fixed (controls sit under the letters). v02, from v01 (doughpack v16). New: infection and healing, so the mix never just finishes: see "infection".
  Every letter is a container of liquid: see "the liquid".
    Every shape is one or more closed rings of points. Each step a ring is
    pushed out by pressure, rounded by skin tension, pulled toward its remembered

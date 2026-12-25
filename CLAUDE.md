@@ -35,7 +35,6 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | makerlines | `makerlines/` | `E:\webExperiments\makerlines\makerlines_vNN.html` |
 | gearguys | `gearguys/` | `E:\webExperiments\gearguys web\gearguys_vNN.html` (Houdini side: `E:\Houdini_labs\gearguys`, read HANDOFF.md) |
 | super-cape | `super-cape/` | `E:\webExperiments\super cape\super-cape_vNN.html`, plus `flykit.js` beside it |
-| skywriter | `skywriter/` | `E:\webExperiments\skywriter\skywriter_vNN.html`, plus `flykit.js` (master: `E:\webExperiments\super cape\flykit.js`) |
 | studio | `studio/` | `E:\webExperiments\studio\studio_demo.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`: licence not checked) |
 | dohpaq | `dohpaq/` | `E:\webExperiments\doughpack\dohpaq-studio\dohpaq_studio_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`) |
 | panoforms | `panoforms/` | `E:\webExperiments\panoforms\panoforms_vNN.html` (WIP, unreviewed; idea from `E:\Houdini_labs\gearguys\HANDOFF.md` §4) |
