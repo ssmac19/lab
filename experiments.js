@@ -66,4 +66,5 @@ window.EXPERIMENTS = [
   { id: 'ripfoam', title: 'Rip Foam', version: 'v03', isNew: true,
     url: 'ripfoam/',
     thumb: 'ripfoam/thumb.jpg' },
+  { id: 'pr0ggiz', title: 'pr0GGi3Z Splash Factory', version: 'v03', isNew: true, url: 'pr0ggiz/', thumb: 'pr0ggiz/thumb.jpg' },
 ];

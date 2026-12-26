@@ -73,6 +73,8 @@ window.OFFLINE = {
 "panoforms/machine-handoff/machine.html",
 "panoforms/thumb-v10.jpg",
 "panoforms/thumb.png",
+"pr0ggiz/",
+"pr0ggiz/thumb.jpg",
 "renderlab/",
 "renderlab/assets/assets.json",
 "renderlab/assets/totem375dev_web.glb",
