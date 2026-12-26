@@ -30,7 +30,7 @@ window.EXPERIMENTS = [
   { id: 'htop2d', title: 'htop2d', version: 'v12', icon: 'htop2d/img/h.svg', isNew: true,
     url: 'htop2d/',
     thumb: 'htop2d/img/htop2d_logo.png' },
-  { id: 'makerlines', title: 'Maker Lines', version: 'v15', icon: 'makerlines/img/favicon-puss.png', isNew: true,
+  { id: 'makerlines', title: 'Maker Lines', version: 'v16', icon: 'makerlines/img/favicon-puss.png', isNew: true,
     url: 'makerlines/',
     thumb: 'makerlines/img/thumb-logo.svg' },
   { id: 'gearguys', title: 'Gear Guys', version: 'v07', isNew: true,

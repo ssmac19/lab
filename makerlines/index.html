@@ -56,10 +56,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:12px/1.
 .sec>h3{margin:0;padding:10px 12px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);cursor:pointer;display:flex;justify-content:space-between;user-select:none;font-weight:600}
 .sec>h3{color:var(--g);background:color-mix(in srgb,var(--g) 13%,var(--pn));border-left:3px solid var(--g)}
 .sec>h3:hover{background:color-mix(in srgb,var(--g) 22%,var(--pn))}
-.sec.closed>h3{border-left-color:color-mix(in srgb,var(--g) 45%,var(--pn))}
-.sec>.bd{border-left:3px solid color-mix(in srgb,var(--g) 30%,var(--pn))}
+.sec.closed>h3{border-left-color:color-mix(in srgb,var(--g) 45%,var(--pn));background:color-mix(in srgb,var(--g) 6%,var(--pn));color:color-mix(in srgb,var(--g) 70%,var(--mu))}
+.sec>.bd{border-left:3px solid var(--g);background:color-mix(in srgb,var(--g) 5%,var(--pn))}
+.sec:not(.closed){box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--g) 35%,transparent)}
+.sec input[type=range],.sec .chk input,.sec input[type=checkbox]{accent-color:var(--g)}
+.sec>h3 .chev{display:inline-block;width:18px;text-align:center;font-size:15px;line-height:1;transition:transform .15s}
+.sec.closed>h3 .chev{transform:rotate(-90deg)}
 .sec .sub{color:var(--g)}
-.sec>h3 em{font-style:normal;color:var(--ac);text-transform:none;letter-spacing:0;font-weight:400}
+.sec>h3 em{font-style:normal;color:inherit;opacity:.85;text-transform:none;letter-spacing:0;font-weight:400}
 .sec.closed>.bd{display:none}
 .sec>.bd{padding:0 12px 12px}
 .row{margin:8px 0}
@@ -126,7 +130,7 @@ kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v15</div>
+<div id="ver" title="makerlines version">v16</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -1935,8 +1939,9 @@ function setTab(t) {
 }
 function section(title, open = true, extra = '') {
   const s = el('div', 'sec' + (open ? '' : ' closed')); s.dataset.tab = TAB_OF(title); s.style.setProperty('--g', GROUP_OF(title));
-  const h = el('h3', null, `<span>${title} ${extra}</span><span>${open ? '−' : '+'}</span>`);
-  h.onclick = () => { s.classList.toggle('closed'); h.lastChild.textContent = s.classList.contains('closed') ? '+' : '−'; };
+  const h = el('h3', null, `<span>${title} ${extra}</span><span class="chev" aria-hidden="true">▾</span>`);
+  h.title = 'Show or hide this section'; h.setAttribute('role', 'button'); h.setAttribute('aria-expanded', open);
+  h.onclick = () => { const c = s.classList.toggle('closed'); h.setAttribute('aria-expanded', !c); };
   const b = el('div', 'bd'); s.append(h, b); panel.append(s); return b;
 }
 const fmtNum = (v, st) => { const dec = st >= 1 ? 0 : st >= 0.1 ? 1 : st >= 0.01 ? 2 : 3; return (+v).toFixed(dec); };
