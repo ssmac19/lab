@@ -1,8 +1,13 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 42,
+"mb": 43,
 "files": [
 "./",
+"bevelhell/",
+"bevelhell/bevelhell-engine.js",
+"bevelhell/bevelhell-packs.js",
+"bevelhell/bevelhell-ui.js",
+"bevelhell/thumb.jpg",
 "blumqin/",
 "blumqin/thumb.jpg",
 "dohpaq/",
@@ -145,6 +150,8 @@ window.OFFLINE = {
 "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr",
 "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr",
 "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/venice_sunset_1k.hdr",
+"https://fonts.googleapis.com/css2?family=${fam.replace(/",
+"https://fonts.googleapis.com/css2?family=Anton&family=Audiowide&family=Black+Ops+One&family=Bowlby+One&family=Bungee&family=Butcherman&family=Creepster&family=Metal+Mania&family=New+Rocker&family=Nosifer&family=Pirata+One&family=Press+Start+2P&family=Racing+Sans+One&family=Rubik+Mono+One&family=Rye&family=UnifrakturCook:wght@700&display=swap",
 "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Nunito:wght@200..1000&family=JetBrains+Mono:wght@400;500&display=swap",
 "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap",
 "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap"

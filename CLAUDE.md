@@ -46,6 +46,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | gearguys-swap | `gearguys-swap/` | `E:\webExperiments\gearguys web\gearguys_swap_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` from the same folder |
 | blumqin | `blumqin/` | `E:\webExperiments\doughpack\blumqin\blumqin_vNN.html` |
 | pr0ggiz | `pr0ggiz/` | `E:/webExperiments/pr0ggi3z splash gen/splash_vNN.html` |
+| bevelhell | `bevelhell/` | `E:\webExperiments\pr0ggi3z splash gen\bevelhell_vNN.html` → `index.html`, plus `bevelhell-engine.js`, `bevelhell-packs.js`, `bevelhell-ui.js` (Claude's; Astra's is `pr0ggiz`) |
 | ripfoam | `ripfoam/` | `E:\webExperiments\ripfoam\ripfoam_vNN.html` |
 | renderlab | `renderlab/` | `E:\webExperiments\renderlab\renderlab_vNN.html`, plus `assets/totem375dev_web.glb` and an `assets/assets.json` listing only Totem (never the teeth: origin not confirmed) |
 
