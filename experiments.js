@@ -39,7 +39,7 @@ window.EXPERIMENTS = [
   { id: 'panoforms', title: 'PanoForms (WIP)', version: 'v14', isNew: true,
     url: 'panoforms/',
     thumb: 'panoforms/thumb-v10.jpg' },
-  { id: 'junction', title: 'DobblePlopper', version: 'v15', isNew: true,
+  { id: 'junction', title: 'DobblePlopper', version: 'v16', isNew: true,
     url: 'junction/',
     thumb: 'junction/thumb.png' },
   { id: 'renderlab', title: 'Render Lab', version: 'v04', isNew: true,
