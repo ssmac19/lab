@@ -37,7 +37,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | super-cape | `super-cape/` | `E:\webExperiments\super cape\super-cape_vNN.html`, plus `flykit.js` beside it |
 | studio | `studio/` | `E:\webExperiments\studio\studio_demo.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`: licence not checked) |
 | dohpaq | `dohpaq/` | `E:\webExperiments\doughpack\dohpaq-studio\dohpaq_studio_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`) |
-| panoforms | `panoforms/` | `E:\webExperiments\panoforms\panoforms_vNN.html` (WIP, unreviewed; idea from `E:\Houdini_labs\gearguys\HANDOFF.md` §4) |
+| panoforms | `panoforms/` | `E:\webExperiments\panoforms\panoforms_vNN.html` → `index.html`, **plus** `machine-handoff/machine.html` copied to the same path (the Panoshine machine in About, built in `E:\dobbleplopper`) (WIP, unreviewed; idea from `E:\Houdini_labs\gearguys\HANDOFF.md` §4) |
 | junction | `junction/` | `E:\dobbleplopper\DobblePlopper_vNN.html` → `index.html`, **plus** `Motion Studio.html` copied as-is (built by `Studio/build.py`). Never publish a version with the "06 - Body relay" example (v13, v14): traced from someone else's book. Gallery title: DobblePlopper |
 | tilt | `tilt/` | `E:\webExperiments\tiltMechSimulator\publish\tiltMechSim\` (icon paths made relative) |
 | krang | `krang/` | `E:\webExperiments\wbxp_krang_interactive_arms\publish\standalone\` |

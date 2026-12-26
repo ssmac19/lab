@@ -70,6 +70,7 @@ window.OFFLINE = {
 "mcrib/",
 "mcrib/thumb.png",
 "panoforms/",
+"panoforms/machine-handoff/machine.html",
 "panoforms/thumb-v10.jpg",
 "panoforms/thumb.png",
 "renderlab/",

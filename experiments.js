@@ -36,7 +36,7 @@ window.EXPERIMENTS = [
   { id: 'gearguys', title: 'Gear Guys', version: 'v07', isNew: true,
     url: 'gearguys/',
     thumb: 'gearguys/thumb.jpg' },
-  { id: 'panoforms', title: 'PanoForms (WIP)', version: 'v11', isNew: true,
+  { id: 'panoforms', title: 'PanoForms (WIP)', version: 'v13', isNew: true,
     url: 'panoforms/',
     thumb: 'panoforms/thumb-v10.jpg' },
   { id: 'junction', title: 'DobblePlopper', version: 'v15', isNew: true,
