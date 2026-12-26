@@ -10,9 +10,10 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#fdf2e6">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-puss.png" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-puss.png">
 <style>
-:root{--bg:#fdf2e6;--ink:#16130d;--mu:#665d50;--b1:#2a2f9e;--b2:#5b9be3;--ln:#e2d3c0}
+:root{--bg:#fdf2e6;--ink:#16130d;--mu:#665d50;--b1:#55558f;--b2:#5b9be3;--ln:#e2d3c0;--pv:#7979a8;--po:#ffa845}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
 main{width:min(1120px,90%);margin:auto}a{color:inherit;text-underline-offset:4px}
 nav,footer{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;font-size:14px}
@@ -20,7 +21,7 @@ h1,h2{font-family:ui-rounded,"Arial Rounded MT Bold","Nunito",system-ui,sans-ser
 h2{font-size:clamp(26px,3.2vw,38px)}p{margin:14px 0;max-width:44ch}
 img,video{display:block;width:100%;height:auto;border-radius:14px}
 header{display:grid;grid-template-columns:1fr 1.15fr;gap:6%;align-items:center;padding:clamp(12px,3vw,36px) 0 clamp(36px,6vw,80px)}
-h1 img{width:min(340px,80%);border-radius:0}
+h1{background:var(--pv);border-radius:22px;padding:clamp(22px,4vw,40px);width:min(400px,88%)}h1 img{width:100%;border-radius:0}
 .lead{font-size:20px;line-height:1.45;margin-top:28px}
 .btn{display:inline-block;background:var(--b1);color:#fff;font-weight:700;text-decoration:none;border-radius:999px;padding:13px 24px;margin-top:6px}.btn:hover{background:var(--ink)}
 section{border-top:3px solid var(--ink);padding:clamp(30px,5vw,64px) 0}
@@ -30,11 +31,11 @@ figure{margin:0}figcaption{margin-top:10px;color:var(--mu);font-size:15px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:20px 0 0}dt{font-weight:800;color:var(--b1);font-variant-numeric:tabular-nums}dd{margin:0}
 .end{display:grid;grid-template-columns:auto 1fr;gap:6%;align-items:center}.end img{width:clamp(120px,20vw,220px);border-radius:0}
 footer{border-top:1px solid var(--ln);color:var(--mu)}
-@media(max-width:720px){header,.two{grid-template-columns:1fr;gap:28px}.pair{gap:10px}h1 img{width:min(280px,75%)}}
+@media(max-width:720px){header,.two{grid-template-columns:1fr;gap:28px}.pair{gap:10px}h1{width:min(300px,80%)}}
 </style></head><body><main>
 <nav><a href="../">&larr; Web Experiments</a><span>smacadams</span></nav>
 <header>
-  <div><h1><img src="img/rumplepuss-logo.png" width="900" height="946" alt="Rumplepuss"></h1>
+  <div><h1><img src="img/rumplepuss-logo-full.svg" width="1014" height="1066" alt="Rumplepuss"></h1>
   <p class="lead">A ball of cloth, two ears pulled out of it, and lines wrapped around the lot. Drawn in Maker Lines, a browser tool that turns cloth into pen plotter drawings.</p>
   <a class="btn" href="index.html">Open Maker Lines</a></div>
   <figure><video controls muted loop playsinline preload="metadata" poster="img/rumplepuss-poster.jpg" width="720" height="720" src="img/rumplepuss.mp4" aria-label="A cloth ball grows cat ears, turns, then is drawn line by line in two blues"></video>
@@ -50,10 +51,10 @@ footer{border-top:1px solid var(--ln);color:var(--mu)}
   <figure><img src="img/step-slice.jpg" width="1200" height="800" loading="lazy" alt="The same peaks drawn as hundreds of thin black lines"><figcaption>The same cloth as 260 slices</figcaption></figure></div>
 </section>
 <section><h2>One mask per pen</h2>
-  <p>Paint the cloth red, green or blue and the lines split where the paint does. Each colour lands on its own numbered layer in the SVG, so you can load a different pen for each.</p>
-  <div class="pair"><figure><img src="img/step-masks.jpg" width="800" height="800" loading="lazy" alt="The cat shape painted in red, green and blue bands"><figcaption>Three painted masks</figcaption></figure>
-  <figure><img src="img/step-three-pens.jpg" width="1000" height="1000" loading="lazy" alt="The cat drawn in red, green and blue lines"><figcaption>Three pens, one download</figcaption></figure></div>
-  <dl><dt>1, 2</dt><dd>Lines A and Lines B</dd><dt>3</dt><dd>Edges</dd><dt>11, 12, 13, 14</dt><dd>Lines A split into red, green, blue and the rest</dd><dt>21, 22, 23, 24</dt><dd>The same for Lines B</dd></dl>
+  <p>Paint the cloth orange, green or blue and the lines split where the paint does. Each mask is one pen: the same colour in the 3D view, the plot and the SVG, on its own numbered layer, so you can load a different pen for each.</p>
+  <div class="pair"><figure><img src="img/step-masks-v15.jpg" width="800" height="800" loading="lazy" alt="The cat shape painted in orange, green and blue bands"><figcaption>Three painted masks</figcaption></figure>
+  <figure><img src="img/step-three-pens-v15.jpg" width="1000" height="1000" loading="lazy" alt="The cat drawn in orange, green and blue lines"><figcaption>Three pens, one download</figcaption></figure></div>
+  <dl><dt>1, 2</dt><dd>Lines A and Lines B</dd><dt>3</dt><dd>Edges</dd><dt>11, 12, 13, 14</dt><dd>Lines A split into orange, green, blue and the rest</dd><dt>21, 22, 23, 24</dt><dd>The same for Lines B</dd></dl>
   <p>Type a layer's number into the Layers tab of the iDraw or AxiDraw extension in Inkscape to plot only that pen.</p>
 </section>
 <section class="end"><img src="img/puss-peek.svg" width="898" height="1174" alt="Rumplepuss peeking over a ball of yarn">
