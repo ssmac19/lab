@@ -116,6 +116,8 @@ window.OFFLINE = {
 "tilt/favicon_io/site.webmanifest",
 "tilt/thumb.png",
 "tooth-booth/",
+"tooth-booth/share-v02.jpg",
+"tooth-booth/thumb-v02.mp4",
 "tooth-booth/thumb.jpg"
 ],
 "cdn": [
