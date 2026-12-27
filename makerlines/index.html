@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>makerlines — sculpt cloth, slice to plotter lines</title>
+<title>Rumplepuss: sculpt cloth, slice to plotter lines</title>
 <meta name="description" content="Pull and sculpt a sheet of cloth, slice it into contour lines, and save SVG or G-code for a pen plotter.">
-<meta property="og:title" content="makerlines: sculpt cloth, slice to plotter lines">
+<meta property="og:title" content="Rumplepuss: sculpt cloth, slice to plotter lines">
 <meta property="og:description" content="Pull and sculpt a sheet of cloth, slice it into contour lines, and save SVG or G-code for a pen plotter.">
 <meta property="og:image" content="https://webexperiments.smacadams.com/makerlines/img/share.jpg">
 <meta property="og:type" content="website">
@@ -125,12 +125,34 @@ input[type=color]{width:30px;height:20px;border:0;background:none;padding:0;curs
 #tabs .tabx{display:none}
 #scrim{display:none;position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.35);touch-action:none}
 @media (max-width:600px){html.framed #top{right:56px} #mstrip .msx{display:none}}   /* phone: these live in Surface > Masks */
+/* v17 phone: tools and view buttons are two single rows under the cloth that slide sideways */
+#hint{display:none}
+@media (max-width:600px){
+  #app,#app.nopanel{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  #stage{grid-row:1}
+  #rail{grid-row:2;flex-direction:row;overflow:auto hidden;border-right:0;border-top:1px solid var(--bd);padding:4px 6px calc(4px + env(safe-area-inset-bottom));scrollbar-width:none}
+  #rail .tool{flex:0 0 52px;height:46px}
+  .tool i,.rlab,#app.plotting #rail{display:none}
+  #tbar{left:0;right:0;bottom:6px;max-width:none;flex-wrap:nowrap;justify-content:flex-start;overflow:auto hidden;padding:0 8px;scrollbar-width:none}
+  #rail::-webkit-scrollbar,#tbar::-webkit-scrollbar{display:none}
+  #tbar>*{flex:none}
+  #top{gap:5px;left:8px;right:8px}
+  #top .btn{padding:8px 9px}
+  #top .seg button{padding:8px 9px}
+  #fitBtn span{display:none}
+  #ver{display:none}
+  #app.zen{grid-template-rows:1fr}
+  #pstats{left:8px;right:8px;bottom:8px;min-width:0;font-size:11px}
+  #hint.on{display:block;position:absolute;left:10px;right:10px;bottom:64px;background:var(--glass);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font-size:13px}
+  #hint b{color:var(--ac)}
+  #app.zen #hint,#app.plotting #hint{display:none}
+}
 kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0 4px;font:10px ui-monospace,monospace;color:var(--tx)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="ver" title="makerlines version">v16</div>
+<div id="ver" title="Rumplepuss version">v17</div>
 <div id="app">
   <div id="rail"></div>
   <div id="stage">
@@ -140,7 +162,7 @@ kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0
     <div id="top">
       <div class="seg" id="modeSeg"><button data-m="sculpt" class="on">Sculpt</button><button data-m="plot">Plot</button></div>
       <button class="btn run" id="simBtn">❚❚ Sim running</button>
-      <button class="btn" id="fitBtn" title="Fit cloth to the plot frame (F)">⤢ Fit</button><button class="btn" id="undoBtn" title="Ctrl+Z">↶</button><button class="btn" id="redoBtn" title="Ctrl+Y">↷</button>
+      <button class="btn" id="fitBtn" title="Fit cloth to the plot frame (F)">⤢<span> Fit</span></button><button class="btn" id="undoBtn" title="Ctrl+Z">↶</button><button class="btn" id="redoBtn" title="Ctrl+Y">↷</button>
       <button class="btn" id="backBtn" style="display:none" title="Put the camera back on the pinned plot view">⌖ Back to plot</button><span id="pinTag" style="display:none"></span><button class="btn" id="unpinBtn" style="display:none" title="New drawing: forget the pinned view, next download starts fresh">New drawing</button><button class="btn ac" id="useViewBtn" style="display:none" title="Redraw the plot from the angle you have in Sculpt mode, and keep that as the print view">⌖ Use my 3D view</button><button class="btn" id="pinUndoBtn" style="display:none" title="Go back to the print view your earlier passes were drawn from">Undo view change</button>
       <button class="btn ac" id="svgBtn" style="display:none">Download SVG</button>
       <div id="status">ready</div>
@@ -148,6 +170,7 @@ kbd{background:var(--pn2);border:1px solid var(--bd);border-radius:4px;padding:0
       <div id="mstrip" style="display:none"></div>
     </div>
     <div id="tip"></div>
+    <div id="hint"><b>One finger</b> on the cloth pulls it. <b>Two fingers</b> zoom and move. <b>Turn view</b> lets one finger turn it.</div>
     <div id="tbar">
       <button class="btn gv" id="tbView" title="Drags turn the view instead of sculpting the cloth. Two fingers zoom and pan.">✋ Turn view</button>
       <button class="btn gv" id="tbPan" style="display:none" title="With Turn view on: one finger / pen pans the view instead of turning it">↔ Pan</button>
@@ -173,6 +196,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 /* ============================================================
+   Rumplepuss (was makerlines; the address, saved keys and scene files keep that name)
    makerlines v01
    cloth sheet (PBD sim + sculpt brushes) -> painted-mask noise
    displacement -> level-set slicing (planar / rings / depth / topo)
@@ -208,6 +232,7 @@ const DEF = {
   fam: [famDefaults({}), famDefaults({ on: false, az: 90, count: 120, ink: '#3db3ff' })],
   outline: true, silhouette: false, edgeInk: '#151515',
   closed: false,   // v09: sheet sewn shut into a ball
+  isRibbon: false, ribPasses: 14, ribWidth: 0.24, ribCurl: 1, ribSeed: 6, ribPink: 0.3,   // v17: sheet shaped as one long ribbon
   // view
   previewRes: 160, liveLines: true, previewCap: 500, showFrame: true, ortho: false, fov: 30,
   // paper / plot
@@ -456,6 +481,50 @@ class Cloth {
       if (y < 0) { const ox = x; x = (1 - Math.abs(z)) * Math.sign(ox || 1); z = (1 - Math.abs(ox)) * Math.sign(z || 1); }
       const l = Math.hypot(x, y, z) || 1, k = (j * S + i) * 3;
       p[k] = x / l * R; p[k + 1] = -z / l * R + cy; p[k + 2] = y / l * R;   // turned so the seams sit on the back, away from the camera
+    }
+    this.prev.set(p); this.restFromCurrent(); this.home.set(p);
+  }
+  // v17: the sheet as one long ribbon. It crosses the page again and again; at every bend it folds
+  // over itself like a belt round a roller, so each pass lies on top of the one before.
+  // Across the ribbon = u (i), along it = v (j), so lines glued to u run its whole length.
+  ribbon(o) {
+    const S = this.S, p = this.pos, rnd = mulberry32(o.ribSeed * 97 + 5), n = Math.round(o.ribPasses), r = 0.022 + 0.06 * o.ribCurl;
+    let a = rnd() * 6.283, x = 0, y = 0, z = -(n - 1) * r, face = 1, h1 = 0, len = 0;
+    const next = () => { const q = 0.74 + rnd() * 0.42, t = [Math.cos(a) * 0.72 * q, Math.sin(a) * 1.08 * q - 0.1]; a += 2.72 + (rnd() - 0.5) * 0.9; return t; };
+    const rows = [];   // x y z, across-direction x y z, distance (bends count extra, so they get more rows)
+    const put = (wx, wy, wz, d) => { len += d; rows.push([x, y, z, wx, wy, wz, len]); };
+    [x, y] = next();
+    // where each pass goes: heading at its start and end, with a gentle bow
+    const plan = (x, y) => { const [tx, ty] = next(), bow = (rnd() - 0.5) * 1.9, ch = Math.atan2(ty - y, tx - x), d = Math.hypot(tx - x, ty - y); return { h0: ch - bow / 2, bow, L: Math.abs(bow) < 1e-3 ? d : d * (bow / 2) / Math.sin(bow / 2) }; };
+    let cur = plan(x, y);
+    for (let k = 0; k < n; k++) {
+      const N = 160;
+      for (let q = 0; q <= N; q++) {
+        const h = cur.h0 + cur.bow * q / N; h1 = h;
+        put(-Math.sin(h) * face, Math.cos(h) * face, 0, q ? cur.L / N : 0);
+        if (q < N) { x += Math.cos(h + cur.bow / N / 2) * cur.L / N; y += Math.sin(h + cur.bow / N / 2) * cur.L / N; }
+      }
+      if (k === n - 1) break;
+      const nx = plan(x, y), t1 = [Math.cos(h1), Math.sin(h1)], t2 = [Math.cos(nx.h0), Math.sin(nx.h0)];
+      // roller axis = halfway between the two headings
+      let ax = t1[0] + t2[0], ay = t1[1] + t2[1], l = Math.hypot(ax, ay);
+      if (l < 1e-3) { ax = -t1[1]; ay = t1[0]; l = 1; } ax /= l; ay /= l;
+      const co = t1[0] * ax + t1[1] * ay; let bx = t1[0] - co * ax, by = t1[1] - co * ay; const si = Math.max(0.35, Math.hypot(bx, by)), bl = Math.hypot(bx, by) || 1; bx /= bl; by /= bl;
+      const x0 = x, y0 = y, z0 = z, M = 48;
+      for (let q = 1; q <= M; q++) {
+        const f = Math.PI * q / M, c = Math.cos(f), s = Math.sin(f), run = r * f * co / si;
+        x = x0 + ax * run + bx * r * s; y = y0 + ay * run + by * r * s; z = z0 + r * (1 - c);
+        const T = [co * ax + si * c * bx, co * ay + si * c * by, si * s], G = [-s * bx, -s * by, c];   // along, and out of the face
+        const w = [G[1] * T[2] - G[2] * T[1], G[2] * T[0] - G[0] * T[2], G[0] * T[1] - G[1] * T[0]], wl = Math.hypot(...w) * face;
+        put(w[0] / wl, w[1] / wl, w[2] / wl, 5 * Math.PI * r / si / M);
+      }
+      face = -face; cur = nx;
+    }
+    let w = 0;
+    for (let j = 0; j < S; j++) {
+      const d = len * j / (S - 1); while (w < rows.length - 2 && rows[w + 1][6] < d) w++;
+      const A = rows[w], B = rows[w + 1], f = clamp((d - A[6]) / (B[6] - A[6] || 1), 0, 1), g = q => A[q] + (B[q] - A[q]) * f;
+      for (let i = 0; i < S; i++) { const h = (i / (S - 1) - 0.5) * o.ribWidth, k = (j * S + i) * 3; for (let q = 0; q < 3; q++) p[k + q] = g(q) + g(q + 3) * h; }
     }
     this.prev.set(p); this.restFromCurrent(); this.home.set(p);
   }
@@ -946,6 +1015,11 @@ function camInfoFor(c) {
 }
 let lineBuf = lineCols.map(() => new Float32Array(30000));
 let lastLinesMs = 0, lastLinesAt = 0, previewNote = '';
+function maskEdge(test, pts, uvs, a, b, out) {   // the point between a (inside) and b (outside) where the mask ends
+  let lo = 0, hi = 1; const mix = (A, i, k, n, t) => A[i * n + k] + (A[k + b * n] - A[i * n + k]) * t;
+  for (let s = 0; s < 6; s++) { const m = (lo + hi) / 2; test(mix(uvs, a, 0, 2, m), mix(uvs, a, 1, 2, m)) ? lo = m : hi = m; }
+  for (let k = 0; k < 3; k++) out.push(mix(pts, a, k, 3, lo));
+}
 function updateLiveLines() {
   const t0 = performance.now();
   previewNote = '';
@@ -974,7 +1048,13 @@ function updateLiveLines() {
         for (let c = 0; c <= cnt; c++) {
           const ok = c < cnt && pc.test(uvs[c * 2], uvs[c * 2 + 1]);
           if (ok && start < 0) start = c;
-          if (!ok && start >= 0) { if (c - start > 1) push(pc.li, pts.subarray(start * 3, c * 3)); start = -1; }
+          if (!ok && start >= 0) {   // v17: run each piece right up to the mask's edge, so no bare patch shows where the colour changes
+            const q = [];
+            if (start > 0) maskEdge(pc.test, pts, uvs, start, start - 1, q);
+            for (let k = start * 3; k < c * 3; k++) q.push(pts[k]);
+            if (c < cnt) maskEdge(pc.test, pts, uvs, c - 1, c, q);
+            push(pc.li, q); start = -1;
+          }
         }
       }
     });
@@ -1128,8 +1208,18 @@ function tbSync() {
   controls.mouseButtons.LEFT = one ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
   glCanvas.style.cursor = TB.view ? (one ? 'move' : 'grab') : '';
 }
+// v17: a second finger during a touch stroke means "move the view": drop the stroke and give both fingers to the camera
+let handing = false;
 stage.addEventListener('pointerdown', e => {
-  if (mode !== 'sculpt' || e.target !== glCanvas) return;
+  if (handing || mode !== 'sculpt' || e.target !== glCanvas) return;
+  if (stroke && stroke.touch && e.pointerType === 'touch' && e.pointerId !== stroke.id) {
+    const { id, x, y, t0 } = stroke; cloth.grab = null; stroke = null;
+    if (performance.now() - t0 < 350) { restore(undoStack.pop()); redoStack.length = 0; } else markSurf();
+    pointer.inside = false; ring.visible = ringM.visible = false;
+    handing = true;
+    glCanvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0, buttons: 1, bubbles: true, cancelable: true }));
+    handing = false; return;
+  }
   if (e.button !== 0 || e.altKey || TB.view || !e.isPrimary || stroke) return;   // v11: primary pointer only (iPhone)
   setNdc(e); updateSheetIfDirty();
   const hit = raycast();
@@ -1139,11 +1229,12 @@ stage.addEventListener('pointerdown', e => {
   pointer.pressure = e.pointerType === 'pen' ? (e.pressure || 0.5) * 1.6 : 1;
   pointer.shift = e.shiftKey !== TB.inv;
   pushUndo();
-  stroke = { id: e.pointerId, tool: P.tool, hit, last: performance.now() };
+  stroke = { id: e.pointerId, tool: P.tool, hit, last: performance.now(), touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY, t0: performance.now() };
   if (P.tool === 'grab') startGrab(hit);
 }, true);
 glCanvas.addEventListener('pointermove', e => {
   setNdc(e); pointer.inside = true; pointer.moved = true; pointer.shift = e.shiftKey !== TB.inv;
+  if (stroke && e.pointerId === stroke.id) { stroke.x = e.clientX; stroke.y = e.clientY; }
   if (stroke && e.pointerType === 'pen') pointer.pressure = (e.pressure || 0.5) * 1.6;
 });
 glCanvas.addEventListener('pointerleave', () => { pointer.inside = false; ring.visible = false; ringM.visible = false; });
@@ -1796,6 +1887,7 @@ function setMode(m) {
   mode = m;
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   const plot = m === 'plot';
+  $('#app').classList.toggle('plotting', plot);
   plotCanvas.style.display = plot ? 'block' : 'none';
   glCanvas.style.visibility = plot ? 'hidden' : 'visible';
   $('#tip').style.display = plot ? 'none' : 'block';
@@ -1833,7 +1925,7 @@ function svgOut(R) {
     parts.push('</g>\n');
   });
   parts.push('</svg>\n');
-  download(`makerlines_${stamp()}.svg`, parts.join(''), 'image/svg+xml');
+  download(`rumplepuss_${stamp()}.svg`, parts.join(''), 'image/svg+xml');
   setStatus('SVG saved');
 }
 async function exportGcode() { return pinnedExport(gcodeOut); }
@@ -1842,7 +1934,7 @@ function gcodeOut(R) {
   const X = x => f(x + P.gOffX), Y = y => f((P.gFlipY ? pd.h - y : y) + P.gOffY);
   const dwell = P.gDwell > 0 ? `\nG4 P${P.gDwell}` : '';
   const up = P.gUp + dwell, down = P.gDown + dwell;
-  const L = [`; makerlines plot ${pd.w.toFixed(1)}x${pd.h.toFixed(1)} mm`, 'G21 ; mm', 'G90 ; absolute', up];
+  const L = [`; rumplepuss plot ${pd.w.toFixed(1)}x${pd.h.toFixed(1)} mm`, 'G21 ; mm', 'G90 ; absolute', up];
   R.layers.forEach((Ly, i) => {
     L.push(`; ---- layer ${Ly.num}: ${Ly.name} ----`);
     if (i > 0) L.push('; (pause here to change pen if you like)');
@@ -1854,12 +1946,12 @@ function gcodeOut(R) {
     }
   });
   L.push(`G0 X${f(P.gOffX)} Y${f(P.gOffY)}`, '; end');
-  download(`makerlines_${stamp()}.gcode`, L.join('\n') + '\n', 'text/plain');
+  download(`rumplepuss_${stamp()}.gcode`, L.join('\n') + '\n', 'text/plain');
   setStatus('G-code saved');
 }
 function saveViewPNG() {   // v09: screen cap of the sculpt view, for documenting a build
   updateSheetIfDirty(); renderer.render(scene, cam);
-  glCanvas.toBlob(b => download(`makerlines_view_${stamp()}.png`, b, 'image/png'));
+  glCanvas.toBlob(b => download(`rumplepuss_view_${stamp()}.png`, b, 'image/png'));
   setStatus('view saved');
 }
 async function exportPNG() { return pinnedExport(pngOut); }
@@ -1869,7 +1961,7 @@ function pngOut(R) {
   const ctx = c.getContext('2d'); ctx.fillStyle = '#f5f2ea'; ctx.fillRect(0, 0, c.width, c.height);
   ctx.setTransform(s, 0, 0, s, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = P.weight === 'marker' ? P.lineW : P.pen;
   for (const L of R.layers) { ctx.strokeStyle = L.ink; ctx.beginPath(); for (const p of L.paths) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); } ctx.stroke(); }
-  c.toBlob(b => download(`makerlines_${stamp()}.png`, b, 'image/png'));
+  c.toBlob(b => download(`rumplepuss_${stamp()}.png`, b, 'image/png'));
 }
 
 /* ---------------- save / load ---------------- */
@@ -1885,13 +1977,14 @@ function sceneJSON() {
   });
 }
 function loadScene(txt) {
-  const d = JSON.parse(txt); if (d.app !== 'makerlines') throw new Error('not a makerlines scene');
+  const d = JSON.parse(txt); if (d.app !== 'makerlines') throw new Error('not a Rumplepuss scene');
   const fams = d.P.fam || [];
   Object.assign(P, structuredClone(DEF), d.P);
   P.fam = [famDefaults(fams[0] || {}), famDefaults(fams[1] || { on: false })];
   if ((P.maskInk || []).join() === '#d3322b,#1f8a4c,#2458d6') P.maskInk = [...DEF.maskInk];   // v15: old default inks -> the new matching ones
-  if (P.fam[0].ink === '#151515') P.fam[0].ink = '#ff7a45';
-  if (P.fam[1].ink === '#1d45b8') P.fam[1].ink = '#3db3ff';
+  const preV17 = !('isRibbon' in d.P);   // black lines in a v17 file are meant to be black
+  if (preV17 && P.fam[0].ink === '#151515') P.fam[0].ink = '#ff7a45';
+  if (preV17 && P.fam[1].ink === '#1d45b8') P.fam[1].ink = '#3db3ff';
   rebindFamUI();
   cloth.setRes(d.cloth.S);
   cloth.pos.set(unb64(d.cloth.pos, Float32Array)); cloth.prev.set(cloth.pos);
@@ -1990,7 +2083,7 @@ function when(elm, fn) { conds.push([elm, fn]); }
 function refreshUI() {
   for (const f of refreshers) f();
   for (const [e, fn] of conds) e.style.display = fn() ? '' : 'none';
-  const sb = $('#simBtn'); sb.textContent = P.running ? '❚❚ Sim running' : '▶ Frozen — play sim'; sb.className = 'btn ' + (P.running ? 'run' : 'frz');
+  const sb = $('#simBtn'); sb.textContent = innerWidth <= 600 ? (P.running ? '❚❚ Sim' : '▶ Sim') : P.running ? '❚❚ Sim running' : '▶ Frozen — play sim'; sb.className = 'btn ' + (P.running ? 'run' : 'frz');
   sphereVis.visible = P.sphere; sphereVis.position.set(P.sphereX, P.sphereY, P.sphereZ); sphereVis.scale.setScalar(P.sphereR);
   floorVis.visible = P.floor; floorVis.position.y = P.floorY;
   persp.fov = P.fov; persp.updateProjectionMatrix();
@@ -2026,8 +2119,18 @@ const onDisp = () => { if (P.amp !== 0) ensureNoise(NOISE.R || 512); markSurf();
     ['flag', 'Flag in wind', 'pinned side, turbulence'],
     ['ball', 'Closed ball', 'cloth sewn shut: pull, poke, squash'],
     ['puss', 'Rumplepuss logo', 'ball + ears, bold yarn lines, A4 ready'],
+    ['ribbon', 'Ribbon', 'one long ribbon, lines run along it'],
   ];
   for (const [id, t, d] of list) { const e = el('button', 'preset', `<b>${t}</b><span>${d}</span>`); e.onclick = () => applyPreset(id); g.append(e); }
+  const rb = el('div'); b.append(rb); when(rb, () => P.isRibbon);
+  const redo1 = (undoIt) => { if (undoIt) pushUndo(); makeRibbon(); };
+  rb.append(el('div', 'sub', 'Ribbon'));
+  slider(rb, 'Passes', P, 'ribPasses', 3, 18, 1, () => redo1());
+  slider(rb, 'Width', P, 'ribWidth', 0.06, 0.5, 0.01, () => redo1());
+  slider(rb, 'Curl at the bends', P, 'ribCurl', 0, 1, 0.01, () => redo1());
+  slider(rb, 'Second colour', P, 'ribPink', 0, 1, 0.01, () => redo1());
+  buttons(rb, [['New ribbon', () => { pushUndo(); P.ribSeed = 1 + Math.floor(Math.random() * 9999); makeRibbon(); viewPreset('sqFront'); fitToFrame(framePad()); refreshUI(); }]]);
+  note(rb, 'These rebuild the ribbon, so pull and sculpt it after. Line count and inks are in <b>Lines</b>.');
   note(b, 'Workflow: shape the cloth → freeze → tune lines → <b>Plot</b> tab → download SVG / G-code.<br><a href="card.html" target="_blank" rel="noopener" style="color:var(--ac)">How it works, with Rumplepuss ↗</a>');
 }
 /* --- Brush --- */
@@ -2215,7 +2318,7 @@ function onPaper() { updateFrame(); sceneVersion++; if (mode === 'plot') { plotV
   const fileIn = el('input'); fileIn.type = 'file'; fileIn.accept = '.json,application/json'; fileIn.style.display = 'none';
   fileIn.onchange = async () => { const f = fileIn.files[0]; if (!f) return; try { loadScene(await f.text()); setStatus('scene loaded'); } catch (e) { setStatus('load failed: ' + e.message); } fileIn.value = ''; };
   b.append(fileIn);
-  buttons(b, [['Save scene', () => download(`makerlines_scene_${stamp()}.json`, sceneJSON(), 'application/json')], ['Load scene', () => fileIn.click()]]);
+  buttons(b, [['Save scene', () => download(`rumplepuss_scene_${stamp()}.json`, sceneJSON(), 'application/json')], ['Load scene', () => fileIn.click()]]);
   note(b, 'Your work also autosaves in this browser.');
 }
 {
@@ -2327,6 +2430,7 @@ function viewPreset(v) {
   if (cam === orthoCam) { orthoCam.zoom = 1; orthoCam.updateProjectionMatrix(); }
   controls.update(); markLines();
 }
+const framePad = () => P.isRibbon ? 1.3 : 0.93;   // v17: a ribbon runs off the page
 function fitToFrame(pad = 0.93) {
   updateSheetIfDirty();
   const S = dispSurf, n = S.M * S.M, stride = Math.max(1, Math.floor(n / 6000));
@@ -2361,7 +2465,7 @@ function famSet(fi, o) { Object.assign(P.fam[fi], famDefaults(fi === 1 ? { on: f
 function baseReset(S = 72) {
   pushUndo();
   Object.assign(P, { running: true, gravity: 0, stretch: 1, compress: 0.35, shear: 0.6, bend: 0.04, damping: 0.985, iters: 10, substeps: 1,
-    pins: 'none', floor: false, sphere: false, turb: 0, anchor: 0.06, plastic: 0.04, amp: 0.07, dispType: 'fbm', scale: 2.6, octaves: 4, rough: 0.5, warp: 0.6,
+    isRibbon: false, pins: 'none', floor: false, sphere: false, turb: 0, anchor: 0.06, plastic: 0.04, amp: 0.07, dispType: 'fbm', scale: 2.6, octaves: 4, rough: 0.5, warp: 0.6,
     useMask: false, maskInvert: false, edgeFade: 0, outline: true, silhouette: false, dispDir: 'normal', closed: false, weight: 'pen',
     maskCh: 0, noiseCh: 0, brushMask: 'off' });
   P.simRes = S; cloth.setRes(S); masks.forEach((m, c) => { m.fill(0); touchMask(c); });
@@ -2369,6 +2473,14 @@ function baseReset(S = 72) {
 }
 function settle(n) { for (let i = 0; i < n; i++) cloth.step(1 / 60); }
 function applyPreset(id) { inPreset = true; try { applyPreset0(id); } finally { inPreset = false; } }
+// v17: build the ribbon from its settings; the pink parts are the first mask, so they can be repainted by hand
+function makeRibbon() {
+  cloth.ribbon(P); cloth.setHome();
+  const rnd = mulberry32(P.ribSeed * 31 + 3), n = Math.round(P.ribPasses), on = [], m = masks[0];
+  for (let k = 0; k < n * 2; k++) on.push(rnd() < P.ribPink);
+  for (let j = 0; j < MR; j++) m.fill(on[Math.min(on.length - 1, Math.floor(j / MR * on.length))] ? 1 : 0, j * MR, (j + 1) * MR);
+  touchMask(0); markSurf();
+}
 function applyPreset0(id) {
   baseReset();
   let fit = true;
@@ -2422,6 +2534,14 @@ function applyPreset0(id) {
       cloth.applyPins('left'); P.pins = 'left';
       Object.assign(P, { anchor: 0, turb: 0.7, turbScale: 1.1, compress: 0.05, bend: 0.01, gravity: 0.6, amp: 0.02, scale: 6, damping: 0.99 });
       famSet(0, { count: 200, glue: 1, az: 90 }); settle(150); viewPreset('high'); break;
+    case 'ribbon': {
+      P.isRibbon = true; P.simRes = 160; cloth.setRes(160);
+      Object.assign(P, { amp: 0, anchor: 0.12, plastic: 0.05, compress: 0.6, bend: 0.08, outline: true, silhouette: false, running: false, ribPasses: 14, ribWidth: 0.24, ribCurl: 1, ribSeed: 6, ribPink: 0.3,
+        paper: 'A4', landscape: false, margin: 15, pen: 0.3, thin: true });
+      famSet(0, { count: 16, az: 90, el: 0, glue: 1, ink: '#151515', maskClip: 'outside' });
+      famSet(1, { on: true, count: 16, az: 90, el: 0, glue: 1, ink: '#ff4fc3', maskClip: 'inside' });
+      makeRibbon(); updateFrame(); viewPreset('sqFront'); break;
+    }
     case 'ball': case 'puss': {
       P.closed = true; P.simRes = 80; cloth.setRes(80); cloth.ball(0.62, -0.08);
       Object.assign(P, { amp: 0, anchor: 0.12, plastic: 0.05, compress: 0.6, bend: 0.08, outline: false, silhouette: true });
@@ -2458,7 +2578,7 @@ function applyPreset0(id) {
     }
   }
   cloth.setHome(); ensureNoise(512); applyAll();
-  if (fit) { updateSheetIfDirty(); fitToFrame(); }
+  if (fit) { updateSheetIfDirty(); fitToFrame(framePad()); }
   setStatus('preset: ' + id + (P.running ? ' · sim running (Space to freeze)' : ' · frozen (Space to run sim)'));
 }
 
@@ -2483,7 +2603,7 @@ $('#tbTop').onclick = () => { viewPreset('top'); fitToFrame(); };
 $('#tbFront').onclick = () => { viewPreset('sqFront'); fitToFrame(); };
 $('#tbSide').onclick = () => { viewPreset('side'); fitToFrame(); };
 $('#tbBack').onclick = () => { viewPreset('back'); fitToFrame(); };
-function printView() { if (pin) { backToPlot(); setStatus('print view (pinned plot camera)'); } else { viewPreset(homeView); fitToFrame(); setStatus('print view (the preset\'s view; the first download pins it)'); } }
+function printView() { if (pin) { backToPlot(); setStatus('print view (pinned plot camera)'); } else { viewPreset(homeView); fitToFrame(framePad()); setStatus('print view (the preset\'s view; the first download pins it)'); } }
 $('#tbPrint').onclick = printView; $('#tbSetPrint').onclick = $('#useViewBtn').onclick = setPrintView; $('#pinUndoBtn').onclick = undoPrintView;
 $('#tbSnap').onclick = () => { TB.snap = !TB.snap; tbSync(); };
 function toggleSym() { P.sym = !P.sym; refreshUI(); tbSync(); setStatus(P.sym ? 'mirror on: strokes copy left ↔ right' : 'mirror off'); }
@@ -2572,7 +2692,10 @@ buildRail(); buildStrip();
 resize();
 let restored = false;
 try { const s = localStorage.getItem('makerlines.autosave'); if (s) { loadScene(s); restored = true; } } catch (e) { console.warn('autosave ignored', e); localStorage.removeItem('makerlines.autosave'); }
-if (!restored) { ensureNoise(512); applyPreset('silk'); undoStack = []; }
+if (!restored) { ensureNoise(512); applyPreset(innerWidth <= 600 ? 'puss' : 'silk'); undoStack = []; }   // v17: phones open on the cat
+{ // v17: say how to move, once per visit, until the first touch or two
+  const h = $('#hint'); h.classList.add('on'); let n = 0;
+  stage.addEventListener('pointerup', () => { if (++n > 1) h.classList.remove('on'); }); }
 setStatus(restored ? 'restored your last session' : 'grab the cloth and pull — then hit Plot');
 requestAnimationFrame(frame);
 window.__ml = { masks, touchMask, maskOp, fillText, pinsFromMask, loadScene, svgOut, undo, redo, pushUndo, linePieces, get stroke() { return stroke; }, renderNow: () => { updateSheetIfDirty(); if (linesDirty) { updateLiveLines(); linesDirty = false; } controls.update(); renderer.render(scene, cam); }, fitToFrame, P, cloth, computePlot, get plotResult() { return plotResult; }, setMode, applyPreset, plotView, drawPlot, refreshUI, markSurf, markLines, viewPreset, exportSVG, sceneJSON, plotCamera, setPrintView, printView, get pin() { return pin; }, get cam() { return cam; } };

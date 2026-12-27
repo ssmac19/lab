@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rumplepuss · Maker Lines | Cloth to pen plotter</title>
-<meta name="description" content="Pull cloth into a shape, slice it into lines and plot it with real pens. How Maker Lines drew Rumplepuss, the yarn cat.">
-<meta property="og:title" content="Rumplepuss · Maker Lines">
+<title>Rumplepuss | Cloth to pen plotter</title>
+<meta name="description" content="Pull cloth into a shape, slice it into lines and plot it with real pens. How Rumplepuss, the yarn cat, was drawn.">
+<meta property="og:title" content="Rumplepuss">
 <meta property="og:description" content="Pull cloth into a shape, slice it into lines and plot it with real pens.">
 <meta property="og:image" content="https://webexperiments.smacadams.com/makerlines/img/share.jpg">
 <meta property="og:image:alt" content="The Rumplepuss yarn cat logo beside a drawing in two blue markers">
@@ -12,8 +12,15 @@
 <meta name="theme-color" content="#fdf2e6">
 <link rel="icon" href="img/favicon-puss.png" type="image/png">
 <link rel="apple-touch-icon" href="img/apple-touch-puss.png">
+<script>
+// dark or light: the reader's pick (button, top right), otherwise what their device is set to
+let pick; try { pick = localStorage.getItem('makerlines-look'); } catch (e) {}
+document.documentElement.dataset.look = pick || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
 <style>
-:root{--bg:#fdf2e6;--ink:#16130d;--mu:#665d50;--b1:#55558f;--b2:#5b9be3;--ln:#e2d3c0;--pv:#7979a8;--po:#ffa845}
+:root{color-scheme:light;--btn:#55558f;--bh:#16130d;--bt:#fff;--bg:#fdf2e6;--ink:#16130d;--mu:#665d50;--b1:#55558f;--b2:#5b9be3;--ln:#e2d3c0;--pv:#7979a8;--po:#ffa845}
+[data-look=dark]{color-scheme:dark;--bg:#14131a;--ink:#ece6dc;--mu:#a39c93;--b1:#a9a9da;--ln:#35323f;--btn:#7979a8;--bh:#ffa845;--bt:#100f16}
+[data-look=dark] figure img{filter:brightness(.78)}[data-look=dark] .end img{filter:invert(.9)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
 main{width:min(1120px,90%);margin:auto}a{color:inherit;text-underline-offset:4px}
 nav,footer{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;font-size:14px}
@@ -23,7 +30,8 @@ img,video{display:block;width:100%;height:auto;border-radius:14px}
 header{display:grid;grid-template-columns:1fr 1.15fr;gap:6%;align-items:center;padding:clamp(12px,3vw,36px) 0 clamp(36px,6vw,80px)}
 h1{background:var(--pv);border-radius:22px;padding:clamp(22px,4vw,40px);width:min(400px,88%)}h1 img{width:100%;border-radius:0}
 .lead{font-size:20px;line-height:1.45;margin-top:28px}
-.btn{display:inline-block;background:var(--b1);color:#fff;font-weight:700;text-decoration:none;border-radius:999px;padding:13px 24px;margin-top:6px}.btn:hover{background:var(--ink)}
+.btn{display:inline-block;background:var(--btn);color:var(--bt);font-weight:700;text-decoration:none;border-radius:999px;padding:13px 24px;margin-top:6px}.btn:hover{background:var(--bh)}
+.look{font:inherit;color:inherit;background:none;border:1px solid var(--mu);border-radius:999px;min-height:40px;padding:0 16px;cursor:pointer}.look:hover{background:var(--ink);color:var(--bg)}
 section{border-top:3px solid var(--ink);padding:clamp(30px,5vw,64px) 0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:26px}
@@ -33,11 +41,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:20px 0 0}dt{f
 footer{border-top:1px solid var(--ln);color:var(--mu)}
 @media(max-width:720px){header,.two{grid-template-columns:1fr;gap:28px}.pair{gap:10px}h1{width:min(300px,80%)}}
 </style></head><body><main>
-<nav><a href="../">&larr; Web Experiments</a><span>smacadams</span></nav>
+<nav><a href="../">&larr; Web Experiments</a><button class="look" type="button"></button></nav>
 <header>
   <div><h1><img src="img/rumplepuss-logo-full.svg" width="1014" height="1066" alt="Rumplepuss"></h1>
-  <p class="lead">A ball of cloth, two ears pulled out of it, and lines wrapped around the lot. Drawn in Maker Lines, a browser tool that turns cloth into pen plotter drawings.</p>
-  <a class="btn" href="index.html">Open Maker Lines</a></div>
+  <p class="lead">A ball of cloth, two ears pulled out of it, and lines wrapped around the lot. Drawn in a browser tool that turns cloth into pen plotter drawings.</p>
+  <a class="btn" href="index.html">Open Rumplepuss</a></div>
   <figure><video controls muted loop playsinline preload="metadata" poster="img/rumplepuss-poster.jpg" width="720" height="720" src="img/rumplepuss.mp4" aria-label="A cloth ball grows cat ears, turns, then is drawn line by line in two blues"></video>
   <figcaption>Ball, ears, then two pens. Dark blue runs one way and light blue the other.</figcaption></figure>
 </header>
@@ -58,8 +66,12 @@ footer{border-top:1px solid var(--ln);color:var(--mu)}
   <p>Type a layer's number into the Layers tab of the iDraw or AxiDraw extension in Inkscape to plot only that pen.</p>
 </section>
 <section class="end"><img src="img/puss-peek.svg" width="898" height="1174" alt="Rumplepuss peeking over a ball of yarn">
-  <div><h2>Make your own cat</h2><p>Pick <b>Rumplepuss logo</b> under Start from, pull the ears around, then open Plot and download the SVG.</p><a class="btn" href="index.html">Open Maker Lines</a></div></section>
-<footer><span>Maker Lines, an experiment by smacadams</span><a href="../">All experiments</a></footer>
+  <div><h2>Make your own cat</h2><p>Pick <b>Rumplepuss logo</b> under Start from, pull the ears around, then open Plot and download the SVG.</p><a class="btn" href="index.html">Open Rumplepuss</a></div></section>
+<footer><span>Rumplepuss, an experiment by smacadams</span><a href="../">All experiments</a></footer>
 </main><script>
+const root = document.documentElement, look = document.querySelector('.look'), tint = document.querySelector('meta[name="theme-color"]');
+function paint() { const dark = root.dataset.look === 'dark'; look.textContent = dark ? 'Light' : 'Dark'; look.setAttribute('aria-label', dark ? 'Switch to light' : 'Switch to dark'); tint.content = dark ? '#14131a' : '#fdf2e6'; }
+look.onclick = () => { root.dataset.look = root.dataset.look === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('makerlines-look', root.dataset.look); } catch (e) {} paint(); };
+paint();
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelector('video').play().catch(() => {});
 </script></body></html>
