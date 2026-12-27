@@ -110,7 +110,29 @@ fieldset:has(#ascii:not([hidden])) #ascii:has(#words[hidden]) small{display:none
 @media(min-width:1001px) and (max-height:760px){
 fieldset{padding:7px 0;gap:7px}legend{font-size:16px}#ascii:not([hidden]){padding:6px;gap:6px}#record{padding:7px}
 }
-</style><header><svg width="55" viewBox="0 0 60 52" aria-hidden="true"><path fill="currentColor" d="M30 5C7 -6 -3 8 6 26Q11 55 19 49C24 47 23 29 30 29S36 58 45 48Q51 43 54 26C63 3 47 -4 30 5"/></svg><h1>Tooth Booth</h1><b class="serial">TB–01 · v02<br>3D LOOP STUDIO</b><i class="vent"></i><button id="load">＋ Open GLB</button><input type="file" id="file" accept=".glb" hidden></header>
+</style><style>
+.bank{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0}
+.bank button{padding:7px 2px;font-size:12px;min-height:32px;border-radius:8px;overflow:hidden;text-overflow:ellipsis}
+.bank button[aria-pressed=true]{background:linear-gradient(#1d298a,#354ac2);color:white;border-color:#162380;box-shadow:inset 0 2px 4px #10175180,0 1px white;transform:none}
+.bank button:focus-visible{outline:3px solid #f39800;outline-offset:1px}
+#finishBank,#sizeBank,#fpsBank{grid-template-columns:repeat(3,minmax(0,1fr))}
+#motionBank{grid-column:1/-1;max-height:145px;overflow:auto;padding-bottom:4px}
+fieldset:first-child{grid-template-columns:1fr}
+fieldset:first-child label:last-child{grid-area:auto;position:absolute;top:10px;right:0}
+fieldset{position:relative;min-width:0}
+fieldset:first-child legend{min-height:21px}
+#finishBank{flex:1}#finishBank+input{height:56px;width:34px}
+#ascii:not([hidden]){grid-template-columns:1fr 1fr}
+#ascii .row,#ascii #words,#ascii label,#ascii small,#ascii:has(#words:not([hidden])) #patternBank{grid-column:1/-1}
+#ascii:not([hidden]):has(#words[hidden]){grid-template-columns:1.25fr 1fr}#ramp{min-width:0}#patternBank button{font-size:12px;padding-inline:1px}#patternBank{grid-template-columns:1.12fr 1fr}@media(max-width:370px){#patternBank,#ramp{grid-column:1/-1}}
+#sizeBank,#fpsBank{gap:3px}
+#sizeBank button,#fpsBank button{font-size:12px}
+#sizeBank:before,#fpsBank:before{grid-column:1/-1;font:11px Consolas,monospace;letter-spacing:.06em;color:#4c5261}
+#sizeBank:before{content:'SIZE / PX'}#fpsBank:before{content:'FPS'}
+@media(min-width:1001px){fieldset{padding:10px 0;gap:9px}aside{scrollbar-gutter:stable}#ascii:not([hidden]){padding:7px;gap:7px}}
+@media(min-width:1001px) and (max-height:805px){fieldset{padding:8px 0;gap:7px}.bank button{min-height:27px;padding:5px 1px}fieldset:first-child label:last-child{top:6px}}
+@media(max-width:1000px){.bank button{min-height:40px}fieldset:first-child label:last-child{top:14px}#ascii small{display:none}}
+</style><header><svg width="55" viewBox="0 0 60 52" aria-hidden="true"><path fill="currentColor" d="M30 5C7 -6 -3 8 6 26Q11 55 19 49C24 47 23 29 30 29S36 58 45 48Q51 43 54 26C63 3 47 -4 30 5"/></svg><h1>Tooth Booth</h1><b class="serial">TB–01 · v03<br>3D LOOP STUDIO</b><i class="vent"></i><button id="load">＋ Open GLB</button><input type="file" id="file" accept=".glb" hidden></header>
 <main><nav><b>TRAY</b><div id="tray"></div></nav>
 <section>
 <div id="stage"><div class="target"></div><canvas aria-label="3D view. Drag to orbit, shift-drag to pan, scroll to zoom."></canvas>
@@ -4667,7 +4689,37 @@ for(const id of ids)state[id]=val(el(id))
 const api=booth(canvas,state)
 let source,title,clips=[],recording=false,abort=false
 function say(s){el('status').classList.toggle('alert',!s.startsWith('Local session'));el('status').textContent=s}
+const banks=[...document.querySelectorAll('aside select')].map(select=>{
+ const bank=document.createElement('div')
+ bank.id=select.id+'Bank';bank.className='bank'
+ bank.setAttribute('role','group');bank.setAttribute('aria-label',select.getAttribute('aria-label'))
+ select.hidden=true;select.after(bank)
+ let first
+ return ()=>{
+  if(first!==select.options[0]){
+   first=select.options[0]
+   bank.replaceChildren(...Array.from(select.options,opt=>{
+    const button=document.createElement('button')
+    button.type='button';button.textContent=select.id==='fps'?opt.value:opt.text
+    button.title=opt.text;button.dataset.value=opt.value
+    button.onclick=()=>{
+     if(select.value===opt.value)return
+     select.value=opt.value
+     select.dispatchEvent(new Event(select.id==='motion'?'change':'input',{bubbles:true}))
+    }
+    return button
+   }))
+  }
+  for(const b of bank.children){
+   const active=String(b.dataset.value===select.value)
+   if(b.getAttribute('aria-pressed')!==active)b.setAttribute('aria-pressed',active)
+  }
+ }
+})
 function sync(){
+ banks.forEach(refresh=>refresh())
+ for(const id of ['play','time','reverse','duration'])el(id).disabled=state.motion==='still'||recording
+
  for(const id of ['yaw','zoom','tilt','light','duration']){
  const i=el(id);i.value=state[id];i.nextElementSibling.value=i.value+(id==='zoom'?'%':id==='duration'?' s':'°')}
  el('play').textContent=state.play?'Ⅱ':'▶';el('play').ariaLabel=state.play?'Pause':'Play'
@@ -4691,7 +4743,7 @@ for(const id of ids)el(id).oninput=e=>{
 }
 el('motion').onchange=e=>{
  state.motion=e.target.value;api.seek(0);state.play=state.motion!=='still'
- state.duration=Math.min(12,Math.max(.5,clips[+state.motion]?.duration||4))
+ if(clips[+state.motion])state.duration=Math.min(12,Math.max(.5,clips[+state.motion].duration))
  sync()
 }
 el('reset').onclick=()=>{Object.assign(state,{yaw:-28,tilt:22,x:0,y:0,zoom:91,pan:false});api.seek(0);sync()}

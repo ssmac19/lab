@@ -49,7 +49,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | bevelhell | `bevelhell/` | `E:\webExperiments\pr0ggi3z splash gen\bevelhell_vNN.html` → `index.html`, plus `bevelhell-engine.js`, `bevelhell-packs.js`, `bevelhell-ui.js` (Claude's; Astra's is `pr0ggiz`) |
 | ripfoam | `ripfoam/` | `E:\webExperiments\ripfoam\ripfoam_vNN.html` |
 | renderlab | `renderlab/` | `E:\webExperiments\renderlab\renderlab_vNN.html`, plus `assets/totem375dev_web.glb` and an `assets/assets.json` listing only Totem (never the teeth: origin not confirmed) |
-| tooth-booth | `tooth-booth/` | `E:/Houdini_labs/teeth_labs/tooth-booth/tooth-booth_vNN.html` (v02 ASCII, built by polish.cjs from ascii-base.html) |
+| tooth-booth | `tooth-booth/` | `E:/Houdini_labs/teeth_labs/tooth-booth/tooth-booth_vNN.html` (v03 buttons, built by buttons.cjs from v02) |
 
 Since 2026-12-24 the gallery uses nothing from busket except the favicon and og image. The old `webExpergies/` files stay there for old links and embeds.
 
