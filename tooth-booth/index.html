@@ -132,7 +132,14 @@ fieldset:first-child legend{min-height:21px}
 @media(min-width:1001px){fieldset{padding:10px 0;gap:9px}aside{scrollbar-gutter:stable}#ascii:not([hidden]){padding:7px;gap:7px}}
 @media(min-width:1001px) and (max-height:805px){fieldset{padding:8px 0;gap:7px}.bank button{min-height:27px;padding:5px 1px}fieldset:first-child label:last-child{top:6px}}
 @media(max-width:1000px){.bank button{min-height:40px}fieldset:first-child label:last-child{top:14px}#ascii small{display:none}}
-</style><header><svg width="55" viewBox="0 0 60 52" aria-hidden="true"><path fill="currentColor" d="M30 5C7 -6 -3 8 6 26Q11 55 19 49C24 47 23 29 30 29S36 58 45 48Q51 43 54 26C63 3 47 -4 30 5"/></svg><h1>Tooth Booth</h1><b class="serial">TB–01 · v03<br>3D LOOP STUDIO</b><i class="vent"></i><button id="load">＋ Open GLB</button><input type="file" id="file" accept=".glb" hidden></header>
+</style><style>
+#celPanel:not([hidden]){display:grid;gap:13px;padding:12px 9px;background:#e7e7dd;border-radius:10px;box-shadow:inset 0 1px 3px #39322438}
+#finishBank{grid-template-columns:repeat(4,minmax(0,1fr))}
+#finishBank button{font-size:12px;padding-inline:0}
+#finishBank #tint{width:100%;height:100%;min-height:27px;padding:0}
+#finishBank #tint:disabled{opacity:.45}
+@media(max-width:365px){#finishBank{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style><header><svg width="55" viewBox="0 0 60 52" aria-hidden="true"><path fill="currentColor" d="M30 5C7 -6 -3 8 6 26Q11 55 19 49C24 47 23 29 30 29S36 58 45 48Q51 43 54 26C63 3 47 -4 30 5"/></svg><h1>Tooth Booth</h1><b class="serial">TB–01 · v04<br>3D LOOP STUDIO</b><i class="vent"></i><button id="load">＋ Open GLB</button><input type="file" id="file" accept=".glb" hidden></header>
 <main><nav><b>TRAY</b><div id="tray"></div></nav>
 <section>
 <div id="stage"><div class="target"></div><canvas aria-label="3D view. Drag to orbit, shift-drag to pan, scroll to zoom."></canvas>
@@ -155,8 +162,11 @@ fieldset:first-child legend{min-height:21px}
 <small>Drag to orbit · Shift-drag to pan · Scroll to zoom</small>
 </fieldset>
 <fieldset><legend>Finish</legend>
-<div class="row"><select id="finish" aria-label="Surface"><option>X-ray</option><option selected>ASCII</option><option>Porcelain</option><option>Original</option><option>Flat</option><option>Wireframe</option></select><input type="color" aria-label="Material color" id="tint" value="#fff6e1"></div>
-<div id="ascii">
+<div class="row"><select id="finish" aria-label="Surface"><option>X-ray</option><option selected>ASCII</option><option>Porcelain</option><option>Cel</option><option>Original</option><option>Flat</option><option>Wireframe</option></select><input type="color" aria-label="Material color" id="tint" value="#fff6e1"></div>
+<div id="celPanel" hidden>
+<label>Bands<input type="range" id="bands" min="2" max="6" value="3"><output></output></label>
+<label>Ink<input type="range" id="ink" min="0" max="8" value="3"><output></output></label>
+</div><div id="ascii">
 <select id="pattern" aria-label="Text mode"><option>Shading</option><option>Words</option></select>
 <input id="ramp" aria-label="Characters from dark to light" value=".:-=+*#%@" maxlength="128" title="Characters from dark to light">
 <textarea id="words" aria-label="Words to repeat" hidden>TOOTH BOOTH </textarea>
@@ -211,6 +221,43 @@ fieldset:first-child legend{min-height:21px}
  #include <colorspace_fragment>
  }`
  })
+ const cel=new T.ShaderMaterial({
+  vertexShader:ray.vertexShader,
+  uniforms:{base:{value:new T.Color()},sun:{value:new T.Vector3()},bands:{value:3}},
+  fragmentShader:`varying vec3 n;varying vec3 v;
+  uniform vec3 base,sun;uniform float bands;
+  void main(){
+    vec3 N=normalize(n),V=normalize(v);
+    float d=dot(N,sun);
+    float tone=0.;
+    for(int i=1;i<6;i++){
+      if(float(i)>=bands)break;
+      float split=mix(-.64,1.04,float(i)/bands);
+      float soft=max(fwidth(d)*.5,.001);
+      tone+=smoothstep(split-soft,split+soft,d)/(bands-1.);
+    }
+    vec3 shadow=base*vec3(.23,.23,.38)+vec3(.006,.004,.018);
+    vec3 c=mix(shadow,base,tone);
+    float h=dot(N,normalize(sun+V));
+    float w=max(fwidth(h)*.6,.0005);
+    c=mix(c,vec3(1.),.84*smoothstep(.977-w,.977+w,h)*step(.05,d));
+    gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+  }`
+ })
+ const outline=new T.ShaderMaterial({
+  side:T.BackSide,uniforms:{width:{value:0}},
+  vertexShader:'uniform float width; '+ray.vertexShader.replace('v=-mvPosition.xyz;',`
+    vec2 dir=-transformedNormal.xy;
+    gl_Position.xy+=dir/max(length(dir),.001)*gl_Position.w*width;
+    v=-mvPosition.xyz;`),
+  fragmentShader:`void main(){
+    gl_FragColor=vec4(.009,.008,.028,1.);
+    #include <colorspace_fragment>
+  }`
+ })
+
+
  function dispose(o){
   const items=new Set()
   o.traverse(m=>{if(m.geometry)items.add(m.geometry);for(const mat of [m.material].flat())if(mat){items.add(mat);for(const x of Object.values(mat))if(x?.isTexture)items.add(x)}})
@@ -274,6 +321,21 @@ fieldset:first-child legend{min-height:21px}
   cam.lookAt(0,0,0);cam.zoom=state.zoom/100;cam.setViewOffset(1,1,-state.x,-state.y,1,1);cam.updateProjectionMatrix()
   key.position.set(Math.sin(state.light*rad),.8,Math.cos(state.light*rad))
   scene.background=state.alpha||state.finish==='ASCII'?null:new T.Color(state.bg)
+  if(state.finish==='Cel'){
+   cel.uniforms.base.value.set(state.tint)
+   cel.uniforms.sun.value.copy(key.position).transformDirection(cam.matrixWorldInverse)
+   cel.uniforms.bands.value=state.bands
+   scene.overrideMaterial=cel
+   render.render(scene,cam)
+   if(state.ink>0){
+    outline.uniforms.width.value=state.ink/256
+    scene.background=null
+    scene.overrideMaterial=outline
+    render.autoClear=false
+    try{render.render(scene,cam)}finally{render.autoClear=true}
+   }
+   compose();return
+  }
   scene.overrideMaterial=({'X-ray':ray,ASCII:clay,Porcelain:clay,Wireframe:wire,Flat:flat})[state.finish]||null
   if(scene.overrideMaterial===ray)ray.uniforms.ink.value.set(state.tint);else if(scene.overrideMaterial)scene.overrideMaterial.color.set(state.finish==='ASCII'?'#ffffff':state.tint)
   render.render(scene,cam);compose()
@@ -4683,7 +4745,7 @@ three/build/three.module.js:
 */
 
 }bootEngine();window.engineSource=bootEngine.toString()+ ";bootEngine();"</script><script>const $=s=>document.querySelector(s),el=id=>document.getElementById(id),canvas=$('canvas')
-const state={x:0,y:0,play:true,motion:'spin'}, ids='duration reverse yaw tilt zoom finish tint light alpha bg size fps pattern words columns ramp'.split(' ')
+const state={x:0,y:0,play:true,motion:'spin'}, ids='duration reverse yaw tilt zoom finish tint light alpha bg size fps pattern words columns ramp bands ink'.split(' ')
 const val=i=>i.type==='checkbox'?i.checked:i.type==='range'||['size','fps'].includes(i.id)?+i.value:i.value
 for(const id of ids)state[id]=val(el(id))
 const api=booth(canvas,state)
@@ -4710,7 +4772,9 @@ const banks=[...document.querySelectorAll('aside select')].map(select=>{
     return button
    }))
   }
+  if(select.id==='finish' && el('tint').parentNode!==bank)bank.append(el('tint'))
   for(const b of bank.children){
+   if(b.tagName!=='BUTTON')continue
    const active=String(b.dataset.value===select.value)
    if(b.getAttribute('aria-pressed')!==active)b.setAttribute('aria-pressed',active)
   }
@@ -4723,13 +4787,15 @@ function sync(){
  for(const id of ['yaw','zoom','tilt','light','duration']){
  const i=el(id);i.value=state[id];i.nextElementSibling.value=i.value+(id==='zoom'?'%':id==='duration'?' s':'°')}
  el('play').textContent=state.play?'Ⅱ':'▶';el('play').ariaLabel=state.play?'Pause':'Play'
+ el('celPanel').hidden=state.finish!=='Cel'
+ for(const id of ['bands','ink'])el(id).nextElementSibling.value=state[id]
  el('ascii').hidden=state.finish!=='ASCII'
  el('words').hidden=state.pattern!=='Words'
  el('ramp').hidden=state.pattern==='Words'
  el('cols').value=state.columns
  el('pan').setAttribute('aria-pressed',!!state.pan)
  el('tint').disabled=state.finish==='Original'
- el('light').disabled=!['Original','Porcelain','ASCII'].includes(state.finish)
+ el('light').disabled=!['Original','Porcelain','ASCII','Cel'].includes(state.finish)
  el('record').disabled=state.motion==='still'
 }
 state.tick=t=>{el('time').value=t*1000;el('clock').value=(t*state.duration).toFixed(2)+' / '+state.duration.toFixed(1)+'s'}
@@ -4738,7 +4804,7 @@ for(const id of ids)el(id).oninput=e=>{
  state[id]=val(e.target)
  if(id==='bg')state.alpha=el('alpha').checked=false
  if(id==='size')api.resize(state.size)
- if(id==='finish')state.tint=el('tint').value=state.finish==='X-ray'?'#b8ffeb':'#fff5e3'
+ if(id==='finish')state.tint=el('tint').value=state.finish==='X-ray'?'#b8ffeb':state.finish==='Cel'?'#ffcb47':'#fff5e3'
  sync()
 }
 el('motion').onchange=e=>{
