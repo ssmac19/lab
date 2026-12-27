@@ -68,4 +68,5 @@ window.EXPERIMENTS = [
     thumb: 'ripfoam/thumb.jpg' },
   { id: 'pr0ggiz', title: 'pr0GGi3Z Splash Factory', version: 'v03', isNew: true, url: 'pr0ggiz/', thumb: 'pr0ggiz/thumb.jpg' },
   { id: 'bevelhell', title: 'BeVeL HeLL', version: 'v01', isNew: true, url: 'bevelhell/', thumb: 'bevelhell/thumb.jpg' },
+  { id: 'tooth-booth', title: 'Tooth Booth', version: 'v01', isNew: true, url: 'tooth-booth/', thumb: 'tooth-booth/thumb.jpg' },
 ];

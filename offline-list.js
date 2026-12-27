@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 43,
+"mb": 44,
 "files": [
 "./",
 "bevelhell/",
@@ -114,7 +114,9 @@ window.OFFLINE = {
 "tilt/favicon_io/favicon-32x32.png",
 "tilt/favicon_io/favicon.ico",
 "tilt/favicon_io/site.webmanifest",
-"tilt/thumb.png"
+"tilt/thumb.png",
+"tooth-booth/",
+"tooth-booth/thumb.jpg"
 ],
 "cdn": [
 "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/+esm",
