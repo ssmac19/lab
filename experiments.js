@@ -18,7 +18,7 @@ window.EXPERIMENTS = [
   { id: 'krang-drag', title: 'Krang Draggable', version: 'v01', isNew: true,
     url: 'krang-drag/',
     thumb: 'krang-drag/thumb.png' },
-  { id: 'tear-wall', title: 'Tear Wall', version: 'v18', isNew: true,
+  { id: 'tear-wall', title: 'Tear Wall', version: 'v20', isNew: true,
     url: 'tear-wall/',
     thumb: 'tear-wall/thumb.png' },
   { id: 'tear-wall-screen', title: 'Tear Wall Screen', version: 'v04', isNew: true,
