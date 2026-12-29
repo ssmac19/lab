@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Tear Wall</title>
+<title>Tear Wall v18</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 /* Layout: full-bleed GPU canvas, one compact floating control slab top-left, hint bottom-left. Single dark world by choice. */
@@ -58,12 +58,20 @@ input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);
   #fab{top:auto;left:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px)}}
 #nogpu[hidden]{display:none}
 #nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-family:var(--f-mono);color:var(--muted);line-height:1.6}
+#pinPad{position:relative;width:min(100%,var(--pin-width,100%));margin-inline:auto;overflow:hidden;border-radius:6px}
+#pinRing{position:absolute;pointer-events:none;transform:translate(-50%,-50%);aspect-ratio:1;border:1px solid white;box-shadow:0 0 0 1px #0009;border-radius:50%;box-sizing:border-box}
+#pinView{position:static;width:100%;height:auto;background:#100d11;cursor:crosshair;border-radius:6px}
+#pinning [hidden]{display:none}
+#pinning .row{flex-wrap:wrap}
+#pinText{width:100%;background:#302b31;color:white;padding:6px;border:1px solid var(--line);border-radius:5px}
+#pinning small{color:var(--muted)}
+#pinInfo{float:right;color:var(--muted);text-transform:none}
 </style>
 
 <canvas id="c"></canvas>
 <button id="fab" aria-label="Show controls" hidden>☰ Controls</button>
 <div class="panel" id="panel">
-  <div class="head"><h1>Tear Wall</h1><button id="min" aria-label="Hide controls">–</button></div>
+  <div class="head"><h1>Tear Wall <small style="font:11px monospace;color:var(--muted)">v18</small></h1><button id="min" aria-label="Hide controls">–</button></div>
   <p class="sub">Grab and pull to stretch it until the fibers snap. Let go and it knits back together.</p>
   <div class="row"><span class="lbl">Stuff</span>
     <button data-stuff="sinew">Sinew</button>
@@ -103,6 +111,20 @@ input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);
     </div>
   </div>
   </div></details>
+  <details class="sec" id="pinning"><summary>Pinning <span id="pinInfo">Full edge</span></summary><div class="secb">
+    <div class="row"><span class="lbl">Edges</span><button id="fullPin" aria-pressed="true">Full edge</button><button id="cornerPin" aria-pressed="false">Corners only</button></div>
+    <div class="row"><span class="lbl">Mask</span><button data-pin="off" aria-pressed="true">Off</button><button data-pin="text">Text</button><button data-pin="image">Image</button><button data-pin="draw">Draw</button></div>
+    <div class="secb" id="pinTypography" hidden><input id="pinText" placeholder="Type to pin" aria-label="Pin text" maxlength="80">
+      <label class="sl"><span>Size</span><input id="pinFont" type="range" min="5" max="200" value="100"><output id="fontOut">100%</output></label>
+      <label class="sl"><span>Repeat</span><input id="pinCount" type="range" min="1" max="100" value="1"><output id="countOut">1×</output></label>
+    </div>
+    <div id="pinImage" class="row" hidden><button id="pickPin">Choose image</button><input hidden id="pinFile" type="file" accept="image/*"><button id="invertPin" aria-pressed="false">Invert</button>
+      <label class="sl" style="width:100%"><span>Scale</span><input id="pinScale" type="range" min="5" max="400" value="100"><output id="pinScaleValue">100%</output></label>
+    </div>
+    <div id="pinDraw" class="row" hidden><input type="range" id="pinSize" aria-label="Brush size" min="4" max="512" value="32"><button id="erasePin" aria-pressed="false">Erase</button><button id="clearPin">Clear</button></div>
+    <div id="pinPad"><canvas id="pinView" aria-label="Pin preview and drawing area"></canvas><i id="pinRing" hidden></i></div>
+    <small id="pinNote">Orange areas are pinned.</small>
+  </div></details>
   <details class="sec" id="sec-beh"><summary>Behavior</summary><div class="secb">
   <div class="sl"><span>Heal</span><input id="heal" type="range" min="0" max="2" step="0.05" value="1"><output id="o-heal">1.00</output></div>
   <div class="sl"><span>Strength</span><input id="b-strength" type="range" min="0.5" max="2" step="0.01" value="1"><output id="o-strength">1.00</output></div>
@@ -139,13 +161,14 @@ struct U { gw:f32, gh:f32, n:f32, heal:f32, mouse:vec2f, grab:vec2f, down:f32, m
 @group(0) @binding(2) var<storage, read_write> Pout: array<vec4f>;
 @group(0) @binding(3) var<storage, read> R: array<vec4f>;
 @group(0) @binding(4) var<storage, read_write> B: array<vec4f>;
+@group(0) @binding(5) var<storage, read> fixedPoints: array<u32>;
 
 @compute @workgroup_size(256) fn integrate(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= u32(u.n)) { return; }
   let gw = u32(u.gw); let gh = u32(u.gh);
   let col = i % gw; let row = i / gw;
   let r = R[i];
-  if (col == 0u || row == 0u || col == gw - 1u || row == gh - 1u) { Pin[i] = vec4f(r.xy, r.xy); return; }
+  if (fixedPoints[i] != 0u) { Pin[i] = vec4f(r.xy, r.xy); return; }
   let p = Pin[i]; let pos = p.xy;
   let b = B[i];
   var vel = (pos - p.zw) * clamp(0.988 + 0.007 * u.loose, 0.98, 0.998);
@@ -191,6 +214,7 @@ fn bc(pos: vec2f, q: vec2f, L: f32, k: f32, h: f32) -> vec2f {
   let gw = u32(u.gw); let gh = u32(u.gh);
   let col = i % gw; let row = i / gw;
   let p = Pin[i]; let pos = p.xy;
+  if (fixedPoints[i] != 0u) { Pout[i] = p; return; }
   var c = vec2f(0.0);
   if (col + 1u < gw) { c += bc(pos, Pin[i + 1u].xy, u.sx, 1.0, B[i].x); }
   if (col > 0u)      { c += bc(pos, Pin[i - 1u].xy, u.sx, 1.0, B[i - 1u].x); }
@@ -426,6 +450,7 @@ const simLayout = device.createBindGroupLayout({ entries: [
   { binding: 1, visibility: GS.COMPUTE, buffer: { type: 'storage' } },
   { binding: 2, visibility: GS.COMPUTE, buffer: { type: 'storage' } },
   { binding: 3, visibility: GS.COMPUTE, buffer: { type: 'read-only-storage' } },
+  { binding: 5, visibility: GS.COMPUTE, buffer: { type: 'read-only-storage' } },
   { binding: 4, visibility: GS.COMPUTE, buffer: { type: 'storage' } } ] });
 const drawLayout = device.createBindGroupLayout({ entries: [
   { binding: 0, visibility: GS.VERTEX | GS.FRAGMENT, buffer: { type: 'uniform' } },
@@ -519,6 +544,178 @@ function sizeCanvas() {
     { binding: 0, resource: heightTex.createView() }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: uBuf } }, { binding: 3, resource: restTex.createView() }, { binding: 4, resource: { buffer: palBuf } } ] });
 }
 
+const byId=id=>document.getElementById(id);
+const pinView=byId('pinView'), brush=document.createElement('canvas');
+brush.width=1024;brush.height=512;
+const ink=brush.getContext('2d'), pinModes=document.querySelectorAll('[data-pin]');
+let cornerOnly=false,pinMode='off',pinImg=null,invert=false,erase=false;
+const FIT = 380, FITW = 960, TW = 1024, TH = 512;
+const mk512 = () => { const c = document.createElement('canvas'); c.width = TW; c.height = TH; return c; };
+const loadImg = (url) => new Promise((res, rej) => { const im = new Image();
+  im.onload = () => res(im); im.onerror = () => rej(new Error('Could not read that image.')); im.src = url; });
+function maskFromImage(im) {
+  const cv = mk512(), g = cv.getContext('2d', { willReadFrequently: true });
+  let w = im.naturalWidth || 512, h = im.naturalHeight || 512;
+  const k = Math.min(FITW / w, FIT / h); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+  const x0 = 512 - (w >> 1), y0 = 256 - (h >> 1);
+  g.drawImage(im, x0, y0, w, h);
+  const d = g.getImageData(0, 0, TW, TH), p = d.data;
+  let transp = 0, tot = 0, edge = 0, ne = 0;
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+    const i = (y * TW + x) * 4; tot++; if (p[i + 3] < 250) transp++;
+    if (y === y0 || x === x0 || y === y0 + h - 1 || x === x0 + w - 1) { edge += (p[i] + p[i + 1] + p[i + 2]) / 765; ne++; } }
+  const useAlpha = transp > tot * 0.02, flip = !useAlpha && edge / Math.max(1, ne) > 0.5;
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+    const i = (y * TW + x) * 4;
+    const inBox = x >= x0 && x < x0 + w && y >= y0 && y < y0 + h;
+    let v = 0;
+    if (inBox) { v = useAlpha ? p[i + 3] : 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; if (flip) v = 255 - v; }
+    p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; }
+  g.putImageData(d, 0, 0);
+  cv.bounds=[x0,y0,w,h];
+  return cv;
+}
+function refreshPins(){
+  if(!sim)return;
+  const {gw,gh,flags,fixed,sx,sy,m,aspect}=sim;
+  const W=pinView.width,H=pinView.height,g=pinView.getContext('2d',{willReadFrequently:true});
+  g.fillStyle='black';g.fillRect(0,0,W,H);
+  if(pinMode==='text'){
+    const str=byId('pinText').value;
+    const count=+byId('pinCount').value;
+    g.font='900 100px Nunito, sans-serif';
+    const ratio=Math.max(.1,g.measureText(str).width/100);
+    // Fit whole words in a centered grid, then apply the requested scale.
+    let cols=1,fit=0;
+    for(let c=1;c<=count;c++){
+      const size=Math.min(.92*W/(c*ratio),.94*H/Math.ceil(count/c));
+      if(size>fit){cols=c;fit=size}
+    }
+    const rows=Math.ceil(count/cols),cellW=W/cols,cellH=H/rows;
+    const font=Math.min(H*.58,fit)*byId('pinFont').value/100;
+    g.font='900 '+font+'px Nunito, sans-serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillStyle='white';
+    for(let row=0;row<rows;row++){
+      const n=Math.min(cols,count-row*cols);
+      for(let col=0;col<n;col++)g.fillText(str,W/2+(col-(n-1)/2)*cellW,(row+.5)*cellH);
+    }
+  }else if(pinMode==='image' && pinImg){
+    const scale=Math.min(W/pinImg.bounds[2],H/pinImg.bounds[3])*byId('pinScale').value/100;
+    g.filter=invert?'invert(1)':'none';
+    const [x,y,w,h]=pinImg.bounds;
+    g.drawImage(pinImg,x,y,w,h,(W-TW*scale)/2+x*scale,(H-TH*scale)/2+y*scale,w*scale,h*scale);
+    g.filter='none';
+  }else if(pinMode==='draw') g.drawImage(brush,0,0,W,H);
+
+  const frame=g.getImageData(0,0,W,H),d=frame.data;
+  // Sample the visible wall at rest. The outer grid extends slightly past the viewport.
+  for(let y=0;y<gh;y++){
+    const v=Math.floor((y*sy-m)*H), topBottom=y===0||y===gh-1;
+    for(let x=0;x<gw;x++){
+      const u=Math.floor((x*sx-m)*W/aspect), side=x===0||x===gw-1;
+      const edge=cornerOnly ? side&&topBottom : side||topBottom;
+      flags[y*gw+x]=Number(edge || (u>=0&&u<W&&v>=0&&v<H&&d[4*(v*W+u)]>=128));
+    }
+  }
+  device.queue.writeBuffer(fixed,0,flags);
+  for(let i=0;i<d.length;i+=4){
+    const on=d[i]>=128;
+    d[i]=on?255:24;d[i+1]=on?131:21;d[i+2]=on?96:20;
+  }
+  g.putImageData(frame,0,0);
+  g.fillStyle=g.strokeStyle='#ff8360';g.lineWidth=8;
+  if(cornerOnly)for(const x of [0,W-14])for(const y of [0,H-14])g.fillRect(x,y,14,14);
+  else g.strokeRect(0,0,W,H);
+}
+function selectPins(mode){
+  pinMode=mode;
+  showBrush();
+  pinModes.forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.pin===mode));
+  for(const key of ['Typography','Image','Draw'])byId('pin'+key).hidden=(key==='Typography'?'text':key.toLowerCase())!==mode;
+  pressed('fullPin',!cornerOnly);pressed('cornerPin',cornerOnly);
+  byId('pinInfo').textContent=(cornerOnly?'Corners':'Full edge')+(mode==='off'?'':' + '+mode);
+  byId('pinNote').textContent=mode==='draw'?'Draw here. Orange areas are pinned.':'Orange areas are pinned.';
+  refreshPins();
+}
+byId('fullPin').onclick=()=>{cornerOnly=false;selectPins(pinMode)};
+byId('cornerPin').onclick=()=>{cornerOnly=true;selectPins(pinMode)};
+pinModes.forEach(btn=>btn.onclick=()=>selectPins(btn.dataset.pin));
+byId('pinText').oninput=refreshPins;
+byId('pickPin').onclick=()=>byId('pinFile').click();
+byId('pinFile').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  const url=URL.createObjectURL(file);
+  try{pinImg=maskFromImage(await loadImg(url));selectPins(pinMode)}
+  catch{byId('pinNote').textContent='Could not read image.'}
+  finally{URL.revokeObjectURL(url);e.target.value=''}
+};
+byId('pinScale').oninput=()=>{
+  byId('pinScaleValue').value=byId('pinScale').value+'%';
+  refreshPins();
+};
+byId('invertPin').onclick=()=>{invert=!invert;pressed('invertPin',invert);refreshPins()};
+byId('erasePin').onclick=()=>{erase=!erase;pressed('erasePin',erase)};
+byId('clearPin').onclick=()=>{ink.clearRect(0,0,1024,512);refreshPins()};
+let previousPin, pendingPin;
+function showBrush(e){
+  const ring=byId('pinRing'),rect=pinView.getBoundingClientRect();
+  ring.hidden=pinMode!=='draw';
+  ring.style.width=(100*byId('pinSize').value/1024)+'%';
+  ring.style.left=e?(e.clientX-rect.left)+'px':'50%';
+  ring.style.top=e?(e.clientY-rect.top)+'px':'50%';
+}
+byId('pinSize').oninput=()=>showBrush();
+pinView.onpointerleave=()=>byId('pinRing').hidden=true;
+function paintPin(e){
+  const rect=pinView.getBoundingClientRect(),a=pinView.width/pinView.height;
+  const w=Math.min(rect.width,rect.height*a),h=w/a;
+  const x=(e.clientX-rect.left-(rect.width-w)/2)*1024/w,y=(e.clientY-rect.top-(rect.height-h)/2)*1024/w;
+  ink.setTransform(1,0,0,a/2,0,0);
+  ink.globalCompositeOperation=erase?'destination-out':'source-over';
+  ink.strokeStyle='white';ink.lineCap='round';ink.lineWidth=+byId('pinSize').value;
+  ink.beginPath();ink.moveTo(...(previousPin||[x,y]));ink.lineTo(x,y);ink.stroke();
+  ink.resetTransform();previousPin=[x,y];
+  if(!pendingPin)pendingPin=requestAnimationFrame(()=>{pendingPin=0;refreshPins()});
+}
+pinView.onpointerdown=e=>{if(pinMode==='draw'){showBrush(e);pinView.setPointerCapture(e.pointerId);previousPin=null;paintPin(e)}};
+pinView.onpointermove=e=>{showBrush(e);if(pinView.hasPointerCapture(e.pointerId))paintPin(e)};
+const pressed=(id,on)=>byId(id).setAttribute('aria-pressed',String(on));
+function syncType(){
+  byId('fontOut').value=byId('pinFont').value+'%';
+  byId('countOut').value=byId('pinCount').value+'×';
+  refreshPins();
+}
+byId('pinFont').oninput=byId('pinCount').oninput=syncType;
+// The supplied mask preview includes a four-pixel edge indicator.
+// Keep only its interior so the edge toggle remains independent.
+const savedPins=TW_CFG.pins ?? {mode:'image',cornerOnly:false,invert:false,scale:100,
+  preview:true,data:'data:image/png;base64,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AQIECBAgQCChgACQcKjblpwRIECAAAECBAgQ+CMgAPyx8B0BAgRyCeiGAAECBAg8ERAAnqB4iQABAgQIECAQWUDtBN4JCADvdLxHgAABAgQIECBAIJmAAJBsoNt2nBEgQIAAAQIECBDYCggAWw9nBAgQyCGgCwIECBAg8EJAAHgB42UCBAgQIECAQEQBNRP4JCAAfBLyPgECBAgQIECAAIFEAgJAomFuW3FGgAABAgQIECBA4KeAAPDTxCsECBCILaB6AgQIECDwRkAAeIPjLQIECBAgQIBAJAG1EtgjIADsUXINAQIECBAgQIAAgSQCAkCSQW7bcEaAAAECBAgQIEDguYAA8NzFqwQIEIgpoGoCBAgQIPBBQAD4AORtAgQIECBAgEAEATUS2CsgAOyVch0BAgQIECBAgACBBAICQIIhbltwRoAAAQIECBAgQOC1gADw2sY7BAgQiCWgWgIECBAgsENAANiB5BICBAgQIECAwMwCaiNwREAAOKLlWgIECBAgQIAAAQLBBQSA4APclu+MAAECBAgQIECAwHsBAeC9j3cJECAQQ0CVBAgQIEBgp4AAsBPKZQQIECBAgACBGQXUROCogABwVMz1BAgQIECAAAECBAILCACBh7ct3RkBAgQIECBAgACBzwICwGcjVxAgQGBuAdURIECAAIEDAgLAASyXEiBAgAABAgRmElALgTMCAsAZNfcQIECAAAECBAgQCCogAAQd3LZsZwQIECBAgAABAgT2CQgA+5xcRYAAgTkFVEWAAAECBA4KCAAHwVxOgAABAgQIEJhBQA0EzgoIAGfl3EeAAAECBAgQIEAgoIAAEHBo25KdESBAgAABAgQIENgvIADst3IlAQIE5hJQDQECBAgQOCEgAJxAcwsBAgQIECBAYKSAvQlcERAArui5lwABAgQIECBAgEAwAQEg2MC25TojQIAAAQIECBAgcExAADjm5WoCBAjMIaAKAgQIECBwUkAAOAnnNgIECBAgQIDACAF7ErgqIABcFXQ/AQIECBAgQIAAgUACAkCgYW1LdUaAAAECBAgQIEDguIAAcNzMHQQIEBgrYHcCBAgQIHBBQAC4gOdWAgQIECBAgEBPAXsRqCEgANRQtAYBAgQIECBAgACBIAICQJBBbct0RoAAAQIECBAgQOCcgABwzs1dBAgQGCNgVwIECBAgcFFAALgI6HYCBAgQIECAQA8BexCoJSAA1JK0DgECBAgQIECAAIEAAgJAgCFtS3RGgAABAgQIECBA4LyAAHDezp0ECBDoK2A3AgQIECBQQUAAqIBoCQIECBAgQIBASwFrE6gpIADU1LQWAQIECBAgQIAAgckFBIDJB7QtzxkBAgQIECBAgACBawICwDU/dxMgQKCPgF0IECBAgEAlAQGgEqRlCBAgQIAAAQItBKxJoLaAAFBb1HoECBAgQIAAAQIEJhYQACYezrY0ZwQIECBAgAABAgSuCwgA1w2tQIAAgbYCVidAgAABAhUFBICKmJYiQIAAAQIECNQUsBaBFgICQAtVaxIgQIAAAQIECBCYVEAAmHQw27KcESBAgAABAgQIEKgjIADUcbQKAQIE2ghYlQABAgQIVBYQACqDWo4AAQIECBAgUEPAGgRaCQgArWStS4AAAQIECBAgQGBCAQFgwqFsS3JGgAABAgQIECBAoJ6AAFDP0koECBCoK2A1AgQIECDQQEAAaIBqSQIECBAgQIDAFQH3EmgpIAC01LU2AQIECBAgQIAAgckEBIDJBrItxxkBAgQIECBAgACBugICQF1PqxEgQKCOgFUIECBAgEAjAQGgEaxlCRAgQIAAAQJnBNxDoLWAANBa2PoECBAgQIAAAQIEJhIQACYaxrYUZwQIECBAgAABAgTqCwgA9U2tSIAAgWsC7iZAgAABAg0FBICGuJYmQIAAAQIECBwRcC2BHgICQA9lexAgQIAAAQIECBCYREAAmGQQ2zKcESBAgAABAgQIEGgjIAC0cbUqAQIEzgm4iwABAgQINBYQABoDW54AAQIECBAgsEfANQR6CQgAvaTtQ4AAAQIECBAgQGACAQFggiFsS3BGgAABAgQIECBAoJ2AANDO1soECBA4JuBqAgQIECDQQUAA6IBsCwIECBAgQIDAOwHvEegpIAD01LYXAQIECBAgQIAAgcECAsDgAWy3d0aAAAECBAgQIECgrYAA0NbX6gQIENgn4CoCBAgQINBJQADoBG0bAgQIECBAgMAzAa8R6C0gAPQWtx8BAgQIECBAgACBgQICwED87dbOCBAgQIAAAQIECLQXEADaG9uBAAEC7wW8S4AAAQIEOgoIAB2xbUWAAAECBAgQuBfwPYERAgLACHV7EiBAgAABAgQIEBgkIAAMgt9u64wAAQIECBAgQIBAHwEBoI+zXQgQIPBcwKsECBAgQKCzgADQGdx2BAgQIECAAIEi4CAwSkAAGCVvXwIECBAgQIAAAQIDBASAAejbLZ0RIECAAAECBAgQ6CcgAPSzthMBAgS2As4IECBAgMAAAQFgALotCRAgQIAAgbUFdE9gpIAAMFLf3gQIECBAgAABAgQ6CwgAncG32zkjQIAAAQIECBAg0FdAAOjrbTcCBAh8C/iTAAECBAgMEhAABsHblgABAgQIEFhTQNcERgsIAKMnYH8CBAgQIECAAAECHQUEgI7Y262cESBAgAABAgQIEOgvIAD0N7cjAQKrC+ifAAECBAgMFPgRAP77r39+ORj4DPgM+Az4DPgM+Az4DNT/DDBlOuIz8Jg1fgSAxwucEyBAgAABAgQIECCQR0AAGDJLmxIgQIAAAQIECBAYIyAAjHG3KwECqwromwABAgQIDBb4PwAAAP//eU0e2wAAAAZJREFUAwBqt1VwtSFMsQAAAABJRU5ErkJggg=='};
+if(savedPins){
+  cornerOnly=savedPins.cornerOnly;
+  byId('pinFont').value=savedPins.font??100;
+  byId('pinCount').value=savedPins.count??1;
+  syncType();
+  byId('pinScale').value=savedPins.scale??100;
+  byId('pinScaleValue').value=byId('pinScale').value+'%';
+  byId('pinSize').value=savedPins.size??32;
+  byId('pinText').value=savedPins.text||'';
+  if(savedPins.data){
+    const im=await loadImg(savedPins.data);
+    if(savedPins.mode==='draw')ink.drawImage(im,0,0);
+    else if(savedPins.preview){
+      pinImg=mk512();
+      const ctx=pinImg.getContext('2d');
+      const w=Math.round(FIT*im.width/im.height),x=512-(w>>1),y=256-FIT/2;
+      ctx.fillStyle='black';ctx.fillRect(0,0,TW,TH);
+      ctx.drawImage(im,5,5,im.width-10,im.height-10,x,y,w,FIT);
+      pinImg.bounds=[x,y,w,FIT];
+    }else{
+      pinImg=mk512();pinImg.getContext('2d').drawImage(im,0,0);
+      pinImg.bounds=savedPins.bounds;invert=savedPins.invert;pressed('invertPin',invert);
+    }
+  }
+  selectPins(savedPins.mode);
+}
 function build(N) {
   if (sim) for (const b of sim.bufs) b.destroy();
   const aspect = canvas.clientWidth / canvas.clientHeight, m = 0.03;
@@ -543,14 +740,18 @@ function build(N) {
   }
   const mk = (arr) => { const b = device.createBuffer({ size: arr.byteLength, usage: BU.STORAGE | BU.COPY_DST });
     device.queue.writeBuffer(b, 0, arr); return b; };
-  const PA = mk(P), PB = mk(P), RB = mk(R), BB = mk(B);
+  const PA = mk(P), PB = mk(P), RB = mk(R), BB = mk(B), flags = new Uint32Array(n), fixed = mk(flags);
   const sg = (a, b) => device.createBindGroup({ layout: simLayout, entries: [
     { binding: 0, resource: { buffer: uBuf } }, { binding: 1, resource: { buffer: a } },
-    { binding: 2, resource: { buffer: b } }, { binding: 3, resource: { buffer: RB } }, { binding: 4, resource: { buffer: BB } } ] });
+    { binding: 2, resource: { buffer: b } }, { binding: 3, resource: { buffer: RB } }, { binding: 4, resource: { buffer: BB } }, { binding: 5, resource: { buffer: fixed } } ] });
   const dg = device.createBindGroup({ layout: drawLayout, entries: [
     { binding: 0, resource: { buffer: uBuf } }, { binding: 1, resource: { buffer: PA } },
     { binding: 2, resource: { buffer: RB } }, { binding: 3, resource: { buffer: BB } } ] });
-  sim = { gw, gh, n, sx, sy, aspect, rad: 1.3 * Math.max(sx, sy), g0: sg(PA, PB), g1: sg(PB, PA), dg, bufs: [PA, PB, RB, BB] };
+  sim = { gw, gh, n, sx, sy, aspect, rad: 1.3 * Math.max(sx, sy), g0: sg(PA, PB), g1: sg(PB, PA), dg, flags, fixed, m, bufs: [PA, PB, RB, BB, fixed] };
+  pinView.width=Math.round(768*Math.min(1,aspect));
+  pinView.height=Math.round(768/Math.max(1,aspect));
+  byId('pinPad').style.setProperty('--pin-width',(28*aspect)+'dvh');
+  refreshPins();
   document.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.n === N)));
 }
 
@@ -600,7 +801,9 @@ document.getElementById('t-def').onclick = () => { Object.assign(tune, { hue: 0,
 
 // --- Embed export: bake current settings into a Webstudio HTML Embed snippet (Client Only ON).
 function currentConfig(tool) {
-  return { tool, pal: state.pal, tune: { ...tune }, custom: PRESETS.custom, stuff: state.stuff, beh: { ...beh }, idle: state.idle, mat: state.mat, mode: state.mode, heal: state.heal,
+  return { tool, pins:{cornerOnly,mode:pinMode,font:+byId('pinFont').value,count:+byId('pinCount').value,text:pinMode==='text'?byId('pinText').value:'',
+    data:pinMode==='draw'?brush.toDataURL():pinMode==='image'?pinImg?.toDataURL():null,
+    bounds:pinImg?.bounds,invert,scale:+byId('pinScale').value,size:+byId('pinSize').value}, pal: state.pal, tune: { ...tune }, custom: PRESETS.custom, stuff: state.stuff, beh: { ...beh }, idle: state.idle, mat: state.mat, mode: state.mode, heal: state.heal,
     grains: state.target, grainsPhone: 65000 };
 }
 function buildEmbed(tool) {
@@ -609,7 +812,7 @@ function buildEmbed(tool) {
   const mainAt = TW_SRC.indexOf(S0 + '\n// Snapshot');
   const body = TW_SRC.slice(TW_SRC.indexOf('<canvas id="c">'), TW_SRC.indexOf(S0));
   const main = TW_SRC.slice(mainAt + S0.length, TW_SRC.lastIndexOf('<\/script>'));
-  const cfg = JSON.stringify(currentConfig(tool));
+  const cfg = JSON.stringify(currentConfig(tool)).replaceAll('<','\\u003c');
   return '<div class="tearwall-embed" data-tool="' + tool + '">\n<style>' + style + '</style>\n' + body.trim() +
     '\n' + S0 + 'window.TEARWALL_CONFIG = ' + cfg + ';<\/script>\n' + S0 + main + '<\/script>\n</div>\n';
 }
@@ -712,7 +915,7 @@ requestAnimationFrame(frame);
   secs.forEach(d => { d.setAttribute('name', 'panel-sec');
     d.addEventListener('toggle', () => { if (d.open) for (const o of secs) if (o !== d && o.open) o.open = false; }); });
   const phone = matchMedia('(max-width:520px)');
-  addEventListener('pointerdown', (e) => { if (phone.matches && e.target.tagName === 'CANVAS') for (const d of secs) d.open = false; }, true);
+  addEventListener('pointerdown', (e) => { if (phone.matches && e.target.id === 'c') for (const d of secs) d.open = false; }, true);
 })();
 }
 </script>
