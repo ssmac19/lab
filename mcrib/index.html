@@ -94,6 +94,10 @@ h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
 #controls>summary{cursor:pointer;color:var(--ink);padding:4px 0;list-style:none}
 #controls>summary:before{content:"+ ";color:var(--accent)}
 #controls[open]>summary:before{content:"− "}
+#looks{display:grid;grid-template-columns:auto repeat(7,1fr);gap:4px}
+#looks .lbl{width:auto;margin-right:4px}
+#looks button:not(.sw){height:28px;padding:0;font-size:11px;font-weight:500;color:var(--t);border:0;background:linear-gradient(90deg,var(--c) 62%,var(--b) 62%);text-align:left;padding-left:6px}
+#looks button[aria-pressed=true]:not(.sw){outline:2px solid var(--ink);outline-offset:1px;background:linear-gradient(90deg,var(--c) 62%,var(--b) 62%)}
 .settings{display:grid;gap:10px;padding-top:8px}
 #shapeText{font-size:16px;line-height:1.1;padding:5px 8px}
 .panel{gap:8px}
@@ -104,8 +108,9 @@ h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
 
 <canvas id="c"></canvas>
 <div class="panel">
-  <div class="phead"><h1><svg width="29" height="26" viewBox="0 0 30 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M3 16Q7 7 13 4M9 20Q14 10 21 5M17 22Q21 14 27 11"/></svg><small title="McRib version 18">v18</small></h1><a id="preview" href="?defaults" title="Preview the opening look without changing saved settings">Preview defaults</a><button id="minbtn" title="Toggle controls (H)" aria-expanded="true" aria-label="Minimize controls">–</button></div>
+  <div class="phead"><h1><svg width="29" height="26" viewBox="0 0 30 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M3 16Q7 7 13 4M9 20Q14 10 21 5M17 22Q21 14 27 11"/></svg><small title="McRib version 19">v19</small></h1><a id="preview" href="?defaults" title="Preview the opening look without changing saved settings">Preview defaults</a><button id="minbtn" title="Toggle controls (H)" aria-expanded="true" aria-label="Minimize controls">–</button></div>
   <button id="palette" popovertarget="picker"><i></i>Goo <i></i>BG <span>Color wheels</span></button>
+  <div class="row" id="looks"><span class="lbl">Look</span></div>
   <div class="row source"><span class="lbl">Goo source</span>
     <button id="shapeBone" title="Original goo">S</button><button id="textBtn">Text</button><button id="shapeUp">Image…</button>
     <input id="shapeFile" type="file" accept="image/*,.svg" hidden>
@@ -182,8 +187,8 @@ h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
 </div>
 <script>
 const defaultsOnly=new URLSearchParams(location.search).has('defaults');
-function readSaved(key){return defaultsOnly?null:localStorage.getItem('mcrib18-'+key)}
-function writeSaved(key,value){if(!defaultsOnly)localStorage.setItem('mcrib18-'+key,value)}
+function readSaved(key){return defaultsOnly?null:localStorage.getItem('mcrib19-'+key)}
+function writeSaved(key,value){if(!defaultsOnly)localStorage.setItem('mcrib19-'+key,value)}
 if(defaultsOnly){
  const link=document.getElementById('preview');
  link.textContent='Back to saved';
@@ -564,6 +569,120 @@ fn tuv(w: vec2f) -> vec2f { return vec2f((w.x - cu.aspect * 0.5) * VK / cu.aspec
   return vec4f(tc * a, a);
 }`;
 
+// ---- v19 looks: gummy finish, adapted from Tear Wall v22 ----
+// One small blur (4 passes, half and quarter size) feeds surface, thickness, glow and shadow. Height, stretch*h, torn*h.
+const LU = 'struct Lk { deep:vec4f, mid:vec4f, thin:vec4f, torn:vec4f, rim:vec4f, refl:vec4f, str:vec4f, a:vec4f, b:vec4f, bh:vec4f };';
+// w: deep=roughness mid=shine thin=glow torn=torn strength, rim=rim strength, refl=film, str=stripe count
+// a: shade, surface depth, stretch strength, fine blur step (uv.y)   b: aspect, stripe wobble, -, -   bh: hole x, y, strength, -
+const TRI = 'fn tri(i:u32)->vec4f{var p=array<vec2f,3>(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.));return vec4f(p[i],0.,1.);}';
+const BLUR = /* wgsl */`
+@group(0) @binding(0) var A: texture_2d<f32>;
+@group(0) @binding(1) var S: sampler;
+@group(0) @binding(2) var<uniform> k: Lk;
+${LU}
+${TRI}
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return tri(i); }
+fn run(uv: vec2f, o: vec2f, N: i32, q: f32) -> vec4f { var s = vec4f(0.0); var w = 0.0;
+  for (var j = -N; j <= N; j++) { let f = f32(j); let g = exp(-f * f * q); s += g * textureSampleLevel(A, S, uv + o * f, 0.0); w += g; }
+  return s / w; }
+@fragment fn fineX(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let d = vec2f(textureDimensions(A)); return run(fc.xy * 2.0 / d, vec2f(k.a.w * d.y / d.x, 0.0), 5, 0.12); }
+@fragment fn fineY(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let d = vec2f(textureDimensions(A)); return run(fc.xy / d, vec2f(0.0, k.a.w), 5, 0.12); }
+@fragment fn wideX(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let d = vec2f(textureDimensions(A)); return run(fc.xy * 2.0 / d, vec2f(0.0052 * d.y / d.x, 0.0), 3, 0.33); }
+@fragment fn wideY(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let d = vec2f(textureDimensions(A)); return run(fc.xy / d, vec2f(0.0, 0.0052), 3, 0.33); }`;
+const GUM = /* wgsl */`
+@group(0) @binding(0) var T: texture_2d<f32>;
+@group(0) @binding(1) var S: sampler;
+@group(0) @binding(2) var<uniform> k: Lk;
+@group(0) @binding(3) var Ra: texture_2d<f32>;
+@group(0) @binding(4) var F: texture_2d<f32>;
+@group(0) @binding(5) var W: texture_2d<f32>;
+${LU}
+${TRI}
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return tri(i); }
+const REST = 6.2; // summed grain height where the letter is one unit thick
+const VK = 0.8;
+fn puff(h: f32) -> f32 { return log(1.0 + 2.0 * h / REST); }
+fn pf(uv: vec2f) -> f32 { return puff(textureSampleLevel(F, S, uv, 0.0).r); }
+fn pw(uv: vec2f) -> f32 { return puff(textureSampleLevel(W, S, uv, 0.0).r); }
+fn panel(r: vec2f, c: vec2f, half: vec2f, rot: vec2f, b: f32) -> f32 {
+  let d = r - c; let q = abs(vec2f(dot(d, rot), dot(d, vec2f(-rot.y, rot.x))));
+  return (1.0 - smoothstep(half.x - b, half.x + b, q.x)) * (1.0 - smoothstep(half.y - b, half.y + b, q.y)); }
+fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.3, 0.59, 0.11)); }
+@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let dims = vec2f(textureDimensions(T)); let ax = dims.y / dims.x;
+  let suv = fc.xy / dims; let uv = (suv - 0.5) * VK + 0.5;
+  let sharp = textureSampleLevel(T, S, uv, 0.0);
+  let f = textureSampleLevel(F, S, uv, 0.0); let wide = textureSampleLevel(W, S, uv, 0.0);
+  let h = max(f.r, sharp.r * 0.6);
+  let cov = smoothstep(0.62, 0.98, h);
+  let shade = k.a.x; let rough = k.deep.w;
+  // surface: small folds + the big rolling form
+  let e = max(k.a.w, 0.0016); let ew = 0.006;
+  let gf = vec2f(pf(uv + vec2f(e * ax, 0.0)) - pf(uv - vec2f(e * ax, 0.0)), pf(uv + vec2f(0.0, e)) - pf(uv - vec2f(0.0, e)));
+  let gw = vec2f(pw(uv + vec2f(ew * ax, 0.0)) - pw(uv - vec2f(ew * ax, 0.0)), pw(uv + vec2f(0.0, ew)) - pw(uv - vec2f(0.0, ew)));
+  let eb = 0.022; // the whole letter as one fat pillow
+  let gb = vec2f(pw(uv + vec2f(eb * ax, 0.0)) - pw(uv - vec2f(eb * ax, 0.0)), pw(uv + vec2f(0.0, eb)) - pw(uv - vec2f(0.0, eb)));
+  var g = (gf * 3.4 * 0.0016 / e + gw * 5.0 + gb * 2.6) * k.a.y;
+  g = g / (1.0 + 0.55 * length(g)); // steep folds level off, so a highlight stays one clean shape
+  let n = normalize(vec3f(-g, 1.0));
+  let L = normalize(vec3f(-0.45, -0.55, 0.75));
+  // body: colour follows thickness, stretch and tearing
+  let t = f.r / REST; let stretch = f.g / max(f.r, 1e-3); let torn = f.b / max(f.r, 1e-3);
+  let sm = clamp(smoothstep(0.06, 0.7, stretch) * k.a.z, 0.0, 1.0);
+  var base = mix(k.thin.rgb, k.mid.rgb, smoothstep(0.1, 0.6, t));
+  base = mix(base, k.deep.rgb, 0.85 * smoothstep(0.75, 1.5, t));
+  if (k.str.w > 0.01) { // stripes live on the untouched shape, so they pull and swirl with the goo
+    let rs = textureSampleLevel(Ra, S, uv, 0.0).rg / max(sharp.r, 1e-3);
+    let ph = (rs.x * 0.8 + rs.y * 0.6 + k.b.y * sin(rs.y * 9.0 + rs.x * 3.0)) * k.str.w;
+    let q = abs(fract(ph) - 0.5) * 2.0; let aw = 0.02 + 0.0022 * k.str.w;
+    base = mix(base, k.str.rgb, smoothstep(0.5 - aw, 0.5 + aw, q));
+  }
+  base = mix(base, k.thin.rgb, 0.85 * sm);
+  base = mix(base, k.torn.rgb, clamp(0.9 * k.torn.w * smoothstep(0.06, 0.42, torn) * min(k.a.z, 1.0), 0.0, 1.0));
+  let wrap = clamp((dot(n, L) + 0.45) / 1.45, 0.0, 1.0);
+  let kk = mix(1.0, mix(0.1, 1.45, wrap), 0.35 + 0.65 * shade);
+  let pale = smoothstep(0.35, 0.95, min(base.r, min(base.g, base.b))); // white needs headroom, or its folds vanish
+  let alb = base * (1.0 - 0.04 * pale);
+  let sat = pow(alb, vec3f(1.8)) * 0.55; // shadows keep the hue
+  var body = mix(mix(sat, alb * k.deep.rgb * 0.9, pale), alb, clamp(mix(kk, kk * 1.35 - 0.12, pale), 0.0, 1.0)) * mix(max(kk, 1.0), 1.0, pale);
+  // glow-through: light from behind passes thin and stretched parts, thick parts soak it up
+  let open = 1.0 - smoothstep(0.25, 0.95, wide.r / REST);
+  let pass1 = 1.1 * exp(-3.6 * t) + 0.55 * open * exp(-1.2 * t) + 0.35 * clamp(stretch * 0.5, 0.0, 1.0) * exp(-1.4 * t);
+  var gel = mix(base, k.thin.rgb, 0.45); gel = max(gel + (gel - lum(gel)) * 0.6, vec3f(0.0));
+  body += gel * pass1 * k.thin.w * (1.0 - 0.75 * pale);
+  // coloured film on the turned-away parts
+  if (k.refl.w > 0.01) {
+    let fp = 6.283 * (n.x * 0.55 - n.y * 0.75 + t * 0.35 + stretch * 0.25);
+    let film = 0.5 + 0.5 * cos(vec3f(fp, fp - 2.1, fp - 4.2));
+    let edge = smoothstep(0.04, 0.5, 1.0 - n.z);
+    body += film * film * edge * k.refl.w;
+  }
+  // rim: one bright line where the goo ends
+  let rim = (1.0 - smoothstep(0.36, 0.56, wide.r / REST)) * k.rim.w;
+  body = mix(body, k.rim.rgb, clamp(rim, 0.0, 1.0));
+  // studio: one big window up left, a long strip low right
+  let r = 1.25 * n.xy + (suv - 0.5) * vec2f(0.34, 0.26);
+  let b = 0.1 + 0.45 * rough; let rot = vec2f(0.77, -0.64);
+  let win = panel(r, vec2f(-0.62, -0.66), vec2f(0.42, 0.24), rot, b);
+  let core = panel(r, vec2f(-0.70, -0.76), vec2f(0.30, 0.15), rot, b);
+  let strip = panel(r, vec2f(0.56, 0.56), vec2f(0.5, 0.06), vec2f(0.78, -0.62), b);
+  let fres = 0.45 + 0.9 * pow(1.0 - n.z, 2.0); let dull = 1.0 / (1.0 + 2.2 * rough);
+  let tint = k.refl.rgb;
+  let refl = k.mid.w * dull * (1.0 - 0.7 * clamp(rim, 0.0, 1.0)) * (tint * (win * 0.5 + core * 1.1) * fres * 1.5 + mix(gel, tint, 0.3) * strip * 0.55);
+  var col = body + refl;
+  let m = max(col.r, max(col.g, col.b)); // brights roll off in their own colour
+  let sh0 = mix(0.82, 0.94, pale);
+  if (m > sh0) { let c = sh0 + (1.0 - sh0) * (1.0 - exp(-(m - sh0) / 0.35)); col = mix(col * c / m, tint * c, 0.7 * smoothstep(1.05, 2.0, m)); }
+  // behind: soft shadow on the background, warmed by light that came through
+  let sh = smoothstep(0.08, 0.8, textureSampleLevel(W, S, uv - vec2f(0.010 * ax, 0.014), 0.0).r / REST);
+  let sa = 0.55 * sh * shade; let sc = gel * 0.16 * k.thin.w * sh;
+  return vec4f(mix(sc * sa, clamp(col, vec3f(0.0), vec3f(1.0)), cov), mix(sa, 1.0, cov));
+}`;
+
 (async () => {
 const canvas = document.getElementById('c');
 const statsEl = document.getElementById('stats');
@@ -583,7 +702,8 @@ const GS = GPUShaderStage, BU = GPUBufferUsage;
 const simMod = device.createShaderModule({ code: SIM });
 const drawMod = device.createShaderModule({ code: DRAW });
 const compMod = device.createShaderModule({ code: COMP });
-for (const m of [simMod, drawMod, compMod]) {
+const blurMod = device.createShaderModule({ code: BLUR }), gumMod = device.createShaderModule({ code: GUM });
+for (const m of [simMod, drawMod, compMod, blurMod, gumMod]) {
   const info = await m.getCompilationInfo();
   const errs = info.messages.filter(x => x.type === 'error');
   if (errs.length) { console.error(errs); return fail('Shader error: ' + errs[0].message + ' (line ' + errs[0].lineNum + ')'); }
@@ -625,6 +745,15 @@ const pComp = device.createRenderPipeline({
   fragment: { module: compMod, entryPoint: 'fs', targets: [{ format }] },
   primitive: { topology: 'triangle-list' } });
 const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
+const FR = GS.FRAGMENT, uniE = { binding: 2, visibility: FR, buffer: { type: 'uniform' } }, smpE = { binding: 1, visibility: FR, sampler: { type: 'filtering' } };
+const blurL = device.createBindGroupLayout({ entries: [tex(0), smpE, uniE] });
+const gumL = device.createBindGroupLayout({ entries: [tex(0), smpE, uniE, tex(3), tex(4), tex(5)] });
+const fullPass = (module, entryPoint, l, fmt) => device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [l] }),
+  vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint, targets: [{ format: fmt }] }, primitive: { topology: 'triangle-list' } });
+const pBlur = ['fineX', 'fineY', 'wideX', 'wideY'].map(n => fullPass(blurMod, n, blurL, 'rgba16float'));
+const pGum = fullPass(gumMod, 'fs', gumL, format);
+const LKU = new Float32Array(40), lkBuf = device.createBuffer({ size: 160, usage: BU.UNIFORM | BU.COPY_DST });
+let gum = null; // blur targets, made with the canvas
 
 const coarse = matchMedia('(pointer: coarse)').matches;
 let fps = 60;
@@ -667,13 +796,32 @@ function sizeCanvas() {
   compBG = device.createBindGroup({ layout: compLayout, entries: [
     { binding: 0, resource: layers[0].hT.createView() }, { binding: 1, resource: sampler },
     { binding: 2, resource: { buffer: cBuf } }, { binding: 3, resource: layers[0].rT.createView() } ] });
+  if (gum) gum.tex.forEach(t => t.destroy());
+  const tx = [2, 2, 4, 4].map(k => device.createTexture({ size: [Math.max(1, canvas.width / k | 0), Math.max(1, canvas.height / k | 0)], format: 'rgba16float',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }));
+  const views = tx.map(t => t.createView()), hv = layers[0].hT.createView();
+  gum = { tex: tx, views, in: [hv, views[0], views[1], views[2]].map(v => device.createBindGroup({ layout: blurL, entries: [
+      { binding: 0, resource: v }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: lkBuf } } ] })),
+    comp: device.createBindGroup({ layout: gumL, entries: [ { binding: 0, resource: hv }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: lkBuf } },
+      { binding: 3, resource: layers[0].rT.createView() }, { binding: 4, resource: views[1] }, { binding: 5, resource: views[3] } ] }) };
 }
 
 // ---- look: casing + background colour (presets, then full-spectrum picker), bone layer ----
 const CAS = [['Original orange', '#ff6a00'], ['White', '#ffffff'], ['Red', '#ff3b2f'], ['Tangerine', '#ff8a1f'], ['Lemon', '#ffd21f'], ['Mint', '#2fd39a'],
   ['Cobalt', '#2f5bff'], ['Grape', '#8a3bff'], ['Pink', '#ff5fb8'], ['Cream', '#f3ead8']];
 const BGS = [['Original magenta', '#ff00ff'], ['Black', '#0b0a0b'], ['Paper', '#f1ece2'], ['Blush', '#ffd9d0'], ['Sky', '#cfe3ff'], ['Plum', '#351445'], ['Pool', '#00dace'], ['Lime', '#caff50'], ['Orange', '#ff6a00'], ['Clear', null]];
-const look = { blend: 0, stretchCol: null, tornCol: null, shift: 1, shadow: 0.6, tornRGB: [0.4, 0.1, 0.08], col: '#ff6a00', bg: '#ff00ff', clear: false, /* baked defaults: vibrant orange on Rusty's purple */ hue: 0, sat: 1, colRGB: [1, 0.23, 0.18], accRGB: [1, 0.6, 0.5] };
+// v19 looks. col/bg = the two colour wheels, thin/torn = Stretch and Torn in Shading, blend = how stringy it tears (all v18 controls).
+// The rest is the gummy finish: deep = thick parts, rim = line where the goo ends, refl = light colour, film = rainbow film, str = stripes.
+const LOOKS = [null,
+  { col: '#19d81f', bg: '#6a00ff', deep: '#027a1c', thin: '#c8ff2e', torn: '#00ffd0', rim: '#d8ff4a', rimA: .55, refl: '#f6ffe0', rough: .1, shine: .9, glow: .75, form: 1, blend: .3, shadow: .7 },
+  { col: '#1226d8', bg: '#00f04c', deep: '#05066e', thin: '#2f8bff', torn: '#ff2bb0', rim: '#ff2bb0', rimA: .95, refl: '#e4ecff', rough: .04, shine: 1.05, glow: .3, form: 1.15, blend: .6, shadow: .8 },
+  { col: '#e60d0d', bg: '#0b0610', deep: '#7a0004', thin: '#ff8a2a', torn: '#a8ff1a', rim: '#a8ff1a', rimA: .9, refl: '#fff0dc', rough: .08, shine: 1, glow: 1, form: 1, blend: .5, shadow: .75 },
+  { col: '#ffffff', bg: '#ff2a00', deep: '#d6cdff', thin: '#ffffff', torn: '#d4ff00', rim: '#d4ff00', rimA: .85, refl: '#ffffff', rough: .3, shine: .8, glow: .2, form: 1.1, blend: .45, shadow: .8 },
+  { col: '#ff1f8f', bg: '#00c8e6', deep: '#ff1f8f', thin: '#ffe14a', torn: '#ff6a00', rim: '#ff1f8f', rimA: 0, refl: '#ffffff', rough: .06, shine: .95, glow: .3, form: .9, blend: 0, shadow: .6, str: '#fff6e8', strN: 9, strW: .02 },
+  { col: '#160a24', bg: '#ffe600', deep: '#08030f', thin: '#7a1cff', torn: '#ff2a6d', rim: '#160a24', rimA: 0, refl: '#ffffff', rough: .03, shine: 1.2, glow: .15, form: 1.15, blend: .4, shadow: .55, film: .85 },
+];
+const LOOK_KEYS = ['col', 'bg', 'clear', 'stretchCol', 'tornCol', 'shift', 'shadow', 'blend'];
+const look = { n: 0, own: null, blend: 0, stretchCol: null, tornCol: null, shift: 1, shadow: 0.6, tornRGB: [0.4, 0.1, 0.08], col: '#ff6a00', bg: '#ff00ff', clear: false, /* baked defaults: vibrant orange on Rusty's purple */ hue: 0, sat: 1, colRGB: [1, 0.23, 0.18], accRGB: [1, 0.6, 0.5] };
 try { Object.assign(look, JSON.parse(readSaved('mcrib12-look') || '{}')); } catch (e) {}
 const hexRgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 function deriveLook() {
@@ -689,7 +837,23 @@ function deriveLook() {
   const I = 0.596 * r - 0.274 * g - 0.322 * b, Q = 0.211 * r - 0.523 * g + 0.312 * b;
   look.hue = Math.atan2(Q, I) - 0.385; look.sat = Math.min(1.6, Math.hypot(I, Q) / 0.36);
 }
+const urlLook = parseInt(new URLSearchParams(location.search).get('look')); // ?look=1..6 opens on a look
+if (urlLook >= 0 && urlLook < LOOKS.length) putLook(urlLook);
+if (!LOOKS[look.n]) look.n = 0;
 deriveLook();
+function putLook(n) { // 0 = v18; your v18 colours are kept aside while a look is on
+  if (n && !look.n) look.own = Object.fromEntries(LOOK_KEYS.map(k => [k, look[k]]));
+  if (!n && look.n && look.own) Object.assign(look, look.own);
+  look.n = n; const l = LOOKS[n];
+  if (l) Object.assign(look, { col: l.col, bg: l.bg, clear: false, stretchCol: l.thin, tornCol: l.torn, shift: 1, shadow: l.shadow, blend: l.blend });
+}
+function lookUniforms(S, aspect) {
+  const l = LOOKS[look.n], c = look.colRGB;
+  const deep = look.col === l.col ? hexRgb(l.deep) : c.map(v => Math.pow(v, 1.6) * 0.5); // own goo colour: thick parts follow it
+  const step = Math.max(Math.max(S.sx, S.sy) * 0.46, 0.0011) * 0.8;
+  LKU.set([...deep, l.rough, ...c, l.shine, ...look.accRGB, l.glow, ...look.tornRGB, 1, ...hexRgb(l.rim), l.rimA, ...hexRgb(l.refl), l.film || 0,
+    ...(l.str ? hexRgb(l.str) : [0, 0, 0]), l.strN || 0, look.shadow, l.form, look.shift, step, aspect, l.strW || 0, 0, 0, state.bhc[0], state.bhc[1], state.bh, 0]);
+}
 
 // ---- shape source: text or uploaded image -> 512px mask (white = casing) ----
 const SHAPE_DEFAULT = { kind: 'text', fill:true, puff: 0.11, root: 0.2, text: 'GOO\nHOBBY', weight: 1000, inv: false, data: null, name: '' };
@@ -874,7 +1038,7 @@ function build(N) {
   document.getElementById('q-auto').setAttribute('aria-pressed', String(state.autoQ));
   qCheckAt = state.autoQ ? performance.now() + 2600 : 0; fps = 60;
   ITER = Math.round(8 * Math.min(2, Math.max(1, Math.sqrt(N / 260000)))); // finer grain = more solver passes, so it stays as stiff
-  document.querySelectorAll('[data-mat]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.mat === state.mat)));
+  document.querySelectorAll('[data-mat]').forEach(b => b.setAttribute('aria-pressed', String(!look.n && +b.dataset.mat === state.mat)));
 }
 
 const scr = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.height, (e.clientY - r.top) / r.height]; };
@@ -893,7 +1057,7 @@ document.getElementById('m-poke').onclick = () => setMode(1);
 document.getElementById('m-hole').onclick = () => setMode(2);
 document.getElementById('heal').oninput = (e) => { state.heal = +e.target.value; };
 document.getElementById('reset').onclick = () => build(state.target);
-document.querySelectorAll('[data-mat]').forEach(b => b.onclick = () => { state.mat = +b.dataset.mat; build(state.target); });
+document.querySelectorAll('[data-mat]').forEach(b => b.onclick = () => { state.mat = +b.dataset.mat; if (look.n) { putLook(0); blendEl.value = look.blend; syncLook(); } build(state.target); });
 document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { state.autoQ = false; state.target = +b.dataset.n; build(state.target); });
 const TIERS = [65000, 260000, 1000000];
 document.getElementById('q-auto').onclick = () => { state.autoQ = true; state.target = coarse ? 260000 : 1000000; build(state.target); };
@@ -958,7 +1122,7 @@ shapeFile.onchange = async () => {
   catch (e) { shapeMsg.textContent = e.message; }
   finally { URL.revokeObjectURL(url); } };
 
-const saveLook = () => { try { writeSaved('mcrib12-look', JSON.stringify({ blend: look.blend, stretchCol: look.stretchCol, tornCol: look.tornCol, shift: look.shift, shadow: look.shadow, col: look.col, bg: look.bg, clear: look.clear })); } catch (e) {} };
+const saveLook = () => { try { writeSaved('mcrib12-look', JSON.stringify({ n: look.n, own: look.own, blend: look.blend, stretchCol: look.stretchCol, tornCol: look.tornCol, shift: look.shift, shadow: look.shadow, col: look.col, bg: look.bg, clear: look.clear })); } catch (e) {} };
 const dim = (hex, k) => 'rgb(' + hexRgb(hex).map(v => Math.round(v * k * 255)).join(',') + ')';
 function makeRow(rowId, list, onPick, pickId) {
   const row = document.getElementById(rowId);
@@ -971,6 +1135,13 @@ function makeRow(rowId, list, onPick, pickId) {
 }
 const colRow = makeRow('colors', CAS, (hex) => { look.col = hex; syncLook(); }, 'colPick');
 const bgRow = makeRow('bgs', BGS, (hex) => { if (hex) { look.bg = hex; look.clear = false; } else look.clear = true; syncLook(); }, 'bgPick');
+const looksRow = document.getElementById('looks');
+LOOKS.forEach((l, n) => { const b = document.createElement('button'), c = l ? l.col : '#ff6a00', bg = l ? l.bg : '#ff00ff';
+  b.style.setProperty('--c', c); b.style.setProperty('--b', bg); b.style.setProperty('--t', [0, 1, 4].includes(n) ? '#160a24' : '#fff');
+  b.textContent = n || 'v18'; b.title = n ? 'Look ' + n : 'v18'; b.dataset.look = n;
+  b.onclick = () => { const was = look.blend, m = state.mat; putLook(n); if (n) state.mat = 2; blendEl.value = look.blend; syncLook();
+    if (was !== look.blend || m !== state.mat) build(state.target); };
+  looksRow.appendChild(b); });
 const blendEl = document.getElementById('blend'); blendEl.value = look.blend;
 blendEl.oninput = () => { look.blend = +blendEl.value; saveLook(); later(() => build(state.target)); };
 // advanced colour: stretch / torn colours (Auto = derived from the main colour), shift strength, smoothing
@@ -994,7 +1165,9 @@ function syncLook() {
   colRow.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hex === look.col)));
   bgRow.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(look.clear ? b.dataset.hex === 'clear' : b.dataset.hex === look.bg)));
   document.getElementById('colPick').value = look.col; document.getElementById('bgPick').value = look.bg;
-  document.documentElement.style.background = look.clear ? 'transparent'
+  document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.look === look.n)));
+  document.querySelectorAll('[data-mat]').forEach(b => b.setAttribute('aria-pressed', String(!look.n && +b.dataset.mat === state.mat)));
+  document.documentElement.style.background = look.clear ? 'transparent' : look.n ? look.bg
     : 'radial-gradient(120% 90% at 50% 42%, ' + look.bg + ', ' + dim(look.bg, 0.8) + ')';
   window.syncWheels?.(); saveLook(); if (typeof syncAdv === 'function') syncAdv();
 }
@@ -1128,8 +1301,14 @@ function frame(now) {
     state.bhc[0], state.bhc[1], state.bh, 0, t, look.hue, 0, look.sat,
     look.colRGB[0], look.colRGB[1], look.colRGB[2], 0, look.accRGB[0], look.accRGB[1], look.accRGB[2], 0, look.blend, look.shift, look.shadow, 4.5, look.tornRGB[0], look.tornRGB[1], look.tornRGB[2], 0]);
   device.queue.writeBuffer(cBuf, 0, CU);
+  const gummy = look.n > 0 && state.mat === 2;
+  if (gummy) {
+    lookUniforms(layers[0].sim, aspect); device.queue.writeBuffer(lkBuf, 0, LKU);
+    pBlur.forEach((p, i) => { const b = enc.beginRenderPass({ colorAttachments: [{ view: gum.views[i], loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+      b.setPipeline(p); b.setBindGroup(0, gum.in[i]); b.draw(3); b.end(); });
+  }
   const r2 = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
-  r2.setPipeline(pComp); r2.setBindGroup(0, compBG); r2.draw(3); r2.end();
+  r2.setPipeline(gummy ? pGum : pComp); r2.setBindGroup(0, gummy ? gum.comp : compBG); r2.draw(3); r2.end();
   device.queue.submit([enc.finish()]);
   if (qCheckAt && now > qCheckAt) { // Auto grains: step down until it runs smoothly
     qCheckAt = 0; const ti = TIERS.indexOf(state.target);

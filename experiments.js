@@ -6,7 +6,7 @@
 // thumb = .png/.jpg/.gif/.mp4 (mp4 auto-loops)
 // isNew = optional green NEW tag
 window.EXPERIMENTS = [
-  { id: 'fractal', title: 'Fractal Sheet', version: 'v02',
+  { id: 'fractal', title: 'Fractal Sheet', version: 'v09',
     url: 'fractal/',
     thumb: 'fractal/thumb.png' },
   { id: 'tilt', title: 'Tilt Mech Sim', version: 'v01',
@@ -24,7 +24,7 @@ window.EXPERIMENTS = [
   { id: 'tear-wall-screen', title: 'Tear Wall Screen', version: 'v04', isNew: true,
     url: 'tear-wall-screen/',
     thumb: 'tear-wall-screen/thumb.jpg' },
-  { id: 'mcrib', title: 'McRib', version: 'v18', isNew: true,
+  { id: 'mcrib', title: 'McRib', version: 'v19', isNew: true,
     url: 'mcrib/',
     thumb: 'mcrib/thumb.png' },
   { id: 'htop2d', title: 'htop2d', version: 'v12', icon: 'htop2d/img/h.svg', isNew: true,
@@ -48,7 +48,7 @@ window.EXPERIMENTS = [
   { id: 'gearvalentine', title: 'Gear Guys Valentine', version: 'v05', isNew: true,
     url: 'gearvalentine/',
     thumb: 'gearvalentine/thumb-v05.jpg' },
-  { id: 'super-cape', title: 'Super Cape', version: 'v09', isNew: true,
+  { id: 'super-cape', title: 'Super Cape', version: 'v09',
     url: 'super-cape/',
     thumb: 'super-cape/thumb-v06.jpg' },
   { id: 'studio', title: 'Studio', version: 'v02', isNew: true,
@@ -68,5 +68,5 @@ window.EXPERIMENTS = [
     thumb: 'ripfoam/thumb.jpg' },
   { id: 'pr0ggiz', title: 'pr0GGi3Z Splash Factory', version: 'v03', isNew: true, url: 'pr0ggiz/', thumb: 'pr0ggiz/thumb.jpg' },
   { id: 'bevelhell', title: 'BeVeL HeLL', version: 'v01', isNew: true, url: 'bevelhell/', thumb: 'bevelhell/thumb.jpg' },
-  { id: 'tooth-booth', title: 'Tooth Booth', version: 'v04', isNew: true, url: 'tooth-booth/', thumb: 'tooth-booth/thumb-v02.mp4' },
+  { id: 'tooth-booth', title: 'Tooth Booth', version: 'v06', isNew: true, url: 'tooth-booth/', thumb: 'tooth-booth/thumb-v02.mp4' },
 ];
