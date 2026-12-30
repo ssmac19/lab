@@ -1,11 +1,14 @@
 // THE ONLY FILE YOU EDIT TO ADD AN EXPERIMENT.
-// Add a new line at the BOTTOM. The newest (bottom line) shows first.
+// Add a new line at the BOTTOM, above Tear Wall. The bottom line shows first.
 // id    = short name, becomes the link: lab.smacadams.com/#id   (never change it once posted)
 // version = shown on the card and in the bar; bump it every time you publish a new version
 // url   = the experiment's standalone page
 // thumb = .png/.jpg/.gif/.mp4 (mp4 auto-loops)
 // isNew = optional green NEW tag
 window.EXPERIMENTS = [
+  // Lowest tier: keep these first, so they show last on the page.
+  { id: 'pr0ggiz', title: 'pr0GGi3Z Splash Factory', version: 'v03', url: 'pr0ggiz/', thumb: 'pr0ggiz/thumb.jpg' },
+  { id: 'bevelhell', title: 'BeVeL HeLL', version: 'v01', url: 'bevelhell/', thumb: 'bevelhell/thumb.jpg' },
   { id: 'fractal', title: 'Fractal Sheet', version: 'v10',
     url: 'fractal/',
     thumb: 'fractal/thumb.png' },
@@ -18,9 +21,6 @@ window.EXPERIMENTS = [
   { id: 'krang-drag', title: 'Krang Draggable', version: 'v01', isNew: true,
     url: 'krang-drag/',
     thumb: 'krang-drag/thumb.png' },
-  { id: 'tear-wall', title: 'Tear Wall', version: 'v20', isNew: true,
-    url: 'tear-wall/',
-    thumb: 'tear-wall/thumb.png' },
   { id: 'tear-wall-screen', title: 'Tear Wall Screen', version: 'v04', isNew: true,
     url: 'tear-wall-screen/',
     thumb: 'tear-wall-screen/thumb.jpg' },
@@ -66,7 +66,9 @@ window.EXPERIMENTS = [
   { id: 'ripfoam', title: 'Rip Foam', version: 'v03', isNew: true,
     url: 'ripfoam/',
     thumb: 'ripfoam/thumb.jpg' },
-  { id: 'pr0ggiz', title: 'pr0GGi3Z Splash Factory', version: 'v03', isNew: true, url: 'pr0ggiz/', thumb: 'pr0ggiz/thumb.jpg' },
-  { id: 'bevelhell', title: 'BeVeL HeLL', version: 'v01', isNew: true, url: 'bevelhell/', thumb: 'bevelhell/thumb.jpg' },
   { id: 'tooth-booth', title: 'Tooth Booth', version: 'v06', isNew: true, url: 'tooth-booth/', thumb: 'tooth-booth/thumb-v02.mp4' },
+  // Top tier (Steve, 2026-12-30): keep this last, so it shows first. New experiments go above this line.
+  { id: 'tear-wall', title: 'Tear Wall', version: 'v20', isNew: true,
+    url: 'tear-wall/',
+    thumb: 'tear-wall/thumb.png' },
 ];
