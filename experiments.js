@@ -6,7 +6,7 @@
 // thumb = .png/.jpg/.gif/.mp4 (mp4 auto-loops)
 // isNew = optional green NEW tag
 window.EXPERIMENTS = [
-  { id: 'fractal', title: 'Fractal Sheet', version: 'v09',
+  { id: 'fractal', title: 'Fractal Sheet', version: 'v10',
     url: 'fractal/',
     thumb: 'fractal/thumb.png' },
   { id: 'tilt', title: 'Tilt Mech Sim', version: 'v01',

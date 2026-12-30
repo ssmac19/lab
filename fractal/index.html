@@ -150,7 +150,7 @@
 <div id="batchView"><canvas id="bc"></canvas><div id="batchBar"><span id="batchInfo"></span><button id="batchSkip" title="Don't save this one (X)">Skip · X</button><button id="batchStop" title="Stop the batch; saved clips stay">■ Stop</button></div></div>
 <div id="nav"><button id="prev" title="Previous tile">‹</button><button id="rnd2" title="New shape for this tile (R)">⟳ Tile</button><button id="mot2" title="New motion for this tile (M)">≈ Motion</button><button id="next" title="Next tile">›</button></div><button id="allBtn" title="Zoom back out to all 9 tiles">‹ All 9</button><button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
 <aside id="panel">
-  <h1>Fractal Sheet</h1>
+  <h1>Fractal Sheet <small>v10</small></h1>
   <div class="sub">one wedge · shortest paths · mirrored &amp; copied</div>
   <div class="head">
     <div id="mini"></div>
@@ -222,9 +222,10 @@
     <button id="svgSheet">SVG sheet</button>
   </div>
   <div class="bar">
-    <button id="rec">● Rec</button>
-    <label style="display:flex;align-items:center;gap:6px;color:#a9b0b8">seconds <input id="recsecs" type="number" value="10" step="1" min="1" style="width:56px"></label>
+    <button id="rec">● Record one cycle</button>
   </div>
+  <div id="lengthHint" style="color:#a9b0b8;font-size:12px;margin-bottom:10px"></div>
+  <dialog id="rendering" style="background:#191d22;color:white;border:1px solid #555;border-radius:8px"><p id="progress"></p><button id="discard">Cancel &amp; discard</button></dialog>
   <div class="bar">
     <button id="embedLink" title="Copies a link with these exact settings baked in, panel hidden — for an iframe">Copy embed link</button>
   </div>
@@ -797,9 +798,9 @@ function onLock(ev, i) {             // is the pointer on tile i's padlock?
   const r = cv.getBoundingClientRect(), L = layout(cv.width, cv.height), x = (ev.clientX - r.left) * DPR - L.x0 - (i % 3 + 1) * L.size, y = (ev.clientY - r.top) * DPR - L.y0 - Math.floor(i / 3) * L.size;
   return x > -36 * DPR && y < 36 * DPR;
 }
-function drawSheet(c, w, h, k, ui) {
+function drawSheet(c, w, h, k, ui, sheet = tiles, single = false) {
   const L = layout(w, h);
-  const z = ui && !EMBED ? ease(zoomT) : 0;
+  const z = ui && !EMBED ? ease(zoomT) : single ? 1 : 0;
   const marks = ui && !EMBED && !rec;          // no selection marks / wedge in recordings
   if (z > 0) {                    // camera move: grow the selected tile into the full canvas
     c.clearRect(0, 0, w, h);
@@ -815,11 +816,11 @@ function drawSheet(c, w, h, k, ui) {
     const x = L.x0 + (i % 3) * L.size, y = L.y0 + Math.floor(i / 3) * L.size;
     if (z > 0 && i !== sel) { if (z > 0.98) continue; c.globalAlpha = 1 - z; }
     c.save(); c.beginPath(); c.rect(x, y, L.size, L.size); c.clip();
-    drawMandala(c, tiles[i], x + L.size / 2, y + L.size / 2, L.size, k, !ui ? 0 : marks && i === sel ? 2 : 1);
+    drawMandala(c, sheet[i], x + L.size / 2, y + L.size / 2, L.size, k, !ui ? 0 : marks && i === sel ? 2 : 1);
     c.restore(); c.globalAlpha = 1;
-    if (marks && z === 0 && (tiles[i].lock || i === hover || i === sel)) drawLock(c, x + L.size - 20 * k, y + 20 * k, k, tiles[i].lock);
+    if (marks && z === 0 && (sheet[i].lock || i === hover || i === sel)) drawLock(c, x + L.size - 20 * k, y + 20 * k, k, sheet[i].lock);
     if (look.labels) {
-      const t = tiles[i].P;
+      const t = sheet[i].P;
       c.fillStyle = "rgba(255,255,255,0.38)";
       c.fillText(`${String(i + 1).padStart(2, "0")}  S${Math.round(t.sect)}·${Math.round(t.seed)}`, x + 7 * k, y + L.size - 7 * k);
     }
@@ -862,6 +863,8 @@ const stats = document.getElementById("stats");
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (batch) { batchFrame(dt); requestAnimationFrame(frame); return; }
+  if (rec) { requestAnimationFrame(frame); return; }
+  updateLength();
   if (playing) {
     time += dt * tspeed;
     let growing = false;
@@ -1505,17 +1508,78 @@ document.getElementById("svgSheet").onclick = () => {
   const S = 1000, parts = tiles.map((t, i) => svgGroup(t, (i % 3 + 0.5) * S, (Math.floor(i / 3) + 0.5) * S, S, "w" + i));
   download("fractal_sheet.svg", svgBlob(svgDoc(3 * S, 3 * S, parts)));
 };
-document.getElementById("rec").onclick = e => {
-  const btn = e.currentTarget;
-  if (rec) { rec.stop(); return; }
-  if (!cv.captureStream || !window.MediaRecorder) { alert("Recording isn't supported in this browser."); return; }
-  const chunks = [], mime = ["video/webm;codecs=vp9", "video/webm"].find(m => MediaRecorder.isTypeSupported(m));
-  rec = new MediaRecorder(cv.captureStream(60), { mimeType: mime, videoBitsPerSecond: 16e6 });
-  rec.ondataavailable = ev => ev.data.size && chunks.push(ev.data);
-  rec.onstop = () => { download("fractal_sheet.webm", URL.createObjectURL(new Blob(chunks, { type: "video/webm" })));
-    rec = null; redraw = true; btn.textContent = "● Rec"; btn.classList.remove("rec"); };
-  rec.start(); redraw = true; btn.textContent = "■ Stop"; btn.classList.add("rec");
-  setTimeout(() => rec && rec.stop(), Math.max(1, +document.getElementById("recsecs").value || 10) * 1000);
+// Whole cycles, sampled at fixed frame times. Keep preview settings untouched.
+function cyclePlan() {
+  const single = focusView();
+
+  const visible = single ? [tiles[sel]] : tiles;
+  if (visible.some(t => t.gro)) return "Growth is one-way. Choose a looping motion.";
+  const active = visible.flatMap(t => Object.values(t.A).filter(a => a.on));
+  if (!active.length) return "Choose a motion to record a cycle.";
+  if (active.some(a => a.wave === "drift")) return "Random drift has no cycle. Switch to a repeating wave.";
+  if (!(tspeed > 0)) return "Set motion speed above zero.";
+  const periods = active.map(a => Math.max(.05,a.period)), span = Math.max(...periods);
+  const frames = Math.max(2, Math.round(span * FPS / tspeed));
+  const sync = periods.some(p => Math.abs(span/p - Math.round(span/p)) > 1e-7);
+  return {single, span, frames, sync};
+}
+function updateLength() {
+  const p = cyclePlan(), invalid = typeof p === "string";
+  const msg = invalid ? p : (p.frames/FPS).toFixed(2) + " s total · 60 fps MP4" +
+    (p.sync ? " · Shorter motions retimed to whole repeats" : "");
+  if ($b("lengthHint").textContent !== msg) $b("lengthHint").textContent = msg;
+  $b("rec").disabled = invalid;
+}
+document.body.appendChild($b("rendering"));
+$b("rec").onclick = async () => {
+  const p = cyclePlan();
+  if (batch || rec || typeof p === "string") return;
+  if (!window.VideoEncoder) return alert("Cycle export needs WebCodecs. Open in Chrome or Edge.");
+  const dialog = $b("rendering"), chunks = [], canvas = document.createElement("canvas");
+  canvas.width = canvas.height = CLIP;
+  const c = canvas.getContext("2d"), n = p.frames;
+  let enc, avcC, error;
+  rec = {cancel:false};
+  dialog.oncancel = $b("discard").onclick = e => { e.preventDefault(); rec.cancel = true; };
+  try {
+    $b("progress").textContent = "Preparing cycle…";
+    dialog.showModal();
+    const sheet = tiles.map((t,i) => {
+      if (p.single && i !== sel) return null;
+      const A = structuredClone(t.A);
+      for (const a of Object.values(A)) if (a.on) {
+        const per = Math.max(.05,a.period);
+        a.phase = (a.phase + time/per) % 1;
+        a.period = p.span / Math.round(p.span/per);
+      }
+      return {P:{...t.P}, A, dirty:true};
+    });
+    enc = new VideoEncoder({error:e=>error=e, output:(chunk,meta)=>{
+      if (meta?.decoderConfig?.description) avcC = new Uint8Array(meta.decoderConfig.description).slice();
+      const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+      chunks.push({data,key:chunk.type==="key"});
+    }});
+    enc.configure({codec:"avc1.64002A",width:CLIP,height:CLIP,framerate:FPS,bitrate:16e6,latencyMode:"realtime",avc:{format:"avc"}});
+    for (let i=0;i<n;) {
+      if (rec.cancel) return;
+      if (error) throw error;
+      $b("progress").textContent = "Recording · " + Math.floor(100*i/n) + "%";
+      await new Promise(requestAnimationFrame);
+      const start = performance.now();
+      while (!rec.cancel && i<n && enc.encodeQueueSize<6 && performance.now()-start<18) {
+        for (const t of sheet) if (t) batchStep(t,0,p.span*(i%p.frames)/p.frames);
+        drawSheet(c,CLIP,CLIP,CLIP/900,false,sheet,p.single);
+        const f = new VideoFrame(canvas,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});
+        try { enc.encode(f,{keyFrame:i%p.frames===0 || i%FPS===0}); } finally { f.close(); }
+        i++;
+      }
+    }
+    await enc.flush();
+    if (rec.cancel) return;
+    if (!avcC || chunks.length!==n) throw Error("Incomplete encode. No file saved.");
+    download("fractal_cycle.mp4",URL.createObjectURL(mp4(chunks,avcC,CLIP)));
+  } catch(e) { alert("Cycle export failed. " + e.message); }
+  finally { if (enc && enc.state!=="closed") enc.close(); dialog.close(); rec=null; redraw=true; last=performance.now(); }
 };
 
 // ---------------- persistence (per-browser convenience) ----------------
@@ -1569,3 +1633,4 @@ requestAnimationFrame(frame);
 </script>
 </body>
 </html>
+
