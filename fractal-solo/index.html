@@ -18,13 +18,16 @@
 <meta name="twitter:title" content="Fractal Solo">
 <meta name="twitter:image" content="https://webexperiments.smacadams.com/fractal-solo/og.png">
 <!--
-  Fractal Solo v02 (2026-12-31). One fractal at a time, made to export. Forked from Fractal Sheet v11.1; the Sheet stays its own tool.
+  Fractal Solo v03 (2026-12-31). One fractal at a time, made to export. Forked from Fractal Sheet v11.1; the Sheet stays its own tool.
   Same solver, growths, motions and numbers as the Sheet: a number from a Sheet clip or batch opens the same fractal here.
   Line weight is a share of the picture (size / 450) on screen and in every export, so the files look like the screen.
   Nothing is kept between visits.
   v02: noise, mesh, wedge, start/ends and glow views are back (SHOW), also in the live HTML; menus for shape family and motion;
   the Sheet's nine presets; Constant (no holds, no pauses, even speed) and Spin; NEW uses both of the Sheet's shape makers and
   opens on the finished design; Shape and Motion no longer keep line width or sweep from the fractal before.
+  v03: Curl (0 = Branch grows straight); it stays on from one fractal to the next, like Constant. Only sliders that do something:
+  Noise size is spread so the whole travel counts, Noise weight became Follow noise (it only ever acted as on / off), Cull stops while branches are left, Start X / Y run over the
+  real wedge, Grow / Tail / Direction / Sweep show only when they work. Seed, noise offset and noise drift became the Variation button.
 -->
 <style>
   :root {
@@ -95,6 +98,8 @@
   .section::after { content: ""; flex: 1; border-top: 1px solid var(--frame); }
   .row { padding: 5px 0; }
   .row .top { display: grid; grid-template-columns: 96px 1fr 56px 24px; gap: 8px; align-items: center; }
+  .row.off, #curlRow.off { opacity: .35; }
+  .row.gone { display: none; }
   .row label { color: #a9b0b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   input[type=range] { width: 100%; accent-color: #fff; height: 14px; }
   input[type=number] { width: 100%; background: #000; color: var(--text); border: 1px solid var(--frame);
@@ -144,7 +149,7 @@
 <div id="batchView"><canvas id="bc"></canvas><div id="batchBar"><span id="batchInfo"></span><button id="stop">Cancel</button></div></div>
 <button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
 <aside id="panel">
-  <h1>Fractal Solo <small>v02</small></h1>
+  <h1>Fractal Solo <small>v03</small></h1>
   <button id="new" class="big1" title="New shape and new motion (N or space)">⟳ NEW · N</button>
   <div class="bar fill">
     <button id="back" title="Go back one (B)" disabled>↺ Back</button>
@@ -180,6 +185,11 @@
     <input id="tspeed" type="range" min="0.05" max="2" step="0.01" value="1">
     <input id="tspeedNum" type="number" min="0" step="0.05" value="1">
   </div></div>
+  <div class="row" id="curlRow"><div class="top" style="grid-template-columns:96px 1fr 56px">
+    <label style="color:#fff" title="How far new tips bend in the Branch growth; 0 = straight">Curl</label>
+    <input id="curl" type="range" min="0" max="2" step="0.01" value="1">
+    <input id="curlNum" type="number" min="0" max="2" step="0.05" value="1">
+  </div></div>
   <div class="tier" style="margin:18px 0 6px">Save</div>
   <div class="allrow"><span>VIDEO</span>
     <button data-mp4="1080" title="One full loop, 1080 x 1080">MP4 1080</button>
@@ -212,19 +222,19 @@
 const $ = id => document.getElementById(id);
 let redraw = true, playing = false, time = 0, last = performance.now(), tspeed = 1, job = null;
 const look = { fg: "#ffffff", bg: "#000000", transparent: false, bggrid: false, noiseView: false, mesh: false, wedge: false, marks: false, glow: false };
-let steady = false, spin = false;
-// ================ from Fractal Sheet v11.1; v02 adds flat (Constant) to growths and waves ================
+let steady = false, spin = false, curl = 1;
+// ================ from Fractal Sheet v11.1; v02 adds flat (Constant) to growths and waves, v03 adds P.curl ================
 const DEFS = [
   { key: "sect",    label: "Sectors",        min: 2,    max: 32,  step: 1,     def: 6,    int: true, grp: "Shape" },
-  { key: "seed",    label: "Seed",           min: 0,    max: 500, step: 1,     def: 71,   int: true },
-  { key: "trsh",    label: "Cull threshold", min: 0,    max: 1,   step: 0.005, def: 0.39 },
+  { key: "seed",    label: "Seed",           min: 0,    max: 500, step: 1,     def: 71,   int: true, hide: true },
+  { key: "trsh",    label: "Cull",           min: 0,    max: 1,   step: 0.005, def: 0.39, lim: t => [0, cullTop(t.G, t.P)] },
   { key: "cell",    label: "Cell size",      min: 0.012,max: 0.12,step: 0.001, def: 0.03 },
-  { key: "startU",  label: "Start nudge X",  min: -0.3, max: 0.3, step: 0.005, def: 0 },
-  { key: "startV",  label: "Start nudge Y",  min: -0.3, max: 0.3, step: 0.005, def: 0 },
-  { key: "nscale",  label: "Noise size",     min: 0.1,  max: 4,   step: 0.01,  def: 1.59, grp: "Cost noise" },
-  { key: "noffset", label: "Noise offset",   min: 0,    max: 20,  step: 0.01,  def: 3.7 },
-  { key: "ninf",    label: "Noise weight",   min: 0,    max: 30,  step: 0.1,   def: 6 },
-  { key: "nshift",  label: "Noise drift X",  min: -3,   max: 3,   step: 0.01,  def: 0 },
+  { key: "startU",  label: "Start X",        min: -1,   max: 1,   step: 0.005, def: 0, lim: t => startLim(t.P)[0] },
+  { key: "startV",  label: "Start Y",        min: -1,   max: 1,   step: 0.005, def: 0, lim: t => startLim(t.P)[1] },
+  { key: "nscale",  label: "Noise size",     min: 0.1,  max: 4,   step: 0.01,  def: 1.59, grp: "Cost noise", to: v => Math.log(v / .1) / Math.log(40), from: x => .1 * Math.pow(40, x) },
+  { key: "noffset", label: "Noise offset",   min: 0,    max: 20,  step: 0.01,  def: 3.7, hide: true },
+  { key: "ninf",    label: "Noise weight",   min: 0,    max: 30,  step: 0.1,   def: 6, hide: true },
+  { key: "nshift",  label: "Noise drift X",  min: -3,   max: 3,   step: 0.01,  def: 0, hide: true },
   { key: "grow",    label: "Grow",           min: 0,    max: 1,   step: 0.005, def: 1, grp: "Display" },
   { key: "tail",    label: "Tail",           min: 0,    max: 1,   step: 0.005, def: 0 },
   { key: "dir",     label: "Direction",      min: 0,    max: 1,   step: 1,     def: 0, int: true },
@@ -248,6 +258,19 @@ const PRESETS = [
   { sect: 12, seed: 140, cell: 0.022, trsh: 0.28, ninf: 12 },
   { sect: 16, seed: 301, cell: 0.02,  trsh: 0.33, nscale: 0.6 },
 ];
+// the highest cull that still leaves three branches
+function cullTop(g, P) {
+  if (!g) return 1; const seed = Math.round(P.seed), v = [];
+  for (let i = 0; i < g.N; i++) if (g.onEdge[i] && i !== g.start) v.push(rand01(i, seed));
+  v.sort((a, b) => b - a); return Math.max(0, Math.floor(((v[2] || 0) - 1e-4) / .005) * .005);
+}
+// how far the start point can move and still be inside the wedge
+function startLim(P) {
+  const h = Math.PI / Math.max(2, Math.round(P.sect)), S = Math.sin(h), C = Math.cos(h), rng = mulberry(Math.round(P.seed) * 9973 + 1);
+  let u = rng(), v = rng(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+  const sx = -v * S, sy = u + v * C, y = clamp(sy + P.startV, 0, 1), left = y <= C && C > 1e-6 ? y * S / C : S * (1 - y) / (1 - C);
+  return [[-left - sx, -sx], [-sy, 1 - sy]];
+}
 const freshAnim = d => ({ on: false, lo: d.min, hi: d.max, period: 8, wave: "sine", phase: 0 });
 function makeTile(preset) {
   const P = {}, A = {};
@@ -658,7 +681,7 @@ function plantAt(g, P, f, cb) {
     const d = o.run * (1 - Math.pow(1 - Math.min(1, w), 1.25)), turn = mom ? mom.A[j0] : 0;
     X[j0] = mom ? mom.X[j0] : g.xs[L.nodes[j0]]; Y[j0] = mom ? mom.Y[j0] : g.ys[L.nodes[j0]]; A[j0] = turn;
     for (let j = j0 + 1; j < n; j++) {
-      const a = L.nodes[j - 1], b = L.nodes[j], m = clamp((d - (L.at[j - 1] - L.from)) / o.soft, 0, 1), q = (1 - m) * (1 - m), t = turn * (1 - m) + o.curl * q;
+      const a = L.nodes[j - 1], b = L.nodes[j], m = clamp((d - (L.at[j - 1] - L.from)) / o.soft, 0, 1), q = (1 - m) * (1 - m), t = turn * (1 - m) + o.curl * q * (P.curl ?? 1);
       const dx = (g.xs[b] - g.xs[a]) * m, dy = (g.ys[b] - g.ys[a]) * m, c = Math.cos(t), s = Math.sin(t);
       X[j] = X[j - 1] + dx * c - dy * s; Y[j] = Y[j - 1] + dx * s + dy * c; A[j] = t;
       if (m > 0) cb(X[j - 1], Y[j - 1], X[j], Y[j], m);
@@ -666,10 +689,10 @@ function plantAt(g, P, f, cb) {
   }
 }
 function growOut(g, P, f) {
-  if (g.pf === f) return g.po;
+  if (g.pf === f && g.pc === P.curl) return g.po;
   const B = 6, ps = [];
   plantAt(g, P, f, (a, b, c, d, m) => { const i = Math.min(B - 1, Math.floor(m * B)), p = ps[i] || (ps[i] = [new Path2D(), .35 + .65 * (i + 1) / B]); p[0].moveTo(a, b); p[0].lineTo(c, d); });
-  g.pf = f; return g.po = { full: false, paths: ps.filter(Boolean) };
+  g.pf = f; g.pc = P.curl; return g.po = { full: false, paths: ps.filter(Boolean) };
 }
 
 // ---------------- drawing ----------------
@@ -1049,12 +1072,13 @@ function drawScreen() {
 }
 function rebuild(t) {
   t.G = build(t.P, t.G); t.dirty = false;
+  if (!t.A.trsh.on && !(t.M && t.M.num)) { const top = cullTop(t.G, t.P); if (t.P.trsh > top) { t.P.trsh = top; t.G = build(t.P, t.G); } }
+  for (const k of ["trsh", "startU", "startV"]) ui[k].sync();
   if (t.gro && t.gro.t > 0) { growHeld(t.gro); t.gro.wait = .25; }       // shape changed while growing: show the new one whole, then go on
 }
 function showDriven(S) {           // the two settings the growth is moving, shown live on their own sliders
   if (!S) { ui.ninf.sync(); ui.trsh.sync(); return; }
-  document.querySelectorAll('[data-key="ninf"]').forEach(e => e.value = S.ninf.toFixed(2));
-  document.querySelectorAll('[data-key="trsh"]').forEach(e => e.value = S.cull.toFixed(3));
+  ui.trsh.show(S.cull);
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1100,25 +1124,29 @@ function buildUI() {
         <div><span>period s</span><input type="number" data-k="period" step="0.5" min="0.1"></div>
         <div><span>wave</span><select data-k="wave"><option>sine</option><option>triangle</option><option>saw</option><option>ease</option><option>swell</option><option>part</option><option>drift</option></select></div>
       </div>`;
-    host.appendChild(row);
+    if (!d.hide) host.appendChild(row);
     const [rng, num] = row.querySelectorAll(".top input"), btn = row.querySelector(".anim-btn");
     rng.dataset.key = num.dataset.key = d.key;
-    const sync = () => { rng.value = cur().P[d.key]; num.value = fmt(d, cur().P[d.key]); };
+    if (d.to) { rng.min = 0; rng.max = 1; rng.step = .002; }
+    const lim = () => d.lim ? d.lim(cur()) : [d.min, d.max];
+    const show = v => { if (d.lim) { const [a, b] = lim(); rng.min = Math.ceil(a / d.step - 1e-6) * d.step; rng.max = Math.floor(b / d.step + 1e-6) * d.step; } rng.value = d.to ? d.to(v) : v; num.value = fmt(d, v); };
+    const sync = () => show(cur().P[d.key]);
     const syncAnim = () => { const a = cur().A[d.key];
       row.classList.toggle("animating", a.on); btn.classList.toggle("on", a.on);
       row.querySelectorAll(".anim [data-k]").forEach(el => el.value = a[el.dataset.k]); };
     const touch = t => { if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; };
-    const setV = v => { if (isNaN(v)) return; const t = cur(); t.P[d.key] = d.int ? Math.round(v) : v; touch(t); sync(); };
+    const setV = v => { if (isNaN(v)) return; const t = cur(), [a, b] = lim(); v = clamp(v, a, b); t.P[d.key] = d.int ? Math.round(v) : v; touch(t); sync(); };
     const dropBase = t => { if (t.B && d.key in t.B) { delete t.B[d.key]; t.M = null; } };
     const manual = v => { const t = cur(); edited(t); if (d.key === "rot") noSpin(); const a = t.A[d.key]; if (d.key === "grow" && t.gro) { t.gro = null; showDriven(null); syncGrow(); } if (a.on) { a.on = false; dropBase(t); syncAnim(); } setV(v); save(); };
-    rng.addEventListener("input", () => manual(+rng.value));
+    rng.addEventListener("input", () => manual(d.to ? +d.from(+rng.value).toFixed(3) : +(+rng.value).toFixed(4)));
     num.addEventListener("change", () => manual(+num.value));
     btn.addEventListener("click", () => {
       const t = cur(), a = t.A[d.key], P = t.P; edited(t); if (d.key === "rot") noSpin(); a.on = !a.on; if (t.gro && !RIDES.includes(d.key)) { t.gro = null; showDriven(null); syncGrow(); }
       if (!a.on && t.B && d.key in t.B) { P[d.key] = t.B[d.key]; dropBase(t); touch(t); sync(); }
       if (a.on && a.lo === d.min && a.hi === d.max) {
-        const span = (d.max - d.min) * 0.25;
-        a.lo = +Math.max(d.min, P[d.key] - span).toFixed(4); a.hi = +Math.min(d.max, P[d.key] + span).toFixed(4);
+        const [m, n] = lim();
+        if (d.to) { const x = d.to(P[d.key]); a.lo = +d.from(clamp(x - .25, 0, 1)).toFixed(4); a.hi = +d.from(clamp(x + .25, 0, 1)).toFixed(4); }
+        else { const span = (n - m) * 0.25; a.lo = +Math.max(m, P[d.key] - span).toFixed(4); a.hi = +Math.min(n, P[d.key] + span).toFixed(4); }
       }
       if (a.on && !playing) setPlaying(true);
       syncAnim(); save();
@@ -1126,8 +1154,13 @@ function buildUI() {
     row.querySelectorAll(".anim [data-k]").forEach(el => el.addEventListener("change", () => {
       const k = el.dataset.k; edited(cur()); cur().A[d.key][k] = k === "wave" ? el.value : +el.value; save();
     }));
-    ui[d.key] = { sync, syncAnim };
+    ui[d.key] = { sync, syncAnim, show, row };
   }
+  const vb = document.createElement("div"); vb.className = "bar fill"; vb.innerHTML = `<button id="vary" title="Same settings, rolled again (V)">⟳ Variation · V</button>`;
+  document.querySelector('.group[data-group="Shape"]').prepend(vb); $("vary").onclick = doVary;
+  const nb = document.createElement("div"); nb.className = "bar fill"; nb.innerHTML = `<button id="follow" title="On: paths go round the noise. Off: they take the shortest way">Follow noise</button>`;
+  document.querySelector('.group[data-group="Cost noise"]').prepend(nb);
+  $("follow").onclick = () => { remember(); const P = { ...tile.P, ...(tile.B || {}) }; edited(tile); if (P.ninf > 0) { tile.weight = P.ninf; P.ninf = 0; } else P.ninf = tile.weight || 6; setShape({ ninf: P.ninf }); };
   // collapsible sections, all closed: the two big buttons come first
   document.querySelectorAll(".section[data-sec]").forEach(s => {
     const g = document.querySelector(`.group[data-group="${s.dataset.sec}"]`);
@@ -1139,7 +1172,15 @@ function buildUI() {
 
 const edited = t => { if (t.M && t.M.num) t.M = { ...t.M, num: 0 }; $("num").value = ""; };      // no longer the fractal its number gives
 const save = () => { flatten(tile); syncAll2(); };
-function syncAll2() { const still = !moves(tile); document.querySelectorAll("[data-mp4], #html").forEach(b => b.disabled = still); }
+function syncAll2() { const still = !moves(tile); document.querySelectorAll("[data-mp4], #html").forEach(b => b.disabled = still);
+  // a slider shows only while it does something
+  $("follow").classList.toggle("on", (tile.B && "ninf" in tile.B ? tile.B.ninf : tile.P.ninf) > 0); ui.nscale.row.classList.toggle("gone", !$("follow").classList.contains("on"));
+  const t = tile, part = !t.gro && (t.A.grow.on || t.A.tail.on || t.P.grow < 1 || t.P.tail > 0);
+  for (const k of ["grow", "tail"]) ui[k].row.classList.toggle("gone", !!t.gro);
+  for (const k of ["dir", "fan"]) ui[k].row.classList.toggle("gone", !part);
+  const off = !(t.gro && t.gro.mode === "branch"); $("curlRow").classList.toggle("off", off); $("curl").disabled = $("curlNum").disabled = off;
+}
+function setCurl(v) { if (isNaN(v)) return; curl = clamp(v, 0, 2); tile.P.curl = curl; $("curl").value = curl; $("curlNum").value = +curl.toFixed(2); redraw = true; }
 function syncGrow() { document.querySelectorAll("[data-grow]").forEach(b => b.classList.toggle("on", !!tile.gro && b.dataset.grow === tile.gro.mode)); }
 // Constant and Spin stay on from one fractal to the next
 function flatten(t) {
@@ -1147,6 +1188,7 @@ function flatten(t) {
   if (t.gro && !!t.gro.flat !== steady) { const x = growAt(t.gro), back = t.gro.t > growTop(t.gro) - growLow(t.gro); t.gro.flat = steady; const lo = growLow(t.gro), u = growTop(t.gro) - lo, y = clamp(x - lo, 0, u); t.gro.t = back ? 2 * u + (steady ? 0 : GHOLD) - y : y; }
 }
 function dress(t) {
+  t.P.curl = curl;
   const a = t.A.rot, has = a.on && a.wave === "saw" && a.spin;
   if (spin) {
     if (!has) a.was = a.on ? { on: true, lo: a.lo, hi: a.hi, wave: a.wave, k: a.k, period: a.period, phase: a.phase } : null;
@@ -1219,6 +1261,13 @@ function doShape() {
   }
   setShape(only(best)); pulse("rnd");
 }
+function doVary() {                // same settings, other dice
+  remember(); edited(tile); const P0 = { ...tile.P, ...(tile.B || {}) }; let best = null, bs = -1;
+  for (let k = 0; k < 8 && bs < .95; k++) {
+    const P = { ...P0, seed: Math.floor(Math.random() * 500), noffset: +(Math.random() * 20).toFixed(2), nshift: 0, startU: 0, startV: 0 }, v = score(build(P)); if (v > bs) { bs = v; best = P; }
+  }
+  setShape(only(best)); pulse("vary");
+}
 function doPreset(i) { remember(); edited(tile); setShape(only(makeTile(PRESETS[i]).P)); }
 function setMotion(kind) {
   const t = tile; stopMotion(t); Object.assign(t.P, { grow: 1, tail: 0, dir: 0, fan: 0 });
@@ -1252,6 +1301,7 @@ $("new").onclick = doNew; $("back").onclick = back; $("rnd").onclick = doShape; 
 $("play").onclick = () => setPlaying(!playing && moves(tile));
 document.querySelectorAll("[data-grow]").forEach(b => b.onclick = () => doGrow(b.dataset.grow));
 $("tspeed").addEventListener("input", e => setSpeed(+e.target.value)); $("tspeedNum").addEventListener("change", e => setSpeed(+e.target.value));
+$("curl").addEventListener("input", e => setCurl(+e.target.value)); $("curlNum").addEventListener("change", e => setCurl(+e.target.value));
 $("open").onclick = () => openNumber($("num").value); $("num").addEventListener("keydown", e => { if (e.key === "Enter") openNumber(e.target.value); });
 addEventListener("dragover", e => e.preventDefault());
 addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openNumber(f.name); });
@@ -1262,7 +1312,7 @@ addEventListener("keydown", e => {
   if (job) { if (k === "escape") job.stop = true; return; }
   if (k === " ") { if (e.target.tagName === "BUTTON" || e.target.type === "checkbox") return; e.preventDefault(); }
   if (e.repeat) return;
-  if (k === "n" || k === " ") doNew(); else if (k === "b") back(); else if (k === "r") doShape(); else if (k === "m") doMotion(); else if (k === "c") toggleSteady(); else if (k === "s") toggleSpin();
+  if (k === "n" || k === " ") doNew(); else if (k === "b") back(); else if (k === "r") doShape(); else if (k === "m") doMotion(); else if (k === "v") doVary(); else if (k === "c") toggleSteady(); else if (k === "s") toggleSpin();
   else if (k === "g") replay(); else if (k === "h") togglePanel(); else if (k >= "1" && k <= "3") doGrow(Object.keys(GROW)[k - 1]);
 });
 // ================ saving ================
