@@ -161,7 +161,7 @@
 <div id="batchView"><canvas id="bc"></canvas><div id="batchBar"><span id="batchInfo"></span><button id="batchSkip" title="Don't save this one (X)">Skip · X</button><button id="batchStop" title="Stop the batch; saved clips stay">■ Stop</button></div></div>
 <div id="nav"><button id="prev" title="Previous tile">‹</button><button id="rnd2" title="New shape for this tile (R)">⟳ Tile</button><button id="mot2" title="New motion for this tile (M)">≈ Motion</button><button id="next" title="Next tile">›</button></div><button id="allBtn" title="Zoom back out to all 9 tiles">‹ All 9</button><button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
 <aside id="panel">
-  <h1>Fractal Sheet <small>v11</small></h1>
+  <h1>Fractal Sheet <small>v11.1</small></h1>
   <div class="sub">one wedge · shortest paths · mirrored &amp; copied</div>
   <div class="head">
     <div id="mini"></div>
@@ -1643,12 +1643,12 @@ document.getElementById("rec").onclick = async () => {
   $b("batchMsg").textContent = msg; $b("batchSkip").style.display = ""; batch = null; last = performance.now(); $b("batchView").classList.remove("open"); redraw = true;
 };
 
-// ---------------- persistence (per-browser convenience) ----------------
-const KEY = "fractal-sheet-v11";
+// ---------------- settings are not kept between visits (since v11.1); embed links still carry them ----------------
+
 const stateObj = () => ({ sel, look, playing, tspeed, growMode, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M, gro: keepGro(t), lock: !!t.lock })) });
 function save() {
   syncOne();
-  try { localStorage.setItem(KEY, JSON.stringify(stateObj())); } catch (e) {}
+
 }
 function readHash() {
   try { return location.hash.length > 1 ? JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))) : null; } catch (e) { return null; }
@@ -1662,8 +1662,8 @@ document.getElementById("embedLink").onclick = async e => {
 };
 function load() {
   try {
-    let s = readHash();
-    if (!s && !EMBED) s = JSON.parse(localStorage.getItem(KEY) || "null");
+    const s = readHash();
+
     if (!s) return false;
     if (s.playing) setPlaying(true);
     if (typeof s.tspeed === "number") tspeed = s.tspeed;

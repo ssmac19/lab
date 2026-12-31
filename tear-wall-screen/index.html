@@ -739,9 +739,9 @@ const setMode = (m) => { state.mode = m;
   document.getElementById('m-hole').setAttribute('aria-pressed', String(m === 2)); };
 document.getElementById('m-pull').onclick = () => setMode(0);
 const panelEl = document.getElementById('panel'), fabEl = document.getElementById('fab');
-const setMin = (on) => { panelEl.hidden = on; fabEl.hidden = !on; try { localStorage.setItem('tw-min', on ? '1' : '0'); } catch (e) {} };
-let minPref = null; try { minPref = localStorage.getItem('tw-min'); } catch (e) {}
-setMin(minPref === null ? matchMedia('(max-width:520px)').matches : minPref === '1');
+const setMin = (on) => { panelEl.hidden = on; fabEl.hidden = !on; };
+
+setMin(matchMedia('(max-width:520px)').matches);
 const dotEl = document.getElementById('dot');
 if (TW_CFG.tool === 'off') {
   panelEl.hidden = true; fabEl.hidden = true; dotEl.hidden = false;
@@ -756,7 +756,7 @@ document.getElementById('m-hole').onclick = () => setMode(2);
 document.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => {
   if (b.dataset.pal === 'custom' && !PRESETS.custom) { const p = PRESETS[state.pal]; PRESETS.custom = { shadow: DEF_SHADOW, ...p, ...tune.over, bg: tune.bg || p.bg }; saveCustom(); }
   tune.bg = null; tune.over = {}; setPalette(b.dataset.pal); });
-const saveCustom = () => { try { localStorage.setItem('tw-custom', JSON.stringify(PRESETS.custom)); } catch (e) {} };
+const saveCustom = () => {};   // nothing is kept between visits
 document.querySelectorAll('[data-slot]').forEach(i => i.oninput = () => {
   if (state.pal !== 'custom') { // start Custom from whatever is showing now
     const p = PRESETS[state.pal];
@@ -813,12 +813,12 @@ function setStuff(name, keepBeh) {
 document.querySelectorAll('[data-stuff]').forEach(b => b.onclick = () => { setStuff(b.dataset.stuff); build(state.target); });
 behK.forEach(k => document.getElementById('b-' + k).oninput = (e) => { beh[k] = +e.target.value; syncBehUI(); });
 document.getElementById('idle').onclick = () => { state.idle = !state.idle; syncBehUI(); };
-// Sections fold; open/closed is remembered. Phones start with everything folded.
+// Sections fold. Phones start with everything folded.
 const narrow = matchMedia('(max-width:520px)').matches || matchMedia('(pointer: coarse)').matches;
 document.querySelectorAll('details.sec').forEach(d => {
-  let pref = null; try { pref = localStorage.getItem('tw-' + d.id); } catch (e) {}
-  d.open = pref === null ? (!narrow && d.id === 'sec-pic') : pref === '1';
-  d.addEventListener('toggle', () => { try { localStorage.setItem('tw-' + d.id, d.open ? '1' : '0'); } catch (e) {} });
+
+  d.open = !narrow && d.id === 'sec-pic';
+
 });
 document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { state.target = +b.dataset.n; build(state.target); });
 // Picture controls.
@@ -827,8 +827,7 @@ const syncPicUI = () => {
   document.querySelectorAll('[data-pic]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pic === pic.show)));
   document.getElementById('p-lcd').value = pic.lcd; document.getElementById('o-lcd').textContent = pic.lcd.toFixed(2);
   if (pic.url) document.getElementById('p-url').value = pic.url; };
-const savePic = () => { try { localStorage.setItem('tw-pic2', JSON.stringify(pic)); } catch (e) { // too big for storage: keep at least the choice
-  try { localStorage.setItem('tw-pic2', JSON.stringify({ ...pic, data: '' })); } catch (e2) {} } };
+const savePic = () => {};   // nothing is kept between visits
 let mineCv = null; // your picture, ready to show
 async function useMine(src, isFile) {
   picMsg('loading…');
@@ -855,7 +854,7 @@ document.getElementById('p-file').onchange = (e) => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const rd = new FileReader();
   rd.onload = async () => { if (await useMine(rd.result, true)) {
-    // keep a smaller JPEG copy: remembered in this browser and baked into the export
+    // keep a smaller JPEG copy: baked into the export
     const s = Math.min(1, 1600 / Math.max(mineCv.width, mineCv.height)), c2 = document.createElement('canvas');
     c2.width = Math.round(mineCv.width * s); c2.height = Math.round(mineCv.height * s); c2.getContext('2d').drawImage(mineCv, 0, 0, c2.width, c2.height);
     pic.data = c2.toDataURL('image/jpeg', 0.85); pic.url = ''; document.getElementById('p-url').value = ''; savePic();
@@ -867,17 +866,17 @@ addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return;
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); build(state.target); }, 200); });
 
 if (TW_CFG.tune) Object.assign(tune, TW_CFG.tune);
-// Custom preset: baked into the embed wins; otherwise the one remembered in this browser.
+// Custom preset: baked into the embed wins.
 if (TW_CFG.custom) PRESETS.custom = TW_CFG.custom;
-else { try { const c = JSON.parse(localStorage.getItem('tw-custom') || 'null'); if (c && c.mid) PRESETS.custom = c; } catch (e) {} }
+
 if (TW_CFG.stuff && STUFF[TW_CFG.stuff]) setStuff(TW_CFG.stuff, false); else if (TW_CFG.mat !== undefined) state.mat = TW_CFG.mat;
 if (TW_CFG.beh) Object.assign(beh, TW_CFG.beh);
 if (TW_CFG.idle !== undefined) state.idle = TW_CFG.idle;
 if (TW_CFG.heal !== undefined) { state.heal = TW_CFG.heal; document.getElementById('heal').value = TW_CFG.heal; }
 if (TW_CFG.grains) state.target = matchMedia('(pointer: coarse)').matches ? Math.min(TW_CFG.grains, TW_CFG.grainsPhone || 65000) : TW_CFG.grains;
 if (TW_CFG.mode !== undefined) setMode(TW_CFG.mode);
-// Picture: baked into the embed wins; otherwise the one remembered in this browser.
-{ let pc = TW_CFG.pic; if (!pc) { try { pc = JSON.parse(localStorage.getItem('tw-pic2') || 'null'); } catch (e) {} }
+// Picture: only one baked into the embed is loaded.
+{ const pc = TW_CFG.pic;
   if (pc) Object.assign(pic, pc); }
 try { defaultCv = await loadPic(DEFAULT_PIC, true); } catch (e) { if (pic.show === 'default') pic.show = 'desktop'; }
 const wantMine = pic.show === 'mine'; if (wantMine) pic.show = 'desktop'; // show the desktop until yours has loaded

@@ -76,10 +76,10 @@
       const s = document.createElement('script');
       s.src = (local ? 'dist/' : './') + 'krang-draggable.js' + (local ? '?t=' + Date.now() : '?v=10');
       s.onload = async () => {
-        const KEY = 'krang.draggable.builder';
-        let saved = null;
-        try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
-        const inst = await KrangDraggable.mount(null, { mode: 'builder', engine, persistKey: KEY, settings: saved || undefined });
+        const KEY = 'krang.draggable.session';   // emptied on every load: nothing is kept between visits
+
+        try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + ':hidden'); } catch {}
+        const inst = await KrangDraggable.mount(null, { mode: 'builder', engine, persistKey: KEY });
         window.krangDraggable = inst;
         setInterval(() => { document.getElementById('mood').textContent = inst.field?.mood || ''; }, 150);
       };

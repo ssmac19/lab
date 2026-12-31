@@ -130,11 +130,10 @@
   addEventListener('hashchange', () => show(location.hash.slice(1)));
   addEventListener('popstate', () => show(location.hash.slice(1)));
 
-  // ---- hide / show the bar (remembered) ----
-  const setMin = (on) => { body.classList.toggle('min', on); try { localStorage.setItem('wx.navHidden', on ? '1' : ''); } catch (e) {} };
+  // ---- hide / show the bar (not remembered: every visit starts the same) ----
+  const setMin = (on) => { body.classList.toggle('min', on); };
   $('tab').onclick = () => setMin(false);
   $('hide').onclick = () => setMin(true);
-  try { if (localStorage.getItem('wx.navHidden')) body.classList.add('min'); } catch (e) {}
 
   // ---- full screen (hidden where unsupported, e.g. iPhone Safari) ----
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;

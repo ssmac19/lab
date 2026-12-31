@@ -88,9 +88,9 @@ h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
 #shapeText:focus{outline:1px solid var(--accent)}
 #originalOptions .row+.row{margin-top:6px}
 #imageOptions:not([hidden]){display:flex;justify-content:space-between;align-items:center;overflow-wrap:anywhere;gap:8px}
-#preview{margin-left:auto;color:var(--muted);text-decoration:none;font-size:11px}
-#preview:hover{color:var(--accent)}
-.panel.min #preview{display:none}
+#minbtn{margin-left:auto}
+
+
 #controls>summary{cursor:pointer;color:var(--ink);padding:4px 0;list-style:none}
 #controls>summary:before{content:"+ ";color:var(--accent)}
 #controls[open]>summary:before{content:"− "}
@@ -108,7 +108,7 @@ h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
 
 <canvas id="c"></canvas>
 <div class="panel">
-  <div class="phead"><h1><svg width="29" height="26" viewBox="0 0 30 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M3 16Q7 7 13 4M9 20Q14 10 21 5M17 22Q21 14 27 11"/></svg><small title="McRib version 19">v19</small></h1><a id="preview" href="?defaults" title="Preview the opening look without changing saved settings">Preview defaults</a><button id="minbtn" title="Toggle controls (H)" aria-expanded="true" aria-label="Minimize controls">–</button></div>
+  <div class="phead"><h1><svg width="29" height="26" viewBox="0 0 30 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M3 16Q7 7 13 4M9 20Q14 10 21 5M17 22Q21 14 27 11"/></svg><small title="McRib version 19.1">v19.1</small></h1><button id="minbtn" title="Toggle controls (H)" aria-expanded="true" aria-label="Minimize controls">–</button></div>
   <button id="palette" popovertarget="picker"><i></i>Goo <i></i>BG <span>Color wheels</span></button>
   <div class="row" id="looks"><span class="lbl">Look</span></div>
   <div class="row source"><span class="lbl">Goo source</span>
@@ -186,15 +186,9 @@ h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
  <footer>Drag to mix · Slide for brightness<button popovertarget="picker" popovertargetaction="hide">Done</button></footer>
 </div>
 <script>
-const defaultsOnly=new URLSearchParams(location.search).has('defaults');
-function readSaved(key){return defaultsOnly?null:localStorage.getItem('mcrib19-'+key)}
-function writeSaved(key,value){if(!defaultsOnly)localStorage.setItem('mcrib19-'+key,value)}
-if(defaultsOnly){
- const link=document.getElementById('preview');
- link.textContent='Back to saved';
- link.href=location.pathname;
- link.title='Return to saved settings';
-}
+// nothing is kept between visits (since v19.1)
+function readSaved(){return null}
+function writeSaved(){}
 </script>
 <script>
 (()=>{

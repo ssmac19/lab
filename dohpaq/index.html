@@ -1367,11 +1367,11 @@ const looks = root.getElementById('looks'), app = root.getElementById('app'), sv
 function setLook(t) {
   toon = t; host.paint3d = t ? null : paint3d; host.unproject = t ? null : unproject3d; gl.style.display = t ? 'none' : ''; app.classList.toggle('toon', t); if (t) show(false);
   svgB.textContent = t ? 'Save SVG' : 'Save flat SVG'; for (const b of looks.children) b.setAttribute('aria-pressed', (b.dataset.look === 'toon') === t);
-  try { localStorage.setItem('dohpaq-look', t ? 'toon' : '3d'); } catch {} need = 3; D.sync(); D.draw();
+  need = 3; D.sync(); D.draw();
 }
 for (const b of looks.children) b.onclick = () => { const t = b.dataset.look === 'toon'; if (t === toon) return; setLook(t); if (!t) show(true); };
-let was = '3d'; try { was = localStorage.getItem('dohpaq-look') || was; } catch {}
-setLook(was === 'toon');
+
+setLook(false);
 </script>
 </body>
 </html>

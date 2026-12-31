@@ -80,7 +80,7 @@ const packed = async p => ({ ok: p in PACK, json: async () => JSON.parse(JSON.st
 //   import { startSkin } from './skin.js';
 //   const S = await startSkin({ id: 'mypage', defaults, onChange: (data, S) => { ...use data... } });
 // Pick a skin with ?skin=name. Open the editor with ?edit in the URL, or the ` key.
-// Edits save in this browser by themselves. "Download skin.json" gives the file to put in a skin folder.
+// Edits last until the page is reloaded (since v05.1). "Download skin.json" gives the file to put in a skin folder.
 
 const IMG_EXT = /\.(png|jpe?g|gif|webp|svg|avif)(\?.*)?$/i;
 const IMG_KEY = /(image|img|picture|src)$/i;
@@ -114,9 +114,9 @@ async function startSkin(opt = {}) {
   const LS = 'skin:' + (opt.id || location.pathname) + ':';
   const q = new URLSearchParams(location.search);
   const S = { name: '', list: [], data: clone(defaults), folder: {}, local: false, dir, url, use, apply, openEditor, merge };
-  const ls = { get(k) { try { return localStorage.getItem(LS + k); } catch { return null; } },
-               set(k, v) { try { localStorage.setItem(LS + k, v); return true; } catch { return false; } },
-               del(k) { try { localStorage.removeItem(LS + k); } catch {} } };
+  const kept = {}, ls = { get(k) { return kept[k] ?? null; },   // only while the page is open
+               set(k, v) { kept[k] = v; return true; },
+               del(k) { delete kept[k]; } };
 
   try { const r = await packed(dir + '/skins.json', { cache: 'no-cache' }); if (r.ok) S.list = (await r.json()).skins || []; } catch {}
 
@@ -153,7 +153,7 @@ async function startSkin(opt = {}) {
     clearTimeout(saveT); saveT = setTimeout(save, 400);
   }
   function save() {
-    if (ls.set('edits:' + S.name, JSON.stringify(S.data))) { S.local = true; note('Saved in this browser.'); }
+    if (ls.set('edits:' + S.name, JSON.stringify(S.data))) { S.local = true; }
     else note('Too big to keep in this browser (big images?). Use Download skin.json so you don\'t lose it.');
   }
   function download() {
@@ -199,7 +199,7 @@ async function startSkin(opt = {}) {
     panel.querySelector('.skn-sel').innerHTML = names.map(n => `<option${n === S.name ? ' selected' : ''}>${esc(n)}</option>`).join('');
     body.innerHTML = '';
     for (const k of Object.keys(S.data)) field(body, S.data, k, 0);
-    note(S.local ? 'Showing your edits (kept in this browser). Reset to folder throws them away.' : 'Showing the folder version. Changes save in this browser by themselves.');
+    note(S.local ? 'Showing your edits. Reset to folder throws them away.' : 'Showing the folder version.');
   }
   function field(parent, obj, k, depth) {
     const v = obj[k];

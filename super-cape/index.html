@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v09</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v09.1</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#86c7da;color:white;overflow:hidden;overscroll-behavior:none;font:600 14px system-ui;text-shadow:0 1px 6px #1325469c}
@@ -195,12 +195,13 @@ function loadJet(index,livery){
  $('data').append(row)
  }
  power=''
- try{power=localStorage.getItem('cape04-'+kind)||''}catch{}
+ power=powers[kind]||''
  showPower()
 }
 $('choose').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>loadJet(kind,i))
 $('next').onclick=()=>{let k=suited?3+(kind-2)%4:(kind+1)%3;loadJet(k,k%3)}
 $('switch').onclick=()=>loadJet(suited?kind%3:kind+3,paint)
+const powers={}
 loadJet(0,0)
 function showPower(){$('ability').textContent=power?'✦ '+power+'  ✎':'＋ Invent a power'}
 showPower()
@@ -208,7 +209,7 @@ $('ability').onclick=()=>{
  const name=prompt('What can your '+aircraft.name+' do?',power)
  if(name===null)return
  power=name.trim().slice(0,48);showPower()
- try{localStorage.setItem('cape04-'+kind,power)}catch{}
+ powers[kind]=power
 }
 function trick(which,dir=1){
  if(stunt>.15&&mode)return

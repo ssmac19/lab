@@ -84,7 +84,8 @@ function open(o) {
   const DEF = { ...BASE, ...(o.base || {}) }, P = { ...DEF }, keep = o.keep || [];
   const presets = Object.fromEntries(Object.entries(o.presets || { Default: {} }).map(([n, v]) => [n, { ...DEF, ...v }]));
   let store = {}; try { store = JSON.parse(localStorage.getItem(LS)) || {}; } catch {}
-  store.saved ||= {}; store.work ||= {}; if (o.importOld) try { const old = JSON.parse(localStorage.getItem(o.importOld)) || {}; for (const n in old) if (!store.saved[n] && !presets[n]) store.saved[n] = old[n]; } catch {}
+  store.saved ||= {}; store.work = {}; delete store.cur;   // only looks saved with the Save button are kept between visits
+  if (o.importOld) try { const old = JSON.parse(localStorage.getItem(o.importOld)) || {}; for (const n in old) if (!store.saved[n] && !presets[n]) store.saved[n] = old[n]; } catch {}
   let cur = store.cur in presets || store.cur in store.saved ? store.cur : Object.keys(presets)[0];
   const S = { P, presets, SKIES, get current() { return cur; } };
 

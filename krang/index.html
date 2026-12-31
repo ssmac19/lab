@@ -108,11 +108,11 @@
     const clone = (o) => JSON.parse(JSON.stringify(o));
     const S = clone(DEFAULTS);
     const merge = (src) => { if (src) for (const k of Object.keys(S)) Object.assign(S[k], src[k] || {}); };
-    const KEY = 'krang.standalone';
-    try { merge(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch {}
+
+
     try { const h = location.hash.match(/s=([^&]+)/); if (h) merge(JSON.parse(decodeURIComponent(escape(atob(h[1]))))); } catch {}
-    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-    setInterval(save, 1000);
+
+
 
     const F = S.field;
     const field = await createKrangField({ container: document.body, cell: F.cell, style: F.style, bpm: F.bpm,
@@ -163,9 +163,9 @@
 
     // paste-your-own contents
     const body = $('thingBody'), original = body.innerHTML.trim();
-    const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
-    const saved = store.get('krang.thingHTML');
-    if (saved) body.innerHTML = saved;
+
+
+
     const editContents = () => { $('code').value = body.innerHTML.trim(); $('editor').showModal(); };
     $('cancel').onclick = () => $('editor').close();
     $('reset').onclick = () => { $('code').value = original; };
@@ -174,7 +174,7 @@
       t.innerHTML = $('code').value;
       t.content.querySelectorAll('script').forEach((n) => n.remove());
       body.replaceChildren(t.content);
-      store.set('krang.thingHTML', body.innerHTML === original ? null : body.innerHTML);
+
       $('editor').close();
     };
 
@@ -258,7 +258,7 @@
     bx.add(X, 'watermark').name('watermark (remove = 🤢)').onChange(setWatermark);
     bx.close();
 
-    gui.add({ reset: () => { try { localStorage.removeItem(KEY); localStorage.removeItem('krang.thingHTML'); } catch {} location.href = location.pathname; } }, 'reset').name('↺ reset everything');
+    gui.add({ reset: () => { location.href = location.pathname; if (location.hash) location.reload(); } }, 'reset').name('↺ reset everything');
 
     setTag(X.tagged); setBounce(X.bounce); setWatermark(X.watermark);
     setInterval(() => { $('mood').textContent = field.mood; }, 150);
