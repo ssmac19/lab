@@ -1,0 +1,1378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fractal Solo</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cg stroke='%23fff' stroke-width='1.6' fill='none'%3E%3Ccircle cx='16' cy='16' r='12'/%3E%3Cpath d='M16 4v24M4 16h24M7.5 7.5l17 17M24.5 7.5l-17 17'/%3E%3Crect x='11' y='11' width='10' height='10' transform='rotate(45 16 16)'/%3E%3C/g%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="web experiments">
+<meta property="og:title" content="Fractal Solo">
+<meta property="og:url" content="https://webexperiments.smacadams.com/fractal-solo/">
+<link rel="canonical" href="https://webexperiments.smacadams.com/fractal-solo/">
+<meta property="og:image" content="https://webexperiments.smacadams.com/fractal-solo/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fractal Solo">
+<meta name="twitter:image" content="https://webexperiments.smacadams.com/fractal-solo/og.png">
+<!--
+  Fractal Solo v02 (2026-12-31). One fractal at a time, made to export. Forked from Fractal Sheet v11.1; the Sheet stays its own tool.
+  Same solver, growths, motions and numbers as the Sheet: a number from a Sheet clip or batch opens the same fractal here.
+  Line weight is a share of the picture (size / 450) on screen and in every export, so the files look like the screen.
+  Nothing is kept between visits.
+  v02: noise, mesh, wedge, start/ends and glow views are back (SHOW), also in the live HTML; menus for shape family and motion;
+  the Sheet's nine presets; Constant (no holds, no pauses, even speed) and Spin; NEW uses both of the Sheet's shape makers and
+  opens on the finished design; Shape and Motion no longer keep line width or sweep from the fractal before.
+-->
+<style>
+  :root {
+    --bg: #000;
+    --frame: #24343c;
+    --frame-hi: #4d6b78;
+    --grid: rgba(255,255,255,.05);
+    --text: #d6d9de;
+    --muted: #87919b;
+    --accent: #ffffff;
+    --hl: #6fd6ff;
+    --mono: ui-monospace, "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 12px/1.4 var(--mono); }
+  body { display: flex; overflow: hidden; }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  #scroller { position: absolute; inset: 0; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+  #nav { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 2; display: none; justify-content: center; gap: 8px; }
+  body.focus #nav { display: flex; }
+  #nav button { background: rgba(0,0,0,.6); padding: 8px 14px; font-size: 13px; }
+  #nav #rnd2, #nav #mot2 { min-width: 104px; border-color: #fff; color: #fff; }
+  #panel { width: 330px; flex: none; border-left: 1px solid var(--frame); overflow-y: auto; padding: 18px 16px 40px;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 22px 22px, #000; }
+  h1 { font: 900 15px/1 system-ui, sans-serif; margin: 0; letter-spacing: .02em; text-transform: uppercase; color: #fff; }
+  .sub { color: var(--muted); margin: 6px 0 16px; letter-spacing: .04em; }
+  .head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+  #mini { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; flex: none; }
+  #mini button { width: 18px; height: 18px; padding: 0; border-radius: 0; }
+  #mini button.sel { background: #fff; border-color: #fff; }
+  #tileName { font-size: 20px; letter-spacing: .1em; }
+  .bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .bar.fill button { flex: 1; }
+  button { background: #000; color: var(--text); border: 1px solid var(--frame); border-radius: 0;
+    padding: 5px 9px; font: inherit; letter-spacing: .06em; cursor: pointer; }
+  button:hover { border-color: var(--frame-hi); color: #fff; }
+  button:disabled { opacity: .35; cursor: default; border-color: var(--frame); color: var(--text); }
+  button.on { background: #fff; color: #000; border-color: #fff; }
+  button.rec { border-color: #c0485a; color: #ff9aa8; }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
+  .hero button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 15px 6px 11px;
+    font-size: 15px; font-weight: 600; letter-spacing: .12em; border-color: #fff; color: #fff; }
+  .hero button small { font-size: 9px; font-weight: 400; letter-spacing: .2em; color: var(--muted); }
+  .hero button:hover { background: #fff; color: #000; }
+  .hero button:hover small { color: #444; }
+  .pulse { animation: pulse .4s ease-out; }
+  @keyframes pulse { from { background: var(--hl); border-color: var(--hl); color: #000; } }
+  .allrow { display: flex; align-items: center; gap: 6px; margin: 2px 0 8px; }
+  .allrow > span { color: var(--muted); font-size: 10px; letter-spacing: .14em; flex: none; width: 44px; white-space: nowrap; }
+  .allrow button { flex: 1; padding: 5px 4px; }
+  .tier { color: var(--muted); font-size: 10px; letter-spacing: .2em; text-transform: uppercase; margin: 26px 0 -10px; }
+  .section { color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .2em;
+    margin: 18px 0 4px; display: flex; align-items: center; gap: 8px; }
+  .section { cursor: pointer; user-select: none; }
+  .section:hover { color: #fff; }
+  .section::before { content: "+"; color: #fff; width: 10px; font-size: 13px; }
+  .section.open::before { content: "−"; }
+  .group.closed { display: none; }
+  #toggle { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 3px 8px; opacity: .7; }
+  #toggle:hover { opacity: 1; }
+  body.hide-panel #panel { display: none; }
+  .notes { margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--frame); }
+  .note { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 6px 0 0; }
+  .note a { color: #fff; }
+  .section::after { content: ""; flex: 1; border-top: 1px solid var(--frame); }
+  .row { padding: 5px 0; }
+  .row .top { display: grid; grid-template-columns: 96px 1fr 56px 24px; gap: 8px; align-items: center; }
+  .row label { color: #a9b0b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  input[type=range] { width: 100%; accent-color: #fff; height: 14px; }
+  input[type=number] { width: 100%; background: #000; color: var(--text); border: 1px solid var(--frame);
+    border-radius: 0; padding: 3px 4px; font: 11px var(--mono); }
+  .anim-btn { padding: 0; width: 24px; height: 22px; font-size: 13px; line-height: 1; }
+  .anim { display: none; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; padding: 6px;
+    border: 1px dashed var(--frame-hi); }
+  .row.animating .anim { display: grid; }
+  .row.animating label { color: #fff; }
+  .row.animating label::before { content: "~ "; }
+  .anim span { display: block; color: var(--muted); font-size: 10px; margin-bottom: 2px; }
+  select { width: 100%; background: #000; color: var(--text); border: 1px solid var(--frame); border-radius: 0;
+    padding: 2px; font: 11px var(--mono); }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opts label { display: flex; align-items: center; gap: 6px; color: #a9b0b8; }
+  input[type=color] { width: 30px; height: 20px; border: 1px solid var(--frame); background: none; padding: 0; }
+  input[type=checkbox] { accent-color: #fff; }
+  #stats { position: absolute; left: 8px; bottom: 6px; color: var(--muted); font-size: 10px; letter-spacing: .08em; pointer-events: none; background: rgba(0,0,0,.7); padding: 2px 6px; }
+  #allBtn { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 6px 12px; display: none; background: rgba(0,0,0,.6); }
+  body.focus #allBtn { display: block; }
+  .touch { display: none; }
+  #c { touch-action: manipulation; }
+  body.solo .sheet, body.solo #nav, body.solo #stats, body.solo label:has(#wedge) { display: none !important; }
+
+  h1 { margin-bottom: 14px; }
+  .big1 { width: 100%; padding: 17px 6px; font-size: 16px; font-weight: 600; letter-spacing: .12em; border-color: #fff; color: #fff; margin-bottom: 8px; }
+  .big1:hover { background: #fff; color: #000; }
+  canvas { cursor: default; }
+  #nav { display: none; }
+  #batchView { position: absolute; inset: 0; z-index: 5; background: #000; display: none; flex-direction: column; }
+  #batchView.open { display: flex; }
+  #batchView canvas { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  #batchBar { display: flex; gap: 8px; align-items: center; padding: 8px; border-top: 1px solid var(--frame); }
+  #batchInfo { flex: 1; color: var(--muted); }
+  #msg { color: var(--muted); font-size: 11px; min-height: 16px; }
+  body.busy #panel { pointer-events: none; opacity: .4; }
+  @media (max-width: 760px) {
+    body { flex-direction: column; overflow: auto; }
+    #stage { flex: none; height: 100vw; max-height: 75vh; position: sticky; top: 0; z-index: 3; background: var(--bg); }
+    #stats, #toggle { display: none; }
+    #panel { width: 100%; border-left: 0; border-top: 1px solid var(--frame); }
+  }
+</style>
+</head>
+<body>
+<div id="stage"><div id="scroller"><canvas id="c"></canvas></div><div id="stats"></div>
+<div id="batchView"><canvas id="bc"></canvas><div id="batchBar"><span id="batchInfo"></span><button id="stop">Cancel</button></div></div>
+<button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
+<aside id="panel">
+  <h1>Fractal Solo <small>v02</small></h1>
+  <button id="new" class="big1" title="New shape and new motion (N or space)">⟳ NEW · N</button>
+  <div class="bar fill">
+    <button id="back" title="Go back one (B)" disabled>↺ Back</button>
+    <button id="rnd" title="New shape, same motion (R)">⟳ Shape</button>
+    <button id="mot" title="New motion, same shape (M)">≈ Motion</button>
+  </div>
+  <div class="allrow" id="growRow"><span>GROW</span>
+    <button data-grow="branch" title="A stem first, side shoots uncurl from it (1)">Branch</button>
+    <button data-grow="sprout" title="New branches split off the lines and find their way (2)">Sprout</button>
+    <button data-grow="reach" title="All branches push out from the centre together (3)">Reach</button>
+  </div>
+  <div class="allrow"><span>MOVE</span>
+    <button id="steady" title="Never stops: no holds, no pauses, even speed (C)">Constant</button>
+    <button id="spin" title="Turns steadily on top of any motion (S)">Spin</button>
+    <button id="still" title="Stop all motion">■ Still</button>
+  </div>
+  <div class="allrow"><span>MOTION</span><select id="kind" style="flex:1;height:26px" title="Which motion; NEW and Motion use it too"><option value="">any</option></select></div>
+  <div class="allrow"><span>SHAPE</span><select id="style" style="flex:1;height:26px" title="Which family NEW and Shape pick from"><option value="">any</option></select></div>
+  <div class="allrow" id="presets"><span>PRESET</span></div>
+  <div class="allrow" id="show"><span>SHOW</span>
+    <button data-look="noiseView" title="Cost noise in the source wedge: bright is hard to cross. Not in the SVG">Noise</button>
+    <button data-look="mesh" title="The grid the paths run on. Not in the SVG">Mesh</button>
+    <button data-look="wedge" title="The one wedge everything is copied from. Screen only">Wedge</button>
+    <button data-look="marks" title="Start point and path ends. Not in the SVG">Ends</button>
+    <button data-look="glow" title="Not in the SVG">Glow</button>
+  </div>
+  <div class="bar fill">
+    <button id="replay" title="Start again from the beginning (G)">Replay</button>
+    <button id="play">▶ Play</button>
+  </div>
+  <div class="row"><div class="top" style="grid-template-columns:96px 1fr 56px">
+    <label style="color:#fff">Speed</label>
+    <input id="tspeed" type="range" min="0.05" max="2" step="0.01" value="1">
+    <input id="tspeedNum" type="number" min="0" step="0.05" value="1">
+  </div></div>
+  <div class="tier" style="margin:18px 0 6px">Save</div>
+  <div class="allrow"><span>VIDEO</span>
+    <button data-mp4="1080" title="One full loop, 1080 x 1080">MP4 1080</button>
+    <button data-mp4="2160" title="One full loop, 2160 x 2160">MP4 2160</button>
+  </div>
+  <div class="allrow"><span>STILL</span>
+    <button data-png="4096" title="4096 x 4096">PNG 4K</button>
+    <button data-png="8192" title="8192 x 8192">PNG 8K</button>
+    <button id="svg" title="Vector lines, any size">SVG</button>
+  </div>
+  <div class="allrow"><span>LIVE</span><button id="html" title="A page that draws it live, any size">HTML</button></div>
+  <div id="msg"></div>
+  <div class="allrow"><span>NUMBER</span>
+    <input id="num" type="text" title="Number from a file name, also from Fractal Sheet" style="flex:1;min-width:0;background:#000;color:inherit;border:1px solid var(--frame);padding:4px;font:11px var(--mono)">
+    <button id="open" style="flex:none;padding:5px 9px">Open</button>
+  </div>
+  <div class="tier">Fine-tune</div>
+  <div id="params"></div>
+  <div class="section" data-sec="Look">Look</div>
+  <div class="group" data-group="Look"><div class="opts">
+    <label><input type="color" id="fg" value="#ffffff"> Lines</label>
+    <label><input type="color" id="bg" value="#000000"> Paper</label>
+    <label title="PNG, SVG and HTML; video can't be see-through"><input type="checkbox" id="transparent"> Transparent</label>
+    <label title="Not in the SVG"><input type="checkbox" id="bggrid"> Grid paper</label>
+  </div></div>
+  <div class="notes"><p class="note">Contact: <a href="mailto:ss@smacadams.com">ss@smacadams.com</a></p></div>
+</aside>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let redraw = true, playing = false, time = 0, last = performance.now(), tspeed = 1, job = null;
+const look = { fg: "#ffffff", bg: "#000000", transparent: false, bggrid: false, noiseView: false, mesh: false, wedge: false, marks: false, glow: false };
+let steady = false, spin = false;
+// ================ from Fractal Sheet v11.1; v02 adds flat (Constant) to growths and waves ================
+const DEFS = [
+  { key: "sect",    label: "Sectors",        min: 2,    max: 32,  step: 1,     def: 6,    int: true, grp: "Shape" },
+  { key: "seed",    label: "Seed",           min: 0,    max: 500, step: 1,     def: 71,   int: true },
+  { key: "trsh",    label: "Cull threshold", min: 0,    max: 1,   step: 0.005, def: 0.39 },
+  { key: "cell",    label: "Cell size",      min: 0.012,max: 0.12,step: 0.001, def: 0.03 },
+  { key: "startU",  label: "Start nudge X",  min: -0.3, max: 0.3, step: 0.005, def: 0 },
+  { key: "startV",  label: "Start nudge Y",  min: -0.3, max: 0.3, step: 0.005, def: 0 },
+  { key: "nscale",  label: "Noise size",     min: 0.1,  max: 4,   step: 0.01,  def: 1.59, grp: "Cost noise" },
+  { key: "noffset", label: "Noise offset",   min: 0,    max: 20,  step: 0.01,  def: 3.7 },
+  { key: "ninf",    label: "Noise weight",   min: 0,    max: 30,  step: 0.1,   def: 6 },
+  { key: "nshift",  label: "Noise drift X",  min: -3,   max: 3,   step: 0.01,  def: 0 },
+  { key: "grow",    label: "Grow",           min: 0,    max: 1,   step: 0.005, def: 1, grp: "Display" },
+  { key: "tail",    label: "Tail",           min: 0,    max: 1,   step: 0.005, def: 0 },
+  { key: "dir",     label: "Direction",      min: 0,    max: 1,   step: 1,     def: 0, int: true },
+  { key: "fan",     label: "Sweep",          min: -1,   max: 1,   step: 0.01,  def: 0 },
+  { key: "rot",     label: "Rotation",       min: -180, max: 180, step: 0.5,   def: 0 },
+  { key: "zoom",    label: "Zoom",           min: 0.3,  max: 2,   step: 0.01,  def: 1 },
+  { key: "width",   label: "Line width",     min: 0.3,  max: 5,   step: 0.05,  def: 1 },
+];
+// changing these only redraws; the rest rebuild the paths
+const DISPLAY = new Set(["grow", "tail", "dir", "fan", "rot", "zoom", "width"]);
+// changing these rebuilds the graph + shortest-path tree; trsh alone only re-picks the ends
+const TREE_KEYS = ["sect", "seed", "cell", "startU", "startV", "nscale", "noffset", "ninf", "nshift"];
+const PRESETS = [
+  { sect: 4,  seed: 12,  cell: 0.034, trsh: 0.42, rot: 45 },
+  { sect: 8,  seed: 71,  cell: 0.028, trsh: 0.39 },
+  { sect: 2,  seed: 48,  cell: 0.03,  trsh: 0.5,  rot: 0 },
+  { sect: 4,  seed: 203, cell: 0.026, trsh: 0.35, ninf: 9 },
+  { sect: 8,  seed: 5,   cell: 0.04,  trsh: 0.3,  rot: 22.5 },
+  { sect: 24, seed: 33,  cell: 0.02,  trsh: 0.22, nscale: 0.9 },
+  { sect: 32, seed: 9,   cell: 0.016, trsh: 0.3 },
+  { sect: 12, seed: 140, cell: 0.022, trsh: 0.28, ninf: 12 },
+  { sect: 16, seed: 301, cell: 0.02,  trsh: 0.33, nscale: 0.6 },
+];
+const freshAnim = d => ({ on: false, lo: d.min, hi: d.max, period: 8, wave: "sine", phase: 0 });
+function makeTile(preset) {
+  const P = {}, A = {};
+  DEFS.forEach(d => { P[d.key] = preset && d.key in preset ? preset[d.key] : d.def; A[d.key] = freshAnim(d); });
+  // B = base values of the keys a motion recipe animates, M = the recipe; intro/flash = timestamps
+  return { P, A, G: null, dirty: true, B: null, M: null, intro: 0, flash: 0 };
+}
+let tile = makeTile(PRESETS[4]);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// ---------------- noise ----------------
+function hash3(x, y, z, s) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647) ^ Math.imul(s, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+function worley3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  let best = 1e9;
+  for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const cx = xi + dx, cy = yi + dy, cz = zi + dz;
+    const h = hash3(cx, cy, cz, 0);
+    const px = cx + (h & 1023) / 1023, py = cy + ((h >>> 10) & 1023) / 1023, pz = cz + ((h >>> 20) & 1023) / 1023;
+    const d = (px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+function worleyFBM(x, y, z) {
+  let sum = 0, amp = 1, norm = 0, f = 1;
+  for (let o = 0; o < 3; o++) { sum += amp * worley3(x * f, y * f, z * f + o * 17.3); norm += amp; amp *= 0.5; f *= 2; }
+  return sum / norm / 0.9;
+}
+function rand01(i, seed) { return hash3(i, seed, 911, 7) / 4294967296; }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------------- geometry build (mirrors the SOP chain) ----------------
+const treeKey = p => TREE_KEYS.map(k => k === "sect" ? Math.max(2, Math.round(p[k])) : k === "seed" ? Math.round(p[k]) : p[k]).join();
+function buildTree(p, key) {
+  const sect = Math.max(2, Math.round(p.sect));
+  const h = Math.PI / sect;                                   // transform1: rz = (360/sect)/2
+  const poly = [[0, 0], [0, 1], [-Math.sin(h), Math.cos(h)]];  // line + rotated copy + add -> polyfill wedge
+  const s = p.cell;
+  const xs = [], ys = [], adj = [], keyMap = new Map();
+  const node = (x, y) => {
+    const k = Math.round(x * 1e6) + "," + Math.round(y * 1e6);
+    let id = keyMap.get(k);
+    if (id === undefined) { id = xs.length; keyMap.set(k, id); xs.push(x); ys.push(y); adj.push([]); }
+    return id;
+  };
+  const link = (a, b) => { if (a === b || adj[a].includes(b)) return; adj[a].push(b); adj[b].push(a); };
+  const span = (axis, c) => {
+    const hits = [];
+    for (let i = 0; i < 3; i++) {
+      const P0 = poly[i], P1 = poly[(i + 1) % 3];
+      const a0 = P0[axis] - c, a1 = P1[axis] - c;
+      if (a0 * a1 <= 0 && P0[axis] !== P1[axis]) { const t = a0 / (a0 - a1); hits.push(P0[1 - axis] + t * (P1[1 - axis] - P0[1 - axis])); }
+    }
+    if (hits.length < 2) return null;
+    return [Math.min(...hits), Math.max(...hits)];
+  };
+  const runLine = (axis, c) => {                               // divide1 (brick): grid lines clipped to wedge
+    const r = span(axis, c); if (!r || r[1] - r[0] < 1e-9) return;
+    const vals = [r[0]];
+    for (let i = Math.floor(r[0] / s) + 1; i * s < r[1] - 1e-7; i++) if (i * s > r[0] + 1e-7) vals.push(i * s);
+    vals.push(r[1]);
+    let prev = -1;
+    for (const v of vals) { const id = axis === 1 ? node(v, c) : node(c, v); if (prev >= 0) link(prev, id); prev = id; }
+  };
+  for (let j = 1; j * s < 1 - 1e-7; j++) runLine(1, j * s);
+  for (let i = -1; i * s > poly[2][0] + 1e-7; i--) runLine(0, i * s);
+  poly.forEach(q => node(q[0], q[1]));
+  const onEdge = new Uint8Array(xs.length);
+  for (let e = 0; e < 3; e++) {
+    const P0 = poly[e], P1 = poly[(e + 1) % 3];
+    const dx = P1[0] - P0[0], dy = P1[1] - P0[1], L2 = dx * dx + dy * dy;
+    const list = [];
+    for (let i = 0; i < xs.length; i++) {
+      const t = ((xs[i] - P0[0]) * dx + (ys[i] - P0[1]) * dy) / L2;
+      if (t < -1e-6 || t > 1 + 1e-6) continue;
+      const qx = P0[0] + t * dx - xs[i], qy = P0[1] + t * dy - ys[i];
+      if (qx * qx + qy * qy < 1e-10) list.push([t, i]);
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    for (let k = 0; k < list.length; k++) { onEdge[list[k][1]] = 1; if (k) link(list[k - 1][1], list[k][1]); }
+  }
+  const N = xs.length;
+  const mask = new Float32Array(N), f = 1 / p.nscale;            // attribnoise1 (worley fBm, remapped)
+  for (let i = 0; i < N; i++) {
+    const n = worleyFBM((xs[i] + p.nshift) * f + 13.1, ys[i] * f + 7.7, p.noffset * 0.5);
+    mask[i] = Math.min(1, Math.max(0, (n - 0.1148) / (1 - 0.1148)));
+  }
+  const rng = mulberry(Math.round(p.seed) * 9973 + 1);          // scatter1 + attribwrangle1: start point
+  let u = rng(), v = rng(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+  const sx = u * poly[1][0] + v * poly[2][0] + p.startU, sy = u * poly[1][1] + v * poly[2][1] + p.startV;
+  let start = 0, bd = 1e9;
+  for (let i = 0; i < N; i++) { const d = (xs[i] - sx) ** 2 + (ys[i] - sy) ** 2; if (d < bd) { bd = d; start = i; } }
+  // findshortestpath1; plen = drawn length along the tree, used by Grow
+  const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), plen = new Float64Array(N);
+  dist[start] = 0;
+  const heap = [[0, start]];
+  const push = it => { heap.push(it); let i = heap.length - 1;
+    while (i > 0) { const pa = (i - 1) >> 1; if (heap[pa][0] <= heap[i][0]) break; [heap[pa], heap[i]] = [heap[i], heap[pa]]; i = pa; } };
+  const pop = () => { const top = heap[0], last = heap.pop();
+    if (heap.length) { heap[0] = last; let i = 0;
+      for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
+    return top; };
+  while (heap.length) {
+    const [d, a] = pop(); if (d > dist[a]) continue;
+    for (const b of adj[a]) {
+      const len = Math.hypot(xs[a] - xs[b], ys[a] - ys[b]);
+      const nd = d + len * (1 + p.ninf * 0.5 * (mask[a] + mask[b]));
+      if (nd < dist[b]) { dist[b] = nd; prev[b] = a; plen[b] = plen[a] + len; push([nd, b]); }
+    }
+  }
+  return { key, sect, xs, ys, adj, mask, start, onEdge, prev, plen, poly, N };
+}
+function build(p, old) {
+  const key = treeKey(p);
+  const T = old && old.key === key ? old : buildTree(p, key);
+  const { N, onEdge, start, prev, plen, xs, ys } = T, seed = Math.round(p.seed);
+  const ends = [];                                               // group2 (unshared) + attribwrangle2 cull
+  for (let i = 0; i < N; i++) if (onEdge[i] && i !== start && rand01(i, seed) > p.trsh) ends.push(i);
+  const used = new Set(), segs = []; let maxL = 0;
+  for (const e of ends) {
+    if (prev[e] >= 0 && plen[e] > maxL) maxL = plen[e];
+    let c = e;
+    while (prev[c] >= 0) { const a = prev[c], k = a < c ? a * N + c : c * N + a;
+      if (used.has(k)) break; used.add(k); segs.push(a, c); c = a; }
+  }
+  const main = new Path2D(); let lastEnd = -1;
+  for (let i = 0; i < segs.length; i += 2) {
+    if (segs[i + 1] !== lastEnd) main.moveTo(xs[segs[i + 1]], ys[segs[i + 1]]);
+    main.lineTo(xs[segs[i]], ys[segs[i]]); lastEnd = segs[i];
+  }
+  return Object.assign({}, T, { ends, segs, main, maxL: Math.max(maxL, 1e-6), gf: -1, gp: null });
+}
+// segments between tail and f (0..1 of the longest branch); dir 0 = from the start point to the tips, 1 = from the tips back
+function eachSeg(g, f, cb, tail = 0, dir = 0) {
+  const s = g.segs, L = g.plen, X = g.xs, Y = g.ys, M = g.maxL, all = f >= 1 && tail <= 0;
+  const lo = dir ? M * (1 - f) : M * tail, hi = dir ? M * (1 - tail) : M * f;
+  if (hi <= lo) return;
+  for (let i = 0; i < s.length; i += 2) {
+    const a = s[i], c = s[i + 1];
+    if (all) { cb(X[a], Y[a], X[c], Y[c]); continue; }
+    const la = L[a], lc = L[c]; if (la >= hi || lc <= lo) continue;
+    const d = lc - la || 1, u = Math.max(0, (lo - la) / d), v = Math.min(1, (hi - la) / d);
+    cb(X[a] + (X[c] - X[a]) * u, Y[a] + (Y[c] - Y[a]) * u, X[a] + (X[c] - X[a]) * v, Y[a] + (Y[c] - Y[a]) * v);
+  }
+}
+function growPath(g, f, tail = 0, dir = 0) {
+  if (f >= 1 && tail <= 0) return g.main;
+  const key = f + "|" + tail + "|" + dir;
+  if (g.gf === key) return g.gp;
+  const p = new Path2D(); eachSeg(g, f, (x1, y1, x2, y2) => { p.moveTo(x1, y1); p.lineTo(x2, y2); }, tail, dir);
+  g.gf = key; g.gp = p; return p;
+}
+// Sweep: each sector runs a little later than the one before. Above 0: from one side across to the other; below 0: around
+function sweep(g, P, i, f) {
+  let t = P.tail || 0; const a = Math.abs(P.fan || 0);
+  if (a && (f < 1 || t > 0)) {
+    const n = g.sect, j = P.fan < 0 && Math.round(P.seed) % 2 ? (n - i) % n : i, o = P.fan > 0 ? Math.min(i, n - i) / (n / 2) : j / n;
+    f = clamp(f * (1 + a) - a * o, 0, 1); t = clamp(t * (1 + a) - a * o, 0, 1);
+  }
+  return [f, t];
+}
+function wedgePath(g, P, i, f) { const [a, b] = sweep(g, P, i, f); return growPath(g, a, b, P.dir || 0); }
+
+// ---------------- grow: builds the design outward, holds, takes it back in, over and over ----------------
+// branch: a stem comes first, side shoots split off it at their own moments, each uncurls from its fork (see plantAt)
+// sprout, reach: see "live growth" below
+// up = seconds until it stands still (the live ones settle a little after their ends arrive)
+const GROW = { branch: { secs: 7.5, up: 7.5 }, sprout: { secs: 9, up: 10.4, live: true }, reach: { secs: 7, up: 8.4, live: true } };
+const GHOLD = 1.4, GREST = 0.35;                  // seconds the finished design stands, and the empty pause before the next round
+const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+// ---- live growth: nothing is uncovered, the shortest paths are solved again while the tool's settings move ----
+// solve(): same search as buildTree, on the same grid, from the centre, for any noise weight;
+// pull 0..1 makes the design's own lines (R = parent list) the easier ground, so routes settle into the picture
+function solve(g, start, ninf, R, pull) {
+  const { xs, ys, adj, mask, N } = g, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1);
+  const heap = [[0, start]]; dist[start] = 0;
+  while (heap.length) {
+    const top = heap[0], z = heap.pop();
+    if (heap.length) { heap[0] = z; let i = 0; for (;;) { const l = 2 * i + 1; let m = i;
+      if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (l + 1 < heap.length && heap[l + 1][0] < heap[m][0]) m = l + 1;
+      if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
+    const [d, a] = top; if (d > dist[a]) continue;
+    for (const b of adj[a]) {
+      const nd = d + Math.hypot(xs[a] - xs[b], ys[a] - ys[b]) * (1 + ninf * 0.5 * (mask[a] + mask[b])) * (R[a] === b || R[b] === a ? 1 - pull : 1);
+      if (nd < dist[b]) { dist[b] = nd; prev[b] = a; let i = heap.push([nd, b]) - 1;
+        while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }
+    }
+  }
+  return prev;
+}
+function liveStart(t, mode) {
+  const g = t.G, P = t.P, seed = Math.round(P.seed), s = P.cell;
+  const S = { g, mode, prev: g.prev, key: "", lines: [], cells: new Map(), out: null, cull: P.trsh, ninf: P.ninf };
+  for (let i = 0; i < g.N; i++) { const k = Math.round(g.xs[i] / s) + "," + Math.round(g.ys[i] / s); const l = S.cells.get(k); if (l) l.push(i); else S.cells.set(k, [i]); }
+  // one line per kept end; sample distances are its real corners, so it lands exactly on the finished picture
+  // the same drawn lines, read from the point nearest the centre instead of from the tool's start point
+  const byNode = new Map(), nb = new Map(), R = new Int32Array(g.N).fill(-2), len = new Float64Array(g.N), rad = n => Math.hypot(g.xs[n], g.ys[n]);
+  for (let i = 0; i < g.segs.length; i += 2) for (const [a, b] of [[g.segs[i], g.segs[i + 1]], [g.segs[i + 1], g.segs[i]]]) { if (!nb.has(a)) nb.set(a, []); nb.get(a).push(b); }
+  let c0 = g.start; for (const n of nb.keys()) if (rad(n) < rad(c0)) c0 = n;
+  S.root = c0; S.R = R; S.laid = new Uint8Array(g.N); S.laid[c0] = 1; R[c0] = -1;
+  const walk = [c0]; for (let i = 0; i < walk.length; i++) for (const b of nb.get(walk[i]) || []) if (R[b] === -2) { R[b] = walk[i]; len[b] = len[walk[i]] + Math.hypot(g.xs[b] - g.xs[walk[i]], g.ys[b] - g.ys[walk[i]]); walk.push(b); }
+  // every tip of that tree, the tool's own start point included
+  const inner = new Set(walk.map(n => R[n])), ends = walk.filter(n => n !== c0 && !inner.has(n)).sort((a, b) => len[b] - len[a]);
+  let far = 0;
+  for (const e of ends) {
+    const nodes = []; for (let c = e; c >= 0; c = R[c]) nodes.push(c); nodes.reverse();
+    let j = nodes.length - 1; while (j > 0 && !byNode.has(nodes[j])) j--;
+    const mom = byNode.size ? byNode.get(nodes[j]) : null;
+    const L = { e, mom, from: mom ? len[nodes[j]] : 0, jx: g.xs[nodes[j]], jy: g.ys[nodes[j]], len: len[e], keep: rand01(e, seed), at: [], born: 0, alive: false, x: null };
+    for (const n of nodes) L.at.push(len[n]);
+    L.nodes = nodes;
+    for (let k = nodes.length + 10; k > 0; k--) L.at.push(L.at[L.at.length - 1] + s);      // spare length for detours
+    for (const n of nodes) if (!byNode.has(n)) byNode.set(n, L);
+    far = Math.max(far, L.len); S.lines.push(L);
+  }
+  // birth: once the line it splits from has got that far; the cull threshold's own random order spreads them out
+  for (const L of S.lines) {
+    if (mode === "reach") { L.born = 0.08 * L.keep; L.span = 0.92 - L.born; continue; }
+    if (!L.mom) { L.born = 0; L.span = 0.4; continue; }
+    const m = L.mom, pass = m.born + m.span * 0.7 * Math.max(0, (L.from - m.from) / Math.max(1e-6, m.len - m.from));
+    L.born = pass + 0.03 + 0.2 * L.keep;
+    L.span = 0.2 + 0.25 * (L.len - L.from) / far;
+  }
+  // stretch time so births and arrivals fill all of it evenly; order is kept, so no branch comes before its fork
+  if (mode === "sprout") {
+    const T = [0]; for (const L of S.lines) T.push(L.born, L.born + L.span); T.sort((a, b) => a - b);
+    const last = T[T.length - 1], warp = x => 0.4 * x / last + 0.6 * T.indexOf(x) / (T.length - 1);
+    for (const L of S.lines) { const a = warp(L.born), b = warp(L.born + L.span); L.span = Math.max(0.14 + 0.3 * (L.len - L.from) / far, b - a); L.born = L.mom ? Math.min(a, 1 - L.span) : 0; }   // long branches get more time
+  }
+  S.lines.sort((a, b) => a.born - b.born);
+  return S;
+}
+function liveNear(S, x, y) {
+  const g = S.g, s = g.cellSize, ci = Math.round(x / s), cj = Math.round(y / s); let best = -1, bd = 1e9;
+  for (let r = 1; r < 4 && best < 0; r++) for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
+    const l = S.cells.get(i + "," + j); if (l) for (const n of l) { const d = (g.xs[n] - x) ** 2 + (g.ys[n] - y) ** 2; if (d < bd) { bd = d; best = n; } } }
+  return best < 0 ? g.start : best;
+}
+// where a branch's tip is heading: its general course from fork to end, corners averaged away; exact at w = 1
+function liveCourse(g, L, w) {
+  const d = L.from + (L.len - L.from) * w, h = 0.2 * (L.len - L.from) * Math.min(w, 1 - w) * 2, m = L.nodes.length; let x = 0, y = 0, j = 1;
+  for (let i = -3; i <= 3; i++) {
+    const at = clamp(d + h * i / 3, 0, L.len); while (j < m - 1 && L.at[j] < at) j++;
+    const a = L.nodes[j - 1], b = L.nodes[j], u = clamp((at - L.at[j - 1]) / Math.max(1e-9, L.at[j] - L.at[j - 1]), 0, 1);
+    x += g.xs[a] + (g.xs[b] - g.xs[a]) * u; y += g.ys[a] + (g.ys[b] - g.ys[a]) * u;
+  }
+  return [x / 7, y / 7];
+}
+function liveStep(t, dt) {         // dt already includes the Speed slider; returns true when at rest
+  const g = t.G, P = t.P, go = t.gro, secs = GROW[go.mode].secs;
+  g.cellSize = P.cell;
+  if (!go.S || go.S.g !== g) { if (go.S) return true; go.S = liveStart(t, go.mode); }
+  const S = go.S, f = clamp(go.t / secs, 0, 1), end = f >= 1;
+  // the driven settings: noise weight rises from an even field, cull threshold falls (births), ends walk out
+  const sx = g.xs[S.root], sy = g.ys[S.root];
+  S.ninf = P.ninf * Math.round(smooth(f / 0.8) * 40) / 40;
+  const pull = 0.97 * Math.round(smooth(f / 0.8) * 40) / 40;
+  if (S.key !== pull) { S.key = pull; S.prev = solve(g, S.root, S.ninf, S.R, pull);
+    if (f >= 0.8) S.R.forEach((p, n) => { if (p > -2) S.prev[n] = p; }); }
+  const q = 1 - Math.exp(-dt * 7); let err = 0, cull = 1;
+  for (const L of S.lines) {
+    if (f < L.born) continue;
+    if (!L.x && L.mom && S.mode === "sprout" && f < 0.88) {     // wait until the line it splits from has really reached the fork
+      const m = L.mom; if (!m.x) continue;
+      let k = 0; while (k < m.at.length - 1 && m.at[k] < L.from - 1e-9) k++;
+      if (Math.hypot(m.x[k] - L.jx, m.y[k] - L.jy) > 0.05) continue;
+      L.span = Math.max(0.12, Math.min(L.span, 1 - f)); L.born = Math.min(f, 0.88);
+    }
+    cull = Math.min(cull, L.keep);
+    const n = L.at.length;
+    if (!L.x) {                    // split: starts lying exactly on the line it comes from, up to the fork
+      L.x = new Float64Array(n); L.y = new Float64Array(n); L.u = new Float64Array(n); L.v = new Float64Array(n);
+      const m = L.mom && L.mom.x ? L.mom : null; let k = 0;
+      if (m) while (k < m.at.length - 1 && m.at[k] < L.from - 1e-9) k++;
+      for (let i = 0; i < n; i++) { const j = Math.min(i, k);
+        L.x[i] = m ? m.x[j] : sx; L.y[i] = m ? m.y[j] : sy; L.u[i] = m ? m.u[j] : sx; L.v[i] = m ? m.v[j] : sy; }
+    }
+    // the end walks out from the fork to its place on the wedge edge; the solver decides the way there
+    const w = smooth((f - L.born) / L.span);
+    const [gx, gy] = S.mode === "sprout" ? liveCourse(g, L, w) : [sx + (g.xs[L.e] - sx) * w, sy + (g.ys[L.e] - sy) * w];
+    // the way behind a tip sets once it has passed, so the next branches have something to split from
+    if (S.mode === "sprout") { const d = L.from + (L.len - L.from) * w - (w < 1 ? 0.05 : 0); let i = L.set || 1; while (i < L.nodes.length && L.at[i] <= d + 1e-9) S.laid[L.nodes[i++]] = 1; L.set = i; }
+    const X = [], Y = [];
+    X.push(gx); Y.push(gy);
+    const near = w >= 1 ? L.e : liveNear(S, gx, gy); for (let c = near; c >= 0; c = S.laid[c] || w >= 1 ? S.R[c] : S.prev[c]) { X.push(g.xs[c]); Y.push(g.ys[c]); }
+    if (X.length > 2) { X.splice(1, 1); Y.splice(1, 1); }      // the end itself stands in for its nearest grid point
+    let i = X.length - 1, d0 = 0, sl = Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]);
+    for (let k = 0; k < n; k++) {
+      while (i > 1 && d0 + sl < L.at[k] - 1e-9) { d0 += sl; i--; sl = Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]); }
+      const u = sl > 1e-9 ? Math.min(1, (L.at[k] - d0) / sl) : 1, x = X[i] + (X[i - 1] - X[i]) * u, y = Y[i] + (Y[i - 1] - Y[i]) * u;
+      L.u[k] += (x - L.u[k]) * q; L.v[k] += (y - L.v[k]) * q;
+      L.x[k] += (L.u[k] - L.x[k]) * q; L.y[k] += (L.v[k] - L.y[k]) * q;
+      if (end) err = Math.max(err, Math.abs(x - L.x[k]), Math.abs(y - L.y[k]));
+    }
+  }
+  S.cull = Math.max(P.trsh, cull); S.out = null;
+  return end && err < 4e-4;
+}
+function liveSegs(S, cb) {         // lines that run together are drawn once
+  const seen = new Set(), Q = 1200, B = 4096;
+  for (const L of S.lines) { if (!L.x) continue;
+    let pk = -1, px = 0, py = 0;
+    for (let i = 0; i < L.x.length; i++) {
+      const x = L.x[i], y = L.y[i], k = Math.round(x * Q + 2048) * B + Math.round(y * Q + 2048);
+      if (k === pk) continue;
+      if (pk >= 0) { const h = pk < k ? pk * 16777216 + k : k * 16777216 + pk; if (!seen.has(h)) { seen.add(h); cb(px, py, x, y); } }
+      pk = k; px = x; py = y;
+    } }
+}
+// The live growth runs once, in even steps, and is kept as a tape; the tape plays forward, backward and again.
+// t.gro = { mode, t, rate }: t runs through one round: out, hold, back in, pause
+const TAPE = 15;                                  // kept pictures per second, blended in between (the solver steps at twice that)
+// flat = Constant: only the stretch where something moves, from the first shoots to the last ends landing
+function growTop(go) { return go.flat ? { branch: 6.7, sprout: 8.7, reach: 7.1 }[go.mode] : GROW[go.mode].up; }
+function growLow(go) { return go.flat ? { branch: .1, sprout: .5, reach: .9 }[go.mode] : 0; }
+function growCycle(mode, flat) { const go = { mode, flat }; return flat ? 2 * (growTop(go) - growLow(go)) : 2 * GROW[mode].up + GHOLD + GREST; }
+function growAt(go) {              // how far the growth has got, in its own seconds
+  const lo = growLow(go), u = growTop(go) - lo, t = go.t, H = go.flat ? 0 : GHOLD;
+  return lo + (t <= 0 ? 0 : t <= u ? t : t <= u + H ? u : Math.max(0, 2 * u + H - t));
+}
+function growTape(g, P, mode) {
+  if (g.tape && g.tape.mode === mode) return g.tape;
+  return g.tape = { mode, fr: [new Int16Array(0)], set: [[P.ninf, 1]], n: 0, done: false, lens: null, sim: { G: g, P: Object.assign({}, P), gro: { mode, t: 0, S: null } }, at: -1, view: null, out: null };
+}
+function tapeStep(T) {
+  const h = 0.5 / TAPE, go = T.sim.gro, G = GROW[T.mode];
+  go.t = Math.min(G.secs, go.t + h); liveStep(T.sim, h); T.n++;
+  if (T.n % 2) return;
+  const Ls = go.S.lines; if (!T.lens) T.lens = Ls.map(L => L.at.length);
+  const f = new Int16Array(2 * T.lens.reduce((a, b) => a + b, 0)); let i = 0;
+  for (const L of Ls) { if (!L.x) { f[i] = -32768; i += 2 * L.at.length; continue; } for (let k = 0; k < L.x.length; k++) { f[i++] = Math.round(L.x[k] * 16000); f[i++] = Math.round(L.y[k] * 16000); } }
+  T.fr.push(f); T.set.push([go.S.ninf, go.S.cull]);
+  if (T.n >= Math.round(2 * TAPE * G.up)) { T.done = true; T.sim = null; }
+}
+function tapeView(T, x) {          // the lines at moment x, as liveSegs() reads them
+  if (T.at === x) return T.view;
+  const p = Math.min(T.fr.length - 1, x * TAPE), i = Math.floor(p), u = p - i, a = T.fr[i], b = T.fr[Math.min(T.fr.length - 1, i + 1)], lines = [];
+  if (a.length) { let j = 0; for (const n of T.lens) {
+    if (a[j] === -32768) { j += 2 * n; continue; }
+    const X = new Float64Array(n), Y = new Float64Array(n);
+    for (let k = 0; k < n; k++, j += 2) { X[k] = (a[j] + (b[j] - a[j]) * u) / 16000; Y[k] = (a[j + 1] + (b[j + 1] - a[j + 1]) * u) / 16000; }
+    lines.push({ x: X, y: Y }); } }
+  T.at = x; T.out = null; return T.view = { lines, ninf: T.set[i][0], cull: T.set[i][1] };
+}
+// what to draw now; null = the finished design itself
+function growDraw(g, P, go) {
+  const x = growAt(go), G = GROW[go.mode]; if (x >= growTop(go) && !(go.flat && (!G.live || growTape(g, P, go.mode).fr.length - 1 >= x * TAPE))) return null;
+  if (!G.live) return growOut(g, P, x / G.secs);
+  const T = growTape(g, P, go.mode), V = tapeView(T, x);
+  if (!T.out) { const p = new Path2D(); liveSegs(V, (a, b, c, d) => { p.moveTo(a, b); p.lineTo(c, d); }); T.out = { full: false, paths: [[p, 0.35 + 0.65 * smooth(x / G.secs * 2)]] }; }
+  return T.out;
+}
+function growTick(g, P, go, h, until) {      // moves t on; never past what the tape holds. until = when to stop working ahead
+  const G = GROW[go.mode], lo = growLow(go), u = growTop(go) - lo, H = go.flat ? 0 : GHOLD, C = growCycle(go.mode, go.flat); h *= go.rate || 1;
+  if (go.wait > 0) { go.wait -= h; return; }
+  let t = go.t + h;
+  if (G.live && t > 0) {
+    const T = growTape(g, P, go.mode);
+    if (t < u) {
+      for (let k = 0; k < 12 && !T.done && T.fr.length - 1 < (t + lo) * TAPE; k++) tapeStep(T);
+      if (!T.done) t = Math.max(0, Math.min(t, (T.fr.length - 1) / TAPE - lo));
+    } else if (!T.done) {
+      do tapeStep(T); while (!T.done && performance.now() < until);
+      if (!T.done) t = Math.min(t, u + H);     // the design stands until the way back is known
+    }
+  }
+  go.t = t >= C ? t % C : t;
+}
+function growFull(g, P, go) { if (GROW[go.mode].live) { const T = growTape(g, P, go.mode); while (!T.done) tapeStep(T); } }
+const growNew = (mode, t = 0, rate = 1) => ({ mode, t, rate });
+const growHeld = go => { go.t = growTop(go) - growLow(go); };
+// ---- branch: every line has a parent line, a moment it splits off and its own speed ----
+function plant(g, P) {
+  if (g.plant) return g.plant;
+  g.cellSize = P.cell; const seed = Math.round(P.seed), bend = .5 + 1.1 * rand01(3, seed), late = .25 + .6 * rand01(4, seed), own = new Map(), deep = L => L.mom ? 1 + deep(L.mom) : 0;
+  const Ls = liveStart({ G: g, P }, "reach").lines.map(L => { const j0 = L.mom ? Math.max(0, L.nodes.findIndex((n, i) => L.at[i] >= L.from - 1e-9)) : 0; const o = { L, j0, deep: deep(L), n: L.nodes.length, X: new Float64Array(L.nodes.length), Y: new Float64Array(L.nodes.length), A: new Float64Array(L.nodes.length) }; own.set(L, o); return o; });
+  Ls.sort((a, b) => a.deep - b.deep || b.L.len - a.L.len);
+  let last = 0;
+  Ls.forEach((o, i) => { const L = o.L, m = o.mom = L.mom ? own.get(L.mom) : null, r = k => rand01(L.e * 7 + k, seed);
+    o.len = L.len - L.from; o.soft = Math.min(.42, .06 + .7 * o.len); o.run = o.len + o.soft;
+    o.curl = (r(1) < .5 ? -1 : 1) * (1.2 + 1.8 * r(2)) * bend;
+    o.dur = (.35 + 1.1 * o.run) * (.7 + .8 * r(3));
+    o.born = m ? m.born + m.dur * (1 - Math.pow(1 - Math.min(1, (L.from - m.L.from + .7 * m.soft) / m.run), 1 / 1.25)) + .04 + late * r(4) : 0;
+    last = Math.max(last, o.born + o.dur); });
+  // spread the splits over the whole time; the order stays, so no shoot comes before its fork
+  const Q = Ls.slice().sort((a, b) => a.born - b.born), T = Q.map(o => o.born), top = Math.max(1e-6, T[T.length - 1]), sum = [0];
+  for (const o of Q) sum.push(sum[sum.length - 1] + o.len + .02);
+  const all = sum[sum.length - 1], even = x => { let i = 0; while (i < T.length - 1 && T[i + 1] <= x) i++; const u = i < T.length - 1 ? (x - T[i]) / Math.max(1e-9, T[i + 1] - T[i]) : 0; return .72 * (.3 * Math.min(1, x / top) + .7 * (sum[i] + u * (sum[i + 1] - sum[i])) / all); };
+  for (const o of Ls) { const a = o.mom ? even(o.born) : 0; o.dur = Math.min(1 - a, Math.max(.24 + .14 * rand01(o.L.e, seed + 5), even(o.born + o.dur) - a)); o.born = a; }
+  // stretching can put a split before its fork is there: move those (and what hangs on them) later
+  for (const o of Ls) { const m = o.mom; if (!m) continue; const at = m.born + m.dur * (1 - Math.pow(1 - Math.min(1, (o.L.from - m.L.from + .5 * m.soft) / m.run), 1 / 1.25)); if (o.born < at) { o.born = Math.min(.9, at); o.dur = Math.min(o.dur, 1 - o.born); } }
+  return g.plant = Ls;
+}
+// f 0..1; cb(x1, y1, x2, y2, age 0..1). Young ends are short and curled, and straighten into place as they age
+function plantAt(g, P, f, cb) {
+  for (const o of plant(g, P)) {
+    const { L, X, Y, A, j0, n, mom } = o, w = (f - o.born) / o.dur; o.on = w > 0; if (!o.on) continue;
+    const d = o.run * (1 - Math.pow(1 - Math.min(1, w), 1.25)), turn = mom ? mom.A[j0] : 0;
+    X[j0] = mom ? mom.X[j0] : g.xs[L.nodes[j0]]; Y[j0] = mom ? mom.Y[j0] : g.ys[L.nodes[j0]]; A[j0] = turn;
+    for (let j = j0 + 1; j < n; j++) {
+      const a = L.nodes[j - 1], b = L.nodes[j], m = clamp((d - (L.at[j - 1] - L.from)) / o.soft, 0, 1), q = (1 - m) * (1 - m), t = turn * (1 - m) + o.curl * q;
+      const dx = (g.xs[b] - g.xs[a]) * m, dy = (g.ys[b] - g.ys[a]) * m, c = Math.cos(t), s = Math.sin(t);
+      X[j] = X[j - 1] + dx * c - dy * s; Y[j] = Y[j - 1] + dx * s + dy * c; A[j] = t;
+      if (m > 0) cb(X[j - 1], Y[j - 1], X[j], Y[j], m);
+    }
+  }
+}
+function growOut(g, P, f) {
+  if (g.pf === f) return g.po;
+  const B = 6, ps = [];
+  plantAt(g, P, f, (a, b, c, d, m) => { const i = Math.min(B - 1, Math.floor(m * B)), p = ps[i] || (ps[i] = [new Path2D(), .35 + .65 * (i + 1) / B]); p[0].moveTo(a, b); p[0].lineTo(c, d); });
+  g.pf = f; return g.po = { full: false, paths: ps.filter(Boolean) };
+}
+
+// ---------------- drawing ----------------
+const INTRO_MS = 750, FLASH_MS = 1500;
+function introF(t, now) {         // a new shape draws itself out from the centre
+  if (!t.intro) return 1;
+  const x = (now - t.intro) / INTRO_MS;
+  if (x >= 1) { t.intro = 0; return 1; }
+  return x <= 0 ? 0 : 1 - Math.pow(1 - x, 3);
+}
+// mode: 0 = export, 1 = on screen, 2 = on screen + selected (source wedge)
+function under(c, g, P, k, R, look, first) {      // noise (source wedge only) and mesh, below the lines
+  if (look.noiseView && first) { const r = Math.max(0.004, P.cell * 0.45);
+    for (let n = 0; n < g.N; n++) { c.fillStyle = `rgba(255,120,60,${(g.mask[n] * 0.85).toFixed(3)})`; c.fillRect(g.xs[n] - r, g.ys[n] - r, 2 * r, 2 * r); } }
+  if (look.mesh) {
+    if (!g.meshP) { g.meshP = new Path2D(); for (let a = 0; a < g.N; a++) for (const b of g.adj[a]) if (b > a) { g.meshP.moveTo(g.xs[a], g.ys[a]); g.meshP.lineTo(g.xs[b], g.ys[b]); } }
+    c.save(); c.strokeStyle = "rgba(120,160,180,0.25)"; c.lineWidth = 0.5 * k / R; c.stroke(g.meshP); c.restore(); }
+}
+function dots(c, g) {
+  c.fillStyle = "#3dff8a"; c.beginPath(); c.arc(g.xs[g.start], g.ys[g.start], 0.014, 0, 7); c.fill();
+  c.fillStyle = "#ff4060"; for (const e of g.ends) { c.beginPath(); c.arc(g.xs[e], g.ys[e], 0.008, 0, 7); c.fill(); }
+}
+function halo(c, k, lines) {       // lines(context) draws them three times as wide; blurred once, laid under the real ones
+  const o = halo.cv || (halo.cv = document.createElement("canvas")), W = c.canvas.width, H = c.canvas.height; if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
+  const x = o.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); lines(x);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = .6; c.filter = `blur(${3 * k}px)`; c.drawImage(o, 0, 0); c.restore();
+}
+function drawMandala(c, t, cx, cy, size, k, mode = 0) {
+  const g = t.G, P = t.P; if (!g) return;
+  const now = performance.now();
+  const intro = mode ? introF(t, now) : 1;
+  const go = t.gro && intro >= 1 ? growDraw(g, P, t.gro) : null;
+  const path0 = wedgePath(g, P, 0, P.grow * intro);
+  const hl = mode === 2 && look.wedge ? Math.max(0, 1 - (now - t.flash) / FLASH_MS) : -1;
+  const R = 0.47 * size * P.zoom;
+  c.save();
+  c.translate(cx, cy); c.rotate(P.rot * Math.PI / 180); c.scale(R, -R);
+  const step = 2 * Math.PI / g.sect;
+  c.lineJoin = "round"; c.lineCap = "round";
+  const strokeLines = list => {
+    c.strokeStyle = look.fg;
+    for (const [p, w] of list) {
+      c.lineWidth = P.width * w * k / R;
+      c.stroke(p);
+    }
+  };
+  if (go && go.full) strokeLines(go.paths);
+  for (let i = 0; i < g.sect; i++) for (let m = 0; m < 2; m++) {        // mode 3 = only the lines, for the glow
+    c.save(); c.rotate(i * step); if (m) c.scale(-1, 1);                // mirror1 + copy1
+    if (mode < 3) under(c, g, P, k, R, look, i === 0 && m === 0);
+    if (go) { if (!go.full) strokeLines(go.paths); }
+    else {
+    const path = P.fan ? wedgePath(g, P, i, P.grow * intro) : path0;
+    c.strokeStyle = look.fg; c.lineWidth = P.width * k / R;
+    c.stroke(path);
+    }
+    if (hl >= 0 && i === 0 && m === 0) {                                // the one wedge everything is copied from
+      c.save();
+      c.strokeStyle = `rgba(111,214,255,${(0.22 + 0.5 * hl).toFixed(3)})`; c.lineWidth = 1 * k / R;
+      c.setLineDash([0.018, 0.014]);
+      c.beginPath(); c.moveTo(g.poly[0][0], g.poly[0][1]); c.lineTo(g.poly[1][0], g.poly[1][1]);
+      c.lineTo(g.poly[2][0], g.poly[2][1]); c.closePath(); c.stroke();
+      if (hl > 0 && !go) { c.setLineDash([]); c.globalAlpha = hl; c.strokeStyle = "#6fd6ff"; c.lineWidth = P.width * 1.6 * k / R; c.stroke(path0); }
+      c.restore();
+    }
+    if (look.marks && mode < 3 && i === 0 && m === 0) dots(c, g);
+    c.restore();
+  }
+  c.restore();
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function waveVal(a, tm) {
+  if (a.wave === "part" && !a.k) a.k = [0, 0.6];
+  const per = Math.max(0.05, a.period), ph = ((tm / per + a.phase) % 1 + 1) % 1;
+  let w;
+  if (a.flat && a.wave === "swell") w = ph < .5 ? ph * 2 : 2 - ph * 2;             // Constant: no holds, even speed
+  else if (a.flat && /ease|part/.test(a.wave)) { const [u, v] = a.flat; w = clamp((ph - u) / (v - u), 0, 1); }
+  else if (a.wave === "sine") w = 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI);
+  else if (a.wave === "triangle") w = ph < 0.5 ? ph * 2 : 2 - ph * 2;
+  else if (a.wave === "saw") w = ph;
+  else if (a.wave === "ease") w = ease(Math.min(1, ph / 0.6));            // eased move, then hold (a keyframe step)
+  else if (a.wave === "part") w = ease(clamp((ph - a.k[0]) / (a.k[1] - a.k[0]), 0, 1));     // one move inside the cycle, then stays
+  else if (a.wave === "swell" && a.k) { const [u, h, d] = a.k; w = ease(ph < u ? ph / u : ph < u + h ? 1 : ph < u + h + d ? 1 - (ph - u - h) / d : 0); }
+  else if (a.wave === "swell") w = ease(ph < .4 ? ph / .4 : ph < .6 ? 1 : ph < .88 ? 1 - (ph - .6) / .28 : 0);  // up, hold, down, rest
+  else { const i = Math.floor(tm / per + a.phase), e = ph * ph * (3 - 2 * ph), r0 = rand01(i, 3), r1 = rand01(i + 1, 3); w = r0 + (r1 - r0) * e; }
+  return a.lo + (a.hi - a.lo) * w;
+}
+function anim(t, k, lo, hi, wave, period, off = 0, shape = undefined) {
+  Object.assign(t.A[k], { on: true, lo: +lo.toFixed(4), hi: +hi.toFixed(4), wave, k: shape, period: +period.toFixed(2),
+    phase: ((-(time / period) - off) % 1 + 1) % 1 });
+}
+const sector = t => 360 / Math.max(2, Math.round(t.P.sect)) * (Math.random() < .5 ? 1 : -1);  // rotating one sector loops seamlessly
+const MOTIONS = [
+  { name: "grow", w: 4, f(t, per, off) {          // paths draw out from the start point, hold, draw back
+      anim(t, "grow", 0.04, 1, "swell", per, off);
+      if (Math.random() < .7) anim(t, "rot", t.P.rot, t.P.rot + sector(t), "ease", per, off); } },
+  { name: "unfold", w: 3, f(t, per, off) {        // pulls out of its own centre while it grows
+      anim(t, "grow", 0.12, 1, "swell", per, off);
+      anim(t, "zoom", Math.min(2, t.P.zoom * 1.9), t.P.zoom, "swell", per, off); } },
+  { name: "bloom", w: 3, f(t, per, off) {         // branches join the same tree one by one (cull threshold)
+      anim(t, "trsh", Math.min(0.985, t.P.trsh + 0.55), t.P.trsh, "swell", per, off);
+      if (Math.random() < .5) anim(t, "zoom", t.P.zoom * 0.82, t.P.zoom, "swell", per, off); } },
+  { name: "tick", w: 2, f(t, per, off) {          // steps round one sector at a time, breathing
+      anim(t, "rot", t.P.rot, t.P.rot + sector(t), "ease", per / 2, off);
+      anim(t, "zoom", t.P.zoom * 0.93, t.P.zoom * 1.04, "sine", per / 2, off); } },
+  { name: "morph", w: 1, f(t, per, off) {         // the cost noise drifts; paths re-route
+      if (Math.random() < .5) anim(t, "noffset", t.P.noffset, Math.min(20, t.P.noffset + 1.2), "sine", per * 2, off);
+      else anim(t, "nshift", t.P.nshift - 0.15, t.P.nshift + 0.15, "sine", per * 2, off); } },
+  { name: "chaos", w: 1, f(t) {                   // the v01 random motion: a few unrelated parameters
+      const pool = ["trsh", "cell", "nscale", "noffset", "ninf", "nshift", "startU", "startV", "rot", "seed"];
+      const pick = pool.sort(() => Math.random() - 0.5).slice(0, 2 + Math.floor(Math.random() * 2));
+      for (const k of pick) {
+        const d = DEFS.find(x => x.key === k), a = t.A[k], span = d.max - d.min, v = t.P[k], w = span * (0.08 + Math.random() * 0.2);
+        a.lo = +Math.max(d.min, v - w / 2).toFixed(4); a.hi = +Math.min(d.max, v + w / 2).toFixed(4);
+        if (k === "seed") { a.wave = "saw"; a.period = 20; a.hi = Math.min(d.max, a.lo + 40); }
+        else if (k === "rot") { a.lo = v; a.hi = v + 360 / t.P.sect; a.wave = "saw"; a.period = 20 + Math.random() * 40; }
+        else if (k === "cell") { a.lo = Math.max(0.016, a.lo); }
+        else { a.wave = ["sine", "triangle", "drift"][Math.floor(Math.random() * 3)]; a.period = +(4 + Math.random() * 12).toFixed(1); }
+        a.phase = Math.random(); a.on = true;
+      } } },
+];
+function pickMotion(skip) {
+  const list = MOTIONS.filter(m => m.name !== skip);
+  let s = list.reduce((a, m) => a + m.w, 0) * Math.random();
+  for (const m of list) if ((s -= m.w) < 0) return m.name;
+  return list[0].name;
+}
+function restoreBase(t) { if (t.B) Object.assign(t.P, t.B); t.B = null; t.dirty = true; }
+function applyMotion(t, name, per, off = 0) {
+  restoreBase(t); t.gro = null;
+  DEFS.forEach(d => t.A[d.key].on = false);
+  const find = l => l.find(m => m.name === name);            // some names exist in both sets; a v07 random uses the new one
+  (t.full ? find(MOVES) || find(MOTIONS) : find(MOTIONS) || find(MOVES)).f(t, per, off);
+  t.B = {}; DEFS.forEach(d => { if (t.A[d.key].on) t.B[d.key] = t.P[d.key]; });
+  t.M = { name, per, off };
+}
+function stopMotion(t) { restoreBase(t); t.M = null; t.gro = null; DEFS.forEach(d => t.A[d.key].on = false); }
+const moves = t => !!t.gro || DEFS.some(d => t.A[d.key].on);
+const newPer = () => 5 + Math.random() * 3;
+function sampleShape(base) {
+  const P = { ...base };
+  if (Math.random() < 0.3) {                     // a relative of one of the curated presets
+    const pr = PRESETS[Math.floor(Math.random() * PRESETS.length)];
+    DEFS.forEach(d => { if (TREE_KEYS.includes(d.key) || d.key === "trsh") P[d.key] = d.key in pr ? pr[d.key] : d.def; });
+    P.seed = Math.floor(Math.random() * 500);
+    P.trsh = +clamp(P.trsh + (Math.random() - 0.5) * 0.1, 0.15, 0.55).toFixed(3);
+    P.nscale = +(P.nscale * (0.8 + Math.random() * 0.45)).toFixed(2);
+    P.noffset = +(Math.random() * 20).toFixed(2);
+    P.rot = pr.rot || 0;
+  } else {
+    P.sect = [2, 3, 4, 4, 5, 6, 8, 8, 10, 12, 16, 20, 24, 32][Math.floor(Math.random() * 14)];
+    P.seed = Math.floor(Math.random() * 500);
+    P.trsh = +(0.18 + Math.random() * 0.3).toFixed(3);          // lower = more branches; above ~0.5 gets sparse
+    P.cell = +(0.014 + Math.random() * 0.022 * (P.sect <= 4 ? 1.4 : 1)).toFixed(3);
+    P.nscale = +(0.4 + Math.random() * 2.5).toFixed(2); P.noffset = +(Math.random() * 20).toFixed(2);
+    // mostly organic; now and then nearly no noise, which gives stiff grid-aligned paths
+    P.ninf = +(Math.random() < 0.12 ? Math.random() * 3 : 3 + Math.random() * 11).toFixed(1);
+    P.startU = P.startV = P.nshift = 0;
+    P.rot = P.sect <= 4 && Math.random() < 0.5 ? 180 / P.sect : 0;
+  }
+  return P;
+}
+function score(g) {               // 1 = reaches the rim with enough branches
+  let reach = 0;
+  for (const n of g.segs) { const r = Math.hypot(g.xs[n], g.ys[n]); if (r > reach) reach = r; }
+  return Math.min(1, reach / 0.9) * Math.min(1, g.segs.length / 2 / 50) * (g.ends.length >= 4 ? 1 : 0.4);
+}
+function shuffle(t) {
+  const base = t.B ? { ...t.P, ...t.B } : t.P;   // shape values without the motion's offsets
+  let best = null, bs = -1;
+  for (let k = 0; k < 6 && bs < 1; k++) {        // keep the best of a few tries; skip sparse / stunted results
+    const P = sampleShape(base), g = build(P), s = score(g);
+    if (s > bs) { bs = s; best = { P, g }; }
+  }
+  t.P = best.P; t.G = best.g; t.dirty = false; t.B = null;
+  t.intro = t.flash = performance.now(); redraw = true;
+  if (t.gro) { t.gro = growNew(t.gro.mode, GROW[t.gro.mode].up, t.gro.rate); t.M = null; }      // keeps growing, now as the new shape
+  else if (t.M) applyMotion(t, t.M.name, t.M.per);     // the motion carries over onto the new shape
+  else DEFS.forEach(d => { const a = t.A[d.key];  // hand-made animations follow the new values
+    if (!a.on) return; const half = (a.hi - a.lo) / 2, mid = t.P[d.key];
+    a.lo = +(mid - half).toFixed(4); a.hi = +(mid + half).toFixed(4); });
+}
+
+function numbered(num, kind) {
+  const real = Math.random; Math.random = mulberry(num);
+  try {
+    const t = makeTile(null), base = { ...t.P }; let best = null, bs = -1;
+    for (let k = 0; k < 6 && bs < 1; k++) { const P = sampleShape(base), g = build(P), s = score(g); if (s > bs) { bs = s; best = { P, g }; } }
+    t.P = best.P; t.G = best.g; t.dirty = false;
+    const picked = pickMotion(), per = newPer(); t.kind = kind || picked; t.per = per;
+    if (GROW[t.kind]) t.gro = growNew(t.kind);
+    else { applyMotion(t, t.kind, per); t.G = build(t.P, t.G); t.dirty = false; }
+    return t;
+  } finally { Math.random = real; }
+}
+// ---- v07 randoms ----
+const roll = (a, b) => a + Math.random() * (b - a), one = l => l[Math.floor(Math.random() * l.length)];
+const STYLES = [                   // families that read differently at a glance
+  () => ({ sect: one([2, 3, 4]), cell: roll(.05, .085), trsh: roll(.1, .45), ninf: roll(2, 9), nscale: roll(.6, 2.5), width: roll(2, 3.6) }),        // few, bold
+  () => ({ sect: one([2, 3, 4, 5]), cell: roll(.02, .03), trsh: roll(.15, .4), ninf: roll(8, 24), nscale: roll(.3, .9), width: roll(.8, 1.3) }),    // wandering
+  () => ({ sect: one([3, 4, 5, 6]), cell: roll(.024, .042), trsh: roll(.1, .4), ninf: roll(0, 1), nscale: roll(.5, 2), width: roll(.8, 1.8) }),      // stiff, plan-like
+  () => ({ sect: one([5, 6, 7, 8, 9]), cell: roll(.024, .045), trsh: roll(.25, .5), ninf: roll(3, 13), nscale: roll(.5, 2.8), width: roll(.8, 1.6) }), // classic
+  () => ({ sect: one([5, 6, 7, 8, 10]), cell: roll(.05, .085), trsh: roll(.2, .55), ninf: roll(3, 14), nscale: roll(.4, 1.6), width: roll(1.6, 3) }),  // open star
+  () => ({ sect: one([12, 14, 16, 20]), cell: roll(.024, .045), trsh: roll(.3, .6), ninf: roll(2, 14), nscale: roll(.4, 1.6), width: roll(.6, 1.1) }), // rosette
+  () => ({ sect: one([24, 28, 32]), cell: roll(.02, .04), trsh: roll(.35, .7), ninf: roll(1, 12), nscale: roll(.4, 1.4), width: roll(.45, .8) }),      // lace
+];
+function sampleShape7(base) {
+  const P = Object.assign({}, base, one(STYLES)(), { seed: Math.floor(roll(0, 500)), noffset: roll(0, 20), startU: 0, startV: 0, nshift: 0 });
+  P.rot = one([0, 0, 180 / P.sect]);
+  for (const d of DEFS) if (d.key in P && !d.int) P[d.key] = +P[d.key].toFixed(3);
+  return P;
+}
+// rhythm of a cycle: [arrive, hold, leave], the rest is a short pause
+const RHYTHMS = [[.42, .24, .31], [.19, .56, .22], [.63, .18, .16], [.2, .24, .53], [.32, .47, .18]];
+const turn = (t, per, off, k) => { if (Math.random() < .35) anim(t, "rot", t.P.rot, t.P.rot + sector(t), "part", per, off, k || one([[0, 1], [0, .5], [.45, .95]])); };
+const aim = t => { t.P.rot = +((t.P.rot + Math.floor(Math.random() * t.P.sect) * 360 / t.P.sect + 180) % 360 - 180).toFixed(2); };   // same picture, sweep starts elsewhere
+const MOVES = [
+  { name: "out", w: 2, f(t, per, off) { t.P.dir = 0; anim(t, "grow", 0, 1, "swell", per, off, one(RHYTHMS)); turn(t, per, off); } },
+  { name: "in", w: 3, f(t, per, off) { t.P.dir = 1; anim(t, "grow", 0, 1, "swell", per, off, one(RHYTHMS)); turn(t, per, off); } },
+  { name: "through", w: 4, f(t, per, off) {         // arrives and leaves in the same direction
+      t.P.dir = Math.random() < .5 ? 1 : 0; const a = roll(.4, .65), b = clamp(a + roll(-.25, .15), .2, .6);
+      anim(t, "grow", 0, 1, "part", per, off, [0, a]); anim(t, "tail", 0, 1, "part", per, off, [b, .97]); turn(t, per, off, [0, 1]); } },
+  { name: "across", w: 4, f(t, per, off) {          // from one side of the design to the other
+      t.P.dir = Math.random() < .5 ? 1 : 0; t.P.fan = +roll(.6, 1).toFixed(2); aim(t);
+      if (Math.random() < .5) anim(t, "grow", 0, 1, "swell", per, off, one(RHYTHMS));
+      else { anim(t, "grow", 0, 1, "part", per, off, [0, .6]); anim(t, "tail", 0, 1, "part", per, off, [.4, .97]); } } },
+  { name: "around", w: 3, f(t, per, off) {          // sector after sector
+      t.P.dir = Math.random() < .5 ? 1 : 0; t.P.fan = -1; aim(t);
+      anim(t, "grow", 0, 1, "part", per, off, [0, .58]); anim(t, "tail", 0, 1, "part", per, off, [.4, .97]); } },
+  { name: "unfold", w: 2, f(t, per, off) {          // comes in from large
+      const k = one(RHYTHMS); t.P.dir = Math.random() < .5 ? 1 : 0;
+      anim(t, "grow", 0, 1, "swell", per, off, k); anim(t, "zoom", t.P.zoom * roll(1.5, 1.95), t.P.zoom, "swell", per, off, k); } },
+  { name: "rise", w: 2, f(t, per, off) {            // comes up from small
+      const k = one(RHYTHMS); t.P.dir = Math.random() < .5 ? 1 : 0;
+      anim(t, "grow", 0, 1, "swell", per, off, k); anim(t, "zoom", t.P.zoom * roll(.3, .55), t.P.zoom, "swell", per, off, k); } },
+  { name: "bloom", w: 3, f(t, per, off) {           // branches join one by one
+      anim(t, "trsh", Math.min(.97, t.P.trsh + .55), t.P.trsh, "swell", per, off, one(RHYTHMS)); turn(t, per, off); } },
+  { name: "tick", w: 2, f(t, per, off) {            // steps round, breathing
+      const n = Math.min(one([1, 2, 3]), Math.max(1, Math.floor(per / 2.4))); anim(t, "rot", t.P.rot, t.P.rot + sector(t), "ease", per / n, off);
+      anim(t, "zoom", t.P.zoom * roll(.8, .95), t.P.zoom * 1.04, "sine", per / n, off); } },
+  { name: "morph", w: 2, f(t, per, off) {           // the noise drifts, paths re-route
+      if (Math.random() < .5) anim(t, "noffset", t.P.noffset, t.P.noffset + roll(.5, 1.4) * (t.P.noffset > 10 ? -1 : 1), "sine", per, off);
+      else anim(t, "nshift", -roll(.1, .25), roll(.1, .25), "sine", per, off); } },
+];
+function numbered7(num, kind) {
+  const real = Math.random; Math.random = mulberry(num);
+  try {
+    const t = makeTile(null), base = { ...t.P }; let best = null, bs = -1;
+    for (let k = 0; k < 6 && bs < .95; k++) { const P = sampleShape7(base), g = build(P); let reach = 0; for (const n of g.segs) reach = Math.max(reach, Math.hypot(g.xs[n], g.ys[n]));
+      const v = Math.min(1, reach / .9) * Math.min(1, g.segs.length / 2 / 22) * Math.min(1, g.ends.length / 5); if (v > bs) { bs = v; best = { P, g }; } }
+    t.P = best.P; t.G = best.g; t.dirty = false; t.full = best.g; t.score = bs;
+    let w = MOVES.reduce((a, m) => a + m.w, 0) * Math.random(), pick = MOVES[0].name; for (const m of MOVES) if ((w -= m.w) < 0) { pick = m.name; break; }
+    t.kind = kind || pick; t.per = Math.exp(roll(Math.log(2.6), Math.log(11)));
+    if (t.kind === "morph") t.per = Math.max(6, t.per);
+    if (GROW[t.kind]) { const rate = clamp(Math.sqrt(6 / t.per), .75, 1.5); t.gro = growNew(t.kind, 0, rate); t.per = growCycle(t.kind) / rate; t.M = { name: t.kind, per: t.per, off: 0 }; }
+    else applyMotion(t, t.kind, t.per);
+    t.M.num = num; return t;
+  } finally { Math.random = real; }
+}
+// what a random looks like, as numbers: ring by ring line amount, sectors, density, weight, slant; then speed, rhythm, direction
+function traits(t) {
+  const g = t.full, P = t.P, rings = new Array(6).fill(0); let ink = 0, slant = 0;
+  for (let i = 0; i < g.segs.length; i += 2) { const a = g.segs[i], b = g.segs[i + 1], l = Math.hypot(g.xs[a] - g.xs[b], g.ys[a] - g.ys[b]), r = Math.hypot(g.xs[a] + g.xs[b], g.ys[a] + g.ys[b]) / 2;
+    rings[Math.min(5, Math.floor(r * 6))] += l; ink += l; if (Math.abs(g.ys[a] - g.ys[b]) > Math.abs(g.xs[a] - g.xs[b])) slant += l; }
+  const up = t.A.grow.on ? (t.A.grow.k || [.4])[t.A.grow.wave === "part" ? 1 : 0] : .5;
+  return { shape: [...rings.map(v => 1.6 * v / ink), 1.3 * Math.log2(P.sect) / 4, .5 * Math.log2(ink * g.sect * 2) / 2, .35 * P.width, 1.2 * slant / ink],
+    move: [.9 * Math.log(t.per) / 1.2, up, P.dir * .5, t.A.rot.on ? .5 * Math.sign(t.A.rot.hi - t.A.rot.lo) : 0], kind: t.kind };
+}
+const apart = (a, b) => Math.hypot(...a.shape.map((v, i) => v - b.shape[i])) + .45 * Math.hypot(...a.move.map((v, i) => v - b.move[i])) + (a.kind === b.kind ? 0 : .35);
+const clipSecs = t => t.gro ? growCycle(t.gro.mode) / t.gro.rate : t.full ? Math.max(...DEFS.filter(d => t.A[d.key].on).map(d => t.A[d.key].period)) : t.kind === "morph" ? t.per * 2 : t.kind === "chaos" ? 8 : t.per;
+function mp4(chunks, avcC, size) {
+  const u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255], z = n => new Array(n).fill(0), str = x => [...x].map(c => c.charCodeAt(0));
+  const box = (name, ...parts) => { const len = parts.reduce((a, p) => a + p.length, 8), o = new Uint8Array(len); o.set(u32(len)); o.set(str(name), 4); let i = 8; for (const p of parts) { o.set(p, i); i += p.length; } return o; };
+  const n = chunks.length, total = chunks.reduce((a, c) => a + c.data.length, 0), ms = Math.round(n * 1000 / FPS);
+  const mtx = [...u32(65536), ...z(12), ...u32(65536), ...z(12), ...u32(0x40000000)];
+  const ftyp = box("ftyp", str("isom"), u32(512), str("isomiso2avc1mp41")), keys = []; chunks.forEach((c, i) => c.key && keys.push(i + 1));
+  const avc1 = box("avc1", z(6), u16(1), z(16), u16(size), u16(size), u32(0x480000), u32(0x480000), z(4), u16(1), z(32), u16(24), [255, 255], box("avcC", avcC));
+  const stbl = box("stbl", box("stsd", u32(0), u32(1), avc1), box("stts", u32(0), u32(1), u32(n), u32(1)), box("stss", u32(0), u32(keys.length), keys.flatMap(u32)),
+    box("stsc", u32(0), u32(1), u32(1), u32(n), u32(1)), box("stsz", u32(0), u32(0), u32(n), chunks.flatMap(c => u32(c.data.length))), box("stco", u32(0), u32(1), u32(ftyp.length + 8)));
+  const minf = box("minf", box("vmhd", u32(1), z(8)), box("dinf", box("dref", u32(0), u32(1), box("url ", u32(1)))), stbl);
+  const mdia = box("mdia", box("mdhd", u32(0), z(8), u32(FPS), u32(n), u16(0x55c4), z(2)), box("hdlr", u32(0), z(4), str("vide"), z(13)), minf);
+  const trak = box("trak", box("tkhd", u32(3), z(8), u32(1), z(4), u32(ms), z(8), z(8), mtx, u32(size * 65536), u32(size * 65536)), mdia);
+  const moov = box("moov", box("mvhd", u32(0), z(8), u32(1000), u32(ms), u32(65536), u16(256), z(10), mtx, z(24), u32(2)), trak);
+  return new Blob([ftyp, new Uint8Array([...u32(total + 8), ...str("mdat")]), ...chunks.map(c => c.data), moov], { type: "video/mp4" });
+}
+const SHEET_CSS = `*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:#d6d9de;font:12px/1.4 ui-monospace,Consolas,monospace}
+#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,45vw),1fr));gap:8px;padding:8px}.c{position:relative}.c canvas{display:block;width:100%;aspect-ratio:1;cursor:zoom-in}
+.c.big{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:center}.c.big canvas{width:min(100vw,100vh);cursor:zoom-out}
+.b{display:flex;gap:6px;align-items:center;padding:4px 0}.b span{flex:1;color:#87919b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c.big .b{display:none}
+button{background:#000;color:#d6d9de;border:1px solid #24343c;padding:5px 9px;font:inherit;cursor:pointer}button:hover{border-color:#fff}
+#top{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:8px;background:#000c}#top span{flex:1;color:#87919b}
+.one #top,.one .b{display:none}.one #g{display:block;padding:0}.one .c{height:100vh;display:flex;align-items:center;justify-content:center}.one .c canvas{width:min(100vw,100vh);cursor:default}`;
+function sheetPage(items, look, css, code) {
+  const safe = x => x.replace(/<\/(script|style)/gi, "<\\/$1");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fractal Sheet</title><style id="css">${css}</style></head><body style="--bg:${/^#[0-9a-f]{3,8}$/i.test(look.bg) ? look.bg : "#000"}">
+<div id="top"><span id="n"></span><button id="undo">Undo</button><button id="keep">Save keepers</button></div><div id="g"></div>
+<script id="data" type="application/json">${JSON.stringify({ look, items }).replace(/</g, "\\u003c")}</`+`script>
+<script id="code">${safe(code)}</`+`script></body></html>`;
+}
+function sheetMain() {             // runs inside the saved page
+  const $ = i => document.getElementById(i), D = JSON.parse($("data").textContent), look = D.look, gone = [];
+  const put = (name, items) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([sheetPage(items, look, $("css").textContent, $("code").textContent)], { type: "text/html" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  const name = q => `fractal_${q.num}_${q.kind}.html`, left = () => live.filter(q => !q.off).map(q => q.it);
+  const count = () => { $("n").textContent = left().length; $("undo").disabled = !gone.length; };
+  const seen = new IntersectionObserver(es => es.forEach(e => e.target.q.vis = e.isIntersecting), { rootMargin: "100px" });
+  const live = D.items.map(it => {
+    const el = document.createElement("div"); el.className = "c";
+    el.innerHTML = `<canvas></canvas><div class="b"><span></span><button title="Save only this one as its own page">HTML</button><button title="Remove">✕</button></div>`;
+    const q = { it, el, cv: el.firstChild, P: { ...it.P }, G: null, vis: true, at: Math.random() * it.secs }; el.q = q;
+    el.querySelector("span").textContent = it.num + " " + it.kind; const [one, x] = el.querySelectorAll("button");
+    one.onclick = () => put(name(it), [it]); x.onclick = () => { q.off = true; el.remove(); gone.push(q); count(); };
+    q.cv.onclick = () => D.items.length > 1 && el.classList.toggle("big");
+    $("g").append(el); seen.observe(el); return q;
+  });
+  if (D.items.length === 1) document.body.classList.add("one");
+  $("undo").onclick = () => { const q = gone.pop(); if (!q) return; q.off = false; const next = live.slice(live.indexOf(q) + 1).find(o => !o.off); $("g").insertBefore(q.el, next ? next.el : null); count(); };
+  $("keep").onclick = () => put(`fractal_keepers_${left().length}.html`, left());
+  addEventListener("keydown", e => { if (e.key === "Escape") live.forEach(q => q.el.classList.remove("big")); });
+  count();
+  const draw = (q, tm) => {
+    const { it, P, cv } = q, w = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)); if (!w) return;
+    if (cv.width !== w) cv.width = cv.height = w;
+    let dirty = !q.G;
+    for (const k in it.A) { let v = waveVal(it.A[k], tm); if (k === "sect" || k === "seed" || k === "dir") v = Math.round(v); if (v !== P[k]) { P[k] = v; if (!["grow", "tail", "dir", "fan", "rot", "zoom", "width"].includes(k)) dirty = true; } }
+    if (dirty) q.G = build(P, q.G);
+    const now = performance.now(); let go = null;
+    if (it.gro) { if (!q.go) q.go = { mode: it.gro.mode, rate: it.gro.rate, flat: it.gro.flat, t: D.items.length > 1 ? GROW[it.gro.mode].up + Math.random() * GHOLD : 0 };
+      growTick(q.G, P, q.go, Math.min(.1, (now - (q.was || now)) / 1000), now + 3); q.was = now; go = growDraw(q.G, P, q.go); }
+    const g = q.G, c = cv.getContext("2d"), k = w / 450, R = 0.47 * w * P.zoom, step = 2 * Math.PI / g.sect;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w); if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, w); }
+    if (look.bggrid) for (const [n, col] of [[16, "rgba(255,255,255,0.07)"], [4, "rgba(150,190,210,0.16)"]]) { c.strokeStyle = col; c.lineWidth = Math.max(1, k * .6); c.beginPath(); for (let i = 0; i <= n; i++) { const p = Math.round(i * w / n) + .5; c.moveTo(p, 0); c.lineTo(p, w); c.moveTo(0, p); c.lineTo(w, p); } c.stroke(); }
+    c.translate(w / 2, w / 2); c.rotate(P.rot * Math.PI / 180); c.scale(R, -R); c.lineJoin = c.lineCap = "round"; c.strokeStyle = look.fg; c.lineWidth = P.width * k / R;
+    const at = c.getTransform(), lines = (c, mul, top) => {
+      c.save(); c.setTransform(at); c.lineJoin = c.lineCap = "round"; c.strokeStyle = look.fg; const path0 = go ? null : wedgePath(g, P, 0, P.grow);
+      for (let i = 0; i < g.sect; i++) { const list = go ? go.paths : [[P.fan ? wedgePath(g, P, i, P.grow) : path0, 1]];
+        for (let m = 0; m < 2; m++) { const first = top && !i && !m; c.save(); c.rotate(i * step); if (m) c.scale(-1, 1); if (top) under(c, g, P, k, R, look, first);
+          for (const [p, wt] of list) { c.lineWidth = P.width * wt * mul * k / R; c.stroke(p); } if (first && look.marks) dots(c, g); c.restore(); } }
+      c.restore(); };
+    if (look.glow) halo(c, k, x => lines(x, 3, false));
+    lines(c, 1, true);
+  };
+  const big = () => live.find(q => !q.off && q.el.classList.contains("big"));
+  const loop = now => { const b = big(); for (const q of live) if (!q.off && q.vis && (!b || q === b)) draw(q, (now / 1000 + (live.length > 1 ? q.at : 0)) % q.it.secs); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+const SHEET_CODE = () => `"use strict";\nconst TREE_KEYS = ${JSON.stringify(TREE_KEYS)}, clamp = ${clamp}, ease = ${ease}, treeKey = ${treeKey}, GROW = ${JSON.stringify(GROW)}, GHOLD = ${GHOLD}, GREST = ${GREST}, TAPE = ${TAPE}, smooth = ${smooth};\n`
+  + [hash3, worley3, worleyFBM, rand01, mulberry, buildTree, build, eachSeg, growPath, sweep, wedgePath, waveVal, plant, plantAt, solve, liveStart, liveNear, liveCourse, liveStep, liveSegs, under, dots, halo, growTop, growLow, growCycle, growAt, growTape, tapeStep, tapeView, growDraw, growTick, growOut, sheetPage, sheetMain].map(String).join("\n") + "\nsheetMain();\n";
+// ================ one fractal on screen ================
+const cv = $("c"), ctx = cv.getContext("2d");
+let DPR = 1;
+function resize() {
+  const r = cv.getBoundingClientRect();
+  DPR = Math.min(3, window.devicePixelRatio || 1, Math.sqrt(36e6 / Math.max(1, r.width * r.height)));
+  cv.width = Math.round(r.width * DPR); cv.height = Math.round(r.height * DPR); redraw = true;
+}
+// S = side of the square that gets saved, x0 y0 = its corner; the same call draws the screen, the PNG and the video
+function draw(c, w, h, S, x0, y0, t, mode, solid) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
+  if (!look.transparent || solid) { c.fillStyle = look.bg; c.fillRect(0, 0, w, h); }
+  c.save(); c.beginPath(); c.rect(x0, y0, S, S); c.clip();
+  if (look.bggrid) for (const [n, col] of [[16, "rgba(255,255,255,0.07)"], [4, "rgba(150,190,210,0.16)"]]) {
+    c.strokeStyle = col; c.lineWidth = Math.max(1, S / 750); c.beginPath();
+    for (let i = 0; i <= n; i++) { const p = Math.round(i * S / n) + .5; c.moveTo(x0 + p, y0); c.lineTo(x0 + p, y0 + S); c.moveTo(x0, y0 + p); c.lineTo(x0 + S, y0 + p); }
+    c.stroke();
+  }
+  if (look.glow) halo(c, S / 450, x => drawMandala(x, t, x0 + S / 2, y0 + S / 2, S, S / 150, 3));
+  drawMandala(c, t, x0 + S / 2, y0 + S / 2, S, S / 450, mode);
+  c.restore();
+}
+function drawScreen() {
+  const w = cv.width, h = cv.height, S = Math.floor(Math.min(w, h) * .97), x0 = Math.round((w - S) / 2), y0 = Math.round((h - S) / 2);
+  draw(ctx, w, h, S, x0, y0, tile, 2);
+  const a = 12 * DPR, X = x0 + S, Y = y0 + S;            // corners of what gets saved; not in the files
+  ctx.strokeStyle = "rgba(140,160,170,.55)"; ctx.lineWidth = DPR; ctx.beginPath();
+  for (const [x, y, u, v] of [[x0, y0, a, a], [X, y0, -a, a], [X, Y, -a, -a], [x0, Y, a, -a]]) { ctx.moveTo(x + u, y); ctx.lineTo(x, y); ctx.lineTo(x, y + v); }
+  ctx.stroke();
+}
+function rebuild(t) {
+  t.G = build(t.P, t.G); t.dirty = false;
+  if (t.gro && t.gro.t > 0) { growHeld(t.gro); t.gro.wait = .25; }       // shape changed while growing: show the new one whole, then go on
+}
+function showDriven(S) {           // the two settings the growth is moving, shown live on their own sliders
+  if (!S) { ui.ninf.sync(); ui.trsh.sync(); return; }
+  document.querySelectorAll('[data-key="ninf"]').forEach(e => e.value = S.ninf.toFixed(2));
+  document.querySelectorAll('[data-key="trsh"]').forEach(e => e.value = S.cull.toFixed(3));
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000), t = tile; last = now;
+  if (job) return;
+  if (t.dirty) { rebuild(t); redraw = true; }
+  if (playing) {
+    time += dt * tspeed;
+    if (t.gro) {
+      growTick(t.G, t.P, t.gro, dt * tspeed, performance.now() + 5); redraw = true;
+      if (GROW[t.gro.mode].live) { const x = growAt(t.gro); showDriven(x > 0 && x < growTop(t.gro) ? tapeView(growTape(t.G, t.P, t.gro.mode), x) : null); }
+    }
+    for (const d of DEFS) if (t.A[d.key].on) {
+      let v = waveVal(t.A[d.key], time); if (d.int) v = Math.round(v);
+      if (v !== t.P[d.key]) { t.P[d.key] = v; if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; ui[d.key].sync(); }
+    }
+    if (t.dirty) { rebuild(t); redraw = true; }
+    if (!moves(t)) setPlaying(false);
+  }
+  if (t.intro || look.wedge && now - t.flash < FLASH_MS + 100) redraw = true;
+  if (redraw) { redraw = false; drawScreen(); $("stats").textContent = `${t.G.N} PTS · ${t.G.ends.length} ENDS · ${t.G.segs.length / 2} SEGS`; }
+}
+// ================ controls ================
+const ui = {};
+const fmt = (d, v) => d.int ? String(Math.round(v)) : (+v).toFixed(d.step < 0.01 ? 3 : 2);
+const cur = () => tile, RIDES = ["rot", "zoom", "width"];        // these can move on top of a growth
+function buildUI() {
+  const root = document.getElementById("params");
+  let host = root;
+  for (const d of DEFS) {
+    if (d.grp) {
+      const s = document.createElement("div"); s.className = "section"; s.textContent = d.grp; s.dataset.sec = d.grp; root.appendChild(s);
+      host = document.createElement("div"); host.className = "group"; host.dataset.group = d.grp; root.appendChild(host);
+    }
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<div class="top"><label title="${d.key}">${d.label}</label>
+      <input type="range" min="${d.min}" max="${d.max}" step="${d.step}">
+      <input type="number" step="${d.step}">
+      <button class="anim-btn" title="Animate this parameter">~</button></div>
+      <div class="anim">
+        <div><span>from</span><input type="number" data-k="lo" step="${d.step}"></div>
+        <div><span>to</span><input type="number" data-k="hi" step="${d.step}"></div>
+        <div><span>period s</span><input type="number" data-k="period" step="0.5" min="0.1"></div>
+        <div><span>wave</span><select data-k="wave"><option>sine</option><option>triangle</option><option>saw</option><option>ease</option><option>swell</option><option>part</option><option>drift</option></select></div>
+      </div>`;
+    host.appendChild(row);
+    const [rng, num] = row.querySelectorAll(".top input"), btn = row.querySelector(".anim-btn");
+    rng.dataset.key = num.dataset.key = d.key;
+    const sync = () => { rng.value = cur().P[d.key]; num.value = fmt(d, cur().P[d.key]); };
+    const syncAnim = () => { const a = cur().A[d.key];
+      row.classList.toggle("animating", a.on); btn.classList.toggle("on", a.on);
+      row.querySelectorAll(".anim [data-k]").forEach(el => el.value = a[el.dataset.k]); };
+    const touch = t => { if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; };
+    const setV = v => { if (isNaN(v)) return; const t = cur(); t.P[d.key] = d.int ? Math.round(v) : v; touch(t); sync(); };
+    const dropBase = t => { if (t.B && d.key in t.B) { delete t.B[d.key]; t.M = null; } };
+    const manual = v => { const t = cur(); edited(t); if (d.key === "rot") noSpin(); const a = t.A[d.key]; if (d.key === "grow" && t.gro) { t.gro = null; showDriven(null); syncGrow(); } if (a.on) { a.on = false; dropBase(t); syncAnim(); } setV(v); save(); };
+    rng.addEventListener("input", () => manual(+rng.value));
+    num.addEventListener("change", () => manual(+num.value));
+    btn.addEventListener("click", () => {
+      const t = cur(), a = t.A[d.key], P = t.P; edited(t); if (d.key === "rot") noSpin(); a.on = !a.on; if (t.gro && !RIDES.includes(d.key)) { t.gro = null; showDriven(null); syncGrow(); }
+      if (!a.on && t.B && d.key in t.B) { P[d.key] = t.B[d.key]; dropBase(t); touch(t); sync(); }
+      if (a.on && a.lo === d.min && a.hi === d.max) {
+        const span = (d.max - d.min) * 0.25;
+        a.lo = +Math.max(d.min, P[d.key] - span).toFixed(4); a.hi = +Math.min(d.max, P[d.key] + span).toFixed(4);
+      }
+      if (a.on && !playing) setPlaying(true);
+      syncAnim(); save();
+    });
+    row.querySelectorAll(".anim [data-k]").forEach(el => el.addEventListener("change", () => {
+      const k = el.dataset.k; edited(cur()); cur().A[d.key][k] = k === "wave" ? el.value : +el.value; save();
+    }));
+    ui[d.key] = { sync, syncAnim };
+  }
+  // collapsible sections, all closed: the two big buttons come first
+  document.querySelectorAll(".section[data-sec]").forEach(s => {
+    const g = document.querySelector(`.group[data-group="${s.dataset.sec}"]`);
+    const set = open => { s.classList.toggle("open", open); g.classList.toggle("closed", !open); };
+    set(false);
+    s.addEventListener("click", () => set(!s.classList.contains("open")));
+  });
+}
+
+const edited = t => { if (t.M && t.M.num) t.M = { ...t.M, num: 0 }; $("num").value = ""; };      // no longer the fractal its number gives
+const save = () => { flatten(tile); syncAll2(); };
+function syncAll2() { const still = !moves(tile); document.querySelectorAll("[data-mp4], #html").forEach(b => b.disabled = still); }
+function syncGrow() { document.querySelectorAll("[data-grow]").forEach(b => b.classList.toggle("on", !!tile.gro && b.dataset.grow === tile.gro.mode)); }
+// Constant and Spin stay on from one fractal to the next
+function flatten(t) {
+  for (const d of DEFS) t.A[d.key].flat = !steady ? undefined : d.key === "grow" ? [0, .6] : d.key === "tail" ? [.4, 1] : [0, 1];
+  if (t.gro && !!t.gro.flat !== steady) { const x = growAt(t.gro), back = t.gro.t > growTop(t.gro) - growLow(t.gro); t.gro.flat = steady; const lo = growLow(t.gro), u = growTop(t.gro) - lo, y = clamp(x - lo, 0, u); t.gro.t = back ? 2 * u + (steady ? 0 : GHOLD) - y : y; }
+}
+function dress(t) {
+  const a = t.A.rot, has = a.on && a.wave === "saw" && a.spin;
+  if (spin) {
+    if (!has) a.was = a.on ? { on: true, lo: a.lo, hi: a.hi, wave: a.wave, k: a.k, period: a.period, phase: a.phase } : null;
+    if (!t.B) t.B = {}; if (!("rot" in t.B)) t.B.rot = t.P.rot;
+    const dir = has ? Math.sign(a.spin) : Math.random() < .5 ? 1 : -1, was = a.was, per = t.gro ? growCycle(t.gro.mode, steady) / t.gro.rate : Math.max(6, ...DEFS.filter(d => d.key !== "rot" && t.A[d.key].on).map(d => t.A[d.key].period));
+    const from = has ? t.P.rot : t.B.rot; anim(t, "rot", from, from + dir * 360 / Math.max(2, Math.round(t.P.sect)), "saw", per); a.spin = dir; a.was = was;
+  } else if (has) { if (a.was) Object.assign(a, a.was); else { a.on = false; if (t.B && "rot" in t.B) { t.P.rot = t.B.rot; delete t.B.rot; } } a.spin = 0; }
+  flatten(t);
+}
+function noSpin() { if (spin) { spin = false; $("spin").classList.remove("on"); tile.A.rot.spin = 0; } }
+function openFull(t) {             // start at the moment the whole design stands
+  if (t.gro) { growHeld(t.gro); return; }
+  const on = DEFS.filter(d => t.A[d.key].on), v = (k, z, x) => t.A[k].on ? waveVal(t.A[k], time + x) : z, top = Math.max(0, ...on.map(d => t.A[d.key].period)); let at = 0, best = -9;
+  for (let i = 0; i < 80; i++) { const x = top * i / 80, q = v("grow", 1, x) - v("tail", 0, x) - 2 * v("trsh", 0, x); if (q > best + .004) { best = q; at = x; } }
+  for (const d of on) { const a = t.A[d.key]; a.phase = (a.phase + at / a.period) % 1; }
+}
+function syncAll() {
+  DEFS.forEach(d => { ui[d.key].sync(); ui[d.key].syncAnim(); }); syncAll2(); syncGrow();
+  const M = tile.M; $("num").value = M && M.num ? `${M.num} ${M.name}` : ""; redraw = true;
+}
+function setPlaying(v) { playing = v; $("play").textContent = v ? "❚❚ Pause" : "▶ Play"; $("play").classList.toggle("on", v); }
+function pulse(id) { const e = $(id); e.classList.remove("pulse"); void e.offsetWidth; e.classList.add("pulse"); }
+const hist = [];
+const keepGro = t => t.gro ? { mode: t.gro.mode, rate: t.gro.rate } : null;
+function remember() { hist.push(JSON.stringify({ P: tile.P, A: tile.A, B: tile.B, M: tile.M, gro: keepGro(tile), kind: tile.kind, per: tile.per, full: !!tile.full })); if (hist.length > 200) hist.shift(); $("back").disabled = false; }
+function back() {
+  if (!hist.length) return;
+  const s = JSON.parse(hist.pop()), t = makeTile(null);
+  Object.assign(t, { P: s.P, A: s.A, B: s.B, M: s.M, kind: s.kind, per: s.per, full: s.full, gro: s.gro ? growNew(s.gro.mode, GROW[s.gro.mode].up, s.gro.rate) : null, intro: performance.now() });
+  tile = t; dress(t); $("back").disabled = !hist.length; if (moves(t)) setPlaying(true); syncAll();
+}
+const seen = [];                   // what the last few looked like: a new one is the least like them
+const KINDS = [...Object.keys(GROW), "bloom", "tick", "morph", "chaos", ...MOVES.map(m => m.name).filter(n => !/bloom|tick|morph/.test(n))];
+const FAMILIES = ["bold", "wandering", "plan", "classic", "star", "rosette", "lace"];      // the order of STYLES
+const anyKind = () => { const x = Math.random(); return x < .42 ? "branch" : x < .66 ? "sprout" : x < .74 ? "reach" : one(["bloom", "tick", "morph"]); };
+function sixth(num, kind) {        // the Sheet's Tile button, with a number (six digits)
+  const t = numbered(num, kind); t.score = score(t.G); t.M = { name: t.kind, per: t.per, off: 0, num }; return t;
+}
+function doNew() {
+  remember(); if (!(tspeed > 0)) setSpeed(1);
+  const K = $("kind").value, F = $("style").value, till = performance.now() + 120;
+  let best = null, bs = -1, last = null;
+  for (let good = 0, i = 0; good < 7 && i < 400 && (i < 3 || !best || performance.now() < till); i++) {
+    const six = F === "tile" || F === "" && Math.random() < .45, num = six ? 1e5 + Math.floor(Math.random() * 9e5) : 1e6 + Math.floor(Math.random() * 9e6);
+    if (!six && F !== "" && Math.floor(mulberry(num)() * STYLES.length) !== +F) continue;      // the first roll of a number picks its family
+    const t = last = (six ? sixth : numbered7)(num, K || anyKind()); if (!(t.score > .75)) continue;
+    good++; const tr = traits({ ...t, full: t.full || t.G }), d = Math.min(9, ...seen.map(o => apart(tr, o))) + (GROW[t.kind] ? .3 : 0); if (d > bs) { bs = d; best = { t, tr }; }
+  }
+  if (best) { seen.push(best.tr); if (seen.length > 5) seen.shift(); }
+  tile = best ? best.t : last || tile; dress(tile); openFull(tile);
+  setPlaying(true); syncAll(); pulse("new");
+}
+function setShape(P) {             // new shape under the motion that is running
+  const t = tile, keep = { ...t.P, ...(t.B || {}) }, on = DEFS.filter(d => t.A[d.key].on).map(d => d.key), M = t.M, gro = t.gro;
+  if (gro) { stopMotion(t); t.gro = growNew(gro.mode, GROW[gro.mode].up, gro.rate); t.P = { ...t.P, ...P, grow: 1, tail: 0 }; }
+  else {
+    t.P = { ...keep, ...P }; t.B = null; t.dirty = true;
+    if (M) applyMotion(t, M.name, M.per);
+    else for (const k of on) { const a = t.A[k], half = (a.hi - a.lo) / 2; if (k in P) { a.lo = +(t.P[k] - half).toFixed(4); a.hi = +(t.P[k] + half).toFixed(4); } }      // hand-made motion follows the new values
+  }
+  t.dirty = true; t.intro = t.flash = performance.now(); dress(t); if (t.gro) growHeld(t.gro); syncAll();
+}
+const SHAPE_KEYS = [...TREE_KEYS, "trsh", "rot", "width"], only = P => Object.fromEntries(SHAPE_KEYS.map(k => [k, P[k]]));
+function doShape() {
+  remember(); edited(tile); const F = $("style").value, base = makeTile(null).P; let best = null, bs = -1;
+  const old = F === "tile" || F === "" && Math.random() < .55;
+  for (let k = 0; k < 8 && bs < 1; k++) {
+    let P; if (old) P = sampleShape(base); else { P = sampleShape7(base); if (F !== "") { P = { ...P, ...STYLES[+F]() }; P.rot = one([0, 0, 180 / P.sect]); } }
+    const g = build(P), v = score(g); if (v > bs) { bs = v; best = P; }
+  }
+  setShape(only(best)); pulse("rnd");
+}
+function doPreset(i) { remember(); edited(tile); setShape(only(makeTile(PRESETS[i]).P)); }
+function setMotion(kind) {
+  const t = tile; stopMotion(t); Object.assign(t.P, { grow: 1, tail: 0, dir: 0, fan: 0 });
+  if (GROW[kind]) { t.intro = 0; t.gro = growNew(kind, 0, +roll(.75, 1.4).toFixed(2)); } else applyMotion(t, kind, newPer());
+  dress(t); setPlaying(true); syncAll();
+}
+function doMotion() {              // never the one it already has, unless the menu asks for it
+  remember(); edited(tile); const was = tile.gro ? tile.gro.mode : tile.M && tile.M.name; let k = $("kind").value;
+  while (!k || k === was && !$("kind").value) k = anyKind();
+  setMotion(k); pulse("mot");
+}
+function toggleSteady() { steady = !steady; $("steady").classList.toggle("on", steady); dress(tile); syncAll(); }
+function toggleSpin() { spin = !spin; $("spin").classList.toggle("on", spin); dress(tile); if (spin) setPlaying(true); syncAll(); }
+function doStill() { remember(); edited(tile); if (spin) { spin = false; $("spin").classList.remove("on"); dress(tile); } stopMotion(tile); Object.assign(tile.P, { grow: 1, tail: 0 }); showDriven(null); setPlaying(false); syncAll(); }
+function doGrow(mode) { remember(); stopMotion(tile); tile.P.grow = 1; tile.P.tail = 0; tile.intro = 0; tile.gro = growNew(mode); dress(tile); setPlaying(true); syncAll(); }
+function replay() {
+  if (tile.gro) tile.gro.t = 0;
+  else for (const d of DEFS) { const a = tile.A[d.key]; if (a.on) a.phase = ((a.phase + time / a.period) % 1 + 1) % 1; }
+  if (!tile.gro) time = 0;
+  setPlaying(moves(tile)); redraw = true; pulse("replay");
+}
+function openNumber(text) {        // "7142253", "7142253 branch" or a saved file's name
+  const m = /(?:^|\D)(\d{6,7})(?!\d)(?:[_ ]+([a-z]+))?/.exec(text || ""); if (!m || job) { $("msg").textContent = "No number in there"; return; }
+  const seven = m[1].length === 7, kind = m[2] && (GROW[m[2]] || (seven ? MOVES : MOTIONS).some(x => x.name === m[2])) ? m[2] : "";
+  remember(); tile = (seven ? numbered7 : sixth)(+m[1], kind); dress(tile);
+  setPlaying(true); syncAll(); $("msg").textContent = ""; $("num").value = `${m[1]} ${tile.kind}`;
+}
+function togglePanel() { const hid = document.body.classList.toggle("hide-panel"); $("toggle").textContent = hid ? "‹ Panel" : "Panel ›"; resize(); }
+function setSpeed(v) { if (isNaN(v)) return; tspeed = Math.max(0, v); $("tspeed").value = $("tspeedNum").value = tspeed; }
+$("new").onclick = doNew; $("back").onclick = back; $("rnd").onclick = doShape; $("mot").onclick = doMotion; $("replay").onclick = replay; $("toggle").onclick = togglePanel;
+$("play").onclick = () => setPlaying(!playing && moves(tile));
+document.querySelectorAll("[data-grow]").forEach(b => b.onclick = () => doGrow(b.dataset.grow));
+$("tspeed").addEventListener("input", e => setSpeed(+e.target.value)); $("tspeedNum").addEventListener("change", e => setSpeed(+e.target.value));
+$("open").onclick = () => openNumber($("num").value); $("num").addEventListener("keydown", e => { if (e.key === "Enter") openNumber(e.target.value); });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openNumber(f.name); });
+for (const k of ["fg", "bg", "transparent", "bggrid"]) $(k).addEventListener("input", e => { look[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; redraw = true; });
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|TEXTAREA/.test(e.target.tagName) || e.target.tagName === "INPUT" && !/range|checkbox/.test(e.target.type)) return;
+  const k = e.key.toLowerCase();
+  if (job) { if (k === "escape") job.stop = true; return; }
+  if (k === " ") { if (e.target.tagName === "BUTTON" || e.target.type === "checkbox") return; e.preventDefault(); }
+  if (e.repeat) return;
+  if (k === "n" || k === " ") doNew(); else if (k === "b") back(); else if (k === "r") doShape(); else if (k === "m") doMotion(); else if (k === "c") toggleSteady(); else if (k === "s") toggleSpin();
+  else if (k === "g") replay(); else if (k === "h") togglePanel(); else if (k >= "1" && k <= "3") doGrow(Object.keys(GROW)[k - 1]);
+});
+// ================ saving ================
+const FPS = 60;
+const oneName = () => tile.M && tile.M.num ? `fractal_${tile.M.num}_${tile.M.name}` : `fractal_s${Math.round(tile.P.sect)}_seed${Math.round(tile.P.seed)}`;
+function put(name, blob) { const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  $("msg").textContent = `${name} · ${blob.size > 1e6 ? (blob.size / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(blob.size / 1e3)) + " KB"}`; }
+function svgGroup(t, cx, cy, size, id) {
+  const g = t.G, P = t.P, R = 0.47 * size * P.zoom, step = 360 / g.sect, s = g.segs;
+  const X = i => g.xs[i].toFixed(5), Y = i => g.ys[i].toFixed(5);
+  let d = "", lastEnd = -1;
+  if (P.grow >= 1 && !(P.tail > 0)) {
+    for (let i = 0; i < s.length; i += 2) { if (s[i + 1] !== lastEnd) d += `M${X(s[i + 1])} ${Y(s[i + 1])}`; d += `L${X(s[i])} ${Y(s[i])}`; lastEnd = s[i]; }
+  } else eachSeg(g, P.grow, (x1, y1, x2, y2) => { d += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; }, P.tail, P.dir);
+  const go = t.gro && growAt(t.gro) < growTop(t.gro) ? t.gro : null, gm = go && go.mode;
+  if (go) {                        // mid-growth: export the lines as they stand
+    d = ""; const x = growAt(go), M = (x1, y1, x2, y2) => { d += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; };
+    if (GROW[gm].live) liveSegs(tapeView(growTape(g, P, gm), x), M);
+    else plantAt(g, P, x / GROW[gm].secs, M);
+  }
+  let uses = "";
+  for (let k = 0; k < g.sect; k++) for (let m = 0; m < 2; m++) uses += `<use href="#${id}" xlink:href="#${id}" transform="rotate(${(k * step).toFixed(4)})${m ? " scale(-1,1)" : ""}"/>`;
+  const sw = (P.width * size / 450 / R).toFixed(5);
+  if (!go && P.fan && (P.grow < 1 || P.tail > 0)) {      // mid-sweep every sector has its own lines
+    let body = "";
+    for (let k = 0; k < g.sect; k++) { let e = ""; const [f, b] = sweep(g, P, k, P.grow);
+      eachSeg(g, f, (x1, y1, x2, y2) => { e += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; }, b, P.dir);
+      for (let m = 0; m < 2; m++) body += `<path d="${e}" transform="rotate(${(k * step).toFixed(4)})${m ? " scale(-1,1)" : ""}"/>`; }
+    return { def: "", body: `<g fill="none" stroke="${look.fg}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${cx} ${cy}) rotate(${-P.rot}) scale(${R.toFixed(3)},${(-R).toFixed(3)})">${body}</g>` };
+  }
+  return { def: `<path id="${id}" d="${d}" fill="none" stroke="${look.fg}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`,
+           body: `<g transform="translate(${cx} ${cy}) rotate(${-P.rot}) scale(${R.toFixed(3)},${(-R).toFixed(3)})">${uses}</g>` };
+}
+function svgDoc(w, h, parts) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+${look.transparent ? "" : `<rect width="${w}" height="${h}" fill="${look.bg}"/>`}<defs>${parts.map(p => p.def).join("")}</defs>${parts.map(p => p.body).join("")}</svg>`;
+}
+function oneTile() {               // a copy that starts at what is on screen now, and how long it takes to come round
+  const t = makeTile(null), o = cur(), on = DEFS.filter(d => o.A[d.key].on).map(d => d.key); t.P = { ...o.P }; t.kind = "one"; t.name = oneName(); t.G = null; t.dirty = true;
+  for (const k of on) { const a = o.A[k], per = Math.max(.05, a.period); t.A[k] = { ...a, period: per, phase: ((a.phase + time / per) % 1 + 1) % 1 }; }
+  if (o.gro) { t.gro = growNew(o.gro.mode, 0, o.gro.rate); t.gro.flat = o.gro.flat; t.secs = growCycle(o.gro.mode, o.gro.flat) / o.gro.rate; t.moves = true;
+    for (const k of on) { const a = t.A[k]; if (a.wave === "drift") a.wave = "sine"; a.period = t.secs / Math.max(1, Math.round(t.secs / a.period)); } return t; }      // starts from the centre
+  const pers = on.map(k => t.A[k].period), top = Math.max(0, ...pers); t.secs = 0; t.moves = on.length > 0;
+  if (!on.some(k => t.A[k].wave === "drift")) for (let m = 1; m <= 8 && top * m <= 40 && !t.secs && t.moves; m++) if (pers.every(p => Math.abs(top * m / p - Math.round(top * m / p)) < .004)) t.secs = top * m;
+  if (!t.secs && t.moves && !on.some(k => t.A[k].wave === "drift")) { t.secs = top; for (const k of on) t.A[k].period = top / Math.round(top / t.A[k].period); }      // shorter ones retimed a little, so it closes
+  return t;                        // secs 0 = random drift, never comes round
+}
+function savePng(S) {
+  const off = document.createElement("canvas"), name = `${oneName()}_${S}.png`; off.width = off.height = S;
+  const c = off.getContext("2d"), no = () => $("msg").textContent = "Too big for this device, try PNG 4K"; if (!c) return no();
+  draw(c, S, S, S, 0, 0, tile, 0); off.toBlob(b => { b ? put(name, b) : no(); off.width = off.height = 0; }, "image/png");
+}
+async function clipConf(S) {       // the best kind of H.264 this device can make at this size; 2160 at 60 a second needs level 5.2
+  const lv = S > 1080 ? "34" : "2A", bitrate = S > 1080 ? 14e6 : 5e6;
+  if (window.VideoEncoder) for (const p of ["6400", "4D40", "42E0"]) {
+    const conf = { codec: `avc1.${p}${lv}`, width: S, height: S, bitrate, framerate: FPS, avc: { format: "avc" } };
+    try { if ((await VideoEncoder.isConfigSupported(conf)).supported) return conf; } catch (e) {}
+  }
+  return null;
+}
+function step(t, h, at) {          // one video frame forward
+  if (t.gro) { if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; } growFull(t.G, t.P, t.gro); growTick(t.G, t.P, t.gro, h, 0); }
+  for (const d of DEFS) if (t.A[d.key].on) { let v = waveVal(t.A[d.key], at); if (d.int) v = Math.round(v); if (v !== t.P[d.key]) { t.P[d.key] = v; if (!DISPLAY.has(d.key)) t.dirty = true; } }
+  if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; }
+}
+async function saveMp4(S) {
+  if (job) return; const b = job = { stop: false }; let enc = null, msg = "";
+  try {
+    const conf = await clipConf(S); if (!conf) throw new Error(`this browser can't make a ${S} video`);
+    const sp = tspeed > 0 ? tspeed : 1, t = oneTile(), name = `${oneName()}_${S}.mp4`; t.secs = t.secs || 10 * sp;
+    const n = Math.max(2, Math.round(t.secs / sp * FPS)), chunks = [], bc = $("bc"), c = bc.getContext("2d", { alpha: false }); let avcC = null, err = null;
+    bc.width = bc.height = S; $("batchView").classList.add("open"); document.body.classList.add("busy");
+    enc = new VideoEncoder({ error: e => err = e, output: (k, meta) => {
+      if (meta && meta.decoderConfig && meta.decoderConfig.description) { const d = meta.decoderConfig.description; avcC = new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength).slice(); }
+      const data = new Uint8Array(k.byteLength); k.copyTo(data); chunks.push({ data, key: k.type === "key" }); } });
+    enc.configure(conf);
+    for (let i = 0; i < n && !b.stop;) {
+      await new Promise(requestAnimationFrame); $("batchInfo").textContent = `${name} · ${(n / FPS).toFixed(1)} s · ${Math.floor(100 * i / n)}%`;
+      const t0 = performance.now();
+      while (i < n && !err && enc.encodeQueueSize < 6 && performance.now() - t0 < 25) {
+        step(t, i ? t.secs / n : 0, t.secs * i / n); draw(c, S, S, S, 0, 0, t, 0, true);
+        const f = new VideoFrame(bc, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % FPS === 0 }); f.close(); i++;
+      }
+      if (err) throw err;
+    }
+    if (!b.stop) { await enc.flush(); if (err) throw err; put(name, mp4(chunks, avcC, S)); } else msg = "Cancelled";
+  } catch (e) { msg = "Not saved: " + e.message; }
+  if (enc && enc.state !== "closed") enc.close();
+  if (msg) $("msg").textContent = msg;
+  $("bc").width = $("bc").height = 1; $("batchView").classList.remove("open"); document.body.classList.remove("busy"); job = null; last = performance.now(); redraw = true;
+}
+function saveHtml() {
+  const t = oneTile(), sp = tspeed > 0 ? tspeed : 1, A = {}; if (!t.moves) return;
+  for (const k in t.A) if (t.A[k].on) { const { lo, hi, wave, phase, period, flat, k: shape } = t.A[k]; A[k] = { lo, hi, wave, flat, k: shape, phase, period: period / sp }; }
+  const item = { num: oneName().slice(8), kind: "live", P: t.P, A, secs: t.secs ? t.secs / sp : 1e6, gro: t.gro ? { mode: t.gro.mode, rate: t.gro.rate * sp, flat: t.gro.flat } : undefined };
+  put(oneName() + ".html", new Blob([sheetPage([item], { ...look }, SHEET_CSS, SHEET_CODE())], { type: "text/html" }));
+}
+document.querySelectorAll("[data-mp4]").forEach(b => b.onclick = () => saveMp4(+b.dataset.mp4));
+document.querySelectorAll("[data-png]").forEach(b => b.onclick = () => savePng(+b.dataset.png));
+$("svg").onclick = () => put(oneName() + ".svg", new Blob([svgDoc(1000, 1000, [svgGroup(tile, 500, 500, 1000, "w")])], { type: "image/svg+xml" }));
+$("html").onclick = saveHtml; $("steady").onclick = toggleSteady; $("spin").onclick = toggleSpin; $("still").onclick = doStill;
+KINDS.forEach(k => $("kind").add(new Option(k, k))); $("kind").onchange = e => { if (e.target.value) { remember(); edited(tile); setMotion(e.target.value); } e.target.blur(); };
+$("style").add(new Option("Sheet tile", "tile")); FAMILIES.forEach((n, i) => $("style").add(new Option(n, i))); $("style").onchange = e => { doShape(); e.target.blur(); };
+PRESETS.forEach((p, i) => { const b = document.createElement("button"); b.textContent = i + 1; b.title = "Preset shape " + (i + 1); b.style.padding = "5px 0"; b.onclick = () => doPreset(i); $("presets").append(b); });
+document.querySelectorAll("[data-look]").forEach(b => { b.style.padding = "5px 2px"; b.onclick = () => { const k = b.dataset.look; look[k] = !look[k]; b.classList.toggle("on", look[k]); if (k === "wedge") tile.flash = performance.now(); redraw = true; }; });
+$("stop").onclick = () => { if (job) job.stop = true; };
+// ================ start ================
+buildUI(); if (innerWidth > 760) document.querySelector('.section[data-sec="Shape"]').click();
+doNew(); hist.length = 0; $("back").disabled = true; $("new").classList.remove("pulse");
+addEventListener("resize", resize); resize(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

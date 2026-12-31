@@ -15,6 +15,8 @@ window.OFFLINE = {
 "dohpaq/studio.js",
 "dohpaq/thumb.jpg",
 "experiments.js",
+"fractal-solo/",
+"fractal-solo/thumb.jpg",
 "fractal/",
 "fractal/mott2capcap.png",
 "fractal/thumb.png",

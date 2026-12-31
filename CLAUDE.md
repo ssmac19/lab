@@ -28,6 +28,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | Gallery id | lab folder | Source (copy the newest over `index.html`) |
 |---|---|---|
 | fractal | `fractal/` | `E:\webExperiments\fractalmakerthingfromhoudinitest\index_vNN.html` |
+| fractal-solo | `fractal-solo/` | `E:\webExperiments\fractalsolo\publish\fractal-solo\` (= `index_vNN.html` plus sharing tags, see `PUBLISH.md` there) |
 | tear-wall | `tear-wall/` | `E:\webExperiments\mutantball\tear-wall_vNN_*.html` |
 | tear-wall-screen | `tear-wall-screen/` | `E:\webExperiments\mutantball\tear-wall-screen_vNN.html` |
 | mcrib | `mcrib/` | `E:\webExperiments\mutantball\mcrib_vNN.html` |
