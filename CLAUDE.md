@@ -51,6 +51,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | ripfoam | `ripfoam/` | `E:\webExperiments\ripfoam\ripfoam_vNN.html` |
 | renderlab | `renderlab/` | `E:\webExperiments\renderlab\renderlab_vNN.html`, plus `assets/totem375dev_web.glb` and an `assets/assets.json` listing only Totem (never the teeth: origin not confirmed) |
 | copyhop | `copyhop/` | `C:\tools\drop\frog\playground_vNN.html` → `index.html`, plus `thumb.png` (the frog motion builder only; never `..\page.html`, the private app) |
+| froggy | `froggy/` | `C:\tools\drop\frog\froggy_vNN.html` → `index.html`, plus `froggy-thumb.png` → `thumb.png` and `icon.png` (built by `build_toy.py` there) |
 | tooth-booth | `tooth-booth/` | `E:/Houdini_labs/teeth_labs/tooth-booth/tooth-booth_vNN.html` (v04 cel shading, built by cel.cjs from v03 and cel.txt) |
 
 Since 2026-12-24 the gallery uses nothing from busket except the favicon and og image. The old `webExpergies/` files stay there for old links and embeds.

@@ -8,11 +8,13 @@
 <style>
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: #111; color: #fff; font: 16px/1.4 system-ui, sans-serif; }
-main { width: min(1040px, 100%); margin: auto; padding: max(12px, env(safe-area-inset-top)) 16px 32px; display: grid; gap: 16px; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; -webkit-tap-highlight-color: transparent; background: #111; color: #fff; font: 16px/1.4 system-ui, sans-serif; }
+main { width: min(1040px, 100%); margin: auto; padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: grid; gap: 16px; }
 @media (min-width: 820px) { main { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; } }
-#stage { display: block; width: 100%; max-height: 62vh; background: #0a1314; border-radius: 16px; cursor: crosshair; touch-action: manipulation; }
-@media (min-width: 820px) { #stage { max-height: 86vh; } }
+#stage { display: block; width: 100%; max-height: 62vh; max-height: 46svh; background: #0a1314; border-radius: 16px; cursor: crosshair; touch-action: manipulation; }
+#stage, button, label { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+@media (min-width: 820px) { #stage { max-height: 86vh; max-height: 90svh; } }
 .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 button { font: inherit; font-weight: 700; color: #fff; background: #2b2b2b; border: 0; border-radius: 12px; padding: 8px 10px; min-height: 46px; cursor: pointer; }
 button:is(:hover, :focus-visible) { background: #444; }
@@ -25,7 +27,9 @@ button[aria-pressed=true] { background: #fff; color: #111; }
 h1 { font-size: 20px; margin: 0; } h1 small { font-weight: 400; font-size: 15px; color: #bbb; }
 label { display: grid; grid-template-columns: 70px 1fr 62px; gap: 10px; align-items: center; min-height: 34px; }
 output { text-align: right; color: #bbb; font-variant-numeric: tabular-nums; }
-input[type=range] { width: 100%; accent-color: #7ef0a8; }
+input[type=range] { width: 100%; height: 40px; margin: 0; accent-color: #7ef0a8; touch-action: pan-y; }
+@media (pointer: coarse) { label { min-height: 44px; } }
+@media (min-width: 640px) and (max-width: 819px) and (orientation: landscape) { main { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; } #stage { max-height: 90svh; } }
 #info { margin: 0; color: #bbb; }
 #sizes { display: flex; gap: 14px; align-items: center; }
 #sizes img { display: block; }
@@ -33,9 +37,9 @@ input[type=range] { width: 100%; accent-color: #7ef0a8; }
 </head>
 <body>
 <main>
-<svg id="stage" viewBox="0 0 780 760" role="img" aria-label="The frog. Click anywhere to move the paper."></svg>
+<svg id="stage" viewBox="0 0 780 760" role="img" aria-label="The frog. Tap anywhere to move the paper."></svg>
 <div id="side">
-  <h1>Copy Hop <small>frog motion builder v02</small></h1>
+  <h1>Copy Hop <small>frog motion builder v03</small></h1>
   <div class="row" id="acts"><button data-a="get">Get</button><button data-a="send">Send</button><button data-a="toss">Toss</button></div>
   <div class="row" id="styles"></div>
   <div class="row" id="speeds"><button data-s="1">Real speed</button><button data-s=".25">1/4</button><button data-s=".1">1/10</button><button id="loop" aria-pressed="false">Loop</button></div>
@@ -207,7 +211,7 @@ let style = 'Rubber band', k = { ...STYLES[style] }, speed = 1, loop = false, ac
 const target = [610, 170];
 const paint = () => { const showing = ms; draw(pose(action, showing, k, target)); $('ms').value = Math.round(ms) + ' ms'; $('scrub').value = action ? ms / total(k) : 0; };
 function play(a) { action = last = a; ms = 0; playing = true; rested = 0; before = performance.now(); info(); }
-function info() { $('info').textContent = `${last[0].toUpperCase() + last.slice(1)}: ${k.time} ms of action, then about ${Math.round(settle(k) / 10) * 10} ms of wobble. Click the stage to move the paper.`; }
+function info() { $('info').textContent = `${last[0].toUpperCase() + last.slice(1)}: ${k.time} ms of action, then about ${Math.round(settle(k) / 10) * 10} ms of wobble. Tap the stage to move the paper.`; }
 function frame(now) {
   const step = Math.min(now - before, 100); before = now;
   if (playing) {

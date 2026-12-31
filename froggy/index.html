@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Froggy</title>
+<meta name="description" content="A deadpan frog with a clipboard for a mouth and a sticky hand for a tongue. Tap the flies.">
+<meta name="theme-color" content="#0a1314"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Froggy"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<!-- Made by build_toy.py from froggy_template.html and the motion in playground_v01.html. -->
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0a1314; color: #fff; font: 16px/1.3 system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#ui { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; align-items: center; pointer-events: none; }
+button { pointer-events: auto; font: inherit; font-weight: 700; color: #eadffc; background: #1c2829; border: 0; border-radius: 12px; min-height: 48px; padding: 8px 16px; cursor: pointer; touch-action: manipulation; }
+button:hover, button:focus-visible { background: #33474a; }
+#full { margin-left: auto; }
+body.full #ui button:not(#full) { display: none; }
+body.full #full { opacity: .45; }
+</style>
+</head>
+<body>
+<svg id="stage" role="img" aria-label="A frog and some flies. Tap a fly and the frog's tongue goes for it."></svg>
+<div id="ui"><button id="more">More flies</button><button id="clear">New page</button><button id="full">Full screen</button></div>
+<script>
+const $ = id => document.getElementById(id), DARK = '#0b1216', MINT = '#7ff8b2', LAV = '#b97ff7', PAPER = '#eadffc';
+const k = { time: 390, stretch: 1.1, stick: .15, jiggle: .6 };      // Rubber band, but it lets go sooner: flies don't wait
+// ---------- motion ----------
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const part = (t, a, b) => clamp((t - a) / (b - a)), outExpo = t => t >= 1 ? 1 : 1 - 2 ** (-9 * t);
+const S = .62, BASE = [390, 706], ROOT = [0, -112];      // the frog's size and feet; the tongue's root measured from the feet, in icon units
+// when each beat happens, as a share of the whole action
+const beats = (a, k) => a === 'get' ? { open: .10, hit: .30, pull: .34 + .16 * k.stick, home: .84 } : a === 'send' ? { open: .16, hit: .42, pull: .45 + .10 * k.stick, home: .84 } : { open: .30, hit: .30, pull: .40, home: .66 };
+const settle = k => 200 + 420 * k.jiggle;                // ms of leftover wobble after the action
+const total = k => k.time + settle(k);
+
+function pose(action, ms, k, target) {
+  const T = k.time, t = ms / T, b = beats(action, k), e = k.stretch, fade = 5.2 / settle(k);
+  const boing = (at, amp, hz) => { const d = ms - at * T; return d <= 0 ? 0 : amp * Math.exp(-d * fade) * Math.sin(d / 1000 * hz * 2 * Math.PI); };
+  const mouth0 = [BASE[0], BASE[1] + ROOT[1] * S], dx = target[0] - mouth0[0], dy = target[1] - mouth0[1], far = Math.hypot(dx, dy) || 1, u = [dx / far, dy / far];
+  const p = { sx: 1, sy: 1, x: 0, y: 0, lean: 0, open: 0, jaw: 0, eye: 1, eyeLag: 0, clip: 0, reach: 0, wave: 0, phase: 0, splat: 0, sheet: null, u, far };
+  if (!action) { if (target.show !== false) p.sheet = { x: target[0], y: target[1], s: 1, r: 8 }; return p; }
+
+  const crouch = Math.sin(Math.PI * part(t, 0, b.open * 1.25));          // the little load-up before anything leaves
+  const squash = v => { p.sy *= 1 - v; p.sx *= 1 + v * .8; };
+  const shut = part(t, b.home - .02, b.home + (action === 'toss' ? .13 : .05));      // the paper slams in, no empty mouth
+  p.open = part(t, b.open * .35, b.open) * (1 - shut);
+  p.jaw = p.open * 1 + boing(b.home, -.35 * e, 9);
+
+  if (action === 'toss') {
+    // cheeks fill, ptoo, recoil
+    const puff = Math.sin(Math.PI / 2 * part(t, 0, b.open)) * (1 - part(t, b.open, b.open + .05));
+    p.open = part(t, b.open - .07, b.open) * (1 - shut);
+    p.jaw = p.open * .7;
+    p.sx *= 1 + .16 * e * puff; p.sy *= 1 - .10 * e * puff;
+    p.lean = 9 * e * puff + boing(b.open, -20 * e, 6);
+    p.x = 26 * e * puff + boing(b.open, 50 * e, 6);
+    squash(boing(b.open, -.24 * e, 8)); squash(boing(b.home, .10 * e, 9));
+    p.eye = 1 - .3 * puff + boing(b.open, .5 * e, 7);
+    p.eyeLag = boing(b.open, 16 * e, 8);
+    p.clip = boing(b.open, 20 * e, 11);
+    // a short raspberry of tongue goes with it
+    p.u = [-.93, -.37];
+    p.reach = 150 * (.6 + .4 * e) * outExpo(part(t, b.open, b.open + .08)) * (1 - part(t, b.pull, b.home) ** 2);
+    p.wave = 16 * e * p.open * (1 - part(t, b.pull, b.home)); p.phase = ms / 9;
+    const f = (t - b.open) * T / 1000;
+    if (f < 0) p.sheet = t > .1 ? { inMouth: true, s: mix(1.25, .75, part(t, .1, b.open)), r: 0, x: 0, y: 0 } : null;
+    else p.sheet = { x: mouth0[0] - 3300 * f, y: mouth0[1] - 1500 * f + 5200 * f * f, s: .75, r: -2600 * f, long: 1.35 };
+    p.page = t < .1 ? 1 - part(t, .04, .1) : shut;
+    return p;
+  }
+
+  squash(.13 * e * crouch);
+  const over = 26 * e, out = part(t, b.open, b.hit), back = part(t, b.pull, b.home);
+  const stretchOut = outExpo(out);
+  const snap = back ** mix(2.2, 4, clamp(e / 1.5));                      // hangs on, hangs on, then it's gone
+  const hang = part(t, b.hit, b.pull);
+  if (t >= b.open && t < b.home) {
+    p.reach = (far + over * Math.sin(Math.PI * hang) * (action === 'send' ? 2.2 : 1)) * stretchOut * (1 - snap);
+    // floppy on the way out, tight while it pulls, whipping on the way home
+    p.wave = e * (34 * Math.sin(Math.PI * out) + 15 * Math.sin(Math.PI * hang) + 30 * Math.sin(Math.PI * snap) * (action === 'send' ? 1.5 : .8));
+    p.phase = ms / (action === 'send' ? 17 : 21);
+  }
+  // the head gets dragged after its own tongue, then hit by what comes home
+  const tug = (Math.sin(Math.PI * Math.min(out, 1)) * .35 + (action === 'get' ? 1 : .45) * Math.sin(Math.PI * clamp(back * .85 + hang * .15))) * (t < b.home ? 1 : 0);
+  p.x += p.u[0] * 44 * e * tug; p.lean += p.u[0] * 9 * e * tug;
+  p.sy *= 1 + .20 * e * tug * Math.max(0, -p.u[1]); p.sx *= 1 - .11 * e * tug;
+  const hard = action === 'get' ? 1 : .7;
+  squash(boing(b.home, .40 * e * hard, 7.5));
+  p.x += boing(b.home, -p.u[0] * 34 * e * hard, 6.5); p.lean += boing(b.home, -p.u[0] * 10 * e * hard, 5.5);
+  p.y = Math.min(0, boing(b.home + .06, -34 * e * hard, 5));
+  p.eye = 1 + .12 * tug + Math.max(-.25, boing(b.home, 1.0 * Math.min(e, 1.4) * hard, 5));
+  p.eyeLag = -14 * e * tug + boing(b.home, 30 * e * hard, 7);
+  p.clip = boing(b.home, 24 * e * hard, 10);
+  p.splat = Math.sin(Math.PI * part(t, b.hit - .02, b.hit + .10));
+
+  if (action === 'get') {
+    p.page = t < b.open ? 1 - p.open : shut;
+    if (t < b.hit) p.sheet = { x: target[0], y: target[1], s: 1, r: 8 };
+    else if (t < b.home) p.sheet = { onTip: true, s: 1 + .25 * p.splat + 1.1 * part(snap, .55, 1), r: 8 + back * -40, long: 1 + .55 * e * Math.sin(Math.PI * snap) };
+  } else {
+    p.page = t < b.open ? 1 - part(t, .02, b.open * .7) : shut;
+    if (t < b.open) p.sheet = t > .05 ? { inMouth: true, s: mix(1.5, .9, part(t, .05, b.open)), r: 0, x: 0, y: 0 } : null;
+    else if (t < b.hit) p.sheet = { onTip: true, s: 1, r: -14 * out, long: 1.25 };
+    else { const f = (t - b.hit) * T / 1000, v = 2300 + 700 * e; p.sheet = { x: target[0] + u[0] * v * f, y: target[1] + u[1] * v * f, s: 1, r: -14 + 900 * f, long: 1.2 }; }
+  }
+  return p;
+}
+
+
+// ---------- drawing ----------
+const NS = 'http://www.w3.org/2000/svg', stage = $('stage');
+const add = (tag, at, into) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); into.append(n); return n; };
+const set = (n, at) => { for (const k in at) n.setAttribute(k, at[k]); };
+const under = add('g', {}, stage), head = add('g', {}, stage), tongueG = add('g', {}, stage), top_ = add('g', {}, stage);
+// icon units, measured from between the feet: (256, 444) in copyhop-icon.svg is (0, 0) here
+const bumps = [-91, 91].map(x => ({ x, bump: add('circle', { cx: x, r: 54, fill: MINT }, head) }));
+const skull = add('path', { fill: MINT }, head);
+bumps.forEach(b => b.pupil = add('ellipse', { cx: b.x, fill: DARK }, head));
+const mouth = add('rect', { x: -146, y: -256, width: 292, rx: 24, fill: DARK }, head);
+const page = add('g', {}, head), sheetBack = add('rect', { x: -125, y: -236, width: 250, rx: 12, fill: PAPER }, page);
+const lines = [[-169, 90], [-126, 90], [-84, 23]].map(([y, x2]) => add('path', { d: `M-90 ${y}H${x2}`, stroke: DARK, 'stroke-width': 16, 'stroke-linecap': 'round' }, page));
+const clip = add('g', {}, head);
+add('path', { d: 'M-44 -253H-30A30 30 0 0 1 30 -253H44A14 14 0 0 1 58 -239V-235A12 12 0 0 1 46 -223H-46A12 12 0 0 1 -58 -235V-239A14 14 0 0 1 -44 -253Z', fill: LAV, stroke: DARK, 'stroke-width': 40, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, clip);
+add('circle', { cx: 0, cy: -253, r: 13, fill: DARK }, clip);
+const tongue = add('path', { fill: LAV, stroke: DARK, 'stroke-width': 14, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, tongueG);
+const shine = add('path', { fill: 'none', stroke: '#e3c8ff', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: .8 }, tongueG);
+const paper = add('g', {}, stage);
+add('rect', { x: -39, y: -49, width: 78, height: 98, rx: 8, fill: PAPER, stroke: DARK, 'stroke-width': 14, 'paint-order': 'stroke' }, paper);
+add('path', { d: 'M-22 -22H22M-22 0H22M-22 22H4', stroke: DARK, 'stroke-width': 8, 'stroke-linecap': 'round' }, paper);
+
+function draw(p, blink = 1) {
+  const drop = 40 * p.jaw, rad = p.lean * Math.PI / 180;
+  set(head, { transform: `translate(${BASE[0] + p.x} ${BASE[1] + p.y}) skewX(${-p.lean}) scale(${S * p.sx} ${S * p.sy})` });
+  // the jaw opens upward: the feet stay put and the face rides up
+  const up = -drop;
+  skull.setAttribute('d', `M-77 ${-345 + up}H77A100 100 0 0 1 177 ${-245 + up}V-66A66 66 0 0 1 111 0H-111A66 66 0 0 1 -177 -66V${-245 + up}A100 100 0 0 1 -77 ${-345 + up}Z`);
+  bumps.forEach(b => { const y = -323 + up + p.eyeLag; set(b.bump, { cy: y, r: 54 * (1 + (p.eye - 1) * .18) }); set(b.pupil, { cy: y - 2, rx: 26 * p.eye, ry: Math.max(3, 26 * p.eye * blink) }); });
+  set(mouth, { y: -256 + up, height: 229 + drop });
+  const shown = clamp(p.page ?? 1 - p.open), h = (189 + drop) * shown;
+  page.style.display = shown > .02 ? '' : 'none';
+  set(sheetBack, { y: -236 + up, height: Math.max(0, h) });
+  lines.forEach((l, i) => l.style.display = h - drop > [80, 122, 164][i] ? '' : 'none');
+  set(clip, { transform: `translate(0 ${up - Math.abs(p.clip)}) rotate(${p.clip * .5} 0 -240)` });
+
+  const at = (x, y) => [BASE[0] + p.x + (S * p.sx * x) - Math.tan(rad) * S * p.sy * y, BASE[1] + p.y + S * p.sy * y];
+  const root = at(...ROOT), goal = [BASE[0] + p.u[0] * p.reach, BASE[1] + ROOT[1] * S + p.u[1] * p.reach];
+  const on = p.reach > 6; tongueG.style.display = on ? '' : 'none';
+  let tip = goal, turn = Math.atan2(p.u[1], p.u[0]);
+  if (on) {
+    const d = [goal[0] - root[0], goal[1] - root[1]], len = Math.hypot(...d) || 1, n = [-d[1] / len, d[0] / len], N = 28, mid = [], wide = [];
+    const thin = clamp(Math.sqrt(150 / len), .42, 1.15);               // the longer, the thinner
+    for (let i = 0; i <= N; i++) {
+      const s = i / N, w = p.wave * Math.sin(Math.PI * s) * Math.sin(s * 7 - p.phase) * clamp(len / 220);
+      mid.push([root[0] + d[0] * s + n[0] * w, root[1] + d[1] * s + n[1] * w]);
+      wide.push(mix(30, 13 * thin, clamp(s * 2.6)) + 11 * clamp((s - .82) / .18) ** 1.5);
+    }
+    tip = mid[N];
+    const L = [], R = [];
+    mid.forEach((m, i) => { const a = mid[Math.max(0, i - 1)], z = mid[Math.min(N, i + 1)], q = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1, x = -(z[1] - a[1]) / q * wide[i], y = (z[0] - a[0]) / q * wide[i]; L.push([m[0] + x, m[1] + y]); R.unshift([m[0] - x, m[1] - y]); });
+    const f = a => a.map(v => v.map(c => c.toFixed(1)).join(' ')).join('L'), blob = 25 * (1 + .55 * p.splat);
+    turn = Math.atan2(mid[N][1] - mid[N - 2][1], mid[N][0] - mid[N - 2][0]);
+    const deg = turn * 180 / Math.PI, flat = 23 * (1 - .3 * p.splat), c = Math.cos(turn), s = Math.sin(turn);
+    const rr = 30;
+    tongue.setAttribute('d', `M${f(L)}A${flat} ${blob} ${deg} 1 0 ${R[0].map(c => c.toFixed(1)).join(' ')}L${f(R)}A${rr} ${rr} 0 0 0 ${L[0].map(c => c.toFixed(1)).join(' ')}Z`);
+    shine.setAttribute('d', 'M' + f(mid.slice(5, N - 2).map((m, i) => [m[0] - 4 * n[0] * thin, m[1] - 4 * n[1] * thin])));
+  }
+  const q = p.sheet; paper.style.display = q ? '' : 'none';
+  if (q) {
+    const spot = q.onTip ? tip : q.inMouth ? at(0, -115) : [q.x, q.y], long = q.long || 1, a = turn * 180 / Math.PI;
+    set(paper, { transform: `translate(${spot[0]} ${spot[1]}) ${q.onTip ? `rotate(${a}) scale(${long} ${1 / long}) rotate(${-a})` : ''} rotate(${q.r}) scale(${q.s})` });
+  }
+  return { tip, reach: p.reach };
+}
+
+
+// ---------- the pond ----------
+const none = { 0: 0, 1: 0, show: false }, still = matchMedia('(prefers-reduced-motion: reduce)');
+let W = 780, H = 760, unit = 1, few = 5;
+function fit() {      // the frog stays a good size on any screen; everything is measured in frog units
+  const w = innerWidth, h = innerHeight; unit = clamp(Math.min(w, h) / 640, .5, 1.5); W = w / unit; H = h / unit;
+  stage.setAttribute('viewBox', `0 0 ${W} ${H}`); BASE[0] = W / 2; BASE[1] = H - Math.max(26, H * .05); few = Math.round(clamp(W * H / 130000, 4, 12));
+}
+paper.remove();
+const swarm = add('g', {}, stage), flies = [];
+// the score is kept on the clipboard, as tally marks
+lines.forEach(l => l.remove());
+const tally = add('path', { fill: 'none', stroke: DARK, 'stroke-width': 6, 'stroke-linecap': 'round' }, page);
+let count = 0;
+const PAGEFUL = 40;
+function score() {
+  const n = count && (count - 1) % PAGEFUL + 1; let d = '';
+  for (let i = 0; i < n; i++) { const g = Math.floor(i / 5), x = -104 + g % 4 * 56, y = -178 + Math.floor(g / 4) * 66, j = i % 5; d += j < 4 ? `M${x + j * 11} ${y}v42` : `M${x - 7} ${y + 34}L${x + 40} ${y + 8}`; }
+  tally.setAttribute('d', d);
+  stage.setAttribute('aria-label', `A frog and some flies. Tap a fly and the frog's tongue goes for it. Caught: ${count}.`);
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+function spawn(x, y) {
+  if (flies.length >= 60) return;
+  const side = Math.random(), f = { x: x ?? (side < .5 ? (side < .25 ? -40 : W + 40) : rnd(0, W)), y: y ?? (side < .5 ? rnd(40, H * .5) : -40), vx: rnd(-120, 120), vy: rnd(-60, 60), aim: rnd(0, 6.3), next: 0, seed: rnd(0, 9), size: rnd(.85, 1.2) };
+  f.el = add('g', {}, swarm);
+  // little sheet with wings, now and then; plain fly otherwise
+  f.sheet = Math.random() < .15;
+  f.wings = [-1, 1].map(s => add('ellipse', { cx: s * (f.sheet ? 27 : 13), cy: f.sheet ? -8 : -9, rx: f.sheet ? 18 : 14, ry: 8, fill: '#fff', opacity: .55 }, f.el));
+  if (f.sheet) { add('rect', { x: -15, y: -19, width: 30, height: 38, rx: 4, fill: PAPER }, f.el); add('path', { d: 'M-8 -8H8M-8 0H8M-8 8H2', stroke: DARK, 'stroke-width': 4, 'stroke-linecap': 'round' }, f.el); }
+  else { add('ellipse', { rx: 10, ry: 12, fill: '#ff8fc4' }, f.el); add('circle', { cx: -5, cy: -9, r: 5, fill: '#fff' }, f.el); add('circle', { cx: 5, cy: -9, r: 5, fill: '#fff' }, f.el); add('circle', { cx: -5, cy: -9, r: 2.4, fill: DARK }, f.el); add('circle', { cx: 5, cy: -9, r: 2.4, fill: DARK }, f.el); }
+  flies.push(f);
+}
+function fly(f, dt, now) {
+  if (now > f.next) { f.aim += rnd(-2.2, 2.2); f.next = now + rnd(140, 620); f.push = rnd(250, 900); }      // buzz, change of mind, buzz
+  f.vx += Math.cos(f.aim) * f.push * dt; f.vy += Math.sin(f.aim) * f.push * dt;
+  const m = 50, low = H - Math.min(330, H * .45);
+  if (f.x < m) f.vx += 900 * dt; if (f.x > W - m) f.vx -= 900 * dt; if (f.y < m + 50 / unit) f.vy += 900 * dt; if (f.y > low) f.vy -= 1300 * dt;
+  const v = Math.hypot(f.vx, f.vy), top = f.scared > now ? 620 : 210;
+  if (v > top) { const q = mix(1, top / v, clamp(dt * 8)); f.vx *= q; f.vy *= q; }
+  f.x += f.vx * dt; f.y += f.vy * dt;
+}
+const place = (f, now, x = f.x, y = f.y) => {
+  const jx = f.stuck ? 0 : Math.sin(now / 23 + f.seed) * 2.5, flap = f.stuck ? .5 : .35 + .65 * Math.abs(Math.sin(now / 17 + f.seed));
+  f.el.setAttribute('transform', `translate(${x + jx} ${y + Math.sin(now / 90 + f.seed) * 4}) rotate(${clamp(f.vx / 12, -28, 28)}) scale(${f.size * 1.25})`);
+  f.wings.forEach(w => w.setAttribute('ry', 11 * flap));
+};
+
+// ---------- the tongue ----------
+let shot = null, queued = null, idle = 0, blinkAt = 3000, before = 0, dirty = true;
+function shoot(x, y) {
+  const b = beats('get', k);
+  if (shot && shot.ms < b.home * k.time) { queued = [x, y]; return; }      // one tongue: the last tap goes next
+  shot = { at: [clamp(x, 10, W - 10), Math.min(y, BASE[1] - 40)], ms: 0, hit: false, home: false, caught: [] };
+}
+function frame(now) {
+  const dt = Math.min(now - before, 50) / 1000; before = now; idle += dt;
+  for (const f of flies) if (!f.stuck) fly(f, dt, now);
+  if (shot) {
+    const b = beats('get', k); shot.ms += dt * 1000;
+    if (!shot.hit && shot.ms >= b.hit * k.time) {
+      shot.hit = true; const reach = Math.max(62, 34 / unit);      // at least a fingertip wide on a phone
+      for (const f of flies) { const d = Math.hypot(f.x - shot.at[0], f.y - shot.at[1]); if (d < reach) { f.stuck = true; f.off = [(f.x - shot.at[0]) * .4, (f.y - shot.at[1]) * .4]; shot.caught.push(f); } else if (d < 230) { f.scared = now + 450; f.vx += (f.x - shot.at[0]) / d * 700; f.vy += (f.y - shot.at[1]) / d * 700; } }
+    }
+    const p = pose('get', shot.ms, k, shot.at); p.sheet = null;
+    if (shot.hit && !shot.caught.length) p.eye = mix(p.eye, 1, .6);
+    const out = draw(p);
+    if (!shot.home) for (const f of shot.caught) place(f, now, out.tip[0] + f.off[0], out.tip[1] + f.off[1]);
+    if (!shot.home && shot.ms >= b.home * k.time) {
+      shot.home = true; for (const f of shot.caught) { f.el.remove(); flies.splice(flies.indexOf(f), 1); }
+      if (shot.caught.length) { count += shot.caught.length; score(); }
+      for (let i = flies.length; i < few; i++) setTimeout(() => flies.length < few && spawn(), rnd(300, 1500));
+      if (queued) { const q = queued; queued = null; shot = null; shoot(...q); }
+    }
+    if (shot && shot.ms >= total(k)) { shot = null; dirty = true; }
+  } else if (dirty || now > blinkAt) {
+    const d = now - blinkAt, lid = d < 0 ? 1 : d < 45 ? 1 - d / 45 : d < 110 ? (d - 45) / 65 : 1;
+    draw(pose(null, 0, k, none), lid); dirty = false;
+    if (d >= 110) blinkAt = now + rnd(3000, 8000);
+  }
+  // left alone, it feeds itself
+  if (idle > 5 && !shot && !still.matches) { const f = flies.filter(f => f.x > 30 && f.x < W - 30 && f.y > 30)[0]; if (f) shoot(f.x + f.vx * .1, f.y + f.vy * .1); idle = rnd(1.5, 3.8); }
+  for (const f of flies) if (!f.stuck) place(f, now);
+  // tally marks follow the sheet
+  const up = -40 * (shot ? pose('get', shot.ms, k, shot.at).jaw : 0); tally.setAttribute('transform', `translate(0 ${up})`); tally.style.display = +sheetBack.getAttribute('height') > 170 ? '' : 'none';
+  requestAnimationFrame(frame);
+}
+
+// ---------- hands ----------
+stage.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); idle = 0; shoot(e.clientX / unit, e.clientY / unit); });
+for (const n of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) stage.addEventListener(n, e => e.preventDefault(), { passive: false });
+addEventListener('keydown', e => {
+  if (e.target.closest?.('button') && (e.key === ' ' || e.key === 'Enter')) return;
+  if (e.key === ' ') { e.preventDefault(); idle = 0; const f = flies.filter(f => !f.stuck).sort((a, b) => Math.hypot(a.x - BASE[0], a.y - BASE[1]) - Math.hypot(b.x - BASE[0], b.y - BASE[1]))[0]; if (f) shoot(f.x + f.vx * .1, f.y + f.vy * .1); }
+  if (e.key === 'f' && !e.ctrlKey && !e.metaKey) $('full').click();
+});
+$('more').onclick = () => { for (let i = 0; i < 6; i++) spawn(); };
+$('clear').onclick = () => { count = 0; score(); };
+// Real full screen where the browser has it. Where it doesn't (iPhones), the buttons go away and the frog gets the whole page.
+const root_ = document.documentElement, go = root_.requestFullscreen || root_.webkitRequestFullscreen, isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+const look = on => { document.body.classList.toggle('full', !!on); $('full').textContent = on ? 'Exit' : 'Full screen'; };
+$('full').onclick = async () => {
+  if (isFull()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  if (document.body.classList.contains('full')) return look(false);
+  look(true); try { await go.call(root_); } catch { /* the page view is already on */ }
+};
+for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => look(isFull()));
+addEventListener('resize', () => { fit(); dirty = true; });
+fit(); score(); for (let i = 0; i < few; i++) spawn(rnd(60, W - 60), rnd(100, H * .5));
+draw(pose(null, 0, k, none)); flies.forEach(f => place(f, 0));
+requestAnimationFrame(now => { before = now; frame(now); });
+</script>
+</body>
+</html>
