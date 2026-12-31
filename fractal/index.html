@@ -38,6 +38,13 @@
   v08 (2026-12-30): "Random all 9" (key A): nine new shapes, each with its own motion, picked to differ. NUMBER shows the selected one.
   Lock a tile (padlock in its corner, or L) and every randomize, grow and Back leaves it alone.
   v09 (2026-12-30): the hidden note about the Houdini file and its picture are out; the rest is v08.
+  v10 (2026-12-30): one fractal at a time on the computer too (double-click a tile, or Z): only its own controls beside it, and an
+  Export row for just that one (PNG, SVG, MP4 loop, live HTML). Phones had this view since v01.
+  v11 (2026-12-30): Branch, Sprout and Reach keep going: grow out, hold, go back in the same way, again. They work on one fractal
+  when zoomed in, on all nine otherwise, and save as MP4 and live HTML. Branch is new: nothing is uncovered any more, a stem grows
+  from nothing and side shoots uncurl from it. The page opens with it, and Random all 9 / BATCH "any" pick real growth first.
+  SAVE row always there, for the selected fractal only; double-tap zooms on tablets; smaller clips. "Record all 9, one cycle"
+  comes from the public v10 (made from v09 by Astra the same day; this file's v10 is another one).
 -->
 <script>try { if (window.top !== window.self) document.documentElement.classList.add("framed"); } catch (e) { document.documentElement.classList.add("framed"); }</script>
 <style>
@@ -129,6 +136,9 @@
   #stats { position: absolute; left: 8px; bottom: 6px; color: var(--muted); font-size: 10px; letter-spacing: .08em; pointer-events: none; background: rgba(0,0,0,.7); padding: 2px 6px; }
   #allBtn { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 6px 12px; display: none; background: rgba(0,0,0,.6); }
   body.focus #allBtn { display: block; }
+  .touch { display: none; }
+  #c { touch-action: manipulation; }
+  body.solo .sheet, body.solo #nav, body.solo #stats, body.solo label:has(#wedge) { display: none !important; }
   #batchView { position: absolute; inset: 0; z-index: 5; background: #000; display: none; flex-direction: column; }
   #batchView.open { display: flex; }
   #batchView canvas { flex: 1; min-height: 0; width: 100%; object-fit: contain; cursor: default; }
@@ -138,7 +148,8 @@
   @media (max-width: 760px) {
     body { flex-direction: column; overflow: auto; }
     #stage { flex: none; height: 100vw; max-height: 75vh; position: sticky; top: 0; z-index: 3; background: var(--bg); }
-    #stats { display: none; }
+    #stats, .mouse, #zoomBtn { display: none; }
+    body:not(.focus) .touch { display: inline; }
     #panel { width: 100%; border-left: 0; border-top: 1px solid var(--frame); }
   }
   /* the gallery puts a round menu button top-right over framed pages on phones */
@@ -150,18 +161,25 @@
 <div id="batchView"><canvas id="bc"></canvas><div id="batchBar"><span id="batchInfo"></span><button id="batchSkip" title="Don't save this one (X)">Skip · X</button><button id="batchStop" title="Stop the batch; saved clips stay">■ Stop</button></div></div>
 <div id="nav"><button id="prev" title="Previous tile">‹</button><button id="rnd2" title="New shape for this tile (R)">⟳ Tile</button><button id="mot2" title="New motion for this tile (M)">≈ Motion</button><button id="next" title="Next tile">›</button></div><button id="allBtn" title="Zoom back out to all 9 tiles">‹ All 9</button><button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
 <aside id="panel">
-  <h1>Fractal Sheet <small>v10</small></h1>
+  <h1>Fractal Sheet <small>v11</small></h1>
   <div class="sub">one wedge · shortest paths · mirrored &amp; copied</div>
   <div class="head">
     <div id="mini"></div>
-    <div><div id="tileName">TILE 01</div><div class="sub" style="margin:0">click a tile to select it</div></div>
+    <div><div id="tileName">TILE 01</div><div class="sub" style="margin:0"><span class="sheet mouse" id="howZoom">double-click a tile to zoom in</span><span class="touch">tap a tile to zoom in</span></div></div>
     <button id="lock" style="margin-left:auto;white-space:nowrap" title="Keep the selected tile when randomizing (L)" class="lockbtn">Lock · L</button>
   </div>
+  <div class="bar fill"><button id="zoomBtn" title="One fractal at a time, or all nine (Z, Esc)">Zoom in · Z</button></div>
+  <div class="allrow" id="oneExport"><span id="oneNo">SAVE 1</span>
+    <button id="onePng" title="3000 px picture of this one">PNG</button>
+    <button id="oneSvg" title="Vector file of this one">SVG</button>
+    <button id="oneMp4" title="One full loop of this one, 1080 px">MP4</button>
+    <button id="oneHtml" title="This one as its own live page">HTML</button>
+  </div>
   <div class="allrow" id="growRow"><span>GROW</span>
-    <button data-grow="branch" title="Every line draws itself out from the centre (1)">Branch</button>
+    <button data-grow="branch" title="A stem first, side shoots uncurl from it (1)">Branch</button>
     <button data-grow="sprout" title="Live paths: new branches split off the lines and find their way (2)">Sprout</button>
     <button data-grow="reach" title="Live paths: all branches push out from the centre together (3)">Reach</button>
-    <button id="replay" title="Play it again (G)">Replay</button>
+    <button id="replay" title="Start it again from the centre (G)">Replay</button>
   </div>
   <div class="hero">
     <button id="rnd" title="New shape for the selected tile (R)">⟳ TILE<small>SHAPE · R</small></button>
@@ -177,13 +195,13 @@
     <input id="tspeed" type="range" min="0.05" max="2" step="0.01" value="1">
     <input id="tspeedNum" type="number" min="0" step="0.05" value="1">
   </div></div>
-  <div class="bar fill"><button id="all9" style="padding:12px 6px;border-color:#fff;color:#fff;font-weight:600" title="Nine new shapes, each with its own motion (A)">⟳ + ≈ RANDOM ALL 9 · A</button></div>
-  <div class="allrow"><span>ALL 9</span>
+  <div class="bar fill sheet"><button id="all9" style="padding:12px 6px;border-color:#fff;color:#fff;font-weight:600" title="Nine new shapes, each with its own motion (A)">⟳ + ≈ RANDOM ALL 9 · A</button></div>
+  <div class="allrow sheet"><span>ALL 9</span>
     <button id="shuffleAll" title="New shape for every tile">⟳ Tiles</button>
     <button id="motionAll" title="One motion for the whole sheet, rippling out from the centre">≈ Motion</button>
     <button id="stopAnim" title="Stop all motion">■ Stop</button>
   </div>
-  <div class="allrow" style="margin-top:14px"><span>BATCH</span>
+  <div class="allrow sheet" style="margin-top:14px"><span>BATCH</span>
     <input id="bCount" type="number" min="1" max="999" step="1" value="20" title="How many randoms" style="width:56px;flex:none">
     <select id="bKind" title="Which motion" style="flex:1;height:26px"><option value="">any motion</option></select>
     <button id="bGo" title="Plays randoms one at a time and saves each as a clip">● Save</button>
@@ -192,8 +210,8 @@
     <input id="bNum" type="text" title="Number from a clip's file name" style="flex:1;min-width:0;background:#000;color:inherit;border:1px solid var(--frame);padding:4px;font:11px var(--mono)">
     <button id="bOpen" title="Bring this random back on the selected tile" style="flex:none;padding:5px 9px">Open</button>
   </div>
-  <label style="display:flex;align-items:center;gap:6px;color:#a9b0b8;margin:0 0 6px 50px" title="Saves as quickly as the computer can, instead of at watching speed"><input type="checkbox" id="bFast"> Fast</label>
-  <div class="bar" style="margin:0 0 6px 50px"><button id="bHtml" style="flex:1" title="One small file: all randoms looping live, bad ones can be removed in it">HTML, live loops</button></div>
+  <label class="sheet" style="display:flex;align-items:center;gap:6px;color:#a9b0b8;margin:0 0 6px 50px" title="Saves as quickly as the computer can, instead of at watching speed"><input type="checkbox" id="bFast"> Fast</label>
+  <div class="bar sheet" style="margin:0 0 6px 50px"><button id="bHtml" style="flex:1" title="One small file: all randoms looping live, bad ones can be removed in it">HTML, live loops</button></div>
   <div id="batchMsg"></div>
   <div class="tier">Fine-tune</div>
   <div id="params"></div>
@@ -216,18 +234,16 @@
   <div class="section" data-sec="Export">Export</div>
   <div class="group" data-group="Export">
   <div class="bar">
-    <button id="pngSheet">PNG sheet</button>
-    <button id="pngTile">PNG tile</button>
-    <button id="svgTile">SVG tile</button>
-    <button id="svgSheet">SVG sheet</button>
+    <button class="sheet" id="pngSheet">PNG sheet</button>
+    <button class="sheet" id="pngTile">PNG tile</button>
+    <button class="sheet" id="svgTile">SVG tile</button>
+    <button class="sheet" id="svgSheet">SVG sheet</button>
   </div>
   <div class="bar">
-    <button id="rec">● Record one cycle</button>
+    <button class="sheet" id="rec" title="All nine as one MP4, one full cycle">● Record all 9, one cycle</button>
   </div>
-  <div id="lengthHint" style="color:#a9b0b8;font-size:12px;margin-bottom:10px"></div>
-  <dialog id="rendering" style="background:#191d22;color:white;border:1px solid #555;border-radius:8px"><p id="progress"></p><button id="discard">Cancel &amp; discard</button></dialog>
   <div class="bar">
-    <button id="embedLink" title="Copies a link with these exact settings baked in, panel hidden — for an iframe">Copy embed link</button>
+    <button class="sheet" id="embedLink" title="Copies a link with these exact settings baked in, panel hidden — for an iframe">Copy embed link</button>
   </div>
   </div>
   <div class="notes">
@@ -447,67 +463,13 @@ function sweep(g, P, i, f) {
 }
 function wedgePath(g, P, i, f) { const [a, b] = sweep(g, P, i, f); return growPath(g, a, b, P.dir || 0); }
 
-// ---------------- grow out: builds the design once, outward, then rests ----------------
-// branch: along the drawn lines from the point nearest the centre, same in every wedge
+// ---------------- grow: builds the design outward, holds, takes it back in, over and over ----------------
+// branch: a stem comes first, side shoots split off it at their own moments, each uncurls from its fork (see plantAt)
 // sprout, reach: see "live growth" below
-const GROW = { branch: { secs: 6.5, soft: 0.16 }, sprout: { secs: 9, live: true }, reach: { secs: 7, live: true } };
-const WB = 10;                                    // line-weight steps between a new tip and a settled line
+// up = seconds until it stands still (the live ones settle a little after their ends arrive)
+const GROW = { branch: { secs: 7.5, up: 7.5 }, sprout: { secs: 9, up: 10.4, live: true }, reach: { secs: 7, up: 8.4, live: true } };
+const GHOLD = 1.4, GREST = 0.35;                  // seconds the finished design stands, and the empty pause before the next round
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-const copyXf = (g, q) => {                        // copy q = sector*2 + mirrored, as a 2x2 matrix
-  const a = (q >> 1) * 2 * Math.PI / g.sect, c = Math.cos(a), n = Math.sin(a), f = q & 1 ? -1 : 1;
-  return [c * f, -n, n * f, c];
-};
-// distance along the drawn lines -> lists of segments with the moment each end is reached (0..1)
-function growOrder(g, mode) {
-  if (g.ord && g.ord.mode === mode) return g.ord;
-  const { segs, N, xs, ys } = g, Q = mode === "seed" ? 2 * g.sect : 1;
-  const nb = new Map();
-  const add = (a, b) => { let l = nb.get(a); if (!l) nb.set(a, l = []); l.push(b); };
-  for (let i = 0; i < segs.length; i += 2) { add(segs[i], segs[i + 1]); add(segs[i + 1], segs[i]); }
-  const nodes = [...nb.keys()], D = new Float64Array(N * Q).fill(Infinity);
-  const onA = new Uint8Array(N), onB = new Uint8Array(N), p2 = g.poly[2], rad = n => Math.hypot(xs[n], ys[n]);
-  for (const n of nodes) { onA[n] = Math.abs(xs[n]) < 1e-6 ? 1 : 0; onB[n] = Math.abs(xs[n] * p2[1] - ys[n] * p2[0]) < 1e-6 ? 1 : 0; }
-  let inner = nodes[0]; for (const n of nodes) if (rad(n) < rad(inner)) inner = n;
-  const heap = [];
-  const push = (d, id) => { if (d >= D[id]) return; D[id] = d; let i = heap.push([d, id]) - 1;
-    while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-  const pop = () => { const top = heap[0], z = heap.pop();
-    if (heap.length) { heap[0] = z; let i = 0; for (;;) { const l = 2 * i + 1; let m = i;
-      if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (l + 1 < heap.length && heap[l + 1][0] < heap[m][0]) m = l + 1;
-      if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
-    return top; };
-  const run = () => { while (heap.length) {
-    const [d, id] = pop(); if (d > D[id]) continue;
-    const n = id % N, q = (id - n) / N;
-    for (const b of nb.get(n)) push(d + Math.hypot(xs[n] - xs[b], ys[n] - ys[b]), q * N + b);
-    if (Q > 1) {                                  // the same point seen from the neighbouring wedge
-      if (onA[n]) push(d, (q ^ 1) * N + n);
-      if (onB[n]) push(d, (q & 1 ? (q - 3 + Q) % Q : (q + 3) % Q) * N + n);
-    } } };
-  if (nodes.length) {
-    if (Q === 1) push(0, inner); else push(0, nb.has(g.start) ? g.start : inner);
-    run();
-    // wedges the lines never reach: start them at their own inner point, nearest wedge first
-    for (let k = 1; k <= Q; k++) for (const q of [k % Q, (Q - k) % Q])
-      if (D[q * N + inner] === Infinity) { push(rad(g.start) + rad(inner), q * N + inner); run(); }
-  }
-  // half real distance, half "even amount of line per second", so no lone branch crawls at the end
-  const all = []; for (let q = 0; q < Q; q++) for (const n of nodes) all.push(D[q * N + n]);
-  all.sort((a, b) => a - b);
-  const max = all[all.length - 1] || 1, rank = new Map(); all.forEach((d, i) => rank.set(d, i / Math.max(1, all.length - 1)));
-  const at = id => 0.5 * D[id] / max + 0.5 * rank.get(D[id]);
-  const list = [];
-  for (let q = 0; q < Q; q++) {
-    const m = Q > 1 ? copyXf(g, q) : [1, 0, 0, 1];
-    for (let i = 0; i < segs.length; i += 2) {
-      let a = segs[i], b = segs[i + 1], ta = at(q * N + a), tb = at(q * N + b);
-      if (ta > tb) { [a, b] = [b, a]; [ta, tb] = [tb, ta]; }
-      list.push([ta, tb, m[0] * xs[a] + m[1] * ys[a], m[2] * xs[a] + m[3] * ys[a], m[0] * xs[b] + m[1] * ys[b], m[2] * xs[b] + m[3] * ys[b]]);
-    }
-  }
-  list.sort((a, b) => a[1] - b[1]);
-  return g.ord = { mode, list, full: Q > 1, done: 0, chunks: [], n: 0, f: -1, out: null };
-}
 // ---- live growth: nothing is uncovered, the shortest paths are solved again while the tool's settings move ----
 // solve(): same search as buildTree, on the same grid, from the centre, for any noise weight;
 // pull 0..1 makes the design's own lines (R = parent list) the easier ground, so routes settle into the picture
@@ -647,35 +609,107 @@ function liveSegs(S, cb) {         // lines that run together are drawn once
       pk = k; px = x; py = y;
     } }
 }
-function liveOut(t) {
-  const S = t.gro.S; if (!S) return { full: false, paths: [] };
-  if (!S.out) { const p = new Path2D(); liveSegs(S, (a, b, c, d) => { p.moveTo(a, b); p.lineTo(c, d); });
-    S.out = { full: false, paths: [[p, 0.35 + 0.65 * smooth(t.gro.t / GROW[t.gro.mode].secs * 2)]] }; }
-  return S.out;
+// The live growth runs once, in even steps, and is kept as a tape; the tape plays forward, backward and again.
+// t.gro = { mode, t, rate }: t runs through one round: out, hold, back in, pause
+const TAPE = 15;                                  // kept pictures per second, blended in between (the solver steps at twice that)
+function growCycle(mode) { return 2 * GROW[mode].up + GHOLD + GREST; }
+function growAt(go) {              // how far the growth has got, in its own seconds
+  const u = GROW[go.mode].up, t = go.t;
+  return t <= 0 ? 0 : t <= u ? t : t <= u + GHOLD ? u : Math.max(0, 2 * u + GHOLD - t);
 }
-// f 0..1 -> { full, paths: [[Path2D, weight]] }; full = already covers every wedge
-function growOut(g, mode, f) {
-  const o = growOrder(g, mode); if (o.f === f) return o.out;
-  const soft = GROW[mode].soft, lim = f * (1 + soft), L = o.list;
-  if (f < o.f) { o.done = 0; o.chunks = []; o.n = 0; }
-  // settled lines go into chunks that are never touched again; only the young ones are rebuilt
-  while (o.done < L.length && (f >= 1 || L[o.done][1] + soft <= lim)) {
-    if (o.n % 1500 === 0) o.chunks.push([new Path2D(), 1]);
-    const e = L[o.done++], p = o.chunks[o.chunks.length - 1][0]; o.n++;
-    p.moveTo(e[2], e[3]); p.lineTo(e[4], e[5]);
-  }
-  const young = [];
-  for (let i = o.done; i < L.length; i++) {
-    const e = L[i]; if (e[0] >= lim) continue;
-    const k = e[1] <= lim ? 1 : (lim - e[0]) / (e[1] - e[0]);
-    const w = Math.min(WB - 1, Math.floor(smooth((lim - e[0]) / soft) * WB));
-    if (!young[w]) young[w] = [new Path2D(), 0.3 + 0.7 * (w + 0.5) / WB];
-    young[w][0].moveTo(e[2], e[3]); young[w][0].lineTo(e[2] + (e[4] - e[2]) * k, e[3] + (e[5] - e[3]) * k);
-  }
-  o.f = f;
-  return o.out = { full: o.full, paths: [...young.filter(Boolean), ...o.chunks] };
+function growTape(g, P, mode) {
+  if (g.tape && g.tape.mode === mode) return g.tape;
+  return g.tape = { mode, fr: [new Int16Array(0)], set: [[P.ninf, 1]], n: 0, done: false, lens: null, sim: { G: g, P: Object.assign({}, P), gro: { mode, t: 0, S: null } }, at: -1, view: null, out: null };
 }
-const growF = t => smooth(Math.max(0, t.gro.t / GROW[t.gro.mode].secs));
+function tapeStep(T) {
+  const h = 0.5 / TAPE, go = T.sim.gro, G = GROW[T.mode];
+  go.t = Math.min(G.secs, go.t + h); liveStep(T.sim, h); T.n++;
+  if (T.n % 2) return;
+  const Ls = go.S.lines; if (!T.lens) T.lens = Ls.map(L => L.at.length);
+  const f = new Int16Array(2 * T.lens.reduce((a, b) => a + b, 0)); let i = 0;
+  for (const L of Ls) { if (!L.x) { f[i] = -32768; i += 2 * L.at.length; continue; } for (let k = 0; k < L.x.length; k++) { f[i++] = Math.round(L.x[k] * 16000); f[i++] = Math.round(L.y[k] * 16000); } }
+  T.fr.push(f); T.set.push([go.S.ninf, go.S.cull]);
+  if (T.n >= Math.round(2 * TAPE * G.up)) { T.done = true; T.sim = null; }
+}
+function tapeView(T, x) {          // the lines at moment x, as liveSegs() reads them
+  if (T.at === x) return T.view;
+  const p = Math.min(T.fr.length - 1, x * TAPE), i = Math.floor(p), u = p - i, a = T.fr[i], b = T.fr[Math.min(T.fr.length - 1, i + 1)], lines = [];
+  if (a.length) { let j = 0; for (const n of T.lens) {
+    if (a[j] === -32768) { j += 2 * n; continue; }
+    const X = new Float64Array(n), Y = new Float64Array(n);
+    for (let k = 0; k < n; k++, j += 2) { X[k] = (a[j] + (b[j] - a[j]) * u) / 16000; Y[k] = (a[j + 1] + (b[j + 1] - a[j + 1]) * u) / 16000; }
+    lines.push({ x: X, y: Y }); } }
+  T.at = x; T.out = null; return T.view = { lines, ninf: T.set[i][0], cull: T.set[i][1] };
+}
+// what to draw now; null = the finished design itself
+function growDraw(g, P, go) {
+  const x = growAt(go), G = GROW[go.mode]; if (x >= G.up) return null;
+  if (!G.live) return growOut(g, P, x / G.secs);
+  const T = growTape(g, P, go.mode), V = tapeView(T, x);
+  if (!T.out) { const p = new Path2D(); liveSegs(V, (a, b, c, d) => { p.moveTo(a, b); p.lineTo(c, d); }); T.out = { full: false, paths: [[p, 0.35 + 0.65 * smooth(x / G.secs * 2)]] }; }
+  return T.out;
+}
+function growTick(g, P, go, h, until) {      // moves t on; never past what the tape holds. until = when to stop working ahead
+  const G = GROW[go.mode], u = G.up, C = growCycle(go.mode); h *= go.rate || 1;
+  if (go.wait > 0) { go.wait -= h; return; }
+  let t = go.t + h;
+  if (G.live && t > 0) {
+    const T = growTape(g, P, go.mode);
+    if (t < u) {
+      for (let k = 0; k < 12 && !T.done && T.fr.length - 1 < t * TAPE; k++) tapeStep(T);
+      if (!T.done) t = Math.min(t, (T.fr.length - 1) / TAPE);
+    } else if (!T.done) {
+      do tapeStep(T); while (!T.done && performance.now() < until);
+      if (!T.done) t = Math.min(t, u + GHOLD);     // the design stands until the way back is known
+    }
+  }
+  go.t = t >= C ? t % C : t;
+}
+function growFull(g, P, go) { if (GROW[go.mode].live) { const T = growTape(g, P, go.mode); while (!T.done) tapeStep(T); } }
+const growNew = (mode, t = 0, rate = 1) => ({ mode, t, rate });
+const growHeld = go => { go.t = GROW[go.mode].up; };
+// ---- branch: every line has a parent line, a moment it splits off and its own speed ----
+function plant(g, P) {
+  if (g.plant) return g.plant;
+  g.cellSize = P.cell; const seed = Math.round(P.seed), bend = .5 + 1.1 * rand01(3, seed), late = .25 + .6 * rand01(4, seed), own = new Map(), deep = L => L.mom ? 1 + deep(L.mom) : 0;
+  const Ls = liveStart({ G: g, P }, "reach").lines.map(L => { const j0 = L.mom ? Math.max(0, L.nodes.findIndex((n, i) => L.at[i] >= L.from - 1e-9)) : 0; const o = { L, j0, deep: deep(L), n: L.nodes.length, X: new Float64Array(L.nodes.length), Y: new Float64Array(L.nodes.length), A: new Float64Array(L.nodes.length) }; own.set(L, o); return o; });
+  Ls.sort((a, b) => a.deep - b.deep || b.L.len - a.L.len);
+  let last = 0;
+  Ls.forEach((o, i) => { const L = o.L, m = o.mom = L.mom ? own.get(L.mom) : null, r = k => rand01(L.e * 7 + k, seed);
+    o.len = L.len - L.from; o.soft = Math.min(.42, .06 + .7 * o.len); o.run = o.len + o.soft;
+    o.curl = (r(1) < .5 ? -1 : 1) * (1.2 + 1.8 * r(2)) * bend;
+    o.dur = (.35 + 1.1 * o.run) * (.7 + .8 * r(3));
+    o.born = m ? m.born + m.dur * (1 - Math.pow(1 - Math.min(1, (L.from - m.L.from + .7 * m.soft) / m.run), 1 / 1.25)) + .04 + late * r(4) : 0;
+    last = Math.max(last, o.born + o.dur); });
+  // spread the splits over the whole time; the order stays, so no shoot comes before its fork
+  const Q = Ls.slice().sort((a, b) => a.born - b.born), T = Q.map(o => o.born), top = Math.max(1e-6, T[T.length - 1]), sum = [0];
+  for (const o of Q) sum.push(sum[sum.length - 1] + o.len + .02);
+  const all = sum[sum.length - 1], even = x => { let i = 0; while (i < T.length - 1 && T[i + 1] <= x) i++; const u = i < T.length - 1 ? (x - T[i]) / Math.max(1e-9, T[i + 1] - T[i]) : 0; return .72 * (.3 * Math.min(1, x / top) + .7 * (sum[i] + u * (sum[i + 1] - sum[i])) / all); };
+  for (const o of Ls) { const a = o.mom ? even(o.born) : 0; o.dur = Math.min(1 - a, Math.max(.24 + .14 * rand01(o.L.e, seed + 5), even(o.born + o.dur) - a)); o.born = a; }
+  // stretching can put a split before its fork is there: move those (and what hangs on them) later
+  for (const o of Ls) { const m = o.mom; if (!m) continue; const at = m.born + m.dur * (1 - Math.pow(1 - Math.min(1, (o.L.from - m.L.from + .5 * m.soft) / m.run), 1 / 1.25)); if (o.born < at) { o.born = Math.min(.9, at); o.dur = Math.min(o.dur, 1 - o.born); } }
+  return g.plant = Ls;
+}
+// f 0..1; cb(x1, y1, x2, y2, age 0..1). Young ends are short and curled, and straighten into place as they age
+function plantAt(g, P, f, cb) {
+  for (const o of plant(g, P)) {
+    const { L, X, Y, A, j0, n, mom } = o, w = (f - o.born) / o.dur; o.on = w > 0; if (!o.on) continue;
+    const d = o.run * (1 - Math.pow(1 - Math.min(1, w), 1.25)), turn = mom ? mom.A[j0] : 0;
+    X[j0] = mom ? mom.X[j0] : g.xs[L.nodes[j0]]; Y[j0] = mom ? mom.Y[j0] : g.ys[L.nodes[j0]]; A[j0] = turn;
+    for (let j = j0 + 1; j < n; j++) {
+      const a = L.nodes[j - 1], b = L.nodes[j], m = clamp((d - (L.at[j - 1] - L.from)) / o.soft, 0, 1), q = (1 - m) * (1 - m), t = turn * (1 - m) + o.curl * q;
+      const dx = (g.xs[b] - g.xs[a]) * m, dy = (g.ys[b] - g.ys[a]) * m, c = Math.cos(t), s = Math.sin(t);
+      X[j] = X[j - 1] + dx * c - dy * s; Y[j] = Y[j - 1] + dx * s + dy * c; A[j] = t;
+      if (m > 0) cb(X[j - 1], Y[j - 1], X[j], Y[j], m);
+    }
+  }
+}
+function growOut(g, P, f) {
+  if (g.pf === f) return g.po;
+  const B = 6, ps = [];
+  plantAt(g, P, f, (a, b, c, d, m) => { const i = Math.min(B - 1, Math.floor(m * B)), p = ps[i] || (ps[i] = [new Path2D(), .35 + .65 * (i + 1) / B]); p[0].moveTo(a, b); p[0].lineTo(c, d); });
+  g.pf = f; return g.po = { full: false, paths: ps.filter(Boolean) };
+}
 
 // ---------------- drawing ----------------
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");
@@ -725,7 +759,7 @@ function drawMandala(c, t, cx, cy, size, k, mode = 0) {
   const g = t.G, P = t.P; if (!g) return;
   const now = performance.now();
   const intro = mode ? introF(t, now) : 1;
-  const go = t.gro && intro >= 1 ? GROW[t.gro.mode].live ? liveOut(t) : growOut(g, t.gro.mode, growF(t)) : null;
+  const go = t.gro && intro >= 1 ? growDraw(g, P, t.gro) : null;
   const path0 = wedgePath(g, P, 0, P.grow * intro);
   const hl = mode === 2 && look.wedge ? Math.max(0, 1 - (now - t.flash) / FLASH_MS) : -1;
   const R = 0.47 * size * P.zoom;
@@ -780,9 +814,13 @@ function drawMandala(c, t, cx, cy, size, k, mode = 0) {
 // phone: starts on one tile at full width; "All 9" zooms out, tapping a tile zooms in (screen only, exports stay 3x3)
 const MOBILE = matchMedia("(max-width: 760px)");
 let focused = MOBILE.matches;
-const focusView = () => focused && MOBILE.matches;
-function setFocus(on) { focused = on; document.body.classList.toggle("focus", focusView()); redraw = true; }
-MOBILE.addEventListener("change", () => { setFocus(focused); resize(); });
+const focusView = () => focused, soloView = () => focused && !MOBILE.matches;
+function setFocus(on) {
+  focused = on; hover = -1; document.body.classList.toggle("focus", on); document.body.classList.toggle("solo", soloView());
+  if (soloView() && !document.querySelector("#panel .section.open")) { const s = document.querySelector("#panel .section[data-sec]"); if (s) s.click(); }     // sliders at hand
+  document.getElementById("zoomBtn").textContent = on ? "‹ All 9 · Z" : "Zoom in · Z"; syncGrow(); redraw = true;
+}
+MOBILE.addEventListener("change", e => { setFocus(e.matches); resize(); });
 let zoomT = focused ? 1 : 0;                  // 0 = all 9, 1 = selected tile full size; animated in frame()
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 let rec = null;
@@ -798,9 +836,9 @@ function onLock(ev, i) {             // is the pointer on tile i's padlock?
   const r = cv.getBoundingClientRect(), L = layout(cv.width, cv.height), x = (ev.clientX - r.left) * DPR - L.x0 - (i % 3 + 1) * L.size, y = (ev.clientY - r.top) * DPR - L.y0 - Math.floor(i / 3) * L.size;
   return x > -36 * DPR && y < 36 * DPR;
 }
-function drawSheet(c, w, h, k, ui, sheet = tiles, single = false) {
+function drawSheet(c, w, h, k, ui) {
   const L = layout(w, h);
-  const z = ui && !EMBED ? ease(zoomT) : single ? 1 : 0;
+  const z = ui && !EMBED ? ease(zoomT) : 0;
   const marks = ui && !EMBED && !rec;          // no selection marks / wedge in recordings
   if (z > 0) {                    // camera move: grow the selected tile into the full canvas
     c.clearRect(0, 0, w, h);
@@ -816,11 +854,11 @@ function drawSheet(c, w, h, k, ui, sheet = tiles, single = false) {
     const x = L.x0 + (i % 3) * L.size, y = L.y0 + Math.floor(i / 3) * L.size;
     if (z > 0 && i !== sel) { if (z > 0.98) continue; c.globalAlpha = 1 - z; }
     c.save(); c.beginPath(); c.rect(x, y, L.size, L.size); c.clip();
-    drawMandala(c, sheet[i], x + L.size / 2, y + L.size / 2, L.size, k, !ui ? 0 : marks && i === sel ? 2 : 1);
+    drawMandala(c, tiles[i], x + L.size / 2, y + L.size / 2, L.size, k, !ui ? 0 : marks && i === sel && !soloView() ? 2 : 1);
     c.restore(); c.globalAlpha = 1;
-    if (marks && z === 0 && (sheet[i].lock || i === hover || i === sel)) drawLock(c, x + L.size - 20 * k, y + 20 * k, k, sheet[i].lock);
+    if (marks && z === 0 && (tiles[i].lock || i === hover || i === sel)) drawLock(c, x + L.size - 20 * k, y + 20 * k, k, tiles[i].lock);
     if (look.labels) {
-      const t = sheet[i].P;
+      const t = tiles[i].P;
       c.fillStyle = "rgba(255,255,255,0.38)";
       c.fillText(`${String(i + 1).padStart(2, "0")}  S${Math.round(t.sect)}·${Math.round(t.seed)}`, x + 7 * k, y + L.size - 7 * k);
     }
@@ -860,24 +898,22 @@ function waveVal(a, tm) {
   return a.lo + (a.hi - a.lo) * w;
 }
 const stats = document.getElementById("stats");
+function rebuild(t) {
+  t.G = build(t.P, t.G); t.dirty = false;
+  if (t.gro && t.gro.t > 0) { growHeld(t.gro); t.gro.wait = .25; }       // shape changed while growing: show the new one whole, then go on
+}
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (batch) { batchFrame(dt); requestAnimationFrame(frame); return; }
-  if (rec) { requestAnimationFrame(frame); return; }
-  updateLength();
   if (playing) {
     time += dt * tspeed;
-    let growing = false;
-    for (const t of tiles) if (t.gro) {
-      const m = GROW[t.gro.mode], h = dt * tspeed; redraw = true;
-      if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; }
-      t.gro.t = Math.min(m.secs, t.gro.t + h);
-      let rest = t.gro.t >= m.secs;
-      if (m.live && t.gro.t >= 0) { const n = Math.min(12, Math.ceil(h / 0.034)); rest = false; for (let i = 0; i < n && !rest; i++) rest = liveStep(t, h / n); }
-      if (t === tiles[sel] && m.live && t.gro.S) showDriven(rest ? null : t.gro.S);
-      if (rest) t.gro = null; else growing = true;
+    const until = performance.now() + 5;
+    for (const t of tiles) if (t.gro && (zoomT < 1 || t === tiles[sel])) {      // hidden ones wait
+      if (t.dirty) rebuild(t);
+      growTick(t.G, t.P, t.gro, dt * tspeed, until); redraw = true;
+      if (t === tiles[sel] && GROW[t.gro.mode].live) { const x = growAt(t.gro); showDriven(x > 0 && x < GROW[t.gro.mode].up ? tapeView(growTape(t.G, t.P, t.gro.mode), x) : null); }
     }
-    if (!growing && !anyMotion()) setPlaying(false);          // finished: the design rests
+    if (!anyMotion()) setPlaying(false);
     tiles.forEach((t, ti) => {
       for (const d of DEFS) if (t.A[d.key].on) {
         let v = waveVal(t.A[d.key], time); if (d.int) v = Math.round(v);
@@ -889,7 +925,7 @@ function frame(now) {
   if (zoomT !== zt) { zoomT = zt ? Math.min(1, zoomT + dt / 0.45) : Math.max(0, zoomT - dt / 0.45); redraw = true; }
   if (tiles.some(t => t.intro) || now - tiles[sel].flash < FLASH_MS + 50) redraw = true;
   let ms = 0;
-  for (const t of tiles) if (t.dirty) { const t0 = performance.now(); t.G = build(t.P, t.G); ms += performance.now() - t0; t.dirty = false; redraw = true; }
+  for (const t of tiles) if (t.dirty && (zoomT < 1 || t === tiles[sel])) { const t0 = performance.now(); rebuild(t); ms += performance.now() - t0; redraw = true; }
   if (redraw) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     drawSheet(ctx, cv.width, cv.height, DPR, true);
@@ -911,6 +947,21 @@ cv.addEventListener("click", ev => {
   if (onLock(ev, i) && !EMBED && !rec) { setLock(i, !tiles[i].lock); return; }
   select(i); if (MOBILE.matches) setFocus(true);
 });
+let tap = { t: 0, i: -1 }, touched = 0;               // tablets: two quick taps, counted here because not every browser sends dblclick for touch
+if (matchMedia("(pointer: coarse)").matches) document.getElementById("howZoom").textContent = "double-tap a tile to zoom in";
+cv.addEventListener("click", ev => {
+  if (ev.pointerType !== "touch" || EMBED || MOBILE.matches) return;
+  const now = performance.now(), i = focusView() ? sel : tileAt(ev), two = i >= 0 && i === tap.i && now - tap.t < 420; touched = now; tap = two ? { t: 0, i: -1 } : { t: now, i };
+  if (!two) return;
+  if (focusView()) setFocus(false); else if (zoomT === 0 && !onLock(ev, i)) { select(i); setFocus(true); }
+});
+cv.addEventListener("dblclick", ev => {
+  if (EMBED || MOBILE.matches || performance.now() - touched < 800) return;
+  if (focusView()) { setFocus(false); return; }
+  const i = tileAt(ev); if (i < 0 || zoomT > 0 || onLock(ev, i)) return;
+  select(i); setFocus(true);
+});
+document.getElementById("zoomBtn").onclick = () => setFocus(!focused);
 document.getElementById("allBtn").onclick = () => setFocus(false);
 document.getElementById("prev").onclick = () => select((sel + 8) % 9);
 document.getElementById("next").onclick = () => select((sel + 1) % 9);
@@ -976,18 +1027,18 @@ function applyMotion(t, name, per, off = 0) {
   t.B = {}; DEFS.forEach(d => { if (t.A[d.key].on) t.B[d.key] = t.P[d.key]; });
   t.M = { name, per, off };
 }
-function stopMotion(t) { restoreBase(t); t.M = null; DEFS.forEach(d => t.A[d.key].on = false); }
-const anyMotion = () => tiles.some(t => DEFS.some(d => t.A[d.key].on));
+function stopMotion(t) { restoreBase(t); t.M = null; t.gro = null; DEFS.forEach(d => t.A[d.key].on = false); }
+const moves = t => !!t.gro || DEFS.some(d => t.A[d.key].on), anyMotion = () => tiles.some(moves);
 let growMode = null;
 function showDriven(S) {           // the two settings the growth is moving, shown live on their own sliders
   if (!S) { ui.ninf.sync(); ui.trsh.sync(); return; }
   document.querySelectorAll('[data-key="ninf"]').forEach(e => e.value = S.ninf.toFixed(2));
   document.querySelectorAll('[data-key="trsh"]').forEach(e => e.value = S.cull.toFixed(3));
 }
-function syncGrow() { document.querySelectorAll("#growRow [data-grow]").forEach(b => b.classList.toggle("on", b.dataset.grow === growMode)); }
-function growAll(mode) {           // the whole sheet, centre tile first; one zoomed tile starts at once
+function syncGrow() { document.querySelectorAll("#growRow [data-grow]").forEach(b => { b.classList.toggle("on", !!cur().gro && b.dataset.grow === cur().gro.mode); b.disabled = focusView() && !!cur().lock; }); }
+function growAll(mode) {           // the whole sheet, centre tile first; zoomed in: only that one
   growMode = mode;
-  tiles.forEach((t, i) => { if (t.lock) return; stopMotion(t); t.P.grow = 1; t.intro = 0; t.gro = { mode, t: focusView() ? 0 : -0.35 * ring(i) }; });
+  tiles.forEach((t, i) => { if (t.lock || focusView() && i !== sel) return; stopMotion(t); t.P.grow = 1; t.P.tail = 0; t.intro = 0; t.gro = growNew(mode, focusView() ? 0 : -0.35 * ring(i)); });
   setPlaying(true); syncGrow();
 }
 const newPer = () => 5 + Math.random() * 3;
@@ -1034,9 +1085,10 @@ function shuffle(t) {
     const P = sampleShape(base), g = build(P), s = score(g);
     if (s > bs) { bs = s; best = { P, g }; }
   }
-  t.P = best.P; t.G = best.g; t.dirty = false; t.B = null; t.gro = null;
+  t.P = best.P; t.G = best.g; t.dirty = false; t.B = null;
   t.intro = t.flash = performance.now(); redraw = true;
-  if (t.M) applyMotion(t, t.M.name, t.M.per);     // the motion carries over onto the new shape
+  if (t.gro) { t.gro = growNew(t.gro.mode, GROW[t.gro.mode].up, t.gro.rate); t.M = null; }      // keeps growing, now as the new shape
+  else if (t.M) applyMotion(t, t.M.name, t.M.per);     // the motion carries over onto the new shape
   else DEFS.forEach(d => { const a = t.A[d.key];  // hand-made animations follow the new values
     if (!a.on) return; const half = (a.hi - a.lo) / 2, mid = t.P[d.key];
     a.lo = +(mid - half).toFixed(4); a.hi = +(mid + half).toFixed(4); });
@@ -1051,7 +1103,7 @@ function numbered(num, kind) {
     for (let k = 0; k < 6 && bs < 1; k++) { const P = sampleShape(base), g = build(P), s = score(g); if (s > bs) { bs = s; best = { P, g }; } }
     t.P = best.P; t.G = best.g; t.dirty = false;
     const picked = pickMotion(), per = newPer(); t.kind = kind || picked; t.per = per;
-    if (GROW[t.kind]) t.gro = { mode: t.kind, t: 0 };
+    if (GROW[t.kind]) t.gro = growNew(t.kind);
     else { applyMotion(t, t.kind, per); t.G = build(t.P, t.G); t.dirty = false; }
     return t;
   } finally { Math.random = real; }
@@ -1115,7 +1167,9 @@ function numbered7(num, kind) {
     let w = MOVES.reduce((a, m) => a + m.w, 0) * Math.random(), pick = MOVES[0].name; for (const m of MOVES) if ((w -= m.w) < 0) { pick = m.name; break; }
     t.kind = kind || pick; t.per = Math.exp(roll(Math.log(2.6), Math.log(11)));
     if (t.kind === "morph") t.per = Math.max(6, t.per);
-    applyMotion(t, t.kind, t.per); t.M.num = num; return t;
+    if (GROW[t.kind]) { const rate = clamp(Math.sqrt(6 / t.per), .75, 1.5); t.gro = growNew(t.kind, 0, rate); t.per = growCycle(t.kind) / rate; t.M = { name: t.kind, per: t.per, off: 0 }; }
+    else applyMotion(t, t.kind, t.per);
+    t.M.num = num; return t;
   } finally { Math.random = real; }
 }
 // what a random looks like, as numbers: ring by ring line amount, sectors, density, weight, slant; then speed, rhythm, direction
@@ -1129,11 +1183,11 @@ function traits(t) {
 }
 const apart = (a, b) => Math.hypot(...a.shape.map((v, i) => v - b.shape[i])) + .45 * Math.hypot(...a.move.map((v, i) => v - b.move[i])) + (a.kind === b.kind ? 0 : .35);
 function variedNumbers(count, kind) {      // from a bigger pool, always take the one least like those already taken
-  const pool = []; for (let i = 0; i < Math.min(700, Math.max(40, count * 7)); i++) { const num = 1e6 + Math.floor(Math.random() * 9e6), t = numbered7(num, kind); if (t.score > .75) pool.push({ num, kind: t.kind, tr: traits(t), d: 1e9 }); }
+  const pool = []; for (let i = 0; i < Math.min(700, Math.max(40, count * 7)); i++) { const num = 1e6 + Math.floor(Math.random() * 9e6), x = Math.random(), t = numbered7(num, kind || (x < .45 ? "branch" : x < .72 ? "sprout" : one(["bloom", "tick", "morph"]))); if (t.score > .75) pool.push({ num, kind: t.kind, tr: traits(t), d: 1e9 }); }
   const out = []; let next = pool[0];
   while (next && out.length < count) { out.push(next); pool.splice(pool.indexOf(next), 1);
     const used = out.reduce((m, o) => (m[o.kind] = (m[o.kind] || 0) + 1, m), {}); let best = -1, b = null;
-    for (const p of pool) { p.d = Math.min(p.d, apart(p.tr, next.tr)); const v = p.d - .12 * (used[p.kind] || 0) * (kind ? 0 : 10 / Math.max(10, out.length)); if (b === null || v > best) { best = v; b = p; } }
+    for (const p of pool) { p.d = Math.min(p.d, apart(p.tr, next.tr)); const v = p.d + (GROW[p.kind] && !kind ? .3 : 0) - (GROW[p.kind] ? .06 : .16) * (used[p.kind] || 0) * (kind ? 0 : 10 / Math.max(10, out.length)); if (b === null || v > best) { best = v; b = p; } }
     next = b; }
   return out;
 }
@@ -1142,15 +1196,15 @@ function randomAll9() {
   remember(); if (!(tspeed > 0)) setSpeed(1);
   variedNumbers(free.length, "").forEach((o, n) => { const i = free[n], t = numbered7(o.num, o.kind), at = clipSecs(t) * roll(.22, .5);   // each starts partway in, so none opens empty
     for (const d of DEFS) if (t.A[d.key].on) t.A[d.key].phase = (t.A[d.key].phase + at / t.A[d.key].period) % 1;
+    if (t.gro) t.gro.t = GROW[t.gro.mode].up + roll(0, GHOLD);      // these open on the finished design
     tiles[i] = t; });
-  growMode = null; syncGrow();
+  growMode = null;
   setPlaying(true); syncAll(); save(); pulse("all9");
 }
 document.getElementById("all9").onclick = randomAll9;
 document.getElementById("lock").onclick = () => setLock(sel, !cur().lock);
-const isNew = kind => !GROW[kind];
-// clip length: exactly one loop of the motion; chaos never loops, grow-outs get a hold at the end
-const clipSecs = t => GROW[t.kind] ? GROW[t.kind].secs + 2 : t.full ? Math.max(...DEFS.filter(d => t.A[d.key].on).map(d => t.A[d.key].period)) : t.kind === "morph" ? t.per * 2 : t.kind === "chaos" ? 8 : t.per;
+// clip length: exactly one loop of the motion; chaos never loops
+const clipSecs = t => t.gro ? growCycle(t.gro.mode) / t.gro.rate : t.full ? Math.max(...DEFS.filter(d => t.A[d.key].on).map(d => t.A[d.key].period)) : t.kind === "morph" ? t.per * 2 : t.kind === "chaos" ? 8 : t.per;
 let batch = null;
 const bc = document.getElementById("bc"), $b = id => document.getElementById(id);
 const CLIP = 1080, FPS = 60;
@@ -1161,8 +1215,7 @@ function batchDraw() {
   drawMandala(c, t, S / 2, S / 2, S, S / 450, 0);
 }
 function batchStep(t, h, at) {     // one frame forward
-  if (t.gro) { const G = GROW[t.gro.mode]; t.gro.t = Math.min(G.secs, t.gro.t + h);
-    if (G.live) { const n = Math.min(12, Math.ceil(h / 0.034)); for (let i = 0; i < n; i++) if (liveStep(t, h / n)) { t.gro = null; break; } } }
+  if (t.gro) { if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; } growFull(t.G, t.P, t.gro); growTick(t.G, t.P, t.gro, h, 0); }
   else for (const d of DEFS) if (t.A[d.key].on) { let v = waveVal(t.A[d.key], at); if (d.int) v = Math.round(v);
     if (v !== t.P[d.key]) { t.P[d.key] = v; if (!DISPLAY.has(d.key)) t.dirty = true; } }
   if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; }
@@ -1194,34 +1247,40 @@ function mp4(chunks, avcC, size) {
   const moov = box("moov", box("mvhd", u32(0), z(8), u32(1000), u32(ms), u32(65536), u16(256), z(10), mtx, z(24), u32(2)), trak);
   return new Blob([ftyp, new Uint8Array([...u32(total + 8), ...str("mdat")]), ...chunks.map(c => c.data), moov], { type: "video/mp4" });
 }
-async function batchRun(count, kind, fast) {
+async function clipConf(bitrate) { // the best kind of H.264 this device can make
+  for (const codec of ["avc1.64002A", "avc1.4D402A", "avc1.42E02A"]) {
+    const conf = { codec, width: CLIP, height: CLIP, bitrate, framerate: FPS, avc: { format: "avc" } };
+    try { if ((await VideoEncoder.isConfigSupported(conf)).supported) return conf; } catch (e) {}
+  }
+  return null;
+}
+async function batchRun(count, kind, fast, one) {
   if (batch || rec) return;
-  const conf = { codec: "avc1.64002A", width: CLIP, height: CLIP, bitrate: 12e6, framerate: FPS, avc: { format: "avc" } };
-  let ok = false; try { ok = (await VideoEncoder.isConfigSupported(conf)).supported; } catch (e) {}
-  if (!ok) { alert("Saving clips isn't supported in this browser."); return; }
+  const conf = await clipConf(2.5e6);
+  if (!conf) { alert("Saving clips isn't supported in this browser."); return; }
   let dir = null;                 // Chrome / Edge: straight into a folder; elsewhere: normal downloads
-  if (window.showDirectoryPicker) { try { dir = await window.showDirectoryPicker({ id: "fractal-batch", mode: "readwrite" }); } catch (e) { if (e.name === "AbortError") return; } }
+  if (window.showDirectoryPicker && !one) { try { dir = await window.showDirectoryPicker({ id: "fractal-batch", mode: "readwrite" }); } catch (e) { if (e.name === "AbortError") return; } }
   const keepTime = time; if (!(tspeed > 0)) setSpeed(1);
   const b = batch = { saved: 0, stop: false, fast, t: null };
   bc.width = bc.height = CLIP; $b("batchView").classList.add("open"); $b("batchMsg").textContent = "";
   let fail = "";
   try {
-    time = 0; const list = isNew(kind) ? variedNumbers(count, kind) : null; if (list) count = list.length;
+    time = 0; const list = one ? null : variedNumbers(count, kind); if (list) count = list.length;
     for (let i = 0; i < count && !b.stop; i++) {
       const chunks = []; let avcC = null, err = null; time = 0;
-      const num = list ? list[i].num : 100000 + Math.floor(Math.random() * 900000), t = list ? numbered7(num, list[i].kind) : numbered(num, kind), secs = clipSecs(t);
+      const num = list ? list[i].num : 100000 + Math.floor(Math.random() * 900000), t = one || (list ? numbered7(num, list[i].kind) : numbered(num, kind)), secs = one ? one.secs : clipSecs(t);
       const enc = new VideoEncoder({ error: e => { err = e; b.over = true; b.done(); }, output: (c, meta) => {
         if (meta && meta.decoderConfig && meta.decoderConfig.description) { const d = meta.decoderConfig.description; avcC = new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength).slice(); }
         const data = new Uint8Array(c.byteLength); c.copyTo(data); chunks.push({ data, key: c.type === "key" }); } });
       enc.configure(conf);
       Object.assign(b, { enc, secs, n: Math.max(2, Math.round(secs / tspeed * FPS)), i: 0, clock: 0, skip: false, over: false });
       const finished = new Promise(ok => b.done = ok); b.t = t;
-      $b("batchInfo").textContent = `${i + 1} / ${count} · ${num} ${t.kind} · saved ${b.saved}`;
+      $b("batchInfo").textContent = one ? one.name : `${i + 1} / ${count} · ${num} ${t.kind} · saved ${b.saved}`;
       await finished; b.t = null;
       if (err) throw err;
       if (b.skip || b.stop) { enc.close(); continue; }
       await enc.flush(); enc.close(); if (err) throw err;
-      const name = `fractal_${num}_${t.kind}.mp4`, blob = mp4(chunks, avcC, CLIP);
+      const name = one ? one.name + ".mp4" : `fractal_${num}_${t.kind}.mp4`, blob = mp4(chunks, avcC, CLIP);
       if (dir) { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close(); }
       else { const u = URL.createObjectURL(blob); download(name, u); setTimeout(() => URL.revokeObjectURL(u), 60000); }
       b.saved++;
@@ -1236,7 +1295,7 @@ function openNumber(text) {        // "483920", "483920 unfold" or a clip's file
   const kind = m[2] && (GROW[m[2]] || (m[1].length === 7 ? MOVES : MOTIONS).some(x => x.name === m[2])) ? m[2] : "";
   remember(); const t = m[1].length === 7 ? numbered7(+m[1], kind) : numbered(+m[1], kind), old = tiles[sel];
   old.gro = null; tiles[sel] = t; t.flash = performance.now();
-  if (GROW[t.kind]) { growMode = t.kind; syncGrow(); }
+  if (GROW[t.kind]) growMode = t.kind;
   setPlaying(true); syncAll(); save(); $b("bNum").value = `${m[1]} ${t.kind}`; return true;
 }
 // ---- live HTML: the drawing code below is copied into the saved page as text, with the settings of each random ----
@@ -1280,10 +1339,14 @@ function sheetMain() {             // runs inside the saved page
     let dirty = !q.G;
     for (const k in it.A) { let v = waveVal(it.A[k], tm); if (k === "sect" || k === "seed" || k === "dir") v = Math.round(v); if (v !== P[k]) { P[k] = v; if (!["grow", "tail", "dir", "fan", "rot", "zoom", "width"].includes(k)) dirty = true; } }
     if (dirty) q.G = build(P, q.G);
+    const now = performance.now(); let go = null;
+    if (it.gro) { if (!q.go) q.go = { mode: it.gro.mode, rate: it.gro.rate, t: D.items.length > 1 ? GROW[it.gro.mode].up + Math.random() * GHOLD : 0 };
+      growTick(q.G, P, q.go, Math.min(.1, (now - (q.was || now)) / 1000), now + 3); q.was = now; go = growDraw(q.G, P, q.go); }
     const g = q.G, c = cv.getContext("2d"), k = w / 450, R = 0.47 * w * P.zoom, step = 2 * Math.PI / g.sect;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w); if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, w); }
     if (look.bggrid) for (const [n, col] of [[16, "rgba(255,255,255,0.07)"], [4, "rgba(150,190,210,0.16)"]]) { c.strokeStyle = col; c.lineWidth = Math.max(1, k * .6); c.beginPath(); for (let i = 0; i <= n; i++) { const p = Math.round(i * w / n) + .5; c.moveTo(p, 0); c.lineTo(p, w); c.moveTo(0, p); c.lineTo(w, p); } c.stroke(); }
     c.translate(w / 2, w / 2); c.rotate(P.rot * Math.PI / 180); c.scale(R, -R); c.lineJoin = c.lineCap = "round"; c.strokeStyle = look.fg; c.lineWidth = P.width * k / R;
+    if (go) { for (let i = 0; i < g.sect; i++) for (let m = 0; m < 2; m++) { c.save(); c.rotate(i * step); if (m) c.scale(-1, 1); for (const [p, wt] of go.paths) { c.lineWidth = P.width * wt * k / R; c.stroke(p); } c.restore(); } return; }
     const path0 = wedgePath(g, P, 0, P.grow);
     for (let i = 0; i < g.sect; i++) { const path = P.fan ? wedgePath(g, P, i, P.grow) : path0; for (let m = 0; m < 2; m++) { c.save(); c.rotate(i * step); if (m) c.scale(-1, 1); c.stroke(path); c.restore(); } }
   };
@@ -1291,18 +1354,18 @@ function sheetMain() {             // runs inside the saved page
   const loop = now => { const b = big(); for (const q of live) if (!q.off && q.vis && (!b || q === b)) draw(q, (now / 1000 + (live.length > 1 ? q.at : 0)) % q.it.secs); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
-const SHEET_CODE = () => `"use strict";\nconst TREE_KEYS = ${JSON.stringify(TREE_KEYS)}, clamp = ${clamp}, ease = ${ease}, treeKey = ${treeKey};\n`
-  + [hash3, worley3, worleyFBM, rand01, mulberry, buildTree, build, eachSeg, growPath, sweep, wedgePath, waveVal, sheetPage, sheetMain].map(String).join("\n") + "\nsheetMain();\n";
+const SHEET_CODE = () => `"use strict";\nconst TREE_KEYS = ${JSON.stringify(TREE_KEYS)}, clamp = ${clamp}, ease = ${ease}, treeKey = ${treeKey}, GROW = ${JSON.stringify(GROW)}, GHOLD = ${GHOLD}, GREST = ${GREST}, TAPE = ${TAPE}, smooth = ${smooth};\n`
+  + [hash3, worley3, worleyFBM, rand01, mulberry, buildTree, build, eachSeg, growPath, sweep, wedgePath, waveVal, plant, plantAt, solve, liveStart, liveNear, liveCourse, liveStep, liveSegs, growCycle, growAt, growTape, tapeStep, tapeView, growDraw, growTick, growOut, sheetPage, sheetMain].map(String).join("\n") + "\nsheetMain();\n";
 function sheetItems(count, kind) {
   const keep = time; time = 0; const sp = tspeed > 0 ? tspeed : 1;
   const items = variedNumbers(count, kind).map(({ num, kind }) => {
     const t = numbered7(num, kind), A = {}; for (const d of DEFS) if (t.A[d.key].on) { const { lo, hi, wave, phase, period, k } = t.A[d.key]; A[d.key] = { lo, hi, wave, k, phase, period: period / sp }; }
-    return { num, kind, P: t.P, A, secs: clipSecs(t) / sp };
+    return { num, kind, P: t.P, A, secs: clipSecs(t) / sp, gro: t.gro ? { mode: t.gro.mode, rate: t.gro.rate * sp } : undefined };
   });
   time = keep; return items;
 }
 $b("bHtml").onclick = () => {
-  const kind = $b("bKind").value; if (GROW[kind]) { $b("batchMsg").textContent = `${kind} doesn't loop, HTML needs a looping motion`; return; }
+  const kind = $b("bKind").value;
   const items = sheetItems(clamp(Math.round(+$b("bCount").value) || 1, 1, 200), kind);
   const u = URL.createObjectURL(new Blob([sheetPage(items, { fg: look.fg, bg: look.bg, transparent: look.transparent, bggrid: look.bggrid }, SHEET_CSS, SHEET_CODE())], { type: "text/html" }));
   download(items.length === 1 ? `fractal_${items[0].num}_${items[0].kind}.html` : `fractal_batch_${items[0].num}_${items.length}.html`, u); setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -1318,13 +1381,14 @@ window.addEventListener("drop", e => { e.preventDefault(); const f = e.dataTrans
 
 // ---------------- history (Back) ----------------
 const hist = [];
-const snap = () => JSON.stringify({ sel, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M })) });
+const keepGro = t => t.gro ? { mode: t.gro.mode, rate: t.gro.rate } : null;
+const snap = () => JSON.stringify({ sel, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M, gro: keepGro(t) })) });
 const backBtn = document.getElementById("back");
 function remember() { hist.push(snap()); if (hist.length > 40) hist.shift(); backBtn.disabled = false; }
 function back() {
   if (!hist.length) return;
   const s = JSON.parse(hist.pop());
-  s.tiles.forEach((st, i) => { const t = tiles[i]; if (t.lock) return; t.P = st.P; t.A = st.A; t.B = st.B; t.M = st.M; t.gro = null; t.dirty = true; });
+  s.tiles.forEach((st, i) => { const t = tiles[i]; if (t.lock) return; t.P = st.P; t.A = st.A; t.B = st.B; t.M = st.M; t.gro = st.gro ? growNew(st.gro.mode, GROW[st.gro.mode].up, st.gro.rate) : null; t.dirty = true; });
   sel = s.sel; tiles[sel].intro = tiles[sel].flash = performance.now();
   backBtn.disabled = !hist.length; syncAll(); save();
 }
@@ -1362,11 +1426,11 @@ function buildUI() {
     const touch = t => { if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; };
     const setV = v => { if (isNaN(v)) return; const t = cur(); t.P[d.key] = d.int ? Math.round(v) : v; touch(t); sync(); };
     const dropBase = t => { if (t.B && d.key in t.B) { delete t.B[d.key]; t.M = null; } };
-    const manual = v => { const t = cur(), a = t.A[d.key]; if (d.key === "grow") t.gro = null; if (a.on) { a.on = false; dropBase(t); syncAnim(); } setV(v); save(); };
+    const manual = v => { const t = cur(), a = t.A[d.key]; if (d.key === "grow" && t.gro) { t.gro = null; showDriven(null); syncGrow(); } if (a.on) { a.on = false; dropBase(t); syncAnim(); } setV(v); save(); };
     rng.addEventListener("input", () => manual(+rng.value));
     num.addEventListener("change", () => manual(+num.value));
     btn.addEventListener("click", () => {
-      const t = cur(), a = t.A[d.key], P = t.P; a.on = !a.on; t.gro = null;
+      const t = cur(), a = t.A[d.key], P = t.P; a.on = !a.on; if (t.gro) { t.gro = null; showDriven(null); syncGrow(); }
       if (!a.on && t.B && d.key in t.B) { P[d.key] = t.B[d.key]; dropBase(t); touch(t); sync(); }
       if (a.on && a.lo === d.min && a.hi === d.max) {
         const span = (d.max - d.min) * 0.25;
@@ -1390,14 +1454,16 @@ function buildUI() {
   const mini = document.getElementById("mini");
   for (let i = 0; i < 9; i++) { const b = document.createElement("button"); b.title = `Tile ${i + 1}`; b.onclick = () => select(i); mini.appendChild(b); }
 }
+function syncOne() { const still = !moves(cur()); for (const id of ["oneMp4", "oneHtml"]) document.getElementById(id).disabled = still; }   // nothing moves = no clip
 function syncAll() {
   DEFS.forEach(d => { ui[d.key].sync(); ui[d.key].syncAnim(); });
   document.querySelectorAll("#mini button").forEach((b, i) => b.classList.toggle("sel", i === sel));
   const lk = !!cur().lock, lb0 = document.getElementById("lock"); lb0.classList.toggle("on", lk); lb0.textContent = lk ? "Locked · L" : "Lock · L";
   for (const id of ["rnd", "rnd2", "randAnim", "mot2", "both"]) document.getElementById(id).disabled = lk;
   document.querySelectorAll("#mini button").forEach((b, i) => { b.style.borderColor = tiles[i].lock ? "var(--hl)" : ""; });
+  syncOne(); syncGrow();
   const M = cur().M; document.getElementById("bNum").value = M && M.num ? `${M.num} ${M.name}` : "";
-  document.getElementById("tileName").textContent = "TILE " + String(sel + 1).padStart(2, "0");
+  document.getElementById("tileName").textContent = "TILE " + String(sel + 1).padStart(2, "0"); document.getElementById("oneNo").textContent = "SAVE " + (sel + 1);
   redraw = true;
 }
 function select(i) { sel = i; tiles[i].flash = performance.now(); syncAll(); save(); }
@@ -1407,7 +1473,7 @@ function setPlaying(v) {
 }
 function pulse(id) { const el = document.getElementById(id); if (!el) return; el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse"); }
 document.getElementById("play").onclick = () => {
-  if (!playing && growMode && !anyMotion() && !tiles.some(t => t.gro)) growAll(growMode);
+  if (!playing && growMode && !anyMotion()) growAll(growMode);
   else setPlaying(!playing);
 };
 function togglePanel() {
@@ -1421,8 +1487,13 @@ const doGrow = mode => { remember(); growAll(mode); syncAll(); save(); };
 document.querySelectorAll("#growRow [data-grow]").forEach(b => b.onclick = () => doGrow(b.dataset.grow));
 document.getElementById("replay").onclick = () => { doGrow(growMode || "sprout"); pulse("replay"); };
 const doTile = () => { if (cur().lock) return; remember(); shuffle(cur()); syncAll(); save(); pulse("rnd"); };
-const doMotion = () => { if (cur().lock) return; remember(); applyMotion(cur(), pickMotion(cur().M && cur().M.name), newPer()); setPlaying(true); syncAll(); save(); pulse("randAnim"); };
-const doBoth = () => { if (cur().lock) return; remember(); const t = cur(); shuffle(t); applyMotion(t, pickMotion(t.M && t.M.name), newPer()); setPlaying(true); syncAll(); save(); pulse("rnd"); pulse("randAnim"); };
+function newMotion(t) {            // half the time one of the growths, not the one it already has
+  const was = t.gro && t.gro.mode;
+  if (Math.random() < .5) { const mode = one(Object.keys(GROW).filter(m => m !== was)); stopMotion(t); t.P.grow = 1; t.P.tail = 0; t.gro = growNew(mode, 0, +roll(.75, 1.4).toFixed(2)); }
+  else applyMotion(t, pickMotion(t.M && t.M.name), newPer());
+}
+const doMotion = () => { if (cur().lock) return; remember(); newMotion(cur()); setPlaying(true); syncAll(); save(); pulse("randAnim"); };
+const doBoth = () => { if (cur().lock) return; remember(); const t = cur(); shuffle(t); newMotion(t); setPlaying(true); syncAll(); save(); pulse("rnd"); pulse("randAnim"); };
 document.getElementById("rnd").onclick = document.getElementById("rnd2").onclick = doTile;
 document.getElementById("randAnim").onclick = document.getElementById("mot2").onclick = doMotion;
 document.getElementById("both").onclick = doBoth;
@@ -1439,6 +1510,13 @@ window.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   const k = e.key.toLowerCase();
   if (batch) { if (k === "x") batchEnd("skip"); return; }
+  if (k === "z") { setFocus(!focused); return; }
+  if (k === "escape") { setFocus(false); return; }
+  if (soloView()) {                                  // zoomed in: arrows change the fractal, the key for all nine is off
+    if (k === "arrowright" || k === "arrowdown") { e.preventDefault(); select((sel + 1) % 9); return; }
+    if (k === "arrowleft" || k === "arrowup") { e.preventDefault(); select((sel + 8) % 9); return; }
+    if (k === "a") return;
+  }
   if (k === "h") togglePanel();
   else if (k === "r") doTile();
   else if (k === "m") doMotion();
@@ -1467,9 +1545,9 @@ document.getElementById("pngSheet").onclick = () => {
 };
 document.getElementById("pngTile").onclick = () => {
   const size = 3000, off = document.createElement("canvas"); off.width = off.height = size; const c = off.getContext("2d");
-  c.fillStyle = look.bg; c.fillRect(0, 0, size, size);
+  if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, size, size); }
   drawMandala(c, cur(), size / 2, size / 2, size, size / 300);
-  download(`fractal_tile${sel + 1}_s${cur().P.sect}_seed${cur().P.seed}.png`, off.toDataURL("image/png"));
+  download(oneName() + ".png", off.toDataURL("image/png"));
 };
 function svgGroup(t, cx, cy, size, id) {
   const g = t.G, P = t.P, R = 0.47 * size * P.zoom, step = 360 / g.sect, s = g.segs;
@@ -1478,12 +1556,11 @@ function svgGroup(t, cx, cy, size, id) {
   if (P.grow >= 1 && !(P.tail > 0)) {
     for (let i = 0; i < s.length; i += 2) { if (s[i + 1] !== lastEnd) d += `M${X(s[i + 1])} ${Y(s[i + 1])}`; d += `L${X(s[i])} ${Y(s[i])}`; lastEnd = s[i]; }
   } else eachSeg(g, P.grow, (x1, y1, x2, y2) => { d += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; }, P.tail, P.dir);
-  const go = t.gro, gm = go && t.gro.mode;
+  const go = t.gro && growAt(t.gro) < GROW[t.gro.mode].up ? t.gro : null, gm = go && go.mode;
   if (go) {                        // mid-growth: export the lines as they stand
-    d = ""; const f = growF(t), M = (x1, y1, x2, y2) => { d += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; };
-    if (GROW[gm].live) { if (go.S) liveSegs(go.S, M); }
-    else { const lim = f * (1 + GROW[gm].soft); for (const e of growOrder(g, gm).list) { if (e[0] >= lim) continue;
-      const q = e[1] <= lim ? 1 : (lim - e[0]) / (e[1] - e[0]); M(e[2], e[3], e[2] + (e[4] - e[2]) * q, e[3] + (e[5] - e[3]) * q); } }
+    d = ""; const x = growAt(go), M = (x1, y1, x2, y2) => { d += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; };
+    if (GROW[gm].live) liveSegs(tapeView(growTape(g, P, gm), x), M);
+    else plantAt(g, P, x / GROW[gm].secs, M);
   }
   let uses = "";
   for (let k = 0; k < g.sect; k++) for (let m = 0; m < 2; m++) uses += `<use href="#${id}" xlink:href="#${id}" transform="rotate(${(k * step).toFixed(4)})${m ? " scale(-1,1)" : ""}"/>`;
@@ -1500,99 +1577,84 @@ function svgGroup(t, cx, cy, size, id) {
 }
 function svgDoc(w, h, parts) {
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
-<rect width="${w}" height="${h}" fill="${look.bg}"/><defs>${parts.map(p => p.def).join("")}</defs>${parts.map(p => p.body).join("")}</svg>`;
+${look.transparent ? "" : `<rect width="${w}" height="${h}" fill="${look.bg}"/>`}<defs>${parts.map(p => p.def).join("")}</defs>${parts.map(p => p.body).join("")}</svg>`;
 }
+// the selected fractal on its own
+const oneName = () => `fractal_tile${sel + 1}_s${cur().P.sect}_seed${Math.round(cur().P.seed)}`;
+function oneTile() {               // a copy that starts at what is on screen now, and how long it takes to come round
+  const t = makeTile(null), o = cur(), on = DEFS.filter(d => o.A[d.key].on).map(d => d.key); t.P = { ...o.P }; t.kind = "one"; t.name = oneName(); t.G = null; t.dirty = true;
+  for (const k of on) { const a = o.A[k], per = Math.max(.05, a.period); t.A[k] = { ...a, period: per, phase: ((a.phase + time / per) % 1 + 1) % 1 }; }
+  if (o.gro) { t.gro = growNew(o.gro.mode, 0, o.gro.rate); t.secs = growCycle(o.gro.mode) / o.gro.rate; t.moves = true; return t; }      // starts from the centre
+  const pers = on.map(k => t.A[k].period), top = Math.max(0, ...pers); t.secs = 0; t.moves = on.length > 0;
+  if (!on.some(k => t.A[k].wave === "drift")) for (let m = 1; m <= 8 && top * m <= 40 && !t.secs && t.moves; m++) if (pers.every(p => Math.abs(top * m / p - Math.round(top * m / p)) < .004)) t.secs = top * m;
+  if (!t.secs && t.moves && !on.some(k => t.A[k].wave === "drift")) { t.secs = top; for (const k of on) t.A[k].period = top / Math.round(top / t.A[k].period); }      // shorter ones retimed a little, so it closes
+  return t;                        // secs 0 = random drift, never comes round
+}
+document.getElementById("onePng").onclick = () => document.getElementById("pngTile").click();
+document.getElementById("oneSvg").onclick = () => document.getElementById("svgTile").click();
+document.getElementById("oneMp4").onclick = () => { const t = oneTile(); if (t.moves) { t.secs = t.secs || 10 * (tspeed || 1); batchRun(1, "", true, t); } };
+document.getElementById("oneHtml").onclick = () => {
+  const t = oneTile(), sp = tspeed > 0 ? tspeed : 1, A = {}; if (!t.moves) return;
+  for (const k in t.A) if (t.A[k].on) { const { lo, hi, wave, phase, period, k: shape } = t.A[k]; A[k] = { lo, hi, wave, k: shape, phase, period: period / sp }; }
+  const item = { num: oneName().slice(8), kind: "live", P: t.P, A, secs: t.secs ? t.secs / sp : 1e6, gro: t.gro ? { mode: t.gro.mode, rate: t.gro.rate * sp } : undefined };
+  const u = URL.createObjectURL(new Blob([sheetPage([item], { fg: look.fg, bg: look.bg, transparent: look.transparent, bggrid: look.bggrid }, SHEET_CSS, SHEET_CODE())], { type: "text/html" }));
+  download(oneName() + ".html", u); setTimeout(() => URL.revokeObjectURL(u), 60000);
+};
 const svgBlob = s => URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }));
-document.getElementById("svgTile").onclick = () => download(`fractal_tile${sel + 1}.svg`, svgBlob(svgDoc(1000, 1000, [svgGroup(cur(), 500, 500, 1000, "w")])));
+document.getElementById("svgTile").onclick = () => download(oneName() + ".svg", svgBlob(svgDoc(1000, 1000, [svgGroup(cur(), 500, 500, 1000, "w")])));
 document.getElementById("svgSheet").onclick = () => {
   const S = 1000, parts = tiles.map((t, i) => svgGroup(t, (i % 3 + 0.5) * S, (Math.floor(i / 3) + 0.5) * S, S, "w" + i));
   download("fractal_sheet.svg", svgBlob(svgDoc(3 * S, 3 * S, parts)));
 };
-// Whole cycles, sampled at fixed frame times. Keep preview settings untouched.
-function cyclePlan() {
-  const single = focusView();
-
-  const visible = single ? [tiles[sel]] : tiles;
-  if (visible.some(t => t.gro)) return "Growth is one-way. Choose a looping motion.";
-  const active = visible.flatMap(t => Object.values(t.A).filter(a => a.on));
-  if (!active.length) return "Choose a motion to record a cycle.";
-  if (active.some(a => a.wave === "drift")) return "Random drift has no cycle. Switch to a repeating wave.";
-  if (!(tspeed > 0)) return "Set motion speed above zero.";
-  const periods = active.map(a => Math.max(.05,a.period)), span = Math.max(...periods);
-  const frames = Math.max(2, Math.round(span * FPS / tspeed));
-  const sync = periods.some(p => Math.abs(span/p - Math.round(span/p)) > 1e-7);
-  return {single, span, frames, sync};
-}
-function updateLength() {
-  const p = cyclePlan(), invalid = typeof p === "string";
-  const msg = invalid ? p : (p.frames/FPS).toFixed(2) + " s total · 60 fps MP4" +
-    (p.sync ? " · Shorter motions retimed to whole repeats" : "");
-  if ($b("lengthHint").textContent !== msg) $b("lengthHint").textContent = msg;
-  $b("rec").disabled = invalid;
-}
-document.body.appendChild($b("rendering"));
-$b("rec").onclick = async () => {
-  const p = cyclePlan();
-  if (batch || rec || typeof p === "string") return;
-  if (!window.VideoEncoder) return alert("Cycle export needs WebCodecs. Open in Chrome or Edge.");
-  const dialog = $b("rendering"), chunks = [], canvas = document.createElement("canvas");
-  canvas.width = canvas.height = CLIP;
-  const c = canvas.getContext("2d"), n = p.frames;
-  let enc, avcC, error;
-  rec = {cancel:false};
-  dialog.oncancel = $b("discard").onclick = e => { e.preventDefault(); rec.cancel = true; };
+// all nine, one whole cycle (from the public v10): shorter motions are retimed so everything comes round together
+document.getElementById("rec").onclick = async () => {
+  if (batch || rec) return;
+  const sp = tspeed > 0 ? tspeed : 1, pers = tiles.flatMap(t => t.gro ? [clipSecs(t)] : DEFS.filter(d => t.A[d.key].on && t.A[d.key].wave !== "drift").map(d => Math.max(.05, t.A[d.key].period)));
+  if (!pers.length) { $b("batchMsg").textContent = "Nothing is moving"; return; }
+  const span = Math.max(...pers), fit = p => span / Math.round(span / p), n = Math.max(2, Math.round(span / sp * FPS)), conf = await clipConf(5e6);
+  if (!conf) { alert("Saving clips isn't supported in this browser."); return; }
+  const now = tiles, copy = tiles.map(t => {
+    const c = { P: { ...t.P }, A: structuredClone(t.A), G: null, dirty: true, intro: 0, flash: 0 };
+    for (const a of Object.values(c.A)) if (a.on && a.wave !== "drift") { const per = Math.max(.05, a.period); a.phase = ((a.phase + time / per) % 1 + 1) % 1; a.period = fit(per); }
+    if (t.gro) c.gro = growNew(t.gro.mode, Math.max(0, t.gro.t), growCycle(t.gro.mode) / fit(clipSecs(t)));
+    return c; });
+  const b = batch = { stop: false, skip: false, over: false, t: null, done() {} }, chunks = []; let avcC = null, err = null;
+  bc.width = bc.height = CLIP; $b("batchView").classList.add("open"); $b("batchSkip").style.display = "none"; $b("batchMsg").textContent = "";
+  const enc = new VideoEncoder({ error: e => err = e, output: (c, meta) => {
+    if (meta && meta.decoderConfig && meta.decoderConfig.description) { const d = meta.decoderConfig.description; avcC = new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength).slice(); }
+    const data = new Uint8Array(c.byteLength); c.copyTo(data); chunks.push({ data, key: c.type === "key" }); } });
+  let msg = "";
   try {
-    $b("progress").textContent = "Preparing cycle…";
-    dialog.showModal();
-    const sheet = tiles.map((t,i) => {
-      if (p.single && i !== sel) return null;
-      const A = structuredClone(t.A);
-      for (const a of Object.values(A)) if (a.on) {
-        const per = Math.max(.05,a.period);
-        a.phase = (a.phase + time/per) % 1;
-        a.period = p.span / Math.round(p.span/per);
-      }
-      return {P:{...t.P}, A, dirty:true};
-    });
-    enc = new VideoEncoder({error:e=>error=e, output:(chunk,meta)=>{
-      if (meta?.decoderConfig?.description) avcC = new Uint8Array(meta.decoderConfig.description).slice();
-      const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
-      chunks.push({data,key:chunk.type==="key"});
-    }});
-    enc.configure({codec:"avc1.64002A",width:CLIP,height:CLIP,framerate:FPS,bitrate:16e6,latencyMode:"realtime",avc:{format:"avc"}});
-    for (let i=0;i<n;) {
-      if (rec.cancel) return;
-      if (error) throw error;
-      $b("progress").textContent = "Recording · " + Math.floor(100*i/n) + "%";
-      await new Promise(requestAnimationFrame);
-      const start = performance.now();
-      while (!rec.cancel && i<n && enc.encodeQueueSize<6 && performance.now()-start<18) {
-        for (const t of sheet) if (t) batchStep(t,0,p.span*(i%p.frames)/p.frames);
-        drawSheet(c,CLIP,CLIP,CLIP/900,false,sheet,p.single);
-        const f = new VideoFrame(canvas,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});
-        try { enc.encode(f,{keyFrame:i%p.frames===0 || i%FPS===0}); } finally { f.close(); }
-        i++;
+    enc.configure(conf); const c = bc.getContext("2d");
+    for (let i = 0; i < n && !b.stop;) {
+      await new Promise(requestAnimationFrame); if (err) throw err;
+      $b("batchInfo").textContent = `All 9 · ${Math.floor(100 * i / n)}%`;
+      const t0 = performance.now();
+      while (i < n && !b.stop && enc.encodeQueueSize < 8 && performance.now() - t0 < 20) {
+        for (const t of copy) batchStep(t, i ? span / n : 0, span * i / n);
+        tiles = copy; try { c.setTransform(1, 0, 0, 1, 0, 0); drawSheet(c, CLIP, CLIP, CLIP / 900, false); } finally { tiles = now; }
+        const f = new VideoFrame(bc, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+        enc.encode(f, { keyFrame: i % FPS === 0 }); f.close(); i++;
       }
     }
-    await enc.flush();
-    if (rec.cancel) return;
-    if (!avcC || chunks.length!==n) throw Error("Incomplete encode. No file saved.");
-    download("fractal_cycle.mp4",URL.createObjectURL(mp4(chunks,avcC,CLIP)));
-  } catch(e) { alert("Cycle export failed. " + e.message); }
-  finally { if (enc && enc.state!=="closed") enc.close(); dialog.close(); rec=null; redraw=true; last=performance.now(); }
+    if (!b.stop) { await enc.flush(); if (err) throw err; const u = URL.createObjectURL(mp4(chunks, avcC, CLIP)); download("fractal_all9_cycle.mp4", u); setTimeout(() => URL.revokeObjectURL(u), 60000); msg = "1 saved"; }
+  } catch (e) { msg = "Not saved · " + e.message; }
+  if (enc.state !== "closed") enc.close();
+  $b("batchMsg").textContent = msg; $b("batchSkip").style.display = ""; batch = null; last = performance.now(); $b("batchView").classList.remove("open"); redraw = true;
 };
 
 // ---------------- persistence (per-browser convenience) ----------------
-const KEY = "fractal-sheet-v9";
-const stateObj = () => ({ sel, look, playing, tspeed, growMode, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M, lock: !!t.lock })) });
+const KEY = "fractal-sheet-v11";
+const stateObj = () => ({ sel, look, playing, tspeed, growMode, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M, gro: keepGro(t), lock: !!t.lock })) });
 function save() {
+  syncOne();
   try { localStorage.setItem(KEY, JSON.stringify(stateObj())); } catch (e) {}
 }
 function readHash() {
   try { return location.hash.length > 1 ? JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))) : null; } catch (e) { return null; }
 }
 document.getElementById("embedLink").onclick = async e => {
-  const s = stateObj(); s.playing = tiles.some(t => DEFS.some(d => t.A[d.key].on));
+  const s = stateObj(); s.playing = anyMotion();
   const url = location.href.split(/[?#]/)[0] + "?embed=1#" + btoa(unescape(encodeURIComponent(JSON.stringify(s))));
   try { await navigator.clipboard.writeText(url); e.target.textContent = "Copied ✓"; }
   catch (err) { prompt("Embed link:", url); }
@@ -1608,6 +1670,7 @@ function load() {
     if (Array.isArray(s.tiles) && s.tiles.length === 9) s.tiles.forEach((st, i) => {
       DEFS.forEach(d => { if (st.P && d.key in st.P) tiles[i].P[d.key] = st.P[d.key]; if (st.A && st.A[d.key]) Object.assign(tiles[i].A[d.key], st.A[d.key]); });
       tiles[i].lock = !!st.lock; if (st.B) tiles[i].B = st.B; if (st.M) tiles[i].M = st.M;
+      if (st.gro && GROW[st.gro.mode]) tiles[i].gro = growNew(st.gro.mode, s.playing ? 0 : GROW[st.gro.mode].up, +st.gro.rate || 1);
     });
     if (s.look) Object.assign(look, s.look);
     if (s.sel >= 0 && s.sel < 9) sel = s.sel;
@@ -1623,14 +1686,11 @@ document.getElementById("fg").value = look.fg; document.getElementById("bgc").va
 LOOK_IDS.forEach(k => document.getElementById(k).checked = look[k]);
 spR.value = spN.value = tspeed;
 buildUI(); syncAll(); setFocus(focused);
-if (!restored) {                  // first visit: the sheet draws itself in from the centre, then keeps growing
-  const now = performance.now();
-  tiles.forEach((t, i) => { t.intro = now + 200 + ring(i) * 180; });
-  motionAll("grow"); syncAll();
-} else if (growMode && !anyMotion()) { growAll(growMode); syncAll(); }   // a saved or embedded grow plays once
+if (!restored) {                  // first visit: all nine grow from nothing, centre tile first
+  growAll("branch"); syncAll();
+} else if (growMode && !anyMotion()) { growAll(growMode); syncAll(); }   // links and saves from before v11
 window.addEventListener("resize", resize); resize();
 requestAnimationFrame(frame);
 </script>
 </body>
 </html>
-
