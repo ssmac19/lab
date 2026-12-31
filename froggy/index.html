@@ -6,7 +6,7 @@
 <meta name="description" content="A deadpan frog with a clipboard for a mouth and a sticky hand for a tongue. Tap the flies.">
 <meta name="theme-color" content="#0a1314"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Froggy"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
-<!-- Made by build_toy.py from froggy_template.html and the motion in playground_v01.html. -->
+<!-- Made by build_toy.py from froggy_template.html and the motion and eyes in eyes_motion_v02.html. -->
 <style>
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0a1314; color: #fff; font: 16px/1.3 system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
@@ -32,7 +32,7 @@ const S = .62, BASE = [390, 706], ROOT = [0, -112];      // the frog's size and 
 // when each beat happens, as a share of the whole action
 const beats = (a, k) => a === 'get' ? { open: .10, hit: .30, pull: .34 + .16 * k.stick, home: .84 } : a === 'send' ? { open: .16, hit: .42, pull: .45 + .10 * k.stick, home: .84 } : { open: .30, hit: .30, pull: .40, home: .66 };
 const settle = k => 200 + 420 * k.jiggle;                // ms of leftover wobble after the action
-const total = k => k.time + settle(k);
+const total = k => k.time + Math.max(settle(k), 950);      // the eyes finish last
 
 function pose(action, ms, k, target) {
   const T = k.time, t = ms / T, b = beats(action, k), e = k.stretch, fade = 5.2 / settle(k);
@@ -109,14 +109,73 @@ function pose(action, ms, k, target) {
 
 
 // ---------- drawing ----------
+
 const NS = 'http://www.w3.org/2000/svg', stage = $('stage');
 const add = (tag, at, into) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); into.append(n); return n; };
 const set = (n, at) => { for (const k in at) n.setAttribute(k, at[k]); };
 const under = add('g', {}, stage), head = add('g', {}, stage), tongueG = add('g', {}, stage), top_ = add('g', {}, stage);
 // icon units, measured from between the feet: (256, 444) in copyhop-icon.svg is (0, 0) here
-const bumps = [-91, 91].map(x => ({ x, bump: add('circle', { cx: x, r: 54, fill: MINT }, head) }));
+const bumps = Object.fromEntries(['L', 'R'].map(s => [s, add('ellipse', { rx: 60, ry: 57, fill: MINT }, head)]));
 const skull = add('path', { fill: MINT }, head);
-bumps.forEach(b => b.pupil = add('ellipse', { cx: b.x, fill: DARK }, head));
+// ---------- eyes ----------
+// Each eye is a hood, a ball and a bottom lid. o moves the lids: -1 wide open, 0 heavy, .5 heavier, 1 clamped.
+const KEYS = [
+  [-1, [[-42,-16,13],[-27,-39,19],[2,-46,21],[29,-39,19],[48,-15,13]], [[-41,10,10],[-25,31,13],[2,38,14],[28,31,13],[46,10,10]], 0, 12],
+  [0, [[-41,-10,19],[-24,-26,31],[4,-32,35],[31,-24,31],[48,-6,20]], [[-39,16,13],[-21,29,18],[4,33,19],[28,27,18],[44,14,14]], 0, 16],
+  [.5, [[-41,-3,20],[-24,-16,33],[5,-20,38],[32,-11,33],[49,5,21]], [[-38,20,13],[-21,31,18],[4,34,19],[28,29,18],[44,19,14]], 9, 16],
+  [1, [[-41,4,20],[-24,-6,34],[5,-9,40],[32,-2,34],[49,11,21]], [[-38,13,14],[-21,19,21],[4,21,23],[28,19,21],[44,13,15]], 12, 16]];
+let soft = false, bold = true;      // looks: soft, flat, or flat and bold (Steve's pick)
+const REST = { L: 0, R: .5 };
+function lids(o) {
+  o = clamp(o, -1.15, 1.1); let i = 0; while (i < 2 && o > KEYS[i + 1][0]) i++;
+  const a = KEYS[i], b = KEYS[i + 1], t = (o - a[0]) / (b[0] - a[0]), m = (p, q) => p.map((v, j) => v.map((c, n) => mix(c, q[j][n], t)));
+  const drop = bold ? 3 * clamp(1 - Math.abs(o - .25) / .75) : 0;      // bold: bigger pupil, bottom lid a touch lower at rest
+  return { hood: m(a[1], b[1]), low: m(a[2], b[2]).map(([x, y, w]) => [x, y + drop, w]), y: mix(a[3], b[3], t) + drop, r: mix(a[4], b[4], t) * (bold ? 1.19 : 1) };
+}
+function curve(P, n = 6) {
+  const Q = [P[0], ...P, P[P.length - 1]], out = [];
+  for (let i = 1; i < Q.length - 2; i++) for (let j = 0; j < n; j++) { const u = j / n, [a, b, c, d] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]]; out.push(b.map((_, x) => .5 * (2 * b[x] + (c[x] - a[x]) * u + (2 * a[x] - 5 * b[x] + 4 * c[x] - d[x]) * u * u + (3 * b[x] - a[x] - 3 * c[x] + d[x]) * u * u * u))); }
+  out.push(P[P.length - 1]); return out;
+}
+const N1 = v => v.toFixed(1);
+function tube(C, dy = 0, thick = 1, slide = 0) {      // a roll of skin along a curve, round at both ends
+  const A = [], B = [], e = C.length - 1;
+  C.forEach(([x, y, w], i) => { const a = C[Math.max(0, i - 1)], b = C[Math.min(e, i + 1)], q = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / q, ny = (b[0] - a[0]) / q, h = Math.max(.5, w * thick / 2); y += dy + w * slide; A.push(N1(x + nx * h) + ' ' + N1(y + ny * h)); B.push(N1(x - nx * h) + ' ' + N1(y - ny * h)); });
+  B.reverse(); const r0 = N1(Math.max(.5, C[0][2] * thick / 2)), r1 = N1(Math.max(.5, C[e][2] * thick / 2));
+  return `M${A.join('L')}A${r1} ${r1} 0 0 0 ${B[0]}L${B.join('L')}A${r0} ${r0} 0 0 0 ${A[0]}Z`;
+}
+const LIGHT = '#dcffec', SHADE = '#2fa873', DEEP = '#12694a';
+const defs = add('defs', {}, stage);
+add('feGaussianBlur', { stdDeviation: 1.7 }, add('filter', { id: 'puff', x: '-20%', y: '-50%', width: '140%', height: '200%' }, defs));
+const clipper = id => add('clipPath', { id }, defs);
+function roll(into, id) {
+  const cast = add('g', {}, into), c1 = add('path', { fill: DEEP, opacity: .42 }, cast), c2 = add('path', { fill: SHADE, opacity: .45 }, cast);
+  const cut = add('path', {}, clipper(id)), body = add('path', {}, into), inside = add('g', { 'clip-path': `url(#${id})` }, into), g = add('g', {}, inside);
+  const dark = add('path', { fill: 'none', stroke: SHADE, 'stroke-width': 10, opacity: .7 }, g), lit = add('path', { fill: 'none', stroke: LIGHT, 'stroke-width': 9, opacity: .85 }, g);
+  const flat = add('path', { fill: MINT }, inside), mark = add('path', { fill: LIGHT }, into);
+  return P => {
+    const C = curve(P), d = tube(C); cut.setAttribute('d', d); body.setAttribute('d', d);
+    body.setAttribute('fill', soft ? MINT : '#5fe3a0'); g.style.display = c2.style.display = soft ? '' : 'none'; flat.style.display = mark.style.display = soft ? 'none' : '';
+    c1.setAttribute('d', tube(C, bold ? 6.3 : 5.4)); c1.setAttribute('fill', soft ? DEEP : bold ? '#1f8f5e' : SHADE); c1.setAttribute('opacity', soft ? .42 : 1);
+    if (soft) { cast.setAttribute('filter', 'url(#puff)'); g.setAttribute('filter', 'url(#puff)'); c2.setAttribute('d', tube(C, -2.7)); dark.setAttribute('d', tube(C, -2)); lit.setAttribute('d', tube(C, 4.5)); }
+    else { cast.removeAttribute('filter'); flat.setAttribute('d', tube(C, bold ? -6.3 : -5.4)); mark.setAttribute('d', tube(C.slice(8, 17), 0, .13, -.27)); }
+  };
+}
+function makeEye(side) {
+  const s = side === 'L' ? -1 : 1, skin = clipper('skin' + side), cutBump = add('ellipse', { rx: 60, ry: 57 }, skin), cutHead = add('path', {}, skin);
+  const wrap = add('g', { 'clip-path': `url(#skin${side})` }, head), g = add('g', {}, wrap), ballCut = add('path', {}, clipper('ball' + side));
+  const ball = add('g', { 'clip-path': `url(#ball${side})` }, g); add('rect', { x: -70, y: -70, width: 140, height: 140, fill: '#fbf8ff' }, ball);
+  const pupil = add('circle', { fill: DARK }, ball), low = roll(g, 'low' + side), hood = roll(g, 'hood' + side), bump = bumps[side];
+  return (e, up, skullPath) => {
+    const y = -333 + up + e.y, L = lids(e.o), size = bold ? 1.04 : .94, at = { cx: s * 90, cy: y - 7 };
+    set(bump, at); set(cutBump, at); cutHead.setAttribute('d', skullPath);
+    g.setAttribute('transform', `translate(${s * 89} ${y}) scale(${s * size * e.s} ${size * e.s}) rotate(${side === 'R' ? 4 : 0})`);
+    ballCut.setAttribute('d', 'M' + curve(L.hood).concat(curve(L.low).reverse()).map(q => N1(q[0]) + ' ' + N1(q[1])).join('L') + 'Z');
+    ball.style.display = e.o > .93 ? 'none' : '';
+    set(pupil, { cx: s * e.gx, cy: L.y + e.gy, r: L.r }); low(L.low); hood(L.hood);
+  };
+}
+const eyes = { L: makeEye('L'), R: makeEye('R') };
 const mouth = add('rect', { x: -146, y: -256, width: 292, rx: 24, fill: DARK }, head);
 const page = add('g', {}, head), sheetBack = add('rect', { x: -125, y: -236, width: 250, rx: 12, fill: PAPER }, page);
 const lines = [[-169, 90], [-126, 90], [-84, 23]].map(([y, x2]) => add('path', { d: `M-90 ${y}H${x2}`, stroke: DARK, 'stroke-width': 16, 'stroke-linecap': 'round' }, page));
@@ -129,13 +188,58 @@ const paper = add('g', {}, stage);
 add('rect', { x: -39, y: -49, width: 78, height: 98, rx: 8, fill: PAPER, stroke: DARK, 'stroke-width': 14, 'paint-order': 'stroke' }, paper);
 add('path', { d: 'M-22 -22H22M-22 0H22M-22 22H4', stroke: DARK, 'stroke-width': 8, 'stroke-linecap': 'round' }, paper);
 
-function draw(p, blink = 1) {
+// ---------- what the eyes do ----------
+const snapE = t => 1 - (1 - t) ** 4, slamE = t => t ** 3, slowE = t => t * t * (3 - 2 * t);
+function track(ms, K) { let v = K[0][1]; for (let i = 1; i < K.length; i++) { const [t, to, ease] = K[i], from = K[i - 1]; if (ms < from[0]) break; const u = clamp((ms - from[0]) / Math.max(1, t - from[0])); v = mix(from[1], to, (ease || slowE)(u)); } return v; }
+const still_ = side => ({ o: REST[side], gx: -8, gy: 0, y: 0, s: 1 });
+function act(action, ms, k, target, side) {
+  const e = still_(side); if (!action) return e;
+  const T = k.time, b = beats(action, k), O = b.open * T, X = b.hit * T, H = b.home * T, r = REST[side], late = side === 'R', p = pose(action, ms, k, target);
+  const j = ms > H ? Math.exp(-(ms - H) / 110) * Math.sin((ms - H) / 1000 * 11 * 6.283) * .16 * k.stretch : 0;
+  let look = 0, tx = p.u[0] * 12, ty = p.u[1] * 10;
+  if (action === 'get') {
+    // sees it, lids fly open, tongue goes, everything clamps on the hit, both eyes push the food down, up they come one at a time
+    const P = H + (late ? 310 : 190);
+    e.o = track(ms, [[0, r], [O * .35, r], [O + 8, -1.1, snapE], [H - 48, -.95], [H - 4, 1.1, slamE], [P - 25, 1], [P + 60, -.35, snapE], [P + 190, -.2], [P + 610, r]]);
+    e.y = track(ms, [[0, 0], [H + 45, 0], [H + 115, 27, snapE], [P - 30, 27], [P + 45, -10, snapE], [P + 125, 4], [P + 200, 0]]);
+    look = track(ms, [[0, 0], [O * .7, 1, snapE], [H - 60, 1], [H, 0]]);
+    if (ms > P) { e.gx = track(ms, [[P, 0], [P + 330, 0], [P + 420, -8, snapE]]); }
+  } else if (action === 'send') {
+    // peeks down at its own page, lets go, watches it leave
+    const P = H + (late ? 175 : 100);
+    e.o = track(ms, [[0, r], [O * .6, .35], [O + 10, -.7, snapE], [X, -1.05], [H - 45, -.8], [H - 4, .95, slamE], [P - 20, .95], [P + 60, -.4, snapE], [P + 330, -.3], [P + 740, r]]);
+    look = track(ms, [[0, 0], [O, 0], [O + 25, 1, snapE], [H - 40, 1], [H, 0], [P, 0], [P + 50, 1, snapE], [P + 370, 1], [P + 470, 0, snapE]]);
+    if (ms < O) e.gy = track(ms, [[0, 0], [O * .5, 11, snapE], [O, 6]]);
+  } else {
+    // holds it in with both eyes shut, ptoo, then one unimpressed look after it
+    const w = late ? 60 : 0;
+    e.o = track(ms, [[0, r], [O * .45, 1], [O - 5, 1.1], [O + 28, -1.1, snapE], [H, -.75], [H + 110 + w, -.45], [H + 330 + w, .1], [H + 760 + w, r]]);
+    look = track(ms, [[0, 0], [O, 1], [H + 400, 1], [H + 490, 0, snapE]]);
+  }
+  e.gx = mix(e.gx, tx, look); e.gy = mix(e.gy, ty, look); e.o += e.o > -.5 ? j : 0;
+  e.s = 1 + clamp((p.eye - 1) * .12, -.05, .12); e.y += clamp(p.eyeLag, -26, 26) * .6;
+  return e;
+}
+// left alone: slow uneven blinks, a look around, and now and then it nearly nods off
+let mood = null;
+function idleEyes(now) {
+  const out = { L: still_('L'), R: still_('R') };
+  if (!mood) return out; const t = now - mood.at; if (t > mood.long) { mood = null; return out; }
+  for (const s of ['L', 'R']) { const e = out[s], r = REST[s], d = s === 'R' ? 45 : 0;
+    if (mood.kind === 'blink') e.o = track(t, [[0, r], [d, r], [d + 90, 1.05], [d + 150, 1], [d + 420, r]]);
+    if (mood.kind === 'look') { e.gx = track(t, [[0, -8], [90, 10, snapE], [900, 10], [990, -8, snapE]]); e.o = track(t, [[0, r], [120, r - .25], [900, r - .2], [1300, r]]); }
+    if (mood.kind === 'nod') { e.o = track(t, [[0, r], [1500 + d * 4, .93], [2100, 1.02], [2140, 1.02], [2200, -.8, snapE], [2500, -.6], [3300, r]]); e.y = track(t, [[0, 0], [2100, 9], [2190, -7, snapE], [2330, 0]]); e.gy = track(t, [[0, 0], [1500, 5], [2140, 5], [2200, 0, snapE]]); }
+  }
+  return out;
+}
+
+function draw(p, E) {
   const drop = 40 * p.jaw, rad = p.lean * Math.PI / 180;
   set(head, { transform: `translate(${BASE[0] + p.x} ${BASE[1] + p.y}) skewX(${-p.lean}) scale(${S * p.sx} ${S * p.sy})` });
   // the jaw opens upward: the feet stay put and the face rides up
   const up = -drop;
   skull.setAttribute('d', `M-77 ${-345 + up}H77A100 100 0 0 1 177 ${-245 + up}V-66A66 66 0 0 1 111 0H-111A66 66 0 0 1 -177 -66V${-245 + up}A100 100 0 0 1 -77 ${-345 + up}Z`);
-  bumps.forEach(b => { const y = -323 + up + p.eyeLag; set(b.bump, { cy: y, r: 54 * (1 + (p.eye - 1) * .18) }); set(b.pupil, { cy: y - 2, rx: 26 * p.eye, ry: Math.max(3, 26 * p.eye * blink) }); });
+  const skullPath = skull.getAttribute('d'); for (const s of ['L', 'R']) eyes[s](E[s], up, skullPath);
   set(mouth, { y: -256 + up, height: 229 + drop });
   const shown = clamp(p.page ?? 1 - p.open), h = (189 + drop) * shown;
   page.style.display = shown > .02 ? '' : 'none';
@@ -222,11 +326,12 @@ const place = (f, now, x = f.x, y = f.y) => {
 };
 
 // ---------- the tongue ----------
-let shot = null, queued = null, idle = 0, blinkAt = 3000, before = 0, dirty = true;
+let shot = null, queued = null, idle = 0, blinkAt = 3000, before = 0;
+const gaze = { L: [-8, 0], R: [-8, 0] };      // left alone, each eye follows the nearest fly
 function shoot(x, y) {
   const b = beats('get', k);
   if (shot && shot.ms < b.home * k.time) { queued = [x, y]; return; }      // one tongue: the last tap goes next
-  shot = { at: [clamp(x, 10, W - 10), Math.min(y, BASE[1] - 40)], ms: 0, hit: false, home: false, caught: [] };
+  mood = null; shot = { at: [clamp(x, 10, W - 10), Math.min(y, BASE[1] - 40)], ms: 0, hit: false, home: false, caught: [] };
 }
 function frame(now) {
   const dt = Math.min(now - before, 50) / 1000; before = now; idle += dt;
@@ -239,7 +344,9 @@ function frame(now) {
     }
     const p = pose('get', shot.ms, k, shot.at); p.sheet = null;
     if (shot.hit && !shot.caught.length) p.eye = mix(p.eye, 1, .6);
-    const out = draw(p);
+    const E = {};
+    for (const s of ['L', 'R']) { const e = E[s] = act('get', shot.ms, k, shot.at, s), q = clamp(shot.ms / 40); e.gx = mix(gaze[s][0], e.gx, q); e.gy = mix(gaze[s][1], e.gy, q); if (shot.hit && !shot.caught.length) e.y *= .25; if (q === 1) gaze[s] = [e.gx, e.gy]; }
+    const out = draw(p, E);
     if (!shot.home) for (const f of shot.caught) place(f, now, out.tip[0] + f.off[0], out.tip[1] + f.off[1]);
     if (!shot.home && shot.ms >= b.home * k.time) {
       shot.home = true; for (const f of shot.caught) { f.el.remove(); flies.splice(flies.indexOf(f), 1); }
@@ -247,11 +354,13 @@ function frame(now) {
       for (let i = flies.length; i < few; i++) setTimeout(() => flies.length < few && spawn(), rnd(300, 1500));
       if (queued) { const q = queued; queued = null; shot = null; shoot(...q); }
     }
-    if (shot && shot.ms >= total(k)) { shot = null; dirty = true; }
-  } else if (dirty || now > blinkAt) {
-    const d = now - blinkAt, lid = d < 0 ? 1 : d < 45 ? 1 - d / 45 : d < 110 ? (d - 45) / 65 : 1;
-    draw(pose(null, 0, k, none), lid); dirty = false;
-    if (d >= 110) blinkAt = now + rnd(3000, 8000);
+    if (shot && shot.ms >= total(k)) { shot = null; blinkAt = now + rnd(2500, 6000); }
+  } else {
+    if (!mood && now > blinkAt && !still.matches) { mood = Math.random() < .88 ? { kind: 'blink', at: now, long: 480 } : { kind: 'nod', at: now, long: 3320 }; blinkAt = now + mood.long + rnd(2500, 7000); }
+    const E = idleEyes(now), eyeY = BASE[1] - 340 * S; let near = null, best = 1e9;
+    for (const f of flies) { const d = Math.hypot(f.x - BASE[0], f.y - eyeY); if (d < best) { best = d; near = f; } }
+    for (const s of ['L', 'R']) { const x = BASE[0] + (s === 'L' ? -1 : 1) * 89 * S, d = near ? Math.hypot(near.x - x, near.y - eyeY) || 1 : 1, to = near ? [(near.x - x) / d * 13, (near.y - eyeY) / d * 9] : [-8, 0], q = clamp(dt * 9); gaze[s][0] = mix(gaze[s][0], to[0], q); gaze[s][1] = mix(gaze[s][1], to[1], q); E[s].gx = gaze[s][0]; E[s].gy += gaze[s][1]; }
+    draw(pose(null, 0, k, none), E);
   }
   // left alone, it feeds itself
   if (idle > 5 && !shot && !still.matches) { const f = flies.filter(f => f.x > 30 && f.x < W - 30 && f.y > 30)[0]; if (f) shoot(f.x + f.vx * .1, f.y + f.vy * .1); idle = rnd(1.5, 3.8); }
@@ -280,9 +389,9 @@ $('full').onclick = async () => {
   look(true); try { await go.call(root_); } catch { /* the page view is already on */ }
 };
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => look(isFull()));
-addEventListener('resize', () => { fit(); dirty = true; });
+addEventListener('resize', () => { fit(); });
 fit(); score(); for (let i = 0; i < few; i++) spawn(rnd(60, W - 60), rnd(100, H * .5));
-draw(pose(null, 0, k, none)); flies.forEach(f => place(f, 0));
+draw(pose(null, 0, k, none), { L: still_('L'), R: still_('R') }); flies.forEach(f => place(f, 0));
 requestAnimationFrame(now => { before = now; frame(now); });
 </script>
 </body>
