@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Copy Hop, frog motion builder</title>
+<meta name="description" content="A frog with a clipboard for a mouth and a sticky hand for a tongue. The builder used to find the motion for Copy Hop, a small personal app that hops the clipboard between devices.">
+<!-- Standalone: not connected to the app, moves no clipboard. Every frame comes from pose(action, ms, settings), so it can be scrubbed. -->
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #111; color: #fff; font: 16px/1.4 system-ui, sans-serif; }
+main { width: min(1040px, 100%); margin: auto; padding: max(12px, env(safe-area-inset-top)) 16px 32px; display: grid; gap: 16px; }
+@media (min-width: 820px) { main { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; } }
+#stage { display: block; width: 100%; max-height: 62vh; background: #0a1314; border-radius: 16px; cursor: crosshair; touch-action: manipulation; }
+@media (min-width: 820px) { #stage { max-height: 86vh; } }
+.row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+button { font: inherit; font-weight: 700; color: #fff; background: #2b2b2b; border: 0; border-radius: 12px; padding: 8px 10px; min-height: 46px; cursor: pointer; }
+button:is(:hover, :focus-visible) { background: #444; }
+button[aria-pressed=true] { background: #fff; color: #111; }
+#acts button { min-height: 64px; font-size: 19px; background: #7ef0a8; color: #111; }
+#acts button:nth-child(2) { background: #b69cff; }
+#acts button:nth-child(3) { background: #ddd; }
+#acts button:is(:hover, :focus-visible) { background: #fff; }
+#side { display: grid; gap: 14px; }
+h1 { font-size: 20px; margin: 0; } h1 small { font-weight: 400; font-size: 15px; color: #bbb; }
+label { display: grid; grid-template-columns: 70px 1fr 62px; gap: 10px; align-items: center; min-height: 34px; }
+output { text-align: right; color: #bbb; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: #7ef0a8; }
+#info { margin: 0; color: #bbb; }
+#sizes { display: flex; gap: 14px; align-items: center; }
+#sizes img { display: block; }
+</style>
+</head>
+<body>
+<main>
+<svg id="stage" viewBox="0 0 780 760" role="img" aria-label="The frog. Click anywhere to move the paper."></svg>
+<div id="side">
+  <h1>Copy Hop <small>frog motion builder v02</small></h1>
+  <div class="row" id="acts"><button data-a="get">Get</button><button data-a="send">Send</button><button data-a="toss">Toss</button></div>
+  <div class="row" id="styles"></div>
+  <div class="row" id="speeds"><button data-s="1">Real speed</button><button data-s=".25">1/4</button><button data-s=".1">1/10</button><button id="loop" aria-pressed="false">Loop</button></div>
+  <div id="knobs"></div>
+  <label>Scrub<input id="scrub" type="range" min="0" max="1" step=".001" value="0"><output id="ms"></output></label>
+  <p id="info"></p>
+  <button id="copy">Copy settings</button>
+  <div id="sizes"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4NCjxnIGZpbGw9IiM3ZmY4YjIiPjxjaXJjbGUgY3g9IjE2NSIgY3k9IjEyMSIgcj0iNTQiLz48Y2lyY2xlIGN4PSIzNDciIGN5PSIxMjEiIHI9IjU0Ii8+DQo8cGF0aCBkPSJNMTc5IDk5SDMzM0ExMDAgMTAwIDAgMCAxIDQzMyAxOTlWMzc4QTY2IDY2IDAgMCAxIDM2NyA0NDRIMTQ1QTY2IDY2IDAgMCAxIDc5IDM3OFYxOTlBMTAwIDEwMCAwIDAgMSAxNzkgOTlaIi8+PC9nPg0KPGcgZmlsbD0iIzBiMTIxNiI+PGNpcmNsZSBjeD0iMTY1IiBjeT0iMTE5IiByPSIyNiIvPjxjaXJjbGUgY3g9IjM0NyIgY3k9IjExOSIgcj0iMjYiLz48cmVjdCB4PSIxMTAiIHk9IjE4OCIgd2lkdGg9IjI5MiIgaGVpZ2h0PSIyMjkiIHJ4PSIyNCIvPjwvZz4NCjxyZWN0IHg9IjEzMSIgeT0iMjA4IiB3aWR0aD0iMjUwIiBoZWlnaHQ9IjE4OSIgcng9IjEyIiBmaWxsPSIjZWFkZmZjIi8+DQo8cGF0aCBkPSJNMTY2IDI3NUgzNDZNMTY2IDMxOEgzNDZNMTY2IDM2MEgyNzkiIHN0cm9rZT0iIzBiMTIxNiIgc3Ryb2tlLXdpZHRoPSIxNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yMTIgMTkxSDIyNkEzMCAzMCAwIDAgMSAyODYgMTkxSDMwMEExNCAxNCAwIDAgMSAzMTQgMjA1VjIwOUExMiAxMiAwIDAgMSAzMDIgMjIxSDIxMEExMiAxMiAwIDAgMSAxOTggMjA5VjIwNUExNCAxNCAwIDAgMSAyMTIgMTkxWiIgZmlsbD0iI2I5N2ZmNyIgc3Ryb2tlPSIjMGIxMjE2IiBzdHJva2Utd2lkdGg9IjQwIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIi8+DQo8Y2lyY2xlIGN4PSIyNTYiIGN5PSIxOTEiIHI9IjEzIiBmaWxsPSIjMGIxMjE2Ii8+DQo8L3N2Zz4NCg==" width="96" height="96" alt="Icon at 96 pixels"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4NCjxnIGZpbGw9IiM3ZmY4YjIiPjxjaXJjbGUgY3g9IjE2NSIgY3k9IjEyMSIgcj0iNTQiLz48Y2lyY2xlIGN4PSIzNDciIGN5PSIxMjEiIHI9IjU0Ii8+DQo8cGF0aCBkPSJNMTc5IDk5SDMzM0ExMDAgMTAwIDAgMCAxIDQzMyAxOTlWMzc4QTY2IDY2IDAgMCAxIDM2NyA0NDRIMTQ1QTY2IDY2IDAgMCAxIDc5IDM3OFYxOTlBMTAwIDEwMCAwIDAgMSAxNzkgOTlaIi8+PC9nPg0KPGcgZmlsbD0iIzBiMTIxNiI+PGNpcmNsZSBjeD0iMTY1IiBjeT0iMTE5IiByPSIyNiIvPjxjaXJjbGUgY3g9IjM0NyIgY3k9IjExOSIgcj0iMjYiLz48cmVjdCB4PSIxMTAiIHk9IjE4OCIgd2lkdGg9IjI5MiIgaGVpZ2h0PSIyMjkiIHJ4PSIyNCIvPjwvZz4NCjxyZWN0IHg9IjEzMSIgeT0iMjA4IiB3aWR0aD0iMjUwIiBoZWlnaHQ9IjE4OSIgcng9IjEyIiBmaWxsPSIjZWFkZmZjIi8+DQo8cGF0aCBkPSJNMTY2IDI3NUgzNDZNMTY2IDMxOEgzNDZNMTY2IDM2MEgyNzkiIHN0cm9rZT0iIzBiMTIxNiIgc3Ryb2tlLXdpZHRoPSIxNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yMTIgMTkxSDIyNkEzMCAzMCAwIDAgMSAyODYgMTkxSDMwMEExNCAxNCAwIDAgMSAzMTQgMjA1VjIwOUExMiAxMiAwIDAgMSAzMDIgMjIxSDIxMEExMiAxMiAwIDAgMSAxOTggMjA5VjIwNUExNCAxNCAwIDAgMSAyMTIgMTkxWiIgZmlsbD0iI2I5N2ZmNyIgc3Ryb2tlPSIjMGIxMjE2IiBzdHJva2Utd2lkdGg9IjQwIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIi8+DQo8Y2lyY2xlIGN4PSIyNTYiIGN5PSIxOTEiIHI9IjEzIiBmaWxsPSIjMGIxMjE2Ii8+DQo8L3N2Zz4NCg==" width="48" height="48" alt="Icon at 48 pixels"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4NCjxnIGZpbGw9IiM3ZmY4YjIiPjxjaXJjbGUgY3g9IjE2NSIgY3k9IjEyMSIgcj0iNTQiLz48Y2lyY2xlIGN4PSIzNDciIGN5PSIxMjEiIHI9IjU0Ii8+DQo8cGF0aCBkPSJNMTc5IDk5SDMzM0ExMDAgMTAwIDAgMCAxIDQzMyAxOTlWMzc4QTY2IDY2IDAgMCAxIDM2NyA0NDRIMTQ1QTY2IDY2IDAgMCAxIDc5IDM3OFYxOTlBMTAwIDEwMCAwIDAgMSAxNzkgOTlaIi8+PC9nPg0KPGcgZmlsbD0iIzBiMTIxNiI+PGNpcmNsZSBjeD0iMTY1IiBjeT0iMTE5IiByPSIyNiIvPjxjaXJjbGUgY3g9IjM0NyIgY3k9IjExOSIgcj0iMjYiLz48cmVjdCB4PSIxMTAiIHk9IjE4OCIgd2lkdGg9IjI5MiIgaGVpZ2h0PSIyMjkiIHJ4PSIyNCIvPjwvZz4NCjxyZWN0IHg9IjEzMSIgeT0iMjA4IiB3aWR0aD0iMjUwIiBoZWlnaHQ9IjE4OSIgcng9IjEyIiBmaWxsPSIjZWFkZmZjIi8+DQo8cGF0aCBkPSJNMTY2IDI3NUgzNDZNMTY2IDMxOEgzNDZNMTY2IDM2MEgyNzkiIHN0cm9rZT0iIzBiMTIxNiIgc3Ryb2tlLXdpZHRoPSIxNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQo8cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yMTIgMTkxSDIyNkEzMCAzMCAwIDAgMSAyODYgMTkxSDMwMEExNCAxNCAwIDAgMSAzMTQgMjA1VjIwOUExMiAxMiAwIDAgMSAzMDIgMjIxSDIxMEExMiAxMiAwIDAgMSAxOTggMjA5VjIwNUExNCAxNCAwIDAgMSAyMTIgMTkxWiIgZmlsbD0iI2I5N2ZmNyIgc3Ryb2tlPSIjMGIxMjE2IiBzdHJva2Utd2lkdGg9IjQwIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBwYWludC1vcmRlcj0ic3Ryb2tlIi8+DQo8Y2lyY2xlIGN4PSIyNTYiIGN5PSIxOTEiIHI9IjEzIiBmaWxsPSIjMGIxMjE2Ii8+DQo8L3N2Zz4NCg==" width="24" height="24" alt="Icon at 24 pixels"></div>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id), DARK = '#0b1216', MINT = '#7ff8b2', LAV = '#b97ff7', PAPER = '#eadffc';
+const STYLES = {
+  'Zippy':       { time: 320, stretch: .75, stick: .25, jiggle: .3 },
+  'Rubber band': { time: 390, stretch: 1.1, stick: .5,  jiggle: .6 },
+  'Sticky hand': { time: 450, stretch: 1.5, stick: .9,  jiggle: 1 },
+};
+const KNOBS = { time: ['Time', 250, 600, 10, v => v + ' ms'], stretch: ['Stretch', 0, 2, .05, v => (+v).toFixed(2)], stick: ['Stick', 0, 1, .05, v => (+v).toFixed(2)], jiggle: ['Jiggle', 0, 1.5, .05, v => (+v).toFixed(2)] };
+
+// ---------- motion ----------
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const part = (t, a, b) => clamp((t - a) / (b - a)), outExpo = t => t >= 1 ? 1 : 1 - 2 ** (-9 * t);
+const S = .62, BASE = [390, 706], ROOT = [0, -112];      // the frog's size and feet; the tongue's root measured from the feet, in icon units
+// when each beat happens, as a share of the whole action
+const beats = (a, k) => a === 'get' ? { open: .10, hit: .30, pull: .34 + .16 * k.stick, home: .84 } : a === 'send' ? { open: .16, hit: .42, pull: .45 + .10 * k.stick, home: .84 } : { open: .30, hit: .30, pull: .40, home: .66 };
+const settle = k => 200 + 420 * k.jiggle;                // ms of leftover wobble after the action
+const total = k => k.time + settle(k);
+
+function pose(action, ms, k, target) {
+  const T = k.time, t = ms / T, b = beats(action, k), e = k.stretch, fade = 5.2 / settle(k);
+  const boing = (at, amp, hz) => { const d = ms - at * T; return d <= 0 ? 0 : amp * Math.exp(-d * fade) * Math.sin(d / 1000 * hz * 2 * Math.PI); };
+  const mouth0 = [BASE[0], BASE[1] + ROOT[1] * S], dx = target[0] - mouth0[0], dy = target[1] - mouth0[1], far = Math.hypot(dx, dy) || 1, u = [dx / far, dy / far];
+  const p = { sx: 1, sy: 1, x: 0, y: 0, lean: 0, open: 0, jaw: 0, eye: 1, eyeLag: 0, clip: 0, reach: 0, wave: 0, phase: 0, splat: 0, sheet: null, u, far };
+  if (!action) { if (target.show !== false) p.sheet = { x: target[0], y: target[1], s: 1, r: 8 }; return p; }
+
+  const crouch = Math.sin(Math.PI * part(t, 0, b.open * 1.25));          // the little load-up before anything leaves
+  const squash = v => { p.sy *= 1 - v; p.sx *= 1 + v * .8; };
+  const shut = part(t, b.home - .02, b.home + (action === 'toss' ? .13 : .05));      // the paper slams in, no empty mouth
+  p.open = part(t, b.open * .35, b.open) * (1 - shut);
+  p.jaw = p.open * 1 + boing(b.home, -.35 * e, 9);
+
+  if (action === 'toss') {
+    // cheeks fill, ptoo, recoil
+    const puff = Math.sin(Math.PI / 2 * part(t, 0, b.open)) * (1 - part(t, b.open, b.open + .05));
+    p.open = part(t, b.open - .07, b.open) * (1 - shut);
+    p.jaw = p.open * .7;
+    p.sx *= 1 + .16 * e * puff; p.sy *= 1 - .10 * e * puff;
+    p.lean = 9 * e * puff + boing(b.open, -20 * e, 6);
+    p.x = 26 * e * puff + boing(b.open, 50 * e, 6);
+    squash(boing(b.open, -.24 * e, 8)); squash(boing(b.home, .10 * e, 9));
+    p.eye = 1 - .3 * puff + boing(b.open, .5 * e, 7);
+    p.eyeLag = boing(b.open, 16 * e, 8);
+    p.clip = boing(b.open, 20 * e, 11);
+    // a short raspberry of tongue goes with it
+    p.u = [-.93, -.37];
+    p.reach = 150 * (.6 + .4 * e) * outExpo(part(t, b.open, b.open + .08)) * (1 - part(t, b.pull, b.home) ** 2);
+    p.wave = 16 * e * p.open * (1 - part(t, b.pull, b.home)); p.phase = ms / 9;
+    const f = (t - b.open) * T / 1000;
+    if (f < 0) p.sheet = t > .1 ? { inMouth: true, s: mix(1.25, .75, part(t, .1, b.open)), r: 0, x: 0, y: 0 } : null;
+    else p.sheet = { x: mouth0[0] - 3300 * f, y: mouth0[1] - 1500 * f + 5200 * f * f, s: .75, r: -2600 * f, long: 1.35 };
+    p.page = t < .1 ? 1 - part(t, .04, .1) : shut;
+    return p;
+  }
+
+  squash(.13 * e * crouch);
+  const over = 26 * e, out = part(t, b.open, b.hit), back = part(t, b.pull, b.home);
+  const stretchOut = outExpo(out);
+  const snap = back ** mix(2.2, 4, clamp(e / 1.5));                      // hangs on, hangs on, then it's gone
+  const hang = part(t, b.hit, b.pull);
+  if (t >= b.open && t < b.home) {
+    p.reach = (far + over * Math.sin(Math.PI * hang) * (action === 'send' ? 2.2 : 1)) * stretchOut * (1 - snap);
+    // floppy on the way out, tight while it pulls, whipping on the way home
+    p.wave = e * (34 * Math.sin(Math.PI * out) + 15 * Math.sin(Math.PI * hang) + 30 * Math.sin(Math.PI * snap) * (action === 'send' ? 1.5 : .8));
+    p.phase = ms / (action === 'send' ? 17 : 21);
+  }
+  // the head gets dragged after its own tongue, then hit by what comes home
+  const tug = (Math.sin(Math.PI * Math.min(out, 1)) * .35 + (action === 'get' ? 1 : .45) * Math.sin(Math.PI * clamp(back * .85 + hang * .15))) * (t < b.home ? 1 : 0);
+  p.x += p.u[0] * 44 * e * tug; p.lean += p.u[0] * 9 * e * tug;
+  p.sy *= 1 + .20 * e * tug * Math.max(0, -p.u[1]); p.sx *= 1 - .11 * e * tug;
+  const hard = action === 'get' ? 1 : .7;
+  squash(boing(b.home, .40 * e * hard, 7.5));
+  p.x += boing(b.home, -p.u[0] * 34 * e * hard, 6.5); p.lean += boing(b.home, -p.u[0] * 10 * e * hard, 5.5);
+  p.y = Math.min(0, boing(b.home + .06, -34 * e * hard, 5));
+  p.eye = 1 + .12 * tug + Math.max(-.25, boing(b.home, 1.0 * Math.min(e, 1.4) * hard, 5));
+  p.eyeLag = -14 * e * tug + boing(b.home, 30 * e * hard, 7);
+  p.clip = boing(b.home, 24 * e * hard, 10);
+  p.splat = Math.sin(Math.PI * part(t, b.hit - .02, b.hit + .10));
+
+  if (action === 'get') {
+    p.page = t < b.open ? 1 - p.open : shut;
+    if (t < b.hit) p.sheet = { x: target[0], y: target[1], s: 1, r: 8 };
+    else if (t < b.home) p.sheet = { onTip: true, s: 1 + .25 * p.splat + 1.1 * part(snap, .55, 1), r: 8 + back * -40, long: 1 + .55 * e * Math.sin(Math.PI * snap) };
+  } else {
+    p.page = t < b.open ? 1 - part(t, .02, b.open * .7) : shut;
+    if (t < b.open) p.sheet = t > .05 ? { inMouth: true, s: mix(1.5, .9, part(t, .05, b.open)), r: 0, x: 0, y: 0 } : null;
+    else if (t < b.hit) p.sheet = { onTip: true, s: 1, r: -14 * out, long: 1.25 };
+    else { const f = (t - b.hit) * T / 1000, v = 2300 + 700 * e; p.sheet = { x: target[0] + u[0] * v * f, y: target[1] + u[1] * v * f, s: 1, r: -14 + 900 * f, long: 1.2 }; }
+  }
+  return p;
+}
+
+// ---------- drawing ----------
+const NS = 'http://www.w3.org/2000/svg', stage = $('stage');
+const add = (tag, at, into) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); into.append(n); return n; };
+const set = (n, at) => { for (const k in at) n.setAttribute(k, at[k]); };
+const under = add('g', {}, stage), head = add('g', {}, stage), tongueG = add('g', {}, stage), top_ = add('g', {}, stage);
+// icon units, measured from between the feet: (256, 444) in copyhop-icon.svg is (0, 0) here
+const bumps = [-91, 91].map(x => ({ x, bump: add('circle', { cx: x, r: 54, fill: MINT }, head) }));
+const skull = add('path', { fill: MINT }, head);
+bumps.forEach(b => b.pupil = add('ellipse', { cx: b.x, fill: DARK }, head));
+const mouth = add('rect', { x: -146, y: -256, width: 292, rx: 24, fill: DARK }, head);
+const page = add('g', {}, head), sheetBack = add('rect', { x: -125, y: -236, width: 250, rx: 12, fill: PAPER }, page);
+const lines = [[-169, 90], [-126, 90], [-84, 23]].map(([y, x2]) => add('path', { d: `M-90 ${y}H${x2}`, stroke: DARK, 'stroke-width': 16, 'stroke-linecap': 'round' }, page));
+const clip = add('g', {}, head);
+add('path', { d: 'M-44 -253H-30A30 30 0 0 1 30 -253H44A14 14 0 0 1 58 -239V-235A12 12 0 0 1 46 -223H-46A12 12 0 0 1 -58 -235V-239A14 14 0 0 1 -44 -253Z', fill: LAV, stroke: DARK, 'stroke-width': 40, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, clip);
+add('circle', { cx: 0, cy: -253, r: 13, fill: DARK }, clip);
+const tongue = add('path', { fill: LAV, stroke: DARK, 'stroke-width': 14, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, tongueG);
+const shine = add('path', { fill: 'none', stroke: '#e3c8ff', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: .8 }, tongueG);
+const paper = add('g', {}, stage);
+add('rect', { x: -39, y: -49, width: 78, height: 98, rx: 8, fill: PAPER, stroke: DARK, 'stroke-width': 14, 'paint-order': 'stroke' }, paper);
+add('path', { d: 'M-22 -22H22M-22 0H22M-22 22H4', stroke: DARK, 'stroke-width': 8, 'stroke-linecap': 'round' }, paper);
+
+function draw(p, blink = 1) {
+  const drop = 40 * p.jaw, rad = p.lean * Math.PI / 180;
+  set(head, { transform: `translate(${BASE[0] + p.x} ${BASE[1] + p.y}) skewX(${-p.lean}) scale(${S * p.sx} ${S * p.sy})` });
+  // the jaw opens upward: the feet stay put and the face rides up
+  const up = -drop;
+  skull.setAttribute('d', `M-77 ${-345 + up}H77A100 100 0 0 1 177 ${-245 + up}V-66A66 66 0 0 1 111 0H-111A66 66 0 0 1 -177 -66V${-245 + up}A100 100 0 0 1 -77 ${-345 + up}Z`);
+  bumps.forEach(b => { const y = -323 + up + p.eyeLag; set(b.bump, { cy: y, r: 54 * (1 + (p.eye - 1) * .18) }); set(b.pupil, { cy: y - 2, rx: 26 * p.eye, ry: Math.max(3, 26 * p.eye * blink) }); });
+  set(mouth, { y: -256 + up, height: 229 + drop });
+  const shown = clamp(p.page ?? 1 - p.open), h = (189 + drop) * shown;
+  page.style.display = shown > .02 ? '' : 'none';
+  set(sheetBack, { y: -236 + up, height: Math.max(0, h) });
+  lines.forEach((l, i) => l.style.display = h - drop > [80, 122, 164][i] ? '' : 'none');
+  set(clip, { transform: `translate(0 ${up - Math.abs(p.clip)}) rotate(${p.clip * .5} 0 -240)` });
+
+  const at = (x, y) => [BASE[0] + p.x + (S * p.sx * x) - Math.tan(rad) * S * p.sy * y, BASE[1] + p.y + S * p.sy * y];
+  const root = at(...ROOT), goal = [BASE[0] + p.u[0] * p.reach, BASE[1] + ROOT[1] * S + p.u[1] * p.reach];
+  const on = p.reach > 6; tongueG.style.display = on ? '' : 'none';
+  let tip = goal, turn = Math.atan2(p.u[1], p.u[0]);
+  if (on) {
+    const d = [goal[0] - root[0], goal[1] - root[1]], len = Math.hypot(...d) || 1, n = [-d[1] / len, d[0] / len], N = 28, mid = [], wide = [];
+    const thin = clamp(Math.sqrt(150 / len), .42, 1.15);               // the longer, the thinner
+    for (let i = 0; i <= N; i++) {
+      const s = i / N, w = p.wave * Math.sin(Math.PI * s) * Math.sin(s * 7 - p.phase) * clamp(len / 220);
+      mid.push([root[0] + d[0] * s + n[0] * w, root[1] + d[1] * s + n[1] * w]);
+      wide.push(mix(30, 13 * thin, clamp(s * 2.6)) + 11 * clamp((s - .82) / .18) ** 1.5);
+    }
+    tip = mid[N];
+    const L = [], R = [];
+    mid.forEach((m, i) => { const a = mid[Math.max(0, i - 1)], z = mid[Math.min(N, i + 1)], q = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1, x = -(z[1] - a[1]) / q * wide[i], y = (z[0] - a[0]) / q * wide[i]; L.push([m[0] + x, m[1] + y]); R.unshift([m[0] - x, m[1] - y]); });
+    const f = a => a.map(v => v.map(c => c.toFixed(1)).join(' ')).join('L'), blob = 25 * (1 + .55 * p.splat);
+    turn = Math.atan2(mid[N][1] - mid[N - 2][1], mid[N][0] - mid[N - 2][0]);
+    const deg = turn * 180 / Math.PI, flat = 23 * (1 - .3 * p.splat), c = Math.cos(turn), s = Math.sin(turn);
+    const rr = 30;
+    tongue.setAttribute('d', `M${f(L)}A${flat} ${blob} ${deg} 1 0 ${R[0].map(c => c.toFixed(1)).join(' ')}L${f(R)}A${rr} ${rr} 0 0 0 ${L[0].map(c => c.toFixed(1)).join(' ')}Z`);
+    shine.setAttribute('d', 'M' + f(mid.slice(5, N - 2).map((m, i) => [m[0] - 4 * n[0] * thin, m[1] - 4 * n[1] * thin])));
+  }
+  const q = p.sheet; paper.style.display = q ? '' : 'none';
+  if (q) {
+    const spot = q.onTip ? tip : q.inMouth ? at(0, -115) : [q.x, q.y], long = q.long || 1, a = turn * 180 / Math.PI;
+    set(paper, { transform: `translate(${spot[0]} ${spot[1]}) ${q.onTip ? `rotate(${a}) scale(${long} ${1 / long}) rotate(${-a})` : ''} rotate(${q.r}) scale(${q.s})` });
+  }
+  return { tip, reach: p.reach };
+}
+
+// ---------- playing ----------
+let style = 'Rubber band', k = { ...STYLES[style] }, speed = 1, loop = false, action = null, last = 'get', ms = 0, playing = false, before = 0, rested = 0, nextBlink = 3000;
+const target = [610, 170];
+const paint = () => { const showing = ms; draw(pose(action, showing, k, target)); $('ms').value = Math.round(ms) + ' ms'; $('scrub').value = action ? ms / total(k) : 0; };
+function play(a) { action = last = a; ms = 0; playing = true; rested = 0; before = performance.now(); info(); }
+function info() { $('info').textContent = `${last[0].toUpperCase() + last.slice(1)}: ${k.time} ms of action, then about ${Math.round(settle(k) / 10) * 10} ms of wobble. Click the stage to move the paper.`; }
+function frame(now) {
+  const step = Math.min(now - before, 100); before = now;
+  if (playing) {
+    ms += step * speed;
+    if (ms >= total(k)) { ms = total(k); playing = false; rested = 0; }
+    paint();
+  } else if (action) {                       // done: a short rest, then the paper is back, or it goes again
+    if (!scrubbing) rested += step;
+    if (loop && rested > 550) play(last); else if (rested > 700 && !scrubbing) { action = null; ms = 0; nextBlink = now + 3000; paint(); }
+  } else {
+    const d = now - nextBlink;
+    if (d > 0) { draw(pose(null, 0, k, target), d < 45 ? 1 - d / 45 : d < 110 ? (d - 45) / 65 : 1); if (d >= 110) nextBlink = now + 3500 + Math.random() * 4500; }
+  }
+  requestAnimationFrame(frame);
+}
+let scrubbing = false;
+$('scrub').oninput = e => { scrubbing = true; playing = false; action = last; ms = e.target.value * total(k); paint(); };
+document.querySelectorAll('#acts button').forEach(b => b.onclick = () => { scrubbing = false; play(b.dataset.a); });
+const marks = () => { document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', b.textContent === style)); document.querySelectorAll('#speeds [data-s]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === speed)); for (const n in KNOBS) { $(n).value = k[n]; $(n + 'Out').value = KNOBS[n][4](k[n]); } info(); };
+for (const n in STYLES) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { style = n; k = { ...STYLES[n] }; scrubbing = false; marks(); play(last); }; $('styles').append(b); }
+for (const n in KNOBS) { const [name, min, max, step] = KNOBS[n], l = document.createElement('label'); l.innerHTML = `${name}<input id="${n}" type="range" min="${min}" max="${max}" step="${step}"><output id="${n}Out"></output>`; $('knobs').append(l);
+  $(n).oninput = e => { k[n] = +e.target.value; style = 'Custom'; marks(); }; $(n).onchange = () => { scrubbing = false; play(last); }; }
+document.querySelectorAll('#speeds [data-s]').forEach(b => b.onclick = () => { speed = +b.dataset.s; scrubbing = false; marks(); play(last); });
+$('loop').onclick = () => { loop = !loop; $('loop').setAttribute('aria-pressed', loop); if (loop) { scrubbing = false; play(last); } };
+stage.onclick = e => { const m = new DOMPoint(e.clientX, e.clientY).matrixTransform(stage.getScreenCTM().inverse()); target[0] = clamp(m.x, 50, 730); target[1] = clamp(m.y, 60, 420); scrubbing = false; play(last === 'toss' ? 'get' : last); };
+$('copy').onclick = async () => { const t = `Copy Hop frog motion: ${style}, ${Object.entries(k).map(([a, v]) => `${a} ${v}`).join(', ')}`; try { await navigator.clipboard.writeText(t); $('info').textContent = 'Copied: ' + t; } catch { $('info').textContent = t; } };
+marks(); paint(); before = performance.now(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -10,6 +10,8 @@ window.OFFLINE = {
 "bevelhell/thumb.jpg",
 "blumqin/",
 "blumqin/thumb.jpg",
+"copyhop/",
+"copyhop/thumb.png",
 "dohpaq/",
 "dohpaq/studio-tex.js",
 "dohpaq/studio.js",
