@@ -1,0 +1,333 @@
+<!doctype html>
+<meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<script>(() => { const whole = true; let up = false;
+const say = (text, again) => { if (up) return; up = true; const put = () => { const d = document.createElement('div'); d.id = 'nographics'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;z-index:2147483647;left:0;right:0;bottom:0;padding:16px 20px;background:#131416;color:#eee;font:17px/1.45 system-ui,sans-serif;text-align:center;' + (whole ? 'top:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center' : ''); const t = document.createElement('div'); t.style.maxWidth = '30em'; t.style.margin = '0 auto'; t.textContent = text; d.append(t); if (again) { const b = document.createElement('button'); b.textContent = 'Reload'; b.style.cssText = 'min-height:44px;padding:0 20px;font:inherit;background:#eee;color:#111;border:0;cursor:pointer'; b.onclick = () => location.reload(); d.append(b); } document.body.append(d); }; document.body ? put() : addEventListener('DOMContentLoaded', put); };
+const g = document.createElement('canvas').getContext('webgl2'); if (!g || (true && !g.getExtension('EXT_color_buffer_float'))) say(whole ? 'This one cannot start here. It needs WebGL 2 graphics, and this browser or device does not have them.' : 'The paint cannot show here. It needs WebGL 2 graphics, and this browser or device does not have them.'); g?.getExtension('WEBGL_lose_context')?.loseContext();
+if (whole) { let early = true; addEventListener('load', () => setTimeout(() => early = false, 1500)); addEventListener('error', e => { if (early && e.message) say('This one could not start on this browser or device.', true); }); addEventListener('webglcontextlost', e => { if (e.target.isConnected) say('The graphics stopped. Reload to start again.', true); }, true); }
+})();</script>
+<title>Reactor • Wet paint</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#131416;color:#e6e6df;font:13px system-ui;--lime:#d3f885}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;max-width:1450px;margin:auto;min-height:100dvh}
+section{display:grid;place-items:center;background:#090a0c;position:relative}
+canvas{width:min(100%,100dvh);aspect-ratio:1;touch-action:none;cursor:crosshair}
+aside{padding:22px;align-self:center}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{letter-spacing:3px;font-size:17px}small,h3,output,#status{font:11px monospace;color:#aaaeb3;letter-spacing:1px}
+h3{margin:20px 0 9px;border-top:1px solid #353639;padding-top:15px}
+button,select{background:#282a2d;border:1px solid #393b3f;border-radius:5px;color:inherit;padding:8px;cursor:pointer;flex:1;font:inherit}
+button:hover,button.on{border-color:var(--lime)}button.on,#play{color:var(--lime)}
+input{accent-color:var(--lime);width:100%;margin:0;cursor:pointer}label{height:30px}label span{width:70px;flex:none}output{width:40px;text-align:right;flex:none;color:#eee}
+.track{height:32px;display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px;margin:4px 0}
+.track button{padding:5px;text-align:left}.track button:before{content:'';display:inline-block;background:var(--c);width:9px;height:9px;border-radius:50%;margin-right:6px}
+.lane{height:23px;position:relative;background:#222428;touch-action:none;cursor:grab;overflow:hidden;border-radius:3px}
+.lane i{position:absolute;height:100%;background:var(--c);border-right:4px solid #fff8;border-radius:3px}
+.lane:after{content:'';position:absolute;left:var(--t);width:1px;height:100%;background:white}
+#seek{width:calc(100% - 86px);margin:9px 0 0 86px}
+#status{margin-top:14px;letter-spacing:0}#ring{position:absolute;pointer-events:none;border:1px solid white;border-radius:50%;mix-blend-mode:difference;display:none}section{overflow:hidden}
+@media(max-width:740px){main{display:block}aside{padding:16px;max-width:490px;margin:auto}canvas{width:min(100%,75dvh)}}
+@media(pointer:coarse){button,select{min-height:36px}label{height:36px}.track{height:38px}.lane{height:32px}} @media(min-width:741px) and (max-height:850px){aside{padding:10px 18px}h3{margin:8px 0 5px;padding-top:7px}label{height:27px}.track{height:32px;margin:2px 0}section{position:sticky;top:0;height:100dvh}}@media(min-width:741px) and (max-height:800px){aside{padding:6px 14px}h3{margin:5px 0;padding-top:4px}#status{margin:6px 0}button,select{min-height:30px;padding:5px}.track{height:31px}.lane{height:28px}#seek{margin-top:3px}}@media(min-width:741px) and (max-width:970px) and (orientation:portrait){main{display:block}aside{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;padding:12px}section{height:53dvh}canvas{width:min(100%,53dvh)}aside>*{grid-column:1}#painting{grid-column:2;grid-row:1 / span 8}h3{margin:2px 0;padding:3px}label{height:28px}.track{height:30px}#status{margin-top:2px}#painting h3{margin:10px 0}} </style>
+<main><section><canvas id="view" width="1024" height="1024"></canvas><div id="ring"></div></section>
+<aside>
+<header><b>REACTOR</b><small>02 / IMPASTO</small></header>
+<h3>TRANSPORT</h3>
+<div class=row><button id=play>Pause</button><button id=reset>Reset</button><select id=mode><option>Keep going</option><option>Exact loop</option></select></div>
+<div id=clock></div>
+<div id=status>Starting GPU…</div>
+<h3>LAYERS / DRAG TO SHIFT</h3>
+<input type=range id=seek min=0 max=119 value=0 aria-label="Playhead">
+<div id=layers></div><div id=timing></div>
+<div id="painting"><h3 class=row>BLOB BRUSH <button id=pen style="flex:none">Pen only</button></h3>
+<div class=row><button id=erase>Erase</button><button id=inspect>Mask</button><button id=fill>Fill</button><button id=clearMask>Clear</button></div>
+<div id=brush></div><div id=direction><button id=follow>Follow stroke</button></div>
+<h3>MATERIAL</h3><div id=material></div>
+</div></aside></main>
+<script>const $=id=>document.getElementById(id), N=512, canvas=$('view')
+window.onerror=(_,src,line,col,e)=>$('status').textContent=e?.message||_
+const g=canvas.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true})
+if(!g||!g.getExtension('EXT_color_buffer_float'))throw Error('Needs WebGL 2 and float render targets. Try Chrome with hardware acceleration.')
+const common=`#version 300 es
+precision highp float;
+in vec2 p;
+uniform sampler2D paint,life,m0,m1,m2,m3,m4,oldPaint;
+uniform vec4 fire;
+uniform float eat,angle,t,yieldPoint,force,blend;
+const vec2 X=vec2(1./512.,0),Y=X.yx;
+float sum3(vec3 a){return dot(a,vec3(1));}
+float heightAt(vec2 q){return sum3(texture(paint,q).rgb);}
+float hash(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.11369,.13787));a+=dot(a,a.yzx+19.19);return fract((a.x+a.y)*a.z);}
+float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+X*512.),f.x),mix(hash(i+Y*512.),hash(i+1.),f.x),f.y);}
+`
+function program(source){
+ const a=g.createProgram()
+ for(const [type,s] of [[g.VERTEX_SHADER,`#version 300 es
+ out vec2 p;void main(){p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`],[g.FRAGMENT_SHADER,common+source]]){
+ const b=g.createShader(type);g.shaderSource(b,s);g.compileShader(b)
+ if(!g.getShaderParameter(b,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(b))
+ g.attachShader(a,b)}
+ g.linkProgram(a);if(!g.getProgramParameter(a,g.LINK_STATUS))throw Error(g.getProgramInfoLog(a))
+ g.useProgram(a);['paint','life','m0','m1','m2','m3','m4','oldPaint'].forEach((k,i)=>g.uniform1i(g.getUniformLocation(a,k),i))
+ return a
+}
+const sim=program(`
+layout(location=0) out vec4 pigment;
+layout(location=1) out vec4 state;
+float spread(vec2 q){return texture(life,q).z;}
+void main(){
+ vec4 prev=texture(life,p);
+ vec4 push=texture(m3,p);
+ vec2 v=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(push.rg*2.-push.a);
+ vec2 q=p*19.+vec2(sin(t),cos(t))*2.3;
+ vec2 w=q+1.8*vec2(sin(q.y*.84+t),cos(q.x*.71-t));
+ vec2 flow=vec2(sin(w.y)+.52*cos(w.y*2.1+w.x),cos(w.x)-.52*sin(w.x*2.1-w.y));
+ float h=heightAt(p);
+ vec2 slope=vec2(heightAt(p+X)-heightAt(p-X),heightAt(p+Y)-heightAt(p-Y));
+ vec2 drive=(flow*1.88+v*3.2*fire.w)*force-.63*slope;
+ drive*=smoothstep(yieldPoint,yieldPoint+.64,length(drive));
+ vec2 vel=mix(prev.xy,drive,.21);
+ vel*=min(1.,3.8/max(.001,length(vel)));
+ vec2 src=p-vel/512.;
+ vec4 a=texture(paint,src);
+ float div=texture(life,p+X).x-texture(life,p-X).x+texture(life,p+Y).y-texture(life,p-Y).y;
+ vec3 add=vec3(texture(m0,p).a,texture(m1,p).a,texture(m2,p).a)*fire.rgb;
+ float age=texture(life,src).w;
+ float near=max(max(spread(p+X*1.6),spread(p-X*1.6)),max(spread(p+Y*1.6),spread(p-Y*1.6)));
+ float sick=prev.z;
+ if(sick<0.) sick=min(0.,sick+.014);
+ else if(sick>0.) sick=sick>.94?-1.:sick+.052;
+ else if(age>.2 && h>.065 && (near>.27 || texture(m4,p).a*eat>.12))sick=.12;
+ float loss=sick>0.?.197:0.;
+ vec3 c=a.rgb*clamp(.995-div*.105-loss,.58,1.14)+add*.104*(1.-loss*4.);
+ float edge=min(min(p.x,p.y),min(1.-p.x,1.-p.y));
+ c*=smoothstep(.002,.035,edge);
+ float mass=sum3(c);
+ c/=max(1.,mass/(1.72+.15*noise(src*19.)));
+ // Sharpen concentration boundaries without changing total thickness.
+ vec3 sharp=c*(1.+.19*c/max(.001,sum3(c)));
+ c=sharp*sum3(c)/max(.00001,sum3(sharp));
+ vec2 axis=normalize(slope+vel*.08+vec2(.001));
+ vec2 local=p*512.;
+ float fold=dot(axis*axis,sin(local*.48+5.*noise(p*22.)));
+ float ridge=clamp(a.a*.937+max(0.,-div)*(.11+.094*fold),0.,.58);
+ pigment=vec4(c,ridge);
+ state=vec4(vel,sick,mass<.04?0.:clamp(age+.012-sum3(add)*.072,0.,1.));
+}`)
+const show=program(`
+out vec4 result;
+uniform int mask;
+vec4 samplePaint(vec2 q){
+ vec4 a=texture(paint,q);
+ if(blend<1.){
+ float n=noise(q*7.+noise(q*17.))*.68+noise(q*26.)*.24+noise(q*84.)*.08;
+ float k=smoothstep(n-.12,n+.12,blend*1.25-.125);
+ a=mix(texture(oldPaint,q),a,k);
+ a.rgb*=1.-.48*4.*k*(1.-k);
+ }
+ return a;
+}
+float relief(vec2 q){
+ vec4 a=samplePaint(q);float h=sum3(a.rgb);
+ return (sqrt(h)+a.a+.09*length(a.rgb)/(.08+h))*smoothstep(.018,.16,h);
+}
+void main(){
+ vec4 a=samplePaint(p);float h=sum3(a.rgb);
+ vec3 c=a.rgb/max(h,.0001);
+ vec3 base=c.r*vec3(1.,.415,.061)+c.g*vec3(.79,.038,.058)+c.b*vec3(.65,.87,.93);
+ float z=relief(p);
+ vec2 d=vec2(relief(p+X)-relief(p-X),relief(p+Y)-relief(p-Y));
+ vec3 n=normalize(vec3(-d*3.6,1.));
+ vec3 L=normalize(vec3(-.6,.74,.85));
+ float ao=0.;
+ for(int i=1;i<=4;i++){float r=float(i*i);ao+=max(0.,relief(p+L.xy*r/512.)-z-.045*r);}
+ float light=max(0.,dot(n,L));
+ float spec=max(0.,dot(n,normalize(L+vec3(0,0,1))));
+ vec3 col=(base*(.39+.78*light)+vec3(.99,.95,.88)*(.5*pow(spec,54.)+.19*pow(spec,13.)))*exp(-ao*.53);
+ col=mix(vec3(.032,.036,.044),col,smoothstep(.025,.095,h));
+ if(mask>=0){
+ vec4 m=mask==0?texture(m0,p):mask==1?texture(m1,p):mask==2?texture(m2,p):mask==3?texture(m3,p):texture(m4,p);
+ col=col*.19+m.a*(mask==3?vec3(m.rg,1.):vec3(.83,.98,.56));
+ }
+ result=vec4(col+(hash(gl_FragCoord.xy)-.5)*.025,1);
+}`)
+function texture(float=true){
+ const a=g.createTexture();g.bindTexture(g.TEXTURE_2D,a)
+ for(let k of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,g.LINEAR)
+ for(let k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE)
+ g.texStorage2D(g.TEXTURE_2D,1,float?g.RGBA16F:g.RGBA8,N,N);return a
+}
+function buffer(){
+ const f=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,f)
+ const tex=[texture(),texture()]
+ tex.forEach((x,i)=>g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0+i,g.TEXTURE_2D,x,0))
+ g.drawBuffers([g.COLOR_ATTACHMENT0,g.COLOR_ATTACHMENT1])
+ if(g.checkFramebufferStatus(g.FRAMEBUFFER)!=g.FRAMEBUFFER_COMPLETE)throw Error('GPU float buffers unavailable')
+ return {f,tex}
+}
+const pool=Array.from({length:6},buffer)
+let [front,back,start,end,tail,tmp]=pool
+function copy(a,b){
+ g.bindFramebuffer(g.READ_FRAMEBUFFER,a.f)
+ b.tex.forEach((x,i)=>{g.readBuffer(g.COLOR_ATTACHMENT0+i);g.bindTexture(g.TEXTURE_2D,x);g.copyTexSubImage2D(g.TEXTURE_2D,0,0,0,0,0,N,N)})
+}
+const names=['Paint 1','Paint 2','Paint 3','Push','Eat'],colors=['#ff791d','#ed3746','#bde5ef','#b29aff','#98aa81']
+const bars=[[0,.43],[.25,.45],[.57,.38],[.13,.71],[.68,.21]]
+let layer=0,frame=0,total=120,warm=0,playing=true,exact=false,dirty=false
+const masks=names.map((name,i)=>{
+ const c=document.createElement('canvas');c.width=c.height=N
+ const r=document.createElement('div');r.className='track';r.style.setProperty('--c',colors[i])
+ r.innerHTML='<button>'+name+'</button><div class=lane></div>'
+ $('layers').append(r);r.firstChild.onclick=()=>select(i)
+ let lane=r.lastChild
+ lane.onpointerdown=e=>{
+ select(i);lane.setPointerCapture(e.pointerId)
+ const x=e.clientX,b=bars[i][0]
+ lane.onpointermove=e=>{bars[i][0]=(b+(e.clientX-x)/lane.clientWidth+2)%1;select(i)}
+ lane.onlostpointercapture=()=>{lane.onpointermove=null;edit()}
+ }
+ return {ctx:c.getContext('2d'),tex:texture(false),r}
+})
+function upload(i){
+ const m=masks[i];g.bindTexture(g.TEXTURE_2D,m.tex)
+ g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
+ g.texSubImage2D(g.TEXTURE_2D,0,0,0,g.RGBA,g.UNSIGNED_BYTE,m.ctx.canvas)
+}
+function slider(box,key,title,min,max,value,fn,step=1){
+ const l=document.createElement('label')
+ l.innerHTML='<span>'+title+'</span><input type=range id='+key+' min='+min+' max='+max+' step='+step+' value='+value+'><output>'+value+'</output>'
+ $(box).append(l);const s=$(key)
+ s.oninput=()=>{l.lastChild.value=s.value;fn?.(+s.value)}
+ s.onchange=()=>{if(fn)edit()}
+}
+slider('clock','seconds','Seconds',1,10,4,x=>{frame=Math.floor(frame*x*30/total);total=Math.round(x*30);$('seek').max=total-1},.1)
+slider('timing','when','Start %',0,99,0,x=>{bars[layer][0]=x/100;select(layer)})
+slider('timing','lengthBar','Span %',1,100,43,x=>{bars[layer][1]=x/100;select(layer)})
+slider('brush','size','Size',3,240,86)
+slider('brush','soft','Softness',0,100,45)
+slider('brush','strength','Strength',1,100,92)
+slider('direction','angle','Turn °',-180,180,0,()=>{})
+slider('material','force','Flow',0,200,100,()=>{})
+slider('material','stiff','Stiffness',0,160,39,()=>{})
+function select(i){
+ layer=i;$('direction').hidden=i!==3
+ masks.forEach(({r},j)=>{
+ r.firstChild.classList.toggle('on',i===j)
+ const [x,w]=bars[j]
+ r.lastChild.innerHTML=[x,x-1].map(a=>'<i style="left:'+a*100+'%;width:'+w*100+'%"></i>').join('')
+ })
+ ;['when','lengthBar'].forEach((k,j)=>$(k).nextSibling.value=$(k).value=Math.round(bars[i][j]*100))
+}
+select(0)
+const on=k=>$(k).classList.contains('on')
+for(let k of ['follow','inspect','erase','pen'])$(k).onclick=()=>$(k).classList.toggle('on')
+function dab(i,x,y,r,soft,power,dir=0,erase=false){
+ const c=masks[i].ctx;c.globalCompositeOperation=erase?'destination-out':'source-over'
+ c.globalAlpha=power
+ const color=i===3?'rgb('+Math.round(127.5+127.5*Math.cos(dir))+','+Math.round(127.5-127.5*Math.sin(dir))+',0)':'white'
+ const grad=c.createRadialGradient(x,y,r*(1-soft),x,y,r)
+ grad.addColorStop(0,color);grad.addColorStop(1,'transparent')
+ c.fillStyle=soft?grad:color;c.beginPath();c.arc(x,y,r,0,7);c.fill()
+}
+function seed(){
+ for(let i=0;i<3;i++){
+ for(let j=0;j<140;j++){
+ const a=i*2.094+j*.021-1.2,r=18+j*.92+21*Math.sin(j*.08+i)
+ dab(i,256+r*Math.cos(a),256+r*Math.sin(a),29+13*Math.sin(j*.09+i)+j*.13,.76,.28)
+ }
+ }
+ dab(3,235,272,189,.95,.8,-.8)
+ for(let j=0;j<6;j++)dab(4,244+127*Math.cos(j*2.4),244+120*Math.sin(j*2.4),29,.8,1)
+ masks.forEach((_,i)=>upload(i))
+}
+$('clearMask').onclick=()=>{masks[layer].ctx.clearRect(0,0,N,N);upload(layer);edit()}
+$('fill').onclick=()=>{
+ const c=masks[layer].ctx;c.globalCompositeOperation='source-over';c.globalAlpha=$('strength').value/100
+ c.clearRect(0,0,N,N);const ramp=c.createLinearGradient(0,0,N,0)
+ ramp.addColorStop(0,'transparent');ramp.addColorStop(1,'#ff8000')
+ c.fillStyle=layer===3?ramp:'white';c.fillRect(0,0,N,N);upload(layer);edit()
+}
+let pointer=null,last,penTime=-1000
+function stroke(e){
+ const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*N/b.width,y=(e.clientY-b.top)*N/b.height
+ if(e.pointerType==='pen')penTime=performance.now()
+ let r=$('size').value*.5*(e.pointerType==='pen'&&e.pressure ? .32+.68*e.pressure:1)
+ const d=r*2*b.width/N
+ Object.assign($('ring').style,{display:'block',width:d+'px',height:d+'px',left:canvas.offsetLeft+x*b.width/N-d/2+'px',top:canvas.offsetTop+y*b.height/N-d/2+'px'})
+ if(pointer!==e.pointerId)return
+ const [u,v]=last||[x,y],dx=x-u,dy=y-v,k=Math.max(1,Math.ceil(Math.hypot(dx,dy)/Math.max(1,r*.18)))
+ for(let j=1;j<=k;j++)dab(layer,u+dx*j/k,v+dy*j/k,r,$('soft').value/100,$('strength').value/100,on('follow')?Math.atan2(dy,dx):0,on('erase')||!!(e.buttons&32))
+ last=[x,y];upload(layer);dirty=true
+}
+canvas.onpointerdown=e=>{
+ if(e.pointerType==='touch'&&(on('pen')||performance.now()-penTime<700)||pointer!==null&&e.pointerType!=='pen')return
+ pointer=e.pointerId;last=null;canvas.setPointerCapture(pointer);stroke(e)
+}
+canvas.onpointermove=e=>{if(e.pointerType==="pen")penTime=performance.now();if(pointer==null||pointer===e.pointerId)stroke(e)}
+canvas.onlostpointercapture=e=>{if(pointer===e.pointerId){pointer=null;edit();$('ring').style.display='none'}}
+canvas.onpointerleave=()=>$('ring').style.display='none'
+canvas.oncontextmenu=e=>e.preventDefault()
+function bind(a,b){
+ g.useProgram(a)
+ ;[...b.tex,...masks.map(m=>m.tex),tail.tex[0]].forEach((x,i)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,x)})
+}
+const loc=(a,k)=>g.getUniformLocation(a,k)
+function run(a,b){
+ bind(sim,a);g.bindFramebuffer(g.FRAMEBUFFER,b.f);g.viewport(0,0,N,N)
+ const signals=bars.map(([x,w])=>{let f=((frame/total-x+1)%1)/w;return f<1?Math.min(1,.23+Math.min(f,1-f)*7):0})
+ g.uniform4f(loc(sim,'fire'),...signals.slice(0,4))
+ for(const [k,v] of Object.entries({eat:signals[4],t:frame/total*6.283185,angle:-$('angle').value*Math.PI/180,force:$('force').value/100,yieldPoint:$('stiff').value/100}))g.uniform1f(loc(sim,k),v)
+ g.drawArrays(g.TRIANGLES,0,3)
+}
+function tick(){
+ run(front,back);[front,back]=[back,front]
+ if(exact&&!warm&&frame<total*.26){run(tail,tmp);[tail,tmp]=[tmp,tail]}
+ if(++frame>=total){
+ frame=0
+ if(warm){
+ warm--
+ if(warm===1)copy(front,start)
+ if(!warm){copy(front,end);restore()}
+ }else if(exact)restore()
+ }
+}
+function restore(){copy(start,front);copy(end,tail);frame=0}
+function reset(){
+ for(let b of pool){g.bindFramebuffer(g.FRAMEBUFFER,b.f);g.clear(g.COLOR_BUFFER_BIT)}
+ frame=0;warm=exact?3:0;dirty=false
+}
+function edit(){if(exact)reset();dirty=!playing}
+function draw(){
+ bind(show,front);g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,1024,1024)
+ g.uniform1f(loc(show,'blend'),exact&&!warm?Math.min(1,frame/total/.25):1)
+ g.uniform1i(loc(show,'mask'),on('inspect')||pointer!==null||dirty?layer:-1)
+ g.drawArrays(g.TRIANGLES,0,3)
+ $('seek').value=frame;$('layers').style.setProperty('--t',frame/total*100+'%')
+ $('status').textContent=(warm?'Settling '+(4-warm)+'/3':(frame/30).toFixed(2)+' s  /  '+(total/30).toFixed(1)+' s')+'   ·   '+fps+' fps'
+}
+$('mode').onchange=()=>{exact=!!$('mode').selectedIndex;reset()}
+$('reset').onclick=reset
+function play(v){if(v)dirty=false;playing=v;$('play').textContent=v?'Pause':'Play'}
+$('play').onclick=()=>play(!playing)
+$('seek').oninput=()=>{
+ play(false);dirty=false;let to=+$('seek').value
+ if(warm){while(warm)tick()}
+ if(exact&&to<frame)restore()
+ let n=(to-frame+total)%total;while(n-->0)tick();draw()
+}
+let then=0,elapsed=0,count=0,fps=0,mark=0
+function animate(now){
+ requestAnimationFrame(animate)
+ elapsed+=Math.min(100,now-then);then=now
+ if(elapsed<33.333&&!warm)return
+ let steps=warm?10:playing?Math.floor(elapsed/33.333):0
+ elapsed%=33.333
+ while(steps-->0){tick();if(frame===0&&!warm&&!playing)break}
+ draw();count++
+ if(now-mark>1000){fps=Math.round(count*1000/(now-mark));mark=now;count=0}
+}
+seed();reset();for(let i=0;i<69;i++)tick()
+requestAnimationFrame(animate)
+
+
+
+</script>
+
+

@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>(() => { const whole = true; let up = false;
+const say = (text, again) => { if (up) return; up = true; const put = () => { const d = document.createElement('div'); d.id = 'nographics'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;z-index:2147483647;left:0;right:0;bottom:0;padding:16px 20px;background:#131416;color:#eee;font:17px/1.45 system-ui,sans-serif;text-align:center;' + (whole ? 'top:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center' : ''); const t = document.createElement('div'); t.style.maxWidth = '30em'; t.style.margin = '0 auto'; t.textContent = text; d.append(t); if (again) { const b = document.createElement('button'); b.textContent = 'Reload'; b.style.cssText = 'min-height:44px;padding:0 20px;font:inherit;background:#eee;color:#111;border:0;cursor:pointer'; b.onclick = () => location.reload(); d.append(b); } document.body.append(d); }; document.body ? put() : addEventListener('DOMContentLoaded', put); };
+const g = document.createElement('canvas').getContext('webgl2'); if (!g || (true && !g.getExtension('EXT_color_buffer_float'))) say(whole ? 'This one cannot start here. It needs WebGL 2 graphics, and this browser or device does not have them.' : 'The paint cannot show here. It needs WebGL 2 graphics, and this browser or device does not have them.'); g?.getExtension('WEBGL_lose_context')?.loseContext();
+if (whole) { let early = true; addEventListener('load', () => setTimeout(() => early = false, 1500)); addEventListener('error', e => { if (early && e.message) say('This one could not start on this browser or device.', true); }); addEventListener('webglcontextlost', e => { if (e.target.isConnected) say('The graphics stopped. Reload to start again.', true); }, true); }
+})();</script>
+<title>Goop takes v02</title>
+<style>
+:root{--bg:#1d1e20;--panel:#26282b;--line:#3d4045;--ink:#e4e2dc;--dim:#a2a3a5;--hot:#f0b429;--field:#18191b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.35 system-ui,"Segoe UI",sans-serif;overscroll-behavior:none}
+body{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 286px;height:100dvh;-webkit-user-select:none;user-select:none}
+#stage{position:relative;display:grid;place-items:center;overflow:hidden;min-height:0;padding:10px}
+#wrap{position:relative}#wrap canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+#c{z-index:1}#plan{z-index:2;touch-action:none;cursor:crosshair}
+.check{background:repeating-conic-gradient(#8a8a8a 0 25%,#a6a6a6 0 50%) 0 0/24px 24px!important}
+#panel{grid-row:1/3;grid-column:2;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px 14px 30px;touch-action:pan-y}
+#time{background:var(--panel);border-top:1px solid var(--line);padding:8px 12px 10px;display:grid;grid-template-columns:124px minmax(0,1fr);gap:8px 12px}
+h2{font-size:13px;font-weight:600;margin:20px 0 6px}h2:first-child{margin-top:0}
+button{font:inherit;color:var(--ink);background:#313438;border:1px solid var(--line);border-radius:5px;min-height:36px;padding:0 10px;cursor:pointer}
+button:hover{background:#3b3f44}button.on{background:var(--hot);border-color:var(--hot);color:#1a1206}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.row>button{flex:1 1 auto}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.s{display:grid;grid-template-columns:92px minmax(0,1fr) 58px;gap:8px;align-items:center;min-height:32px}.s label{color:var(--dim)}
+.s input[type=number]{width:58px;font:inherit;font-variant-numeric:tabular-nums;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 5px;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button{display:none}
+input[type=range]{width:100%;height:28px;accent-color:var(--hot);margin:0}
+input[type=color]{width:34px;height:34px;border:1px solid var(--line);border-radius:4px;background:none;padding:1px}
+.hint{color:var(--dim);margin:6px 0;min-height:36px}
+.cols{display:flex;gap:6px;margin:8px 0}.cols label{display:flex;gap:4px;align-items:center;color:var(--dim)}
+.cols input.on{outline:2px solid var(--hot);outline-offset:1px}
+#say{color:var(--dim);font-variant-numeric:tabular-nums;min-height:36px;margin-top:6px}
+#lanes{position:relative;max-height:176px;overflow-y:auto}#in{position:relative;display:flex;flex-direction:column;gap:3px}
+.lane{position:relative;height:24px;background:var(--field);border-radius:3px;touch-action:none;cursor:grab;flex:none}
+.lane.sel{box-shadow:inset 0 0 0 1px var(--hot)}
+.lane i{position:absolute;top:2px;bottom:2px;border-radius:3px;min-width:6px}
+.lane i::after{content:"";position:absolute;right:4px;top:5px;bottom:5px;width:2px;background:#0007}
+.lane span{position:absolute;left:7px;top:4px;font-size:12px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+#scrub{position:sticky;top:0;z-index:2;background:var(--panel);height:22px;cursor:ew-resize;color:var(--dim);font-size:11px;touch-action:none}
+#scrub b{position:absolute;font-weight:400;top:3px;padding-left:4px;border-left:1px solid var(--line);height:18px;pointer-events:none}
+#head{position:absolute;z-index:3;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+#err{position:absolute;inset:0;z-index:9;display:none;place-items:center;text-align:center;padding:30px;font-size:16px;background:var(--bg)}
+#show{position:fixed;right:10px;top:10px;z-index:9;display:none;opacity:.55}
+body.bare{grid-template:1fr/1fr}body.bare #panel,body.bare #time{display:none}body.bare #show{display:block}
+@media(max-width:760px){body{grid-template:44dvh auto minmax(0,1fr)/minmax(0,1fr)}#panel{grid-row:3;grid-column:1;border-left:0;border-top:1px solid var(--line)}#lanes{max-height:104px}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="wrap"><canvas id="c"></canvas><canvas id="plan"></canvas></div><div id="err"></div></div>
+<div id="time"><div><div class="row" style="margin:0"><button id="play">Play</button><button id="undo">Undo</button></div><div id="say"></div></div>
+<div id="lanes"><div id="in"><div id="scrub"></div><div id="head"></div></div></div></div>
+<div id="panel"></div><button id="show">Show controls</button>
+<script>
+'use strict';
+const $ = q => document.querySelector(q), Q = new URLSearchParams(location.search);
+const cv = $('#c'), pc = $('#plan'), gl = cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+function fail(t) { $('#err').style.display = 'grid'; $('#err').textContent = t; throw new Error(t); }
+if (!gl) fail('This browser has no WebGL 2, which the paint needs. Try a current Chrome.');
+if (!gl.getExtension('EXT_color_buffer_float')) fail('This graphics chip cannot draw into float textures, which the paint needs.');
+const F32 = !!gl.getExtension('OES_texture_float_linear'), TOUCH = matchMedia('(pointer:coarse)').matches || Q.has('tablet');
+const A = 1.5, FPS = 60, DT = 1 / FPS;
+
+// ---------- tools and settings ----------
+const T = {
+  paint: { name: 'Paint', c: null, len: 0, tip: 'Lays a loaded blob or stroke, in the order you drew it.' },
+  knife: { name: 'Knife', c: '#d9d9d9', tip: 'A blade travels along your stroke and shoves the paint in front of it.' },
+  push: { name: 'Push', c: '#8f9499', len: 2.5, tip: 'The whole stroke presses in its direction for as long as its bar lasts.' },
+  water: { name: 'Water', c: '#3f8fd0', tip: 'Loosens paint: it runs faster, spreads and mixes until it dries.' },
+  kill: { name: 'Kill', c: '#e0457b', len: 99, tip: 'Paint that enters is chewed away. Thin paint goes first.' },
+  grow: { name: 'Grow', c: '#69a83a', len: 99, tip: 'Sleeps until paint or water touches it. Then it wakes, feeds and spreads.' } };
+const P = { tool: 'paint', col: 0, size: .08, amt: 1, len: 6, carry: false, plan: true,
+  body: .5, spread: .4, tooth: .5, ribs: .4, stiff: .03, dry: 2.5, runny: 1, bite: 1, growth: 1, clump: .2,
+  relief: 1, shine: .6, light: 125, c0: '#d63a1c', c1: '#efe4cc', c2: '#1d2f6b', c3: '#8f9a35', bg: '#d8d4ca', bgOn: true };
+const DEF = { ...P }, SIZES = { Light: 384, Normal: 640, Fine: 896 };
+let sizeName = SIZES[Q.get('size')] ? Q.get('size') : TOUCH ? 'Light' : 'Fine', H = SIZES[sizeName], W = H * A, VH;
+let E = [], sel = null; // the plan: one entry per stroke
+
+// ---------- shaders ----------
+const HEAD = `#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+in vec2 uv;layout(location=0) out vec4 o;
+uniform vec2 px;uniform float dt;const float A=1.5;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return s/.9375;}
+float sum(vec4 p){return p.x+p.y+p.z+p.w;}
+`;
+const TWO = `layout(location=1) out vec4 o1;uniform sampler2D Pt,St;
+`;
+const SH = {
+  // a stretch of stroke, kept as direction + how strongly it covers
+  seg: `uniform vec4 ab;uniform vec2 dir;uniform float r;
+void main(){vec2 p=uv*vec2(A,1.),d=ab.zw-ab.xy;float h=clamp(dot(p-ab.xy,d)/max(dot(d,d),1e-9),0.,1.),f=1.-smoothstep(r*.55,r*1.05,length(p-ab.xy-d*h));o=vec4(dir*f,f,f);}`,
+  // the blade: flat front edge, everything just behind it moves with it, its corners plough outward
+  knife: `uniform vec2 at,dir;uniform float r,speed,amt;
+void main(){vec2 d=uv*vec2(A,1.)-at,n=vec2(-dir.y,dir.x);float a=dot(d,dir),c=dot(d,n)/r;a+=.22*r*c*c;
+ float f=(1.-smoothstep(.86,1.02,abs(c)))*smoothstep(.012,0.,a)*smoothstep(-r*.9-.03,-r*.45,a)*amt;
+ vec2 v=(dir+n*sign(c)*.3*smoothstep(.35,1.,abs(c)))*speed;o=vec4(v*f,f,0.);}`,
+  mask: `uniform sampler2D M;uniform vec4 k;uniform float dirK;void main(){vec4 m=texture(M,uv);o=vec4(m.xy*dirK,m.z*k.z,0.)+vec4(m.z*k.x,m.z*k.y,0.,0.);}`,
+  // paint and water leaving the tube
+  emit: `uniform vec4 ab,amt;uniform float r,seed;
+void main(){vec2 p=uv*vec2(A,1.),d=ab.zw-ab.xy;p+=(vec2(vn(p*16.+seed),vn(p*16.+seed+40.))-.5)*r*.55;
+ float h=clamp(dot(p-ab.xy,d)/max(dot(d,d),1e-9),0.,1.),q=length(p-ab.xy-d*h)/r;o=amt*smoothstep(1.,.84,q)*(.45+.5*sqrt(max(1.-q*q,0.)))*(.55+.9*vn(uv*vec2(A,1.)*24.+seed*3.));}`,
+  down: `uniform sampler2D Pt,St;uniform vec2 fp;void main(){float h=0.,w=0.;for(int i=0;i<4;i++){vec2 d=(vec2(i&1,i>>1)*2.-1.)*fp;h+=sum(texture(Pt,uv+d));w+=texture(St,uv+d).x;}h*=.25;w*=.25;o=vec4(h,w/(h+.05),0.,0.);}`,
+  // Paint drags on its neighbours and rubs on the canvas. There is no pressure anywhere, on purpose:
+  // pressure forces a pushed liquid to curl back around, which is where swirls come from.
+  vel: `uniform sampler2D V,V0,F,D;uniform float body,runny;
+void main(){vec4 f=texture(F,uv),d=texture(D,uv);float H1=1./px.y,wet=min(d.y,1.)*runny,has=smoothstep(.005,.06,d.x);
+ vec2 g=vec2(texture(D,uv+vec2(px.x,0)).z-texture(D,uv-vec2(px.x,0)).z,texture(D,uv+vec2(0,px.y)).z-texture(D,uv-vec2(0,px.y)).z)*.5*H1;
+ vec2 fall=-g*.011/max(d.x,.35);float fl=length(fall);fall*=min(1.,.45/max(fl,1e-5));
+ vec2 av=vec2(0.);float n=0.;for(int i=0;i<4;i++){vec2 q=uv+(i<2?vec2(i*2-1,0):vec2(0,i*2-5))*px;float m=.15+smoothstep(.0,.1,texture(D,q).x);av+=texture(V,q).xy*m;n+=m;}
+ float B=body*body*.009*H1*H1*(.4+has)*mix(1.,.35,min(wet,1.)),mem=mix(.6,60.,min(wet,1.))*has,k=60.;
+ vec2 v=(f.xy*k*(1.+1.6*wet)+av/n*B+texture(V0,uv).xy*mem+0.)/(f.z*k+B+mem+1.);o=vec4(v,fall);}`,
+  // carries paint one direction at a time; what leaves one cell always arrives in the next, so shoved paint truly piles up
+  move: TWO + `uniform sampler2D V;uniform ivec2 ax;uniform float cmax,cs,ribs,tooth,stiff,runny,clump;
+vec4 mc(vec4 a,vec4 b){return step(vec4(0.),a*b)*sign(a)*min(min(2.*abs(a),2.*abs(b)),.5*abs(a+b));}
+void face(ivec2 i,ivec2 n,out vec4 fp,out vec4 fs){fp=fs=vec4(0.);if(any(lessThan(i,ivec2(0)))||any(greaterThanEqual(i,n)))return;ivec2 j=min(i+ax,n-1);
+ vec2 u=(vec2(i)+.5+.5*vec2(ax))*px,p=u*vec2(A,1.),v;vec4 vv=texture(V,u);v=vv.xy+vv.zw;float m=length(v);if(m<1e-5)return;vec2 d=v/m,q=vec2(-d.y,d.x);
+ vec4 a=texelFetch(Pt,i,0),b=texelFetch(Pt,j,0),sa=texelFetch(St,i,0),sb=texelFetch(St,j,0);float ha=sum(a),hb=sum(b),wet=min((sa.x+sb.x)/(ha+hb+.05),1.)*runny;
+ float dryer=1.-min(wet,1.)*.8,along=dot(p,d),across=dot(p,q);
+ float rib=vn(vec2(across*115.,along*3.))*.6+vn(vec2(across*42.,along*2.+5.))*.4,lump=vn(vec2(across*13.,along*34.)),st=.3*vn(vec2(across*150.,along*4.))+.6*vn(vec2(across*48.,along*2.5+2.))+.05*vn(p*260.),coat=.03+.62*smoothstep(.3,.78,st);
+ float drag=min(length(vv.xy)/m,1.);v*=max(1.+dryer*drag*(ribs*(rib-.5)*1.3+clump*(lump-.5)*1.1),.05)*(1.+.9*wet);m=length(v);v*=max(m-stiff*dryer,0.)/max(m,1e-6);
+ float c=clamp(dot(v,vec2(ax))*cs,-cmax,cmax);if(c==0.)return;ivec2 w=c>0.?i:j;vec4 far=texelFetch(Pt,clamp(w-(c>0.?ax:-ax),ivec2(0),n-1),0),sf=texelFetch(St,clamp(w-(c>0.?ax:-ax),ivec2(0),n-1),0);
+ vec4 up=c>0.?a:b,dn=c>0.?b:a,us=c>0.?sa:sb,ds=c>0.?sb:sa;float h=sum(up);if(h<1e-6)return;
+ float stay=tooth*dryer*coat*mix(.4,1.,drag),k=max(h-stay,0.)/h*c;
+ fp=k*max(up+.5*(1.-abs(c))*mc(up-far,dn-up),0.);fs=k*max(us+.5*(1.-abs(c))*mc(us-sf,ds-us),0.);}
+void main(){ivec2 i=ivec2(gl_FragCoord.xy),n=textureSize(Pt,0);vec4 a,b,c,d;face(i,n,a,b);face(i-ax,n,c,d);o=max(texelFetch(Pt,i,0)-a+c,0.);o1=max(texelFetch(St,i,0)-b+d,0.);}`,
+  // slides where too steep to stand; wet paint also trades colour with its neighbours
+  slump: TWO + `uniform float stand,runny;
+void main(){vec4 c=texture(Pt,uv),s=texture(St,uv),p=c,q=s;float hc=sum(c)+1e-5;
+ for(int i=0;i<4;i++){vec2 d=(i<2?vec2(i*2-1,0):vec2(0,i*2-5))*px;vec2 z=uv+d;if(z.x<0.||z.y<0.||z.x>1.||z.y>1.)continue;vec4 n=texture(Pt,z),t=texture(St,z);float hn=sum(n)+1e-5,wet=min((s.x+t.x)/(hc+hn+.05),1.)*min(runny,1.),k=hn-hc;
+  float x=max(abs(k)-stand*px.y*(1.-wet*.8),0.)*.12+abs(k)*(.05*wet+.022*smoothstep(.35,.9,min(hn,hc)))*smoothstep(.0,.25,min(hn,hc));float f=k>0.?x/hn:-x/hc;p+=f*(k>0.?n:c);q+=f*(k>0.?t:s);
+  p+=(n/hn-c/hc)*min(hn,hc)*wet*.16;}
+ o=max(p,0.);o1=max(q,0.);}`,
+  // paint and water arriving, drying, being chewed, waking and growing.  St: water, growth, age*thickness, tiredness
+  react: TWO + `uniform sampler2D Em,K;uniform float dry,bite,growth,time;
+vec2 cell(vec2 p){vec2 i=floor(p),f=p-i;float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),r=g+vec2(hash(i+g),hash(i+g+17.))-f;float d=dot(r,r);if(d<a){b=a;a=d;}else b=min(b,d);}return sqrt(vec2(a,b));}
+void main(){vec4 p=texture(Pt,uv),s=texture(St,uv),e=texture(Em,uv);vec2 k=texture(K,uv).xy,w=uv*vec2(A,1.);float h=sum(p);
+ p.rgb+=e.rgb*dt;s.x+=e.a*dt;s.x*=exp(-dt/dry);s.x-=min(s.x,dt*.15*step(h,.02));h=sum(p);s.z+=h*dt;{float c3=p.r+p.g+p.b;if(c3>1e-4){vec3 f=pow(p.rgb/c3,vec3(1.+.06*(1.-min(s.x/(h+.05),1.))));p.rgb=f/(f.r+f.g+f.b)*c3;}}
+ // growth: a sleeping spore wakes on contact, then the front crawls outward, faster over food and water
+ float R=0.,D=.0065;for(int i=0;i<8;i++){float t=float(i)*.785398+.3;R+=texture(St,uv+vec2(cos(t),sin(t))*D/vec2(A,1.)).y;}R*=.125;
+ float touch=smoothstep(.06,.25,h+s.x),food=clamp(dot(p.rgb,vec3(1.)),0.,1.),wet=min(s.x/(h+.05),1.),G=s.y;
+ float path=smoothstep(.36,.62,fbm(w*15.+3.)),go=growth*(.45+1.3*min(food*2.,1.)+.8*wet)*(.04+1.5*path*path);
+ G=max(G,k.y*touch*smoothstep(.45,.75,vn(w*26.+5.))*step(.01,growth));
+ G+=dt*(growth>0.?15.*go*(R-G)*step(G,R)+8.*go*G*(1.-G)*step(.06,G):0.);G=clamp(G,0.,1.);
+ vec2 c=cell(w*38.+2.*vn(w*20.));float knob=smoothstep(.75,.05,c.x)*(.45+.9*hash(floor(w*9.)))+.12;
+ float want=G*smoothstep(.15,.8,G)*(.3+1.15*knob),add=max(want-p.a,0.)*min(dt*2.2*growth,1.);p.a+=add;p.rgb*=1.-min(add*.55/max(food,.05),.5);s.y=G;h=sum(p);
+ // chewing takes a depth, not a percentage: edges break up instead of fading
+ float chew=k.x*bite*dt*7.*(.12+2.2*pow(fbm(w*vec2(30.)+1.),2.)+1.1*smoothstep(.5,.8,vn(w*120.))),left=max(h-chew,0.)/max(h,1e-5);p*=left;s*=left;
+ if(h*left<.002){p*=.9;}o=p;o1=s;}`,
+  // too much paint in one spot shoulders its way outward. Smoothed before use, or it breaks into star-shaped creases.
+  crowd: `uniform sampler2D V;uniform float al,spread,runny;void main(){vec4 v=texture(V,uv);float wet=min(v.y,1.)*min(runny,1.),e=max(v.x-1.35,0.)+wet*v.x*.35*spread;
+ float s=texture(V,uv+vec2(px.x,0)).z+texture(V,uv-vec2(px.x,0)).z+texture(V,uv+vec2(0,px.y)).z+texture(V,uv-vec2(0,px.y)).z;v.z=(e+al*s)/(1.+4.*al);o=v;}`,
+  copy: `uniform sampler2D M;void main(){o=texture(M,uv);}`,
+  relief: `uniform sampler2D Pt,St;void main(){vec2 d=px*.5;vec4 p=.25*(texture(Pt,uv+d)+texture(Pt,uv-d)+texture(Pt,uv+vec2(d.x,-d.y))+texture(Pt,uv+vec2(-d.x,d.y)));float h=sum(p);o=vec4(1.6*(1.-exp(-h/1.6))+.22*max(h-1.,0.),h,0.,0.);}`,
+  light: `uniform sampler2D Pt,St,Z;uniform vec3 col[4];uniform float relief,shine,ang;
+vec3 ks(vec3 r){return (1.-r)*(1.-r)/(2.*r);}
+float z(vec2 u,float l){return textureLod(Z,u,l).x;}
+vec4 sm(sampler2D t,vec2 u){vec2 a=px*vec2(.8,.3),b=vec2(-a.y*px.x/px.y,a.x*px.y/px.x);return .25*(texture(t,u+a)+texture(t,u-a)+texture(t,u+b)+texture(t,u-b));}
+void main(){vec2 k=vec2(A,1.);vec4 p=sm(Pt,uv),s=sm(St,uv);float h=sum(p),wet=min(s.x/(h+.05),1.),c=z(uv,0.),TT=.062*relief;
+ float cov=smoothstep(.035,.08,h);if(cov<=0.){o=vec4(0.);return;}
+ vec2 e=px;vec2 g=vec2(z(uv+vec2(e.x,0),0.)-z(uv-vec2(e.x,0),0.),z(uv+vec2(0,e.y),0.)-z(uv-vec2(0,e.y),0.))/(2.*e.y);
+ e*=3.;vec2 g2=vec2(z(uv+vec2(e.x,0),1.5)-z(uv-vec2(e.x,0),1.5),z(uv+vec2(0,e.y),1.5)-z(uv-vec2(0,e.y),1.5))/(2.*e.y);
+ g=mix(g,g2,.3+.5*wet);vec3 N=normalize(vec3(-g*TT,1.));
+ vec4 f=p/max(h,1e-4);float gw=smoothstep(.12,.42,f.w);f.rgb*=(1.-gw)/max(1.-f.w,1e-3);f.w=gw;vec3 K=vec3(0.);for(int i=0;i<4;i++)K+=ks(col[i])*f[i];K=max(K*mix(1.,.8,wet),1e-4);vec3 al=1.+K-sqrt(K*K+2.*K);
+ float a=radians(ang);vec3 L=normalize(vec3(cos(a),sin(a),.95)),L2=normalize(vec3(-cos(a+.5),-sin(a+.5),.5));
+ float ao=0.;for(int i=2;i<7;i++)ao+=max(z(uv,float(i))-c,0.)/float(i-1);ao=exp(-ao*1.2*relief);
+ float sh=1.,j=hash(gl_FragCoord.xy)*.6;vec2 dl=normalize(L.xy);float sl=L.z/length(L.xy);
+ for(int i=1;i<=12;i++){float d=(float(i)-j)*.005;sh=min(sh,1.-smoothstep(0.,.014,z(uv+dl*d/k,min(float(i)*.16,2.))*TT-(c*TT+d*sl)));}
+ float nl=dot(N,L);vec3 x=al*(vec3(1.,.97,.92)*1.5*max((nl+.2)/1.2,0.)*mix(.35,1.,sh)+vec3(.5,.57,.7)*.35*max(dot(N,L2),0.)+.3)*ao;
+ float grow=f.w;vec3 hv=normalize(L+vec3(0,0,1));float nh=max(dot(N,hv),0.),sp=pow(nh,mix(60.,260.,wet))*mix(.9,3.4,wet)+pow(nh,18.)*.12;
+ x+=shine*(sp*sh*ao*(1.-.75*grow)+.08*pow(1.-max(N.z,0.),3.));
+ x*=.74;x=x*(2.51*x+.03)/(x*(2.43*x+.59)+.14);x=pow(clamp(x,0.,1.),vec3(1./2.2));x+=(hash(gl_FragCoord.xy+.5)-.5)/255.;o=vec4(clamp(x,0.,1.)*cov,cov);}` };
+const VS = `#version 300 es
+out vec2 uv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);uv=p*.5+.5;gl_Position=vec4(p,0,1);}`;
+const PR = {};
+for (const k in SH) {
+  const pr = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, HEAD + SH[k]]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) fail('Shader "' + k + '" did not build: ' + gl.getShaderInfoLog(s)); gl.attachShader(pr, s); }
+  gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) fail('Shader "' + k + '" did not link: ' + gl.getProgramInfoLog(pr));
+  const u = {}; for (let i = 0; i < gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(pr, i); u[a.name.replace('[0]', '')] = { at: gl.getUniformLocation(pr, a.name), type: a.type, size: a.size }; }
+  PR[k] = { pr, u };
+}
+gl.bindVertexArray(gl.createVertexArray());
+
+// ---------- textures ----------
+function tex(w, h, n = 1, half, mip) {
+  const fb = gl.createFramebuffer(), ts = []; gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  for (let i = 0; i < n; i++) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, mip ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, half || !F32 ? gl.RGBA16F : gl.RGBA32F, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); ts.push(t); }
+  gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return { t: ts[0], t1: ts[1], ts, fb, w, h };
+}
+const drop = x => { if (x) { x.ts.forEach(t => gl.deleteTexture(t)); gl.deleteFramebuffer(x.fb); } };
+const pair = (...a) => ({ a: tex(...a), b: tex(...a), flip() { [this.a, this.b] = [this.b, this.a]; } });
+function wipe(x) { gl.bindFramebuffer(gl.FRAMEBUFFER, x.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+function run(name, dst, un, blend) {
+  const { pr, u } = PR[name]; gl.useProgram(pr); gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null); dst ? gl.viewport(0, 0, dst.w, dst.h) : gl.viewport(0, 0, cv.width, cv.height);
+  if (blend) { gl.enable(gl.BLEND); blend === 'add' ? gl.blendFunc(gl.ONE, gl.ONE) : gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+  let n = 0; for (const k in u) { const { at, type, size } = u[k], v = k === 'dt' ? DT : un[k]; if (v === undefined) throw new Error(name + ' needs ' + k);
+    if (type === gl.SAMPLER_2D) { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, v); gl.uniform1i(at, n++); }
+    else if (type === gl.INT_VEC2) gl.uniform2iv(at, v); else if (type === gl.FLOAT) gl.uniform1f(at, v);
+    else if (type === gl.FLOAT_VEC2) gl.uniform2fv(at, v); else if (type === gl.FLOAT_VEC3) gl.uniform3fv(at, v); else gl.uniform4fv(at, v); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3); if (blend) gl.disable(gl.BLEND);
+}
+let mat, V, V0, F, K, Em, D, D2, Z;
+function build() {
+  [mat, V].forEach(p => p && (drop(p.a), drop(p.b))); [V0, F, K, Em, D, D2, Z].forEach(drop);
+  W = H * A; VH = Math.min(224, H / 2); const VW = VH * A;
+  mat = pair(W, H, 2); V = pair(VW, VH); V0 = tex(VW, VH); F = tex(VW, VH, 1, true); K = tex(W / 2, H / 2, 1, true); Em = tex(W / 2, H / 2, 1, true); D = tex(VW, VH); D2 = tex(VW, VH); Z = tex(W, H, 1, false, true);
+}
+const blank = () => [mat.a, mat.b, V.a, V.b, V0].forEach(wipe);
+
+// ---------- strokes ----------
+const AREA = { push: 1, kill: 1, grow: 1 }, SPEED = { knife: .5, paint: 1.1, water: 1.1 };
+const dur = e => Math.max(e.pts[e.pts.length - 1][2], DT);
+const path = e => { let d = 0; for (let i = 1; i < e.pts.length; i++) d += Math.hypot(e.pts[i][0] - e.pts[i - 1][0], e.pts[i][1] - e.pts[i - 1][1]); return d; };
+function posAt(e, s) { const p = e.pts; if (s <= 0) return p[0]; for (let i = 1; i < p.length; i++) if (p[i][2] >= s) { const a = p[i - 1], b = p[i], t = (s - a[2]) / Math.max(b[2] - a[2], 1e-6); return a.map((x, j) => x + (b[j] - x) * t); } return p[p.length - 1]; }
+function maskSeg(e, i) { // adds one stretch to an area stroke
+  if (!e.mask) { e.mask = tex(384, 256, 1, true); wipe(e.mask); } const a = e.pts[Math.max(0, i - 1)], b = e.pts[i], q = e.pts[Math.max(0, i - 4)], dx = b[0] - q[0], dy = b[1] - q[1], n = Math.hypot(dx, dy);
+  run('seg', e.mask, { px: [1 / 384, 1 / 256], ab: [a[0], a[1], b[0], b[1]], dir: n > 1e-4 ? [dx / n, dy / n] : [0, 0], r: b[3] }, 'over'); }
+function remask(e) { if (!AREA[e.tool]) return; if (e.mask) { drop(e.mask); e.mask = null; } e.pts.forEach((_, i) => maskSeg(e, i)); }
+const ease = (e, t) => { const x = Math.min((t - e.t0) / .12, (e.t0 + e.len - t) / .12, 1); return Math.max(0, x); };
+
+// ---------- one step ----------
+const N = () => Math.round(P.len * FPS);
+function step(f) {
+  const t = f * DT, vp = [1 / F.w, 1 / F.h], fp = [1 / W, 1 / H], hp = [2 / W, 2 / H]; let top = 0; [F, K, Em].forEach(wipe);
+  E.forEach((e, idx) => {
+    const end = e.t0 + e.len; if (t >= e.t0 && t < end + 1.6 && (e.tool === 'push' || e.tool === 'knife')) top = Math.max(top, e.tool === 'push' ? .32 * e.amt : Math.min(1.1, path(e) / e.len * 1.6));
+    if (t < e.t0 || t >= end) return;
+    if (e.tool === 'push') run('mask', F, { px: vp, M: e.mask.t, k: [0, 0, ease(e, t), 0], dirK: .3 * e.amt * ease(e, t) }, 'add');
+    else if (AREA[e.tool]) run('mask', K, { px: hp, M: e.mask.t, k: e.tool === 'kill' ? [e.amt * (e.t0 > 0 ? ease(e, t) : 1), 0, 0, 0] : [0, e.amt, 0, 0], dirK: 0 }, 'add');
+    else {
+      const r = e.live ? 1 : dur(e) / e.len, s = (t - e.t0) * r, b = posAt(e, s + DT * r), a = posAt(e, s);
+      if (e.tool === 'knife') { const c = posAt(e, s - .1 * r), dx = b[0] - c[0], dy = b[1] - c[1], n = Math.hypot(dx, dy); if (n > 1e-5) run('knife', F, { px: vp, at: [b[0], b[1]], dir: [dx / n, dy / n], r: b[3], speed: Math.min(1.1, n / Math.min(.1 + DT, t - e.t0 + DT)), amt: Math.min(1, e.amt) }, 'add'); }
+      else { const v = Math.hypot(b[0] - a[0], b[1] - a[1]) / DT, L = e.amt * (e.tool === 'paint' ? 1.5 : 1.6), still = path(e) < b[3] ? 1 / e.len : 0, q = L * (v / (1.5 * b[3]) + still), z = [0, 0, 0, 0]; z[e.tool === 'paint' ? e.col : 3] = q; run('emit', Em, { px: hp, ab: [a[0], a[1], b[0], b[1]], amt: z, r: b[3], seed: 1 + idx * 3.7 }, 'add'); }
+    }
+  });
+  run('down', D, { px: vp, fp, Pt: mat.a.t, St: mat.a.t1 });
+  for (let i = 0; i < 16; i++) { run('crowd', D2, { px: vp, V: D.t, al: .011 * DT * VH * VH, spread: P.spread, runny: P.runny }); [D, D2] = [D2, D]; }
+  run('copy', V0, { px: vp, M: V.a.t });
+  for (let i = 0; i < 14; i++) { run('vel', V.b, { px: vp, V: V.a.t, V0: V0.t, F: F.t, D: D.t, body: P.body, runny: P.runny }); V.flip(); }
+  const sub = Math.max(1, Math.ceil(Math.max(top * 1.5, .3) * DT * H / .9)), both = () => ({ Pt: mat.a.t, St: mat.a.t1 });
+  for (let i = 0; i < sub; i++) for (let j = 0; j < 2; j++) { run('move', mat.b, { px: fp, ...both(), V: V.a.t, ax: (i + j + f) % 2 ? [0, 1] : [1, 0], cmax: .9, cs: DT * H / sub, ribs: P.ribs, tooth: P.tooth, stiff: P.stiff, runny: P.runny, clump: P.clump }); mat.flip(); }
+  run('react', mat.b, { px: fp, ...both(), Em: Em.t, K: K.t, dry: P.dry, bite: P.bite, growth: P.growth, time: t }); mat.flip();
+  for (let i = 0; i < 2; i++) { run('slump', mat.b, { px: fp, ...both(), stand: 26, runny: P.runny }); mat.flip(); }
+}
+
+// ---------- playing ----------
+let frame = 0, playing = false, goal = null, stopAt = null, endLeft = null;
+function left() { run('down', D, { px: [1 / D.w, 1 / D.h], fp: [1 / W, 1 / H], Pt: mat.a.t, St: mat.a.t1 }); const f = new Float32Array(D.w * D.h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, D.fb); gl.readPixels(0, 0, D.w, D.h, gl.RGBA, gl.FLOAT, f); let n = 0; for (let i = 0; i < f.length; i += 4) if (f[i] > .03) n++; return n / (D.w * D.h); }
+function advance() { if (frame >= N()) { endLeft = left(); if (drawing && drawing.e.live) finish(); frame = 0; if (!P.carry) blank(); } step(frame++); }
+function goTo(f) { goal = Math.max(0, Math.min(N(), Math.round(f))); if (goal < frame) { frame = 0; blank(); } }
+function changed() { endLeft = null; if (!playing && !(drawing && drawing.e)) { const f = goal ?? frame; frame = 0; blank(); goal = Math.min(f, N()); } }
+function toggle(on = !playing) { playing = on; stopAt = null; if (on && goal === null && frame >= N()) { frame = 0; blank(); } refresh(); }
+
+// ---------- picture ----------
+const lin = h => [1, 3, 5].map(i => Math.min(.94, Math.max(.012, Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2))));
+function draw() {
+  const px = [1 / W, 1 / H], m = { px, Pt: mat.a.t, St: mat.a.t1 }; run('relief', Z, m); gl.bindTexture(gl.TEXTURE_2D, Z.t); gl.generateMipmap(gl.TEXTURE_2D);
+  run('light', null, { ...m, Z: Z.t, col: new Float32Array([P.c0, P.c1, P.c2, P.c3].flatMap(lin)), relief: P.relief, shine: P.shine, ang: P.light });
+}
+const colorOf = e => e.tool === 'paint' ? P['c' + e.col] : T[e.tool].c;
+const g2 = pc.getContext('2d');
+function drawPlan() { // the strokes as a diagram over the paint
+  const k = pc.height, t = frame * DT; g2.clearRect(0, 0, pc.width, k); if (!P.plan && !drawing) return;
+  g2.lineCap = g2.lineJoin = 'round';
+  for (const e of E) {
+    if (!P.plan && !(drawing && drawing.e === e)) continue;
+    const on = e === sel || (drawing && drawing.e === e), live = t >= e.t0 && t < e.t0 + e.len, p = e.pts, c = colorOf(e), xy = q => [q[0] * k, (1 - q[1]) * k], lw = Math.max(1.5, k / 500);
+    g2.globalAlpha = on ? 1 : live ? .75 : .4;
+    // outline of the covered area
+    const o = drawPlan.tmp ||= document.createElement('canvas'); if (o.width !== pc.width || o.height !== k) { o.width = pc.width; o.height = k; } const c2 = o.getContext('2d'); c2.globalCompositeOperation = 'source-over'; c2.clearRect(0, 0, o.width, k); c2.lineCap = c2.lineJoin = 'round';
+    for (const grow of [lw, 0]) { c2.globalCompositeOperation = grow ? 'source-over' : 'destination-out'; c2.strokeStyle = c; for (let i = 0; i < p.length; i++) { const a = xy(p[Math.max(0, i - 1)]), b = xy(p[i]); c2.lineWidth = Math.max(1, p[i][3] * 2 * k + (grow ? lw : -lw)); c2.beginPath(); c2.moveTo(...a); c2.lineTo(b[0] + .01, b[1]); c2.stroke(); } }
+    g2.drawImage(o, 0, 0);
+    if (e.tool === 'knife' || e.tool === 'push') { g2.strokeStyle = c; g2.lineWidth = lw * 1.6; g2.beginPath(); p.forEach((q, i) => i ? g2.lineTo(...xy(q)) : g2.moveTo(...xy(q))); const z = p[p.length - 1], y = p[Math.max(0, p.length - 6)], a = Math.atan2(-(z[1] - y[1]), z[0] - y[0]), h = k * .022, [x0, y0] = xy(z); for (const s of [-2.6, 2.6]) { g2.moveTo(x0, y0); g2.lineTo(x0 + Math.cos(a + s) * h, y0 + Math.sin(a + s) * h); } g2.stroke(); }
+    if (e.tool === 'kill' || e.tool === 'grow') { g2.fillStyle = g2.strokeStyle = c; g2.lineWidth = lw; for (let i = 0; i < p.length; i += Math.max(1, Math.floor(p.length / 7))) { const [x, y] = xy(p[i]), h = k * .009; g2.beginPath(); if (e.tool === 'kill') { g2.moveTo(x - h, y - h); g2.lineTo(x + h, y + h); g2.moveTo(x + h, y - h); g2.lineTo(x - h, y + h); g2.stroke(); } else { g2.arc(x, y, h * .7, 0, 7); g2.fill(); } } }
+  }
+  g2.globalAlpha = 1;
+  if (hover && !(drawing && drawing.touch)) { g2.strokeStyle = '#fff'; g2.globalCompositeOperation = 'difference'; g2.lineWidth = 1.5; g2.beginPath(); g2.arc(hover[0] * k, (1 - hover[1]) * k, Math.max(1, hover[2] * k), 0, 7); g2.stroke(); g2.globalCompositeOperation = 'source-over'; }
+}
+
+// ---------- drawing ----------
+let drawing = null, penSeen = false, hover = null;
+const at = e => { const r = pc.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * A, 1 - (e.clientY - r.top) / r.height]; };
+const press = e => e.pointerType === 'pen' && e.pressure > 0 ? .3 + .95 * Math.pow(e.pressure, .8) : 1;
+// where a new stroke goes when you plan with the clock stopped: after the last one, except water, which lands while the last push is working
+function slot(tool) { const q = E.filter(e => e.tool !== 'kill' && e.tool !== 'grow'), l = q[q.length - 1]; if (tool === 'kill' || tool === 'grow' || !l) return 0; if (tool === 'water' && (l.tool === 'push' || l.tool === 'knife')) return l.t0 + l.len * .3; return l.t0 + l.len; }
+function add(tool, pts, o = {}) { const e = { tool, pts, t0: 0, len: 1, amt: P.amt, col: P.col, ...o }; E.push(e); remask(e); return e; }
+pc.addEventListener('pointerdown', v => {
+  if (v.pointerType === 'pen') { penSeen = true; if (drawing && drawing.touch) { E = E.filter(e => e !== drawing.e); drawing = null; } }
+  if ((v.pointerType === 'touch' && penSeen) || drawing || exporting) return; v.preventDefault(); pc.setPointerCapture(v.pointerId);
+  const tool = v.buttons & 34 ? 'kill' : P.tool, p = at(v), live = playing && stopAt === null && goal === null;
+  const e = add(tool, [[p[0], p[1], 0, P.size * press(v)]], { live, t0: live ? frame * DT : slot(tool), len: live ? 99 : 0 }); sel = e; drawing = { id: v.pointerId, e, touch: v.pointerType === 'touch', t: v.timeStamp };
+});
+pc.addEventListener('pointermove', v => {
+  if (v.pointerType === 'touch' && penSeen) return; const h = at(v); hover = [h[0], h[1], P.size * (v.buttons ? press(v) : 1)]; if (!drawing || drawing.id !== v.pointerId) return;
+  const c = v.getCoalescedEvents?.() || []; for (const m of c.length ? c : [v]) { const p = at(m), e = drawing.e, l = e.pts[e.pts.length - 1], n = Math.hypot(p[0] - l[0], p[1] - l[1]); if (n < .006) continue;
+    const ds = Math.max(Math.min((m.timeStamp - drawing.t) / 1000, .25), n / (SPEED[e.tool] || 2)); drawing.t = m.timeStamp; e.pts.push([p[0], p[1], l[2] + ds, l[3] * .7 + P.size * press(m) * .3]); if (AREA[e.tool]) maskSeg(e, e.pts.length - 1); }
+});
+function finish() {
+  const { e } = drawing, live = e.live; drawing = null; delete e.live; e.t0 = Math.round(e.t0 * FPS) / FPS;
+  e.len = T[e.tool].len || Math.max(dur(e), e.pts.length < 2 ? .5 : .15); if (e.pts.length < 2 && (e.tool === 'knife' || e.tool === 'push')) { remove(e); return note('Drag to give it a direction.'); }
+  if (!live && e.len < 90 && e.t0 + e.len + .5 > P.len) P.len = Math.min(20, Math.ceil((e.t0 + e.len + .5) * 2) / 2);
+  if (e.len > 90) e.len = Math.max(.2, P.len - e.t0), e.toEnd = true;
+  endLeft = null; lanesUp(); refresh();
+  if (!live) { if (AREA[e.tool] && e.tool !== 'push') changed(); else { goTo(e.t0 * FPS); playing = true; stopAt = Math.min(N(), Math.round((e.t0 + e.len + .25) * FPS)); refresh(); } } // plays what you just added, then waits
+}
+const up = v => { if (drawing && drawing.id === v.pointerId) finish(); };
+pc.addEventListener('pointerup', up); pc.addEventListener('pointercancel', up); pc.addEventListener('pointerleave', () => { if (!drawing) hover = null; }); pc.addEventListener('contextmenu', e => e.preventDefault());
+function remove(e) { E = E.filter(x => x !== e); if (e.mask) drop(e.mask); if (sel === e) sel = null; lanesUp(); refresh(); changed(); }
+function setLen(v) { P.len = Math.max(1, Math.min(20, v)); E.forEach(e => { if (e.toEnd) e.len = Math.max(.2, P.len - e.t0); }); }
+
+// ---------- starting plans ----------
+const line = (pts, r, sp = .45) => { const o = []; let s = 0; pts.forEach((p, i) => { if (!i) return o.push([...p, 0, p[2] || r].slice(0, 2).concat(0, r)); const a = pts[i - 1], n = Math.hypot(p[0] - a[0], p[1] - a[1]), m = Math.max(1, Math.round(n / .02)); for (let j = 1; j <= m; j++) o.push([a[0] + (p[0] - a[0]) * j / m, a[1] + (p[1] - a[1]) * j / m, s + n / sp * j / m, r]); s += n / sp; }); return o; };
+function clearAll() { E.forEach(e => e.mask && drop(e.mask)); E = []; sel = null; frame = 0; goal = null; blank(); endLeft = null; }
+const START = {
+  'Push into kill'() { // the example from the note: blob, push, water, kill zone
+    setLen(6); add('paint', line([[.3, .6], [.4, .53]], .11, .3), { t0: 0, len: .45, col: 0, amt: 1.4 }); add('paint', line([[.3, .42], [.4, .41]], .075, .3), { t0: .2, len: .35, col: 1, amt: 1.4 });
+    add('knife', line([[.14, .5], [.4, .51], [.66, .5]], .16, .4), { t0: .7, len: 1.5 }); add('push', line([[.42, .5], [1.25, .47]], .15), { t0: 2.2, len: 2.9, amt: .8 });
+    add('water', line([[.66, .58], [.68, .4]], .1, .3), { t0: 2.7, len: .6, amt: 1.6 }); add('kill', line([[1.13, .8], [1.16, .5], [1.12, .2]], .1), { t0: 0, len: 6, toEnd: true });
+    add('kill', line([[.12, .5], [1.1, .5]], .34), { t0: 5, len: 1, toEnd: true }); },
+  'Wake and grow'() {
+    setLen(8); add('grow', line([[.84, .7], [.92, .36]], .05), { t0: 0, len: 8, toEnd: true }); add('paint', line([[.3, .62], [.42, .5]], .1, .3), { t0: 0, len: .5, col: 2 }); add('paint', line([[.32, .4], [.36, .38]], .05, .3), { t0: .3, len: .3, col: 1 });
+    add('knife', line([[.12, .52], [.6, .5], [1.0, .55]], .16, .42), { t0: .8, len: 2.1 }); add('water', line([[.72, .5], [.76, .5]], .07, .3), { t0: 3.8, len: .4 }); add('kill', line([[.2, .5], [1.2, .52]], .4), { t0: 6.8, len: 1.2, toEnd: true }); },
+  'Knife strokes'() {
+    setLen(5); [[.7, .3, 0, .09], [.5, .28, 1, .075], [.3, .32, 2, .085]].forEach(([y, x, col, r], i) => { add('paint', line([[x, y], [x + .05, y + .01]], r, .3), { t0: i * .15, len: .35, col }); });
+    add('knife', line([[.12, .74], [.6, .7], [1.2, .78]], .09, .6), { t0: .8, len: 1.5 }); add('knife', line([[.14, .5], [.8, .47], [1.02, .44]], .08, .6), { t0: 1.4, len: 1.2 }); add('knife', line([[.14, .27], [.6, .3], [1.3, .24]], .085, .6), { t0: 1.9, len: 1.6 });
+    add('kill', line([[.2, .5], [1.35, .5]], .5), { t0: 4, len: 1, toEnd: true }); } };
+function start(k) { clearAll(); START[k](); lanesUp(); refresh(); playing = true; stopAt = null; refresh(); }
+
+// ---------- controls ----------
+const panel = $('#panel'), el = (t, p, x = {}) => { const n = Object.assign(document.createElement(t), x); p.append(n); return n; }, sync = [], refresh = () => sync.forEach(f => f());
+const btn = (p, t, f) => el('button', p, { textContent: t, onclick: f });
+function slider(p, name, get, set, lo, hi, st, def, tip) {
+  const d = el('div', p, { className: 's', title: tip || '' }), id = 'x' + sync.length, lab = el('label', d, { textContent: name, htmlFor: id }), r = el('input', d, { type: 'range', min: lo, max: hi, step: st, id }), n = el('input', d, { type: 'number', step: st, ariaLabel: name });
+  const go = v => { if (isFinite(v)) set(Math.max(lo, +v.toFixed(4))); refresh(); }; r.oninput = () => go(+r.value); n.onchange = () => go(parseFloat(n.value));
+  r.onkeydown = n.onkeydown = e => { const k = { ArrowUp: 1, ArrowRight: e.target === r ? 1 : 0, ArrowDown: -1, ArrowLeft: e.target === r ? -1 : 0 }[e.key]; if (!k) return; e.preventDefault(); go(get() + k * st * (e.shiftKey ? 10 : 1)); };
+  if (def !== undefined) lab.ondblclick = () => go(def); sync.push(() => { const v = get(); if (v === undefined) return; r.value = v; n.value = +(+v).toFixed(3); }); return d;
+}
+const ps = (p, name, key, lo, hi, st, sim, tip) => slider(p, name, () => P[key], v => { P[key] = v; if (sim) changed(); }, lo, hi, st, DEF[key], tip);
+el('h2', panel, { textContent: 'Draw' });
+let r = el('div', panel, { className: 'tools' }); for (const k in T) { const b = btn(r, T[k].name, () => { P.tool = k; sel = null; refresh(); }); sync.push(() => b.classList.toggle('on', P.tool === k)); }
+const hint = el('div', panel, { className: 'hint' }); sync.push(() => hint.textContent = T[P.tool].tip);
+r = el('div', panel, { className: 'cols' }); for (let i = 0; i < 4; i++) { const w = i < 3 ? r : el('label', r, { textContent: 'Growth ' }), c = el('input', w, { type: 'color', ariaLabel: i < 3 ? 'Paint ' + (i + 1) : 'Growth colour', title: i < 3 ? 'Click to use this paint, again to change its colour' : '' });
+  if (i < 3) c.onclick = e => { if (P.col !== i || P.tool !== 'paint') { e.preventDefault(); P.col = i; P.tool = 'paint'; sel = null; refresh(); } }; c.oninput = () => { P['c' + i] = c.value; refresh(); }; sync.push(() => { c.value = P['c' + i]; c.classList.toggle('on', i === P.col && P.tool === 'paint'); }); }
+ps(panel, 'Size', 'size', .01, .35, .005); ps(panel, 'Amount', 'amt', .1, 2, .05);
+r = el('div', panel, { className: 'row' }); const bp = btn(r, 'Show plan', () => { P.plan = !P.plan; refresh(); }); sync.push(() => bp.classList.toggle('on', P.plan)); btn(r, 'Clear all', () => { clearAll(); playing = false; lanesUp(); refresh(); });
+const box = el('div', panel); el('h2', box, { textContent: 'Picked stroke' }); sync.push(() => box.hidden = !sel || !!drawing);
+const es = (name, get, set, lo, hi, st) => slider(box, name, () => sel ? get(sel) : undefined, v => { if (sel) { set(sel, v); changed(); lanesUp(); } }, lo, hi, st);
+es('Amount', e => e.amt, (e, v) => e.amt = v, .1, 2, .05); es('Size', e => e.pts[0][3], (e, v) => { const k = v / e.pts[0][3]; e.pts.forEach(p => p[3] *= k); remask(e); }, .01, .5, .005); es('Starts, s', e => e.t0, (e, v) => e.t0 = Math.min(v, P.len - .1), 0, 20, .1); es('Lasts, s', e => e.len, (e, v) => { e.len = v; e.toEnd = false; }, .1, 20, .1);
+btn(el('div', box, { className: 'row' }), 'Delete stroke', () => sel && remove(sel));
+const sec = (t, a) => { el('h2', panel, { textContent: t }); a.forEach(x => ps(panel, ...x)); };
+el('h2', panel, { textContent: 'Try a plan' }); r = el('div', panel, { className: 'row' }); for (const k in START) btn(r, k, () => start(k));
+sec('Paint', [['Drag', 'body', 0, 1.5, .05, true, 'How far moving paint pulls its neighbours'], ['Slump', 'spread', 0, 2, .05, true], ['Stiffness', 'stiff', 0, .2, .005, true], ['Scrape marks', 'ribs', 0, 1.5, .05, true], ['Clumps', 'clump', 0, 1.5, .05, true], ['Canvas grab', 'tooth', 0, 2, .05, true, 'How much stays stuck behind the blade']]);
+sec('Water, kill, growth', [['Runniness', 'runny', 0, 1.5, .05, true], ['Dries in, s', 'dry', .3, 8, .1, true], ['Bite', 'bite', .1, 4, .1, true], ['Growth', 'growth', 0, 3, .05, true]]);
+sec('Look', [['Relief', 'relief', 0, 2.5, .05], ['Shine', 'shine', 0, 2, .05], ['Light angle', 'light', 0, 360, 5]]);
+r = el('div', panel, { className: 'cols' }); let lb = el('label', r, { textContent: 'Behind it ' }); const bg = el('input', lb, { type: 'color' }); bg.oninput = () => { P.bg = bg.value; P.bgOn = true; refresh(); }; const bt = btn(r, 'See-through', () => { P.bgOn = !P.bgOn; refresh(); }); sync.push(() => { bg.value = P.bg; bt.classList.toggle('on', !P.bgOn); $('#wrap').className = P.bgOn ? '' : 'check'; $('#wrap').style.background = P.bg; });
+el('h2', panel, { textContent: 'Take' }); slider(panel, 'Seconds', () => P.len, v => { setLen(v); lanesUp(); changed(); }, 1, 20, .5, 6);
+r = el('div', panel, { className: 'row' }); const c1 = btn(r, 'Start blank', () => { P.carry = false; refresh(); }), c2 = btn(r, 'Carry over', () => { P.carry = true; refresh(); }); c2.title = 'Paint left at the end is still there when the take starts again'; sync.push(() => { c1.classList.toggle('on', !P.carry); c2.classList.toggle('on', P.carry); });
+r = el('div', panel, { className: 'row' }); for (const k in SIZES) { const b = btn(r, k, () => { sizeName = k; H = SIZES[k]; build(); blank(); const f = goal ?? frame; frame = 0; goal = f; refresh(); }); b.title = 'Detail'; sync.push(() => b.classList.toggle('on', sizeName === k)); }
+el('h2', panel, { textContent: 'Save, see-through background' });
+const X = { step: 2, cells: 16 }; slider(panel, 'Every nth', () => X.step, v => X.step = Math.round(v), 1, 10, 1, 2, '1 = 60 pictures a second, 2 = 30'); slider(panel, 'Sheet cells', () => X.cells, v => X.cells = Math.round(v), 4, 36, 1, 16);
+r = el('div', panel, { className: 'row' }); const sv = [btn(r, 'This frame', () => frameOut()), btn(r, 'All frames', () => framesOut()), btn(r, 'Cell sheet', () => sheetOut())]; sync.push(() => sv.forEach(b => b.disabled = !!exporting));
+r = el('div', panel, { className: 'row' }); btn(r, 'Save plan', () => save(new Blob([JSON.stringify(setup())], { type: 'application/json' }), stampName() + '.json')); btn(r, 'Open plan', () => pick.click()); btn(r, 'Hide controls', () => { document.body.classList.add('bare'); P.wasPlan = P.plan; P.plan = false; refresh(); fit(); });
+$('#show').onclick = () => { document.body.classList.remove('bare'); P.plan = P.wasPlan ?? true; refresh(); fit(); };
+const pick = el('input', panel, { type: 'file', accept: '.json', hidden: true });
+const setup = () => ({ goop: 2, P, E: E.map(({ mask, live, ...e }) => e) });
+function load(j) { if (j.goop !== 2 || !Array.isArray(j.E) || !j.E.every(e => T[e.tool] && e.pts?.length && e.pts.flat().every(isFinite) && isFinite(e.t0) && e.len > 0)) throw new Error('not a goop plan'); clearAll(); for (const k in DEF) if (typeof j.P[k] === typeof DEF[k]) P[k] = j.P[k]; j.E.forEach(e => add(e.tool, e.pts, { ...e })); playing = false; lanesUp(); refresh(); }
+pick.onchange = async () => { try { load(JSON.parse(await pick.files[0].text())); toggle(true); } catch (e) { note('That file is not a v02 plan.'); } pick.value = ''; };
+
+// ---------- saving pictures ----------
+let exporting = null;
+function save(b, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
+const stampName = () => 'goop-' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
+const png = c => new Promise(r => c.toBlob(r, 'image/png'));
+async function frameOut() { cv.width = W; cv.height = H; draw(); const b = await png(cv); fit(); save(b, stampName() + '.png'); return b; }
+async function each(want, f) { // replays the take from blank and hands over the wanted frames, however slow the device
+  playing = false; goal = null; exporting = 'Saving'; refresh(); frame = 0; blank(); cv.width = W; cv.height = H;
+  try { for (let i = 0; i < N(); i++) { step(frame++); if (want(i)) { exporting = `Saving ${Math.round(i / N() * 100)}%`; draw(); await f(i); $('#say').textContent = exporting; } else if (i % 20 === 0) await new Promise(r => setTimeout(r)); } } finally { exporting = null; fit(); refresh(); }
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; t[i] = c; } return b => { let c = -1; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ c >>> 8; return ~c >>> 0; }; })();
+function zip(files) { const out = [], dir = []; let at = 0; for (const [name, d] of files) { const n = new TextEncoder().encode(name), h = new DataView(new ArrayBuffer(30)), c = CRC(d), g = new DataView(new ArrayBuffer(46));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(12, 0x5b99, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true); out.push(h.buffer, n, d);
+    g.setUint32(0, 0x02014b50, true); g.setUint16(4, 20, true); g.setUint16(6, 20, true); g.setUint16(14, 0x5b99, true); g.setUint32(16, c, true); g.setUint32(20, d.length, true); g.setUint32(24, d.length, true); g.setUint16(28, n.length, true); g.setUint32(42, at, true); dir.push(g.buffer, n); at += 30 + n.length + d.length; }
+  const size = dir.reduce((s, x) => s + x.byteLength, 0), z = new DataView(new ArrayBuffer(22)); z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, size, true); z.setUint32(16, at, true); return new Blob([...out, ...dir, z.buffer], { type: 'application/zip' }); }
+async function framesOut() { if (exporting) return; const f = []; await each(i => i % X.step === 0, async () => f.push([String(f.length + 1).padStart(4, '0') + '.png', new Uint8Array(await (await png(cv)).arrayBuffer())])); const b = zip(f); save(b, stampName() + '-frames.zip'); return b; }
+async function sheetOut() { if (exporting) return; const n = X.cells, cols = Math.ceil(Math.sqrt(n)), cw = 768, ch = 512, s = document.createElement('canvas'), g = s.getContext('2d'); s.width = cols * cw; s.height = Math.ceil(n / cols) * ch; let k = 0; const want = new Set(Array.from({ length: n }, (_, i) => Math.round((i + .5) / n * (N() - 1)))); await each(i => want.has(i), async () => { g.drawImage(cv, k % cols * cw, Math.floor(k / cols) * ch, cw, ch); k++; }); const b = await png(s); save(b, stampName() + '-sheet.png'); return b; }
+
+// ---------- time bars ----------
+const inn = $('#in'), scrub = $('#scrub'), head = $('#head');
+function lanesUp() {
+  inn.querySelectorAll('.lane').forEach(x => x.remove()); scrub.textContent = ''; for (let t = 0; t < P.len; t += P.len > 9 ? 2 : 1) el('b', scrub, { textContent: t + 's' }).style.left = t / P.len * 100 + '%';
+  E.forEach(e => { const d = el('div', inn, { className: 'lane' + (e === sel ? ' sel' : '') }), b = el('i', d); el('span', d, { textContent: T[e.tool].name }); d.ev = e; bar(e, b);
+    d.onpointerdown = v => { d.setPointerCapture(v.pointerId); sel = e; refresh(); const w = d.clientWidth, x = (v.clientX - d.getBoundingClientRect().left) / w * P.len, g = Math.min(12 / w * P.len, e.len / 3), s0 = e.t0, l0 = e.len, right = x > s0 + l0 - g && x < s0 + l0 + g; if (x < s0 - g || x > s0 + l0 + g) return; let moved = false;
+      d.onpointermove = m => { const q = (m.clientX - v.clientX) / w * P.len; if (!moved && Math.abs(m.clientX - v.clientX) < 3) return; moved = true; e.toEnd = false; if (right) e.len = Math.max(.1, Math.min(P.len - s0, l0 + q)); else e.t0 = Math.max(0, Math.min(P.len - .1, s0 + q)); bar(e, b); refresh(); }; d.onpointerup = d.onpointercancel = () => { d.onpointermove = d.onpointerup = null; if (moved) changed(); }; }; });
+}
+const bar = (e, b) => { b.style.cssText = `background:${colorOf(e)};left:${e.t0 / P.len * 100}%;width:${Math.min(e.len, P.len - e.t0) / P.len * 100}%`; };
+sync.push(() => inn.querySelectorAll('.lane').forEach(d => { d.classList.toggle('sel', d.ev === sel); bar(d.ev, d.querySelector('i')); }));
+scrub.onpointerdown = e => { scrub.setPointerCapture(e.pointerId); if (playing) toggle(false); const go = v => goTo((v.clientX - scrub.getBoundingClientRect().left) / scrub.clientWidth * N()); go(e); scrub.onpointermove = go; }; scrub.onpointerup = scrub.onpointercancel = () => scrub.onpointermove = null;
+$('#play').onclick = () => toggle(); sync.push(() => { $('#play').textContent = playing ? 'Pause' : 'Play'; $('#play').classList.toggle('on', playing); $('#undo').disabled = !E.length; }); $('#undo').onclick = () => E.length && remove(E[E.length - 1]);
+addEventListener('keydown', e => { if (/INPUT/.test(e.target.tagName)) return; const ks = Object.keys(T); if (e.key === ' ') { e.preventDefault(); toggle(); } else if (e.key >= '1' && e.key <= '6') { P.tool = ks[+e.key - 1]; refresh(); } else if (e.key === 'Delete' && sel) remove(sel); else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#undo').click(); } else if (e.key === '[' || e.key === ']') { P.size = Math.min(.35, Math.max(.01, P.size * (e.key === ']' ? 1.15 : .87))); refresh(); } });
+
+// ---------- run ----------
+let msg = '', msgT = 0; const note = t => { msg = t; msgT = performance.now() + 5000; };
+function fit() { const s = $('#stage'), k = Math.min((s.clientWidth - 20) / A, s.clientHeight - 20), d = Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 2); $('#wrap').style.width = k * A + 'px'; $('#wrap').style.height = k + 'px'; if (exporting) return; for (const c of [cv, pc]) { c.width = Math.max(2, Math.round(k * A * d)); c.height = Math.max(2, Math.round(k * d)); } }
+new ResizeObserver(fit).observe($('#stage'));
+let last = 0, acc = 0, fps = 60; const hold = Q.has('hold');
+function loop(t) {
+  if (!hold) requestAnimationFrame(loop); if (exporting) return; const dt = Math.min(.1, (t - last) / 1000); last = t; fps += (1 / Math.max(dt, .001) - fps) * .05;
+  if (goal !== null) { for (let i = TOUCH ? 8 : 24; i-- && frame < goal;) step(frame++); if (frame >= goal) goal = null; acc = 0; }
+  else if (playing) { acc = Math.min(acc + dt, 2 / FPS); while (acc >= DT - 1e-4) { acc -= DT; advance(); if (stopAt !== null && frame >= stopAt) { stopAt = null; playing = false; refresh(); break; } } }
+  draw(); drawPlan(); head.style.left = Math.min(1, frame / N()) * 100 + '%';
+  $('#say').textContent = t < msgT ? msg : !E.length ? 'Blank. Draw a blob of paint.' : `${(frame * DT).toFixed(1)} s` + (goal !== null ? ', catching up' : drawing && drawing.e.live ? ', recording' : endLeft === null ? '' : endLeft < .001 ? ', ends blank' : `, ends with ${(endLeft * 100).toFixed(endLeft < .01 ? 1 : 0)}% covered`);
+}
+build(); blank(); START['Push into kill'](); lanesUp(); refresh(); fit(); playing = true; refresh();
+if (!hold) requestAnimationFrame(loop);
+window.goop = { P, T, X, get E() { return E; }, get frame() { return frame; }, get playing() { return playing; }, start, add, line, clearAll, load, setup, goTo, left, N, refresh, lanesUp, frameOut, framesOut, sheetOut, START, setLen,
+  go(n) { for (let i = 0; i < n; i++) advance(); draw(); drawPlan(); gl.finish(); }, info: () => ({ frame, playing, goal, endLeft, n: E.length, W, H, fps: Math.round(fps) }),
+  read(i = 0) { const p = mat.a, f = new Float32Array(p.w * p.h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb); gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.readPixels(0, 0, p.w, p.h, gl.RGBA, gl.FLOAT, f); gl.readBuffer(gl.COLOR_ATTACHMENT0); return f; },
+  stats() { const f = this.read(), s = this.read(1); let m = 0, mx = 0, bad = 0, wet = 0, g = 0, cov = 0; const c = [0, 0, 0, 0], n = f.length / 4; for (let i = 0; i < f.length; i += 4) { const h = f[i] + f[i + 1] + f[i + 2] + f[i + 3]; if (!isFinite(h + s[i] + s[i + 1])) { bad++; continue; } m += h; mx = Math.max(mx, h); if (h > .03) cov++; wet += s[i]; g += s[i + 1]; for (let j = 0; j < 4; j++) c[j] += f[i + j]; } const z = x => +(x / n).toFixed(5); return { mass: z(m), max: +mx.toFixed(2), cov: z(cov), wet: z(wet), grow: z(g), share: c.map(z), bad }; } };
+</script>
+</body>
+</html>

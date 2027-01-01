@@ -50,3 +50,29 @@ section.tier { padding-top: 1.4rem; }
   .more { grid-template-columns: 1fr 1fr; }
 }
 .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.tool { align-self: flex-start; }      /* a label on two lines must not push its picture up */
+
+/* two tools behind one thumb */
+.switch { display: flex; margin-top: 1.1rem; }
+.switch button { flex: 0 1 auto; padding: .6rem 1rem; background: none; border: 2px solid var(--dim); color: var(--white); font-weight: 700; }
+.switch button + button { border-left: 0; }
+.switch [aria-pressed=true] { background: var(--white); border-color: var(--white); color: var(--black); }
+
+/* In progress: how much is happening. Saturation is set per tool in gallery.js */
+.dial { display: inline-block; width: 1em; height: 1em; margin-right: .4em; vertical-align: -.12em; } .dial svg { display: block; width: 100%; height: 100%; }
+.key { display: flex; align-items: center; margin-left: auto; font-size: .85rem; } .key .dial + .dial, .key .dial:nth-of-type(2) { margin-left: 1.1em; }
+.two .pic { transition: filter .2s; } .two .tool:hover .pic, .two .tool:focus-visible .pic, .two .tool[aria-expanded=true] .pic { filter: none !important; }
+.meter { display: flex; align-items: center; gap: .7rem; margin-top: 1rem; color: var(--dim); font-size: .95rem; }
+.bars { display: flex; gap: 4px; } .bars i { width: 1.7rem; height: .55rem; background: #3a3a3a; } .bars .on { background: var(--mint); }
+/* several pieces in one panel */
+.show.all { height: auto; background: none; } .six { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem .7rem; }
+.six button { padding: 0; background: none; border: 0; color: inherit; text-align: left; font-weight: 900; line-height: 1.2; min-width: 0; } .six video, .six img { display: block; width: 100%; height: auto; aspect-ratio: 16/10; object-fit: cover; background: var(--black); outline: 3px solid transparent; outline-offset: -3px; } .six span { display: block; padding-top: .4rem; }
+.six [aria-pressed=true] { color: var(--mint); } .six [aria-pressed=true] :is(video, img) { outline-color: var(--mint); } .six button:hover span { text-decoration: underline; }
+.piece { margin-top: 1.4rem; } .words .piece h4 { margin: 0; color: inherit; font-weight: 900; font-size: 1.35rem; line-height: 1.15; } .piece small { color: var(--dim); font-size: .95rem; } .piece .from { color: var(--dim); }
+@media (max-width: 719px) { .six { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem .6rem; } .show.all { margin-top: 2.4rem; } .words:has(> .piece) { display: flex; flex-direction: column; } .words > .piece { order: -1; margin: 0 0 1.6rem; } }
+.nowbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: -2.4rem 3rem .9rem 0; } .nowbar b { font-weight: 900; font-size: 1.3rem; } .nowbar button { min-height: 44px; padding: 0 1rem; background: none; border: 2px solid var(--mint); color: var(--mint); font-weight: 900; }
+/* playing: the tool gets the whole width, the words go under it. Height comes from fitBox in gallery.js */
+.panel.playing { padding-top: 3.3rem; } .playing .top { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 719px) { .playing .show { margin-inline: calc(-1 * var(--edge)); } }
+@media (max-width: 719px) { .key { margin-left: 0; width: 100%; } }

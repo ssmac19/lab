@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>(() => { const whole = false; let up = false;
+const say = (text, again) => { if (up) return; up = true; const put = () => { const d = document.createElement('div'); d.id = 'nographics'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;z-index:2147483647;left:0;right:0;bottom:0;padding:16px 20px;background:#131416;color:#eee;font:17px/1.45 system-ui,sans-serif;text-align:center;' + (whole ? 'top:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center' : ''); const t = document.createElement('div'); t.style.maxWidth = '30em'; t.style.margin = '0 auto'; t.textContent = text; d.append(t); if (again) { const b = document.createElement('button'); b.textContent = 'Reload'; b.style.cssText = 'min-height:44px;padding:0 20px;font:inherit;background:#eee;color:#111;border:0;cursor:pointer'; b.onclick = () => location.reload(); d.append(b); } document.body.append(d); }; document.body ? put() : addEventListener('DOMContentLoaded', put); };
+const g = document.createElement('canvas').getContext('webgl2'); if (!g || (false && !g.getExtension('EXT_color_buffer_float'))) say(whole ? 'This one cannot start here. It needs WebGL 2 graphics, and this browser or device does not have them.' : 'The paint cannot show here. It needs WebGL 2 graphics, and this browser or device does not have them.'); g?.getExtension('WEBGL_lose_context')?.loseContext();
+if (whole) { let early = true; addEventListener('load', () => setTimeout(() => early = false, 1500)); addEventListener('error', e => { if (early && e.message) say('This one could not start on this browser or device.', true); }); addEventListener('webglcontextlost', e => { if (e.target.isConnected) say('The graphics stopped. Reload to start again.', true); }, true); }
+})();</script>
+<title>Knife wipe v01</title>
+<script src="knife-wipe.js"></script>
+<style>
+*{box-sizing:border-box}html{background:#e7e4dc}body{margin:0;font:17px/1.45 "Helvetica Neue",Arial,sans-serif;color:#171717;background:#e7e4dc}body.b{color:#f1efe9;background:#17191c}
+button,input,select{font:inherit;color:inherit}.page{display:none;min-height:100vh;min-height:100svh;padding:0 max(20px,4vw) 110px}body:not(.b) #A,body.b #B{display:block}
+nav{display:flex;gap:8px;align-items:center;min-height:72px}nav b{margin-right:auto;font-size:18px}.go{background:none;border:0;padding:0;text-align:left;cursor:pointer}nav .go{min-height:44px;padding:0 10px}nav .go:hover{text-decoration:underline;text-underline-offset:4px}
+h1{font-size:clamp(48px,10vw,150px);line-height:.95;letter-spacing:-.035em;margin:3vh 0 5vh;font-weight:700}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.grid .go{display:block;width:100%}.art{display:block;aspect-ratio:4/3;width:100%;overflow:hidden}.art svg{display:block;width:100%;height:100%}.go span{display:block;padding:10px 0 14px}
+.split{display:grid;grid-template-columns:1.5fr 1fr;gap:4vw;align-items:start}.split p{margin:0 0 1.2em;max-width:34em}.split .line{min-height:44px;text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:3px solid #2f7bff;outline-offset:3px}@media(max-width:700px){.grid,.split{grid-template-columns:1fr}}
+#panel,#open{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483000;background:#222;color:#eee;border:1px solid #555;border-radius:6px;font-size:14px}
+#open{min-height:44px;padding:0 16px;cursor:pointer}#panel{width:330px;max-width:calc(100vw - 24px);max-height:min(560px,calc(100vh - 24px));overflow:auto;padding:12px}#panel[hidden],#open[hidden]{display:none}
+.row{display:grid;grid-template-columns:78px 1fr 62px;gap:10px;align-items:center;min-height:40px}.row input[type=range]{width:100%;accent-color:#ddd;min-width:0}.row input[type=number],.row select,#panel button{background:#333;border:1px solid #666;border-radius:4px;min-height:34px;padding:0 6px;min-width:0;width:100%}.row select,.row input[type=color]{grid-column:2/4}.row input[type=color]{width:100%;height:34px;border:1px solid #666;border-radius:4px;background:#333;padding:3px}
+.two{display:flex;gap:8px;margin-top:8px}label.ck{display:flex;align-items:center;gap:10px;min-height:44px}label.ck input{width:20px;height:20px;accent-color:#ddd}#note{color:#bbb;margin:8px 0 0;min-height:1.4em}
+</style></head><body><script>if (location.hash === '#b') document.body.className = 'b';</script>
+<div class="page" id="A"><nav><b>Page A</b><button class="go">Work</button><button class="go">About</button></nav><h1>Tap anything</h1><div class="grid">
+<button class="go"><i class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><rect width="400" height="300" fill="#2456c9"/><circle cx="250" cy="170" r="110" fill="#f3c63b"/></svg></i><span>First project</span></button>
+<button class="go"><i class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><rect width="400" height="300" fill="#1d1d1d"/><path d="M40 260L160 50L250 200L300 120L370 260Z" fill="#f2efe8"/></svg></i><span>Second project</span></button>
+<button class="go"><i class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><rect width="400" height="300" fill="#8fb8a0"/><path d="M0 210H400M0 150H400M0 90H400" stroke="#17332a" stroke-width="26"/></svg></i><span>Third project</span></button></div></div>
+<div class="page" id="B"><nav><b>Page B</b><button class="go">Back</button></nav><h1>The next page</h1><div class="split"><button class="go"><i class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><rect width="400" height="300" fill="#f3c63b"/><circle cx="130" cy="150" r="90" fill="#2456c9"/><rect x="230" y="60" width="110" height="180" fill="#17191c"/></svg></i></button><div><p>This page stands in for a project page: a dark background, one large picture and some text, so you can judge how the paint clears off it.</p><button class="go line">Go back to page A</button></div></div></div>
+<button id="open">Settings</button><div id="panel" hidden role="group" aria-label="Wipe settings"></div>
+<script>
+'use strict';
+const K = KnifeWipe, $ = s => document.querySelector(s), panel = $('#panel'), SAVE = 'knifewipe-test-v01', X = { slow: 1, real: false };
+
+const save = () => {};
+const isB = () => document.body.classList.contains('b');
+function show(b) { document.body.classList.toggle('b', b); document.documentElement.style.background = b ? '#17191c' : '#e7e4dc'; scrollTo(0, 0); } show(isB());
+async function flip(push = true) {
+  if (K.busy) return; const to = !isB(), P = { cover: K.P.cover, clear: K.P.clear }; look = 0; at.up(); K.draw(0);
+  if (X.real) { K.leave(location.pathname + '?n=' + Date.now() + (to ? '#b' : '#a')); return; }
+  K.set({ cover: P.cover * X.slow, clear: P.clear * X.slow }); try { await K.go(() => { show(push ? to : location.hash === '#b'); if (push) history.replaceState(null, '', to ? '#b' : '#a'); }); } finally { K.set(P); }
+  const s = K.stats.filter(x => x > 0).sort((a, b) => a - b); $('#note').textContent = K.dead ? 'This browser can\'t draw the paint, so pages just cut.' : s.length ? Math.round(1000 / s[s.length >> 1]) + ' fps, slowest frame ' + Math.round(s[s.length - 1]) + ' ms' : 'Reduced motion is on, so pages just cut.';
+}
+document.addEventListener('click', e => { if (e.target.closest('.go')) flip(); });
+addEventListener('popstate', () => { const b = location.hash === '#b'; if (b !== isB()) K.busy ? show(b) : flip(false); });
+function slider(name, get, set, lo, hi, st, def, tip) { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<label></label><input type="range"><input type="number">'; const [l, a, n] = r.children; l.textContent = name; r.title = tip + ' Double-click the name to reset.'; a.min = lo; a.max = hi; a.step = n.step = st; n.min = lo; a.setAttribute('aria-label', name); n.setAttribute('aria-label', name + ' value');
+  const up = () => { a.value = get(); n.value = +(+get()).toFixed(3); }, put = v => { if (!isFinite(v)) return up(); set(Math.max(lo, v)); up(); save(); }; a.oninput = () => put(+a.value); n.onchange = () => put(n.value === '' ? NaN : +n.value); a.onkeydown = e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d && e.shiftKey) { e.preventDefault(); put(Math.min(hi, +get() + d * st * 10)); } }; l.ondblclick = () => put(def); up(); panel.append(r); return { up, set: put }; }
+let look = 0; const redo = () => { if (look > 0 && look < 2) K.draw(look); }, par = k => [() => K.P[k], v => { K.set({ [k]: v }); redo(); }];
+const at = slider('Step through', () => look, v => { v = Math.min(v, 2); if (K.busy) return; const was = look; look = v; if (was < 1 !== v < 1 && !(v === 0 && was === 0)) show(!isB()); K.draw(v); }, 0, 2, .005, 0, 'Drag to look at any moment. 0 to 1 covers, 1 to 2 clears.');
+const D = K.DEF, all = [slider('Cover', ...par('cover'), .1, 2, .05, D.cover, 'Seconds to cover the page.'), slider('Clear', ...par('clear'), .1, 2, .05, D.clear, 'Seconds to scrape the paint off.'), slider('Thickness', ...par('thick'), .3, 2, .05, D.thick, 'How thick the paint is.'), slider('Streaks', ...par('streaks'), 0, 2, .05, D.streaks, 'How much paint the scrape leaves behind for a moment.'), slider('Slow motion', () => X.slow, v => X.slow = v, 1, 10, 1, 1, 'How many times slower. Not used by real page loads.')];
+const add = h => { panel.insertAdjacentHTML('beforeend', h); return panel.lastElementChild; };
+const col = add('<div class="row"><label for="col">Colour</label><input type="color" id="col"></div>').lastChild; col.oninput = () => { K.set({ color: col.value }); redo(); save(); };
+const dir = add('<div class="row"><label for="dir">Direction</label><select id="dir"><option value="auto">Along the long side</option><option value="right">Left to right</option><option value="left">Right to left</option><option value="up">Bottom to top</option><option value="down">Top to bottom</option></select></div>').lastChild; dir.onchange = () => { K.set({ dir: dir.value }); redo(); save(); };
+const real = add('<label class="ck"><input type="checkbox">Load a real new page each time</label>').firstChild; real.onchange = () => { X.real = real.checked; save(); };
+const [fresh, reset, close] = add('<div class="two"><button>New streaks</button><button>Reset</button><button>Close</button></div>').children; add('<p id="note" role="status"></p>');
+const sync = () => { all.forEach(a => a.up()); col.value = K.P.color; dir.value = K.P.dir; real.checked = X.real; }; sync();
+fresh.onclick = () => { K.set({ seed: 1 + Math.floor(Math.random() * 9999) }); redo(); save(); }; reset.onclick = () => { K.set(D); X.slow = 1; X.real = false; sync(); redo(); save(); };
+$('#open').onclick = () => { panel.hidden = false; $('#open').hidden = true; close.focus({ preventScroll: true }); }; close.onclick = () => { at.set(0); panel.hidden = true; $('#open').hidden = false; $('#open').focus({ preventScroll: true }); };
+</script></body></html>

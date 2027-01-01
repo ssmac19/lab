@@ -69,6 +69,8 @@ window.EXPERIMENTS = [
   { id: 'tooth-booth', title: 'Tooth Booth', version: 'v06', isNew: true, url: 'tooth-booth/', thumb: 'tooth-booth/thumb-v02.mp4' },
   { id: 'copyhop', title: 'Copy Hop', version: 'v04', isNew: true, url: 'copyhop/', thumb: 'copyhop/thumb.png' },
   { id: 'froggy', title: 'Froggy', version: 'v02', isNew: true, url: 'froggy/', thumb: 'froggy/thumb.png' },
+  // One tile for several pieces: they are listed in paint/set.js, each opens at its own #id.
+  { id: 'paint', title: 'Paint experiments (WIP)', isNew: true, url: 'paint/', thumb: 'paint/thumb.jpg', set: 'PAINT_SET' },
   // Top tier (Steve, 2026-12-30): keep this last, so it shows first. New experiments go above this line.
   { id: 'tear-wall', title: 'Tear Wall', version: 'v20.1', isNew: true,
     url: 'tear-wall/',

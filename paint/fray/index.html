@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>(() => { const whole = true; let up = false;
+const say = (text, again) => { if (up) return; up = true; const put = () => { const d = document.createElement('div'); d.id = 'nographics'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;z-index:2147483647;left:0;right:0;bottom:0;padding:16px 20px;background:#131416;color:#eee;font:17px/1.45 system-ui,sans-serif;text-align:center;' + (whole ? 'top:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center' : ''); const t = document.createElement('div'); t.style.maxWidth = '30em'; t.style.margin = '0 auto'; t.textContent = text; d.append(t); if (again) { const b = document.createElement('button'); b.textContent = 'Reload'; b.style.cssText = 'min-height:44px;padding:0 20px;font:inherit;background:#eee;color:#111;border:0;cursor:pointer'; b.onclick = () => location.reload(); d.append(b); } document.body.append(d); }; document.body ? put() : addEventListener('DOMContentLoaded', put); };
+const g = document.createElement('canvas').getContext('webgl2'); if (!g || (false && !g.getExtension('EXT_color_buffer_float'))) say(whole ? 'This one cannot start here. It needs WebGL 2 graphics, and this browser or device does not have them.' : 'The paint cannot show here. It needs WebGL 2 graphics, and this browser or device does not have them.'); g?.getExtension('WEBGL_lose_context')?.loseContext();
+if (whole) { let early = true; addEventListener('load', () => setTimeout(() => early = false, 1500)); addEventListener('error', e => { if (early && e.message) say('This one could not start on this browser or device.', true); }); addEventListener('webglcontextlost', e => { if (e.target.isConnected) say('The graphics stopped. Reload to start again.', true); }, true); }
+})();</script>
+<title>Fray v02</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#262626;color:#ddd;font:14px/1.35 system-ui,sans-serif;overflow:hidden}
+body{display:grid;grid-template-columns:1fr 292px}
+#stage{position:relative;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden}
+#wrap{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#ov{touch-action:none;cursor:crosshair}
+.check{background:repeating-conic-gradient(#777 0 25%,#8b8b8b 0 50%) 0 0/24px 24px}
+#panel{overflow:auto;padding:12px 14px calc(24px + env(safe-area-inset-bottom));background:#1b1b1b;border-left:1px solid #393939;overscroll-behavior:contain}
+h2{font-size:13px;font-weight:600;margin:18px 0 7px;color:#fff}h2:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button{font:inherit;color:#ddd;background:#303030;border:1px solid #484848;border-radius:5px;padding:7px 10px;min-height:38px;cursor:pointer}
+button:hover{background:#3c3c3c}button.on{background:#e6e1d6;color:#161616;border-color:#e6e1d6}button:disabled{opacity:.4}
+:focus-visible{outline:2px solid #7fb4ff;outline-offset:1px}
+.hint{color:#aaa;font-size:13px;margin:8px 0;min-height:36px}
+.sl{display:grid;grid-template-columns:86px 1fr 58px;gap:8px;align-items:center;min-height:34px}.sl span{cursor:default}
+input[type=range]{width:100%;accent-color:#e6e1d6;height:26px;margin:0}
+input[type=number],input[type=text]{font:inherit;width:100%;color:#eee;background:#111;border:1px solid #444;border-radius:4px;padding:5px 6px;min-width:0}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{display:none}
+input[type=color]{width:44px;height:36px;padding:2px;background:#303030;border:1px solid #484848;border-radius:5px}
+label.c{display:flex;align-items:center;gap:7px}
+#say{position:absolute;left:12px;bottom:10px;font-size:13px;color:#bbb;pointer-events:none}
+#show{position:absolute;right:10px;top:10px;display:none}body.bare{grid-template-columns:1fr}body.bare #panel{display:none}body.bare #show{display:block}
+#err{display:none;position:fixed;inset:0;place-items:center;background:#262626;padding:30px;z-index:9}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:52% 48%}#panel{border-left:0;border-top:1px solid #393939}body.bare{grid-template-rows:1fr}}
+</style></head><body>
+<div id="stage"><div id="wrap"><canvas id="cv"></canvas><canvas id="ov"></canvas></div><div id="say" role="status"></div><button id="show">Controls</button></div>
+<div id="panel"></div><div id="err"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), A = 4 / 3, TAU = Math.PI * 2;
+const el = (t, p, o) => { const e = Object.assign(document.createElement(t), o || {}); p && p.append(e); return e; };
+function fail(t) { $('#err').style.display = 'grid'; $('#err').textContent = t; throw new Error(t); }
+const DEF = { size: .15, speed: 1.1, pull: 1.6, churn: 1.3, tear: .5, gaps: .1, life: 9, rough: .5, grain: 2, tones: 5, dim: .6, pour: .6, len: 6, pulse: 2,
+  c0: '#1a1a1a', c1: '#6e6e6e', c2: '#c9c9c9', c3: '#ffffff', bg: '#000000' };
+const P = { ...DEF, tool: 'shape', bgOn: true, plan: true, see: false, withPic: true };
+const SIZES = { Light: 1280, Normal: 1920, Fine: 2560 };
+let sizeName = SIZES[Q.get('size')] ? Q.get('size') : matchMedia('(pointer:coarse)').matches ? 'Light' : 'Normal', W, H;
+const TOOLS = {
+  shape: ['Shape', 'Draw where material can go. It moves the way you draw. Tap for a round blob.'],
+  cut: ['Cut', 'Erase part of the shape. The pen button does this too.'],
+  feed: ['Feed', 'Tap where new material should pour in.'],
+  kill: ['Kill', 'Draw where material gets swallowed.'],
+  over: ['Over', 'Draw on the graphic where material may cross in front of it.'],
+  move: ['Move', 'Drag the graphic. Its size is under Graphic.'] };
+
+// ---------- strokes: points are x, y, radius, all in canvas widths ----------
+let E = [], frame = 0, playing = !Q.has('hold'), exporting = null, seed = 1;
+const N = () => Math.max(30, Math.round(P.len * 60));
+const rnd = (a, b = 0, c = 0) => { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263) ^ Math.imul(c + 13, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+
+// ---------- graphic ----------
+const pic = { kind: 'none', img: null, src: null, text: 'FRAY', x: .5, y: .375, s: .5 };
+function wordArt(t) { const c = el('canvas'), g = c.getContext('2d'), f = '900 400px "Arial Black",Impact,system-ui,sans-serif'; g.font = f; const m = g.measureText(t), w = Math.max(10, m.width), up = m.actualBoundingBoxAscent || 300, dn = m.actualBoundingBoxDescent || 10; c.width = Math.min(4000, w + 20); c.height = up + dn + 20; g.font = f; g.fillStyle = '#f04a23'; g.fillText(t, 10, up + 10, 3980); return c; }
+function cardArt() { const c = el('canvas', null, { width: 900, height: 1150 }), g = c.getContext('2d'); g.fillStyle = '#f04a23'; g.fillRect(0, 0, 900, 1150); g.fillStyle = '#1b1512';
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 50; x++) { const px = x * 18 + (y % 2) * 9 + 5, py = y * 18 + 8, d = Math.hypot(px - 450, (py - 500) * .9) / 340, r = d < 1 ? 11 * Math.pow(.5 + .5 * Math.sin((px * .6 - py) * .008 + d * 2.2), .8) : 1.5; g.beginPath(); g.arc(px, py, r, 0, TAU); g.fill(); } return c; }
+function setPic(kind, img) { pic.kind = kind; pic.img = img; if (kind !== 'image') pic.src = null; if (kind === 'none') pic.img = null; dirty = true; upPic(); refresh(); }
+const picBox = () => { const w = pic.s, h = w * pic.img.height / pic.img.width; return [pic.x - w / 2, pic.y - h / 2, w, h]; };
+
+// ---------- masks, drawn with plain canvas at half size ----------
+const MW = 1024, MH = 768, GW = 192, GH = 144; let dirty = true;
+const layer = (w, h, o) => { const c = el('canvas', null, { width: w, height: h }); return c.getContext('2d', o); };
+const mShape = layer(MW, MH), mOver = layer(MW, MH), mSolid = layer(MW, MH), mKill = layer(MW, MH), tmp = layer(MW, MH), small = layer(GW, GH, { willReadFrequently: true });
+function trace(g, e, W) { const p = e.pts; for (let i = 0; i < p.length; i++) { const b = p[i], a = p[i - 1] || b; g.beginPath(); g.arc(b[0] * W, b[1] * W, b[2] * W, 0, TAU); g.fill();
+  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); if (d > 1e-5) { const nx = -dy / d, ny = dx / d; g.beginPath(); g.moveTo((a[0] + nx * a[2]) * W, (a[1] + ny * a[2]) * W); g.lineTo((b[0] + nx * b[2]) * W, (b[1] + ny * b[2]) * W); g.lineTo((b[0] - nx * b[2]) * W, (b[1] - ny * b[2]) * W); g.lineTo((a[0] - nx * a[2]) * W, (a[1] - ny * a[2]) * W); g.fill(); } } }
+const open_ = new Float32Array(GW * GH), killG = new Float32Array(GW * GH), FX = new Float32Array(GW * GH), FY = new Float32Array(GW * GH), FS = new Float32Array(GW * GH), phi = new Float32Array(GW * GH), src = new Float32Array(GW * GH), vel = new Float32Array(GW * GH * 4);
+const wR = new Float32Array(GW * GH), wD = new Float32Array(GW * GH);
+let stations = [], hasOver = false;
+const grab = (c, f) => { small.clearRect(0, 0, GW, GH); small.imageSmoothingQuality = 'high'; small.drawImage(c.canvas, 0, 0, GW, GH); const d = small.getImageData(0, 0, GW, GH).data; for (let i = 0; i < GW * GH; i++) f(i, d[i * 4 + 3] / 255); };
+function masks() {
+  dirty = false; hasOver = false;
+  for (const g of [mShape, mOver, mSolid, mKill, tmp]) { g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, MW, MH); g.fillStyle = '#fff'; }
+  for (const e of E) { if (e.tool === 'shape' || e.tool === 'cut') { mShape.globalCompositeOperation = e.tool === 'cut' ? 'destination-out' : 'source-over'; trace(mShape, e, MW); } else if (e.tool === 'over') { trace(mOver, e, MW); hasOver = true; } else if (e.tool === 'kill') trace(mKill, e, MW); }
+  if (pic.img) { const b = picBox().map(v => v * MW); tmp.drawImage(pic.img, ...b); mSolid.drawImage(tmp.canvas, 0, 0); mSolid.globalCompositeOperation = 'destination-in'; for (let k = 0; k < 8; k++) mSolid.drawImage(tmp.canvas, Math.cos(k * TAU / 8) * 3, Math.sin(k * TAU / 8) * 3);
+    mSolid.globalCompositeOperation = 'destination-out'; mSolid.drawImage(mOver.canvas, 0, 0); }
+  upMask(); grab(mShape, (i, a) => open_[i] = a); grab(mSolid, (i, a) => open_[i] *= 1 - a); grab(mKill, (i, a) => killG[i] = a);
+  for (let i = 0; i < GW * GH; i++) { wR[i] = (i + 1) % GW ? Math.min(open_[i], open_[i + 1]) : 0; wD[i] = i < GW * (GH - 1) ? Math.min(open_[i], open_[i + GW]) : 0; }
+  // the way each stroke was drawn becomes the pull; spots along it breathe in and out
+  FX.fill(0); FY.fill(0); FS.fill(0); const wt = new Float32Array(GW * GH); stations = [];
+  E.forEach((e, n) => { if (e.tool === 'feed') { stations.push({ x: e.pts[0][0], y: e.pts[0][1], r: e.pts[0][2], s: 0, id: e.id, k: 0, feed: true }); return; } if (e.tool !== 'shape') return;
+    let s = 0, next = 0, k = 0; const p = e.pts; for (let i = 0; i < p.length; i++) { const a = p[Math.max(0, i - 1)], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); s += d;
+      if (s >= next) { const j = k ? (rnd(e.id, k, 1) - .5) * 1.1 * b[2] : 0, l = d || 1; stations.push({ x: b[0] - dy / l * j, y: b[1] + dx / l * j, r: b[2] * (.5 + .4 * rnd(e.id, k, 2)), s: s / Math.max(.05, b[2]), id: e.id, k, feed: !k }); next = s + b[2] * 1.05; k++; }
+      if (d > 1e-5) { const R = b[2] * GW * 1.1, cx = b[0] * GW, cy = b[1] * GW; for (let y = Math.max(0, cy - R | 0); y < Math.min(GH, cy + R + 1); y++) for (let x = Math.max(0, cx - R | 0); x < Math.min(GW, cx + R + 1); x++) { const q = ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2) / (R * R); if (q < 1) { const w = (1 - q) ** 2 * d, o = y * GW + x; FX[o] += dx / d * w; FY[o] += dy / d * w; FS[o] += s / Math.max(.05, b[2]) * w; wt[o] += w; } } } } });
+  for (let i = 0; i < GW * GH; i++) if (wt[i] > 1e-7) { FX[i] /= wt[i]; FY[i] /= wt[i]; FS[i] /= wt[i]; }
+  if (stations.length > 90) { const keep = 90 / stations.length; stations = stations.filter((s, i) => s.feed || rnd(s.id, s.k, 9) < keep); }
+}
+
+// ---------- the push: spots swell and shrink. No spin is ever added, so nothing curls into whirlpools ----------
+const beat = s => TAU * (Math.round(P.pulse) * (frame % N()) / N() - s * .19);
+function solve(it) {
+  src.fill(0); const sp = P.churn * P.speed * .55;
+  for (const s of stations) { const q = Math.sin(beat(s.s) + rnd(s.id, s.k, 3) * 2.4) + (s.feed ? .75 : 0); s.q = q; const R = Math.max(1.5, s.r * GW), cx = s.x * GW, cy = s.y * GW, m = q * sp / R * 2.2;
+    for (let y = Math.max(0, cy - R | 0); y < Math.min(GH, cy + R + 1); y++) for (let x = Math.max(0, cx - R | 0); x < Math.min(GW, cx + R + 1); x++) { const d = ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2) / (R * R); if (d < 1) src[y * GW + x] += (1 - d) * m; } }
+  for (let i = 0; i < GW * GH; i++) src[i] -= killG[i] * .05 * P.speed;
+  const eps = .0009, om = 1.8;
+  for (let n = 0; n < it; n++) for (let c = 0; c < 2; c++) for (let y = 0; y < GH; y++) for (let x = (y + c) & 1; x < GW; x += 2) { const i = y * GW + x; if (open_[i] < .02) { phi[i] = 0; continue; }
+    const a = wR[i], b = x ? wR[i - 1] : 0, d = wD[i], u = y ? wD[i - GW] : 0, k = a + b + d + u; if (k < .01) continue;
+    const v = ((a && a * phi[i + 1]) + (b && b * phi[i - 1]) + (d && d * phi[i + GW]) + (u && u * phi[i - GW]) - src[i] * open_[i]) / (k + eps); phi[i] += om * (v - phi[i]); }
+  const pull = P.pull * P.speed * .42;
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const i = y * GW + x, o = open_[i]; let vx = 0, vy = 0; if (o > .02) {
+      const r = wR[i] ? wR[i] * (phi[i + 1] - phi[i]) : 0, l = x ? wR[i - 1] * (phi[i] - phi[i - 1]) : 0, d = wD[i] ? wD[i] * (phi[i + GW] - phi[i]) : 0, u = y ? wD[i - GW] * (phi[i] - phi[i - GW]) : 0;
+      const f = pull * o * (.45 + .55 * Math.sin(beat(FS[i]) + 1)); vx = (r + l) / 2 + FX[i] * f; vy = (d + u) / 2 + FY[i] * f; const m = Math.hypot(vx, vy), cap = 1.6; if (m > cap) { vx *= cap / m; vy *= cap / m; } }
+    vel[i * 4] = vx / GW; vel[i * 4 + 1] = vy / GW; }
+}
+
+// ---------- graphics card: material is carried as whole pixels, never averaged, so tones stay flat and edges stay torn ----------
+const cv = $('#cv'), ov = $('#ov'), gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+if (!gl) fail('This page needs WebGL 2, which this browser does not offer.');
+const VS = `#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+const HEAD = `#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+uniform sampler2D S,V,NZ,MS,MB,MK,MO,PC;uniform vec2 res;uniform float rough;
+vec2 warp(vec2 u){vec2 c=u*vec2(1.,.75);vec2 n=texture(NZ,c*2.3).xy-.5+(texture(NZ,c*9.).xy-.5)*.6;float w=smoothstep(.42,.62,texture(NZ,c*.9+.37).x);return u+n*rough*.09*w;}
+bool open_(vec2 u){if(any(lessThan(u,vec2(0)))||any(greaterThan(u,vec2(1))))return false;return texture(MS,warp(u)).a>.5&&texture(MB,u).a<.5;}
+`;
+const FS_ = {
+  step: `uniform float tear,grain,inc;uniform vec2 circ;uniform ivec2 jit;out vec4 o;
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec2 u=gl_FragCoord.xy/res;o=vec4(0);if(!open_(u))return;
+vec2 c=u*vec2(1.,.75),v=texture(V,u).xy*res.x;
+vec2 n=(texture(NZ,c*2.+circ).xy-.5)*3.+(texture(NZ,c*7.-circ*2.).xy-.5)*2.4+(texture(NZ,c*21.+circ*3.).xy-.5)*1.6;
+v+=n*length(v)*tear;
+vec2 r=fract(texelFetch(NZ,(ivec2(gl_FragCoord.xy/grain)+jit)&511,0).zw+.3*texelFetch(NZ,(p+jit.yx)&511,0).wz);
+ivec2 q=clamp(p+ivec2(floor(r-v)),ivec2(0),ivec2(res)-1);
+vec4 s=texelFetch(S,open_((vec2(q)+.5)/res)?q:p,0);
+if(s.a<.5)return;s.g+=inc;
+if(s.g>.6+.38*texture(NZ,c*5.).x+.1*(texture(NZ,c*23.).y-.5))return;
+if(texture(MK,warp(u)).a>.5)return;o=s;}`,
+  stamp: `uniform vec4 dot_;uniform vec2 circ;out vec4 o;
+void main(){vec2 u=gl_FragCoord.xy/res;vec2 d=u*vec2(1.,.75)-dot_.xy;vec2 c=u*vec2(1.,.75);float w=(texture(NZ,c*4.+dot_.xy*3.+circ).x-.5)*1.5+(texture(NZ,c*17.).y-.5)*.7;if(length(d)>dot_.z*(.72+w)||!open_(u)||texture(MK,warp(u)).a>.5)discard;o=dot_.w>0.?vec4(dot_.w,0,0,1):vec4(0);}`,
+  show: `uniform vec3 C[4];uniform float dim,see;uniform vec4 box;out vec4 o;
+void main(){ivec2 p=ivec2(gl_FragCoord.x,res.y-gl_FragCoord.y);vec2 u=(vec2(p)+.5)/res;vec4 s=texelFetch(S,p,0);vec4 m=vec4(0);
+if(s.a>.5){float t=s.r*(1.-dim*floor(s.g*36.+texture(NZ,u*6.).x*3.)/39.);float k=clamp(t,0.,1.)*3.;vec3 c=k<1.?mix(C[0],C[1],k):k<2.?mix(C[1],C[2],k-1.):mix(C[2],C[3],k-2.);float a=mix(1.,clamp(t,0.,1.),see);m=vec4(c*a,a);}
+o=m;if(box.z>0.){vec2 b=(u*vec2(1.,.75)-box.xy)/box.zw;if(all(greaterThan(b,vec2(0)))&&all(lessThan(b,vec2(1)))){vec4 g=texture(PC,b);bool ab=texture(MO,warp(u)).a>.5;o=ab?m+g*(1.-m.a):g+m*(1.-g.a);}}}` };
+const PR = {};
+for (const k in FS_) { const pr = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, HEAD + FS_[k]]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) fail(k + ': ' + gl.getShaderInfoLog(h)); gl.attachShader(pr, h); }
+  gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) fail(k + ': ' + gl.getProgramInfoLog(pr)); const u = {}; for (let i = 0; i < gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(pr, i); u[a.name] = gl.getUniformLocation(pr, a.name); } PR[k] = { pr, u }; }
+gl.bindVertexArray(gl.createVertexArray());
+const UNIT = { S: 0, V: 1, NZ: 2, MS: 3, MB: 4, MK: 5, MO: 6, PC: 7 };
+for (const k in PR) { gl.useProgram(PR[k].pr); for (const n in UNIT) if (PR[k].u[n]) gl.uniform1i(PR[k].u[n], UNIT[n]); }
+function mk(f, wr = gl.CLAMP_TO_EDGE) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, wr], [gl.TEXTURE_WRAP_T, wr]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return t; }
+const bind = (n, t) => { gl.activeTexture(gl.TEXTURE0 + UNIT[n]); gl.bindTexture(gl.TEXTURE_2D, t); };
+gl.activeTexture(gl.TEXTURE8); const TV = mk(gl.LINEAR), TN = mk(gl.LINEAR, gl.REPEAT), TM = { MS: mk(gl.LINEAR), MB: mk(gl.LINEAR), MK: mk(gl.LINEAR), MO: mk(gl.LINEAR) }, TP = mk(gl.LINEAR);
+{ const n = 512, d = new Uint8Array(n * n * 4); // two soft tiling noises and two channels of plain static
+  const soft = (x, y, s) => { let v = 0, a = .55; for (let g = 8; g <= 64; g *= 2) { const X = x / n * g, Y = y / n * g, i = Math.floor(X), j = Math.floor(Y); let u = X - i, w = Y - j; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w); const h = (p, q) => rnd(p % g, q % g, s + g); v += a * ((h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w); a *= .5; } return v / 1.03; };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const o = (y * n + x) * 4; d[o] = soft(x, y, 1) * 255; d[o + 1] = soft(x, y, 200) * 255; d[o + 2] = rnd(x, y, 5) * 256; d[o + 3] = rnd(x, y, 6) * 256; }
+  bind('NZ', TN); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); }
+bind('V', TV); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, GW, GH); for (const k in TM) bind(k, TM[k]); bind('PC', TP);
+function upMask() { for (const [k, c] of [['MS', mShape], ['MB', mSolid], ['MK', mKill], ['MO', mOver]]) { bind(k, TM[k]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c.canvas); } }
+function upPic() { if (!pic.img) return; bind('PC', TP); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pic.img); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+let ST = null;
+function build() { if (ST) ST.forEach(s => { gl.deleteTexture(s.t); gl.deleteFramebuffer(s.fb); }); W = SIZES[sizeName]; H = W / A; cv.width = W; cv.height = H; gl.activeTexture(gl.TEXTURE8);
+  ST = [0, 1].map(() => { const t = mk(gl.NEAREST), fb = gl.createFramebuffer(); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, fb }; }); gl.activeTexture(gl.TEXTURE0); blank(); }
+function blank() { for (const s of ST) { gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
+function use(k) { gl.useProgram(PR[k].pr); gl.uniform2f(PR[k].u.res, W, H); gl.uniform1f(PR[k].u.rough, P.rough); return PR[k].u; }
+let ms = 0;
+function step() {
+  if (dirty) masks(); const f = frame % N(), t = performance.now(); solve(14); ms += (performance.now() - t - ms) * .05;
+  bind('V', TV); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GW, GH, gl.RGBA, gl.FLOAT, vel);
+  gl.viewport(0, 0, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, ST[1].fb); bind('S', ST[0].t); let u = use('step'); const a = f / N() * TAU, r = Math.min(1, 250 / (P.life * 60));
+  gl.uniform1f(u.tear, P.tear); gl.uniform1f(u.grain, P.grain * W / 1920); gl.uniform1f(u.inc, (Math.floor((f + 1) * r) - Math.floor(f * r)) / 255); gl.uniform2f(u.circ, Math.cos(a) * .12, Math.sin(a) * .12); gl.uniform2i(u.jit, rnd(f, 1) * 512, rnd(f, 2) * 512); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  u = use('stamp'); gl.uniform2f(u.circ, Math.cos(a) * .3, Math.sin(a) * .3); gl.enable(gl.SCISSOR_TEST);
+  for (const s of stations) { const q = s.feed ? .75 + .25 * s.q : s.q; if (q < .12 || (!s.feed && rnd(s.id, s.k, 11) < .2)) continue; const m = Math.round(P.pulse) * 5, c = (Math.floor((beat(s.s) + rnd(s.id, s.k, 3) * 2.4) / TAU * 5) % m + m) % m, n = Math.round(P.tones), gap = !s.feed && rnd(s.id * 7 + s.k, c, 4) < P.gaps, tone = gap ? 0 : (1 + Math.floor(Math.pow(rnd(s.id * 7 + s.k, c, 8), .7) * n)) / n, R = s.r * P.pour * Math.min(1, q);
+    const B = R * 1.85, x0 = Math.floor((s.x - B) * W) - 1, y0 = Math.floor((s.y - B) * W) - 1, d = Math.ceil(B * 2 * W) + 3; gl.scissor(x0, y0, d, d); gl.uniform4f(u.dot_, s.x, s.y, R, tone); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  gl.disable(gl.SCISSOR_TEST); ST.reverse(); frame++;
+}
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+function draw() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); bind('S', ST[0].t); const u = use('show'); gl.uniform3fv(u['C[0]'], [P.c0, P.c1, P.c2, P.c3].flatMap(rgb)); gl.uniform1f(u.dim, P.dim); gl.uniform1f(u.see, P.see ? 1 : 0); const b = pic.img && P.withPic ? picBox() : [0, 0, 0, 0]; gl.uniform4f(u.box, ...b); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+
+// ---------- drawing ----------
+const og = ov.getContext('2d'); let live = null, penSeen = 0, hover = null, undone = [], nid = 1;
+const at = e => { const b = ov.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.width]; };
+const rad = e => P.size / 2 * (e.pointerType === 'pen' && e.pressure ? .35 + e.pressure * 1.1 : 1);
+const add = (tool, pts) => { const e = { tool, pts, id: nid++ }; E.push(e); undone = []; dirty = true; return e; };
+ov.onpointerdown = e => { if (exporting || live) return; if (e.pointerType === 'pen') penSeen = 1; else if (e.pointerType === 'touch' && penSeen) return; e.preventDefault(); try { ov.setPointerCapture(e.pointerId); } catch {}
+  const [x, y] = at(e), tool = e.button === 2 || e.button === 5 || e.buttons & 34 ? 'cut' : P.tool;
+  if (tool === 'move') { if (pic.img) live = { id: e.pointerId, ox: pic.x - x, oy: pic.y - y }; return; }
+  live = { id: e.pointerId, e: add(tool, [[x, y, rad(e)]]) }; refresh(); };
+ov.onpointermove = e => { hover = [...at(e), rad(e), e.pointerType]; if (!live || live.id !== e.pointerId) return; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { let [x, y] = at(c);
+    if (!live.e) { pic.x = x + live.ox; pic.y = y + live.oy; dirty = true; continue; } if (live.e.tool === 'feed') { live.e.pts[0] = [x, y, live.e.pts[0][2]]; dirty = true; continue; }
+    const p = live.e.pts, l = p[p.length - 1]; x = l[0] + (x - l[0]) * .6; y = l[1] + (y - l[1]) * .6; if (Math.hypot(x - l[0], y - l[1]) > .003) { p.push([x, y, l[2] + (rad(c) - l[2]) * .35]); dirty = true; } } };
+ov.onpointerup = ov.onpointercancel = e => { if (live && live.id === e.pointerId) { live = null; refresh(); } };
+ov.onpointerleave = () => hover = null; ov.oncontextmenu = e => e.preventDefault();
+function plan() { const b = ov.width, g = og; g.clearRect(0, 0, b, ov.height); if (exporting) return; g.lineCap = g.lineJoin = 'round';
+  if (P.plan) for (const e of E) { const p = e.pts, c = { shape: '#7fb4ff', cut: '#aaaaaa', feed: '#6fdc8c', kill: '#ff6b6b', over: '#ffd166' }[e.tool]; g.strokeStyle = g.fillStyle = c; g.lineWidth = 2 * b / ov.clientWidth;
+    if (e.tool === 'feed') { g.beginPath(); g.arc(p[0][0] * b, p[0][1] * b, p[0][2] * b * .5, 0, TAU); g.stroke(); continue; }
+    g.beginPath(); p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0] * b, q[1] * b)); g.stroke(); if (p.length < 2 || e.tool === 'kill') { g.beginPath(); g.arc(p[0][0] * b, p[0][1] * b, p[0][2] * b, 0, TAU); g.stroke(); }
+    if (e.tool === 'shape' && p.length > 3) { const z = p[p.length - 1], y = p[Math.max(0, p.length - 5)], a = Math.atan2(z[1] - y[1], z[0] - y[0]), r = 12 * b / ov.clientWidth; g.beginPath(); for (const k of [2.5, -2.5]) { g.moveTo(z[0] * b, z[1] * b); g.lineTo(z[0] * b + Math.cos(a + k) * r, z[1] * b + Math.sin(a + k) * r); } g.stroke(); } }
+  if (hover && hover[3] !== 'touch' && P.tool !== 'move') { g.lineWidth = 3; g.strokeStyle = '#000'; g.beginPath(); g.arc(hover[0] * b, hover[1] * b, hover[2] * b, 0, TAU); g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); } }
+
+// ---------- starting points ----------
+const path = (n, f, r) => Array.from({ length: n }, (_, i) => { const k = i / (n - 1), p = f(k); return [p[0], p[1], typeof r === 'function' ? r(k) : r]; });
+const line = (a, b, r, bend = 0) => path(40, k => { const n = Math.sin(k * Math.PI) * bend; return [a[0] + (b[0] - a[0]) * k - (b[1] - a[1]) * n, a[1] + (b[1] - a[1]) * k + (b[0] - a[0]) * n]; }, r);
+const START = {
+  'Around a word': () => { pic.text = 'FRAY'; Object.assign(pic, { x: .5, y: .375, s: .56 }); setPic('word', wordArt(pic.text));
+    add('shape', line([.12, .36], [.9, .3], k => .1 + .05 * Math.sin(k * 9), .1)); add('shape', line([.86, .47], [.1, .52], k => .085 + .035 * Math.sin(k * 7 + 1), .08)); add('shape', line([.3, .3], [.17, .1], .045)); add('shape', line([.66, .5], [.8, .68], .04)); add('over', line([.2, .47], [.8, .44], .035)); },
+  'Behind a card': () => { Object.assign(pic, { x: .5, y: .375, s: .31 }); setPic('card', cardArt());
+    add('shape', line([.62, .13], [.2, .5], k => .1 + .05 * Math.sin(k * 5), -.3)); add('shape', line([.4, .62], [.82, .24], k => .1 + .05 * Math.sin(k * 5), -.32)); add('shape', line([.3, .28], [.1, .16], k => .075 - .03 * k)); add('shape', line([.74, .5], [.92, .62], k => .075 - .03 * k)); add('shape', line([.7, .2], [.84, .07], .035)); add('over', line([.33, .6], [.52, .58], .055)); add('over', line([.66, .13], [.67, .3], .035)); },
+  'Cross': () => { setPic('none'); const c = [.5, .375]; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * TAU / 4; add('shape', line(c, [c[0] + Math.cos(a) * .3, c[1] + Math.sin(a) * .3], .055)); } add('shape', [[...c, .225]]); add('feed', [[.62, .33, .1]]); add('kill', [[...c, .065]]); } };
+function clear() { E = []; undone = []; frame = 0; phi.fill(0); dirty = true; blank(); }
+function start(k) { clear(); nid = 1; START[k](); refresh(); warm(); }
+function warm(n = Math.round(P.life * 60)) { for (let i = 0; i < n; i++) step(); draw(); } // begin with material already in place
+
+// ---------- panel ----------
+const panel = $('#panel'), sync = [], refresh = () => sync.forEach(f => f());
+const btn = (p, t, f, title) => { const b = el('button', p, { textContent: t, title: title || '' }); b.onclick = f; return b; };
+function slider(p, name, get, set, lo, hi, st, def, tip) { const d = el('div', p, { className: 'sl' }), l = el('span', d, { textContent: name, title: (tip ? tip + '. ' : '') + 'Double-click to reset' }), r = el('input', d, { type: 'range', min: lo, max: hi, step: st, ariaLabel: name }), n = el('input', d, { type: 'number', step: st, ariaLabel: name + ' value' });
+  const go = v => { if (isFinite(v)) set(v); refresh(); }; r.oninput = () => go(+r.value); n.onchange = () => go(n.value === '' ? NaN : +n.value); r.onkeydown = n.onkeydown = e => { const k = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!k || (e.target === n && /Left|Right/.test(e.key))) return; e.preventDefault(); go(+(get() + k * st * (e.shiftKey ? 10 : 1)).toFixed(4)); }; l.ondblclick = () => go(def); sync.push(() => { r.value = get(); if (document.activeElement !== n) n.value = +(+get()).toFixed(3); else n.value = +(+get()).toFixed(3); }); }
+const ps = (name, key, lo, hi, st, tip, min = 0, max = 1e3) => slider(panel, name, () => P[key], v => { P[key] = Math.max(min, Math.min(max, v)); if (key === 'rough') dirty = true; }, lo, hi, st, DEF[key], tip);
+let r;
+el('h2', panel, { textContent: 'Draw' }); r = el('div', panel, { className: 'g3' }); for (const k in TOOLS) { const b = btn(r, TOOLS[k][0], () => { P.tool = k; refresh(); }); sync.push(() => b.classList.toggle('on', P.tool === k)); }
+const hint = el('div', panel, { className: 'hint' }); sync.push(() => hint.textContent = TOOLS[P.tool][1]);
+ps('Brush size', 'size', .01, .4, .005, 'Pen pressure scales this', .002, 1);
+r = el('div', panel, { className: 'row' }); const undo = () => { if (E.length && !exporting) { undone.push(E.pop()); dirty = true; refresh(); } }, redo = () => { if (undone.length && !exporting) { E.push(undone.pop()); dirty = true; refresh(); } };
+const bu = btn(r, 'Undo', undo), br = btn(r, 'Redo', redo), bc = btn(r, 'Clear', () => { const o = E; clear(); undone = o.reverse(); refresh(); }, 'Redo brings strokes back one at a time'), bl = btn(r, 'Lines', () => { P.plan = !P.plan; refresh(); }, 'Show the strokes you drew');
+sync.push(() => { bu.disabled = bc.disabled = !E.length; br.disabled = !undone.length; bl.classList.toggle('on', P.plan); });
+r = el('div', panel, { className: 'row' }); const bp = btn(r, '', () => { playing = !playing; refresh(); }); sync.push(() => { bp.textContent = playing ? 'Stop here' : 'Play'; bp.disabled = !!exporting; });
+el('h2', panel, { textContent: 'Graphic' }); r = el('div', panel, { className: 'row' }); btn(r, 'Open image', () => pick.click()); btn(r, 'None', () => setPic('none'));
+const word = el('input', panel, { type: 'text', placeholder: 'or type a word', ariaLabel: 'Word', maxLength: 24 }); word.oninput = () => { pic.text = word.value; word.value.trim() ? setPic('word', wordArt(word.value)) : setPic('none'); }; sync.push(() => { if (document.activeElement !== word) word.value = pic.kind === 'word' ? pic.text : ''; });
+slider(panel, 'Size', () => pic.s, v => { pic.s = Math.max(.02, Math.min(3, v)); dirty = true; }, .05, 1.2, .01, .5);
+el('h2', panel, { textContent: 'Start from' }); r = el('div', panel, { className: 'row' }); for (const k in START) btn(r, k, () => exporting || start(k));
+el('h2', panel, { textContent: 'Movement' });
+ps('Speed', 'speed', 0, 3, .05); ps('Follow line', 'pull', 0, 3, .05, 'How strongly it travels the way you drew'); ps('Push', 'churn', 0, 3, .05, 'Spots along the line that swell and shrink'); ps('Pour size', 'pour', .1, 1.5, .05); ps('Tear', 'tear', 0, 2.5, .05); ps('Pulses', 'pulse', 1, 6, 1, 'Beats in one loop, whole numbers', 1, 20); ps('Lasts, s', 'life', 1, 15, .5, 'How long material stays before it breaks up', .5, 60); ps('Loop, s', 'len', 2, 15, .5, '', 1, 60);
+el('h2', panel, { textContent: 'Look' });
+ps('Holes', 'gaps', 0, 1, .05, 'How often a spot pours nothing'); ps('Tones', 'tones', 1, 8, 1, '', 1, 40); ps('Fade', 'dim', 0, 1, .05, 'Older material goes darker', 0, 1); ps('Rough edge', 'rough', 0, 2, .05); ps('Grain', 'grain', 1, 8, .5, 'Size of the torn bits', 1, 40);
+r = el('div', panel, { className: 'row' }); ['c0', 'c1', 'c2', 'c3'].forEach((k, i) => { const c = el('input', r, { type: 'color', ariaLabel: 'Tone ' + (i + 1) + ' of 4, dark to light' }); c.oninput = () => { P[k] = c.value; refresh(); }; sync.push(() => c.value = P[k]); });
+r = el('div', panel, { className: 'row' }); btn(r, 'Greys', () => { for (const k of ['c0', 'c1', 'c2', 'c3']) P[k] = DEF[k]; refresh(); }); btn(r, 'Ink', () => { Object.assign(P, { c0: '#16061f', c1: '#7a1470', c2: '#f0533a', c3: '#ffc9a3' }); refresh(); }); const bs = btn(r, 'Dark = clear', () => { P.see = !P.see; refresh(); }, 'Dark tones become see-through, for use as a mask or over a page'); sync.push(() => bs.classList.toggle('on', P.see));
+r = el('div', panel, { className: 'row' }); const lb = el('label', r, { className: 'c', textContent: 'Behind ' }), bg = el('input', lb, { type: 'color' }); bg.oninput = () => { P.bg = bg.value; P.bgOn = true; refresh(); }; const bt = btn(r, 'Checker', () => { P.bgOn = !P.bgOn; refresh(); }); sync.push(() => { bg.value = P.bg; bt.classList.toggle('on', !P.bgOn); $('#wrap').className = P.bgOn ? '' : 'check'; $('#wrap').style.background = P.bgOn ? P.bg : ''; });
+r = el('div', panel, { className: 'row' }); for (const k in SIZES) { const b = btn(r, k, () => { if (exporting) return; sizeName = k; build(); warm(); refresh(); }, SIZES[k] + ' x ' + SIZES[k] / A); sync.push(() => b.classList.toggle('on', sizeName === k)); }
+el('h2', panel, { textContent: 'Save, see-through' }); const X = { step: 2 };
+const wl = el('label', panel, { className: 'c' }), wc = el('input', wl, { type: 'checkbox' }); wl.append('Include the graphic'); wc.onchange = () => { P.withPic = wc.checked; refresh(); }; sync.push(() => wc.checked = P.withPic);
+slider(panel, 'Every nth', () => X.step, v => X.step = Math.max(1, Math.round(v)), 1, 10, 1, 2, 'Loop frames kept: 1 = 60 a second, 2 = 30');
+r = el('div', panel, { className: 'row' }); const sv = [btn(r, 'Copy', () => copyOut(), 'Puts this moment on the clipboard, see-through. Ctrl+C does the same'), btn(r, 'This frame', () => frameOut()), btn(r, 'Loop frames', () => framesOut(), 'Zip of numbered PNGs')]; sync.push(() => sv.forEach(b => b.disabled = !!exporting));
+r = el('div', panel, { className: 'row' }); btn(r, 'Save setup', () => save(new Blob([JSON.stringify(setup())], { type: 'application/json' }), stampName() + '.json')); btn(r, 'Open setup', () => pickJ.click()); btn(r, 'Hide controls', () => { document.body.classList.add('bare'); fit(); });
+$('#show').onclick = () => { document.body.classList.remove('bare'); fit(); };
+const pick = el('input', panel, { type: 'file', accept: 'image/*', hidden: true }), pickJ = el('input', panel, { type: 'file', accept: '.json', hidden: true });
+let note = '', noteT = 0; const say = t => { note = t; noteT = performance.now() + 5000; };
+const loadImg = s => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const k = Math.min(1, 2048 / Math.max(i.naturalWidth, i.naturalHeight)), c = el('canvas', null, { width: Math.max(1, i.naturalWidth * k), height: Math.max(1, i.naturalHeight * k) }); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c); }; i.onerror = () => no(new Error('That file is not a picture this browser can open.')); i.src = s; });
+async function openPic(f) { const u = URL.createObjectURL(f); try { const c = await loadImg(u); pic.s = Math.min(.5, .55 * c.width / c.height); setPic('image', c); pic.src = c.toDataURL('image/png'); } catch (e) { say(e.message); } URL.revokeObjectURL(u); }
+pick.onchange = () => { if (pick.files[0]) openPic(pick.files[0]); pick.value = ''; };
+const setup = () => ({ fray: 1, P, E, pic: { kind: pic.kind, text: pic.text, x: pic.x, y: pic.y, s: pic.s, src: pic.src } });
+async function load(j) { if (j?.fray !== 1 || !Array.isArray(j.E) || !j.E.every(e => TOOLS[e.tool] && e.tool !== 'move' && e.pts?.length && e.pts.every(p => p.length === 3 && p.every(Number.isFinite)))) throw new Error('That is not a Fray setup.');
+  const img = j.pic?.kind === 'image' && String(j.pic.src).startsWith('data:image/') ? await loadImg(j.pic.src) : null; clear(); for (const k in P) if (typeof j.P?.[k] === typeof P[k] && (!/^(c\d|bg)$/.test(k) || /^#[0-9a-f]{6}$/i.test(j.P[k])) && (k !== 'tool' || TOOLS[j.P[k]])) P[k] = j.P[k];
+  E = j.E.map((e, i) => ({ tool: e.tool, pts: e.pts, id: Number.isFinite(e.id) ? e.id : i + 1 })); nid = Math.max(0, ...E.map(e => e.id)) + 1; for (const k of ['x', 'y', 's']) if (Number.isFinite(j.pic?.[k])) pic[k] = j.pic[k]; pic.text = String(j.pic?.text || 'FRAY'); if (img) { setPic('image', img); pic.src = j.pic.src; } else if (j.pic?.kind === 'word') setPic('word', wordArt(pic.text)); else if (j.pic?.kind === 'card') setPic('card', cardArt()); else setPic('none'); refresh(); warm(); }
+async function openJ(f) { try { await load(JSON.parse(await f.text())); } catch (e) { say(e instanceof SyntaxError ? 'That is not a Fray setup.' : e.message); } }
+pickJ.onchange = () => { if (pickJ.files[0]) openJ(pickJ.files[0]); pickJ.value = ''; };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && !exporting) /json$/.test(f.name) ? openJ(f) : openPic(f); });
+addEventListener('paste', e => { const f = [...e.clipboardData.files][0]; if (f && !exporting) openPic(f); });
+addEventListener('keydown', e => { if (e.target.matches('input')) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && !String(getSelection())) { e.preventDefault(); copyOut(); } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (!exporting) { playing = !playing; refresh(); } } });
+
+// ---------- saving ----------
+function save(b, name) { const a = el('a', null, { href: URL.createObjectURL(b), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
+const stampName = () => 'fray-' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-'), png = () => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('The picture could not be made.')), 'image/png'));
+async function frameOut() { draw(); const b = await png(); save(b, stampName() + '.png'); return b; }
+async function copyOut() { // the picture is handed over as a promise so the browser still counts it as your click
+  if (exporting) return; try { if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error('this browser cannot copy pictures'); draw(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]); say('Copied, see-through'); return true; }
+  catch (e) { say('Not copied: ' + e.message + '. Use This frame instead.'); return false; } }
+async function loopEach(f) { // one exact round, however slow the device: run until all old material is gone, then record
+  const was = playing; playing = false; exporting = 'Getting ready'; refresh(); try { const n = N(), pre = Math.ceil(P.life * 60 / n + 1) * n; frame = 0; for (let i = 0; i < pre; i++) { step(); if (i % 20 === 0) await new Promise(r => setTimeout(r)); }
+    for (let i = 0; i < n; i++) { if (i % X.step === 0) { exporting = `Saving ${Math.round(i / n * 100)}%`; draw(); await f(i); } step(); } } finally { exporting = null; playing = was; refresh(); } }
+const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; t[i] = c; } return b => { let c = -1; for (let i = 0; i < b.length; i++) c = t[(c ^ b[i]) & 255] ^ c >>> 8; return ~c >>> 0; }; })();
+function zip(files) { const out = [], dir = []; let at = 0; for (const [name, d] of files) { const n = new TextEncoder().encode(name), h = new DataView(new ArrayBuffer(30)), c = CRC(d), g = new DataView(new ArrayBuffer(46));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(12, 0x5b99, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true); out.push(h.buffer, n, d);
+    g.setUint32(0, 0x02014b50, true); g.setUint16(4, 20, true); g.setUint16(6, 20, true); g.setUint16(14, 0x5b99, true); g.setUint32(16, c, true); g.setUint32(20, d.length, true); g.setUint32(24, d.length, true); g.setUint16(28, n.length, true); g.setUint32(42, at, true); dir.push(g.buffer, n); at += 30 + n.length + d.length; }
+  const size = dir.reduce((s, x) => s + x.byteLength, 0), z = new DataView(new ArrayBuffer(22)); z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, size, true); z.setUint32(16, at, true); return new Blob([...out, ...dir, z.buffer], { type: 'application/zip' }); }
+async function framesOut() { if (exporting) return; const f = []; try { await loopEach(async () => f.push([String(f.length + 1).padStart(4, '0') + '.png', new Uint8Array(await (await png()).arrayBuffer())])); } catch (e) { say('Saving stopped: ' + e.message); return; } const b = zip(f); save(b, stampName() + '-loop.zip'); say(f.length + ' frames saved'); return b; }
+
+// ---------- running ----------
+function fit() { const s = $('#stage'), w = Math.max(80, Math.min(s.clientWidth - 20, (s.clientHeight - 20) * A)), d = Math.min(2, devicePixelRatio || 1); $('#wrap').style.width = w + 'px'; $('#wrap').style.height = w / A + 'px'; ov.width = w * d; ov.height = w / A * d; }
+new ResizeObserver(fit).observe($('#stage'));
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); $('#err').style.display = 'grid'; $('#err').textContent = 'The graphics card dropped this page. Reload to carry on.'; });
+let last = 0, owe = 0, fps = 60;
+function loop(t) { const dt = Math.min(100, t - last); last = t; fps += (1000 / Math.max(1, dt) - fps) * .04; if (!exporting) { if (dirty && !playing) masks(); if (playing) { owe = Math.min(2, owe + dt * .06); while (owe >= 1) { step(); owe--; } } draw(); } plan();
+  $('#say').textContent = exporting || (t < noteT ? note : !E.length ? 'Draw a shape to begin' : !playing ? 'Stopped' : fps < 45 ? Math.round(fps) + ' fps, try Light' : ''); requestAnimationFrame(loop); }
+build(); start(START[Q.get('start')] ? Q.get('start') : 'Behind a card'); fit(); refresh(); requestAnimationFrame(loop);
+window.fray = { P, pic, X, start, step, draw, warm, N, setup, load, frameOut, copyOut, framesOut, loopEach, vel, GW, GH, get E() { return E; }, get frame() { return frame; }, get ms() { return ms; }, get fps() { return fps; }, get size() { return [W, H]; },
+  read() { gl.bindFramebuffer(gl.FRAMEBUFFER, ST[0].fb); const d = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; }, bare() { document.body.classList.add('bare'); P.plan = false; fit(); } };
+</script></body></html>

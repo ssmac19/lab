@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tilt Pivot Simulator</title>
+<title>Tilt Mech Sim</title>
 <meta name="description" content="Aeron, Mirra, Celle, Leap, Zody, Contessa, Sayl and more, animated side by side.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon_io/favicon-32x32.png">
@@ -205,7 +205,7 @@ td small{color:var(--muted);font-weight:400}
     <div id="tele" class="tele"></div>
     <div id="warnTx" class="warnTx" aria-live="polite"></div>
     <div class="hud">
-      <h1>Tilt pivot simulator</h1>
+      <h1>Tilt Mech Sim</h1>
       <p id="hudMode">Side view · mm · sitter faces left</p>
     </div>
     <div class="hint">Drag the pivot target · drag a tail joint to curl it · drag the orange square to move the tail root</div>
@@ -1196,7 +1196,7 @@ vent.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')ventStop()});
  wide.addEventListener('change',e=>{if(!touched)$('drawer').open=e.matches});}
 // share / embed
 {const URL_='https://tiltpivotsim.smacadams.com/';
- const EMBED='<iframe src="https://media.smacadams.com/webExpergies/tiltMechSim/index.html" title="Tilt pivot simulator" '+
+ const EMBED='<iframe src="https://media.smacadams.com/webExpergies/tiltMechSim/index.html" title="Tilt Mech Sim" '+
    'style="width:100%;aspect-ratio:16/10;border:0" allow="fullscreen; clipboard-write" loading="lazy"></iframe>';
  $('shareUrl').value=URL_;$('shareEmbed').value=EMBED;
  $('shareOpen').onclick=e=>{e.preventDefault();$('shareDlg').showModal()};

@@ -10,7 +10,7 @@
 <meta property="og:title" content="web experiments — smacadams">
 <meta property="og:image" content="https://media.smacadams.com/brand/og.png">
 <link rel="stylesheet" href="gallery/site.css">
-<link rel="stylesheet" href="gallery/gallery.css">
+<link rel="stylesheet" href="gallery/gallery.css?v=14">
 <style>
   /* ---------- one experiment (#id) ---------- */
   #view{z-index:10;font:400 16px system-ui,sans-serif;position:fixed;inset:0;display:none;flex-direction:column;background:#111}
@@ -71,29 +71,33 @@
 
 <!-- Fresh copy of the list on every visit, so new experiments show right after a push. -->
 <script>document.write('<script src="experiments.js?t=' + Date.now() + '"><\/script>');</script>
-<script src="gallery/gallery-data.js?v=fx12"></script>
-<script src="gallery/gallery.js"></script>
+<script src="paint/set.js?v=14"></script>
+<script src="gallery/gallery-data.js?v=14"></script>
+<script src="gallery/gallery.js?v=14"></script>
 <script>
 (() => {
   // Shell: you shouldn't need to touch this. Add experiments in experiments.js.
   const $ = (id) => document.getElementById(id), nameOf = (e) => Gallery.name(e.id) || e.title;
-  const list = window.EXPERIMENTS.slice().reverse();   // newest first
+  const list = window.EXPERIMENTS.slice().reverse().flatMap((e) => e.set ? window[e.set].pieces.filter((p) => p.url).map((p) => ({ id: p.id, title: p.name, url: e.url + p.url })) : e);   // newest first
   const frame = $('frame'), stage = $('stage'), body = document.body;
 
   // ---- show one experiment (#id), or the wall (nothing, or #about-id) ----
   const tabIcon = document.querySelector('link[rel="icon"]'), homeIcon = tabIcon.href;
   let cur = -1;
+  history.scrollRestoration = 'manual';      // the gallery finds the place again by itself
+  const put = (u) => { frame.remove(); if (u) frame.src = u; else frame.removeAttribute('src'); stage.prepend(frame); };      // a fresh frame adds no step to the history, so one Back leaves a tool
   // ids that moved into another tool: [its id, what to add to its address]. Old links keep working.
   const moved = { 'fractal-solo': ['fractal', '?one'] };
   const show = (id) => {
-    const about = id.startsWith('about-') ? 'about-' : '', m = moved[id.slice(about.length)]; if (m) id = about + m[0];
+    const about = id.startsWith('about-') ? 'about-' : '', m = !about && moved[id]; if (m) id = m[0];
+    if (window.EXPERIMENTS.some((x) => x.set && (x.id === id || window[x.set].pieces.some((p) => p.id === id && !p.url)))) id = 'about-' + id;      // nothing to open full size: its panel
     cur = list.findIndex((x) => x.id === id);
     const e = list[cur];
     if (e) Gallery.hide();
     body.classList.toggle('open', !!e);
     tabIcon.href = e?.icon || homeIcon;
-    if (!e) { frame.removeAttribute('src'); document.title = 'web experiments — smacadams'; Gallery.show(id.startsWith('about-') ? id.slice(6) : ''); return; }  // stop heavy pages
-    const u = e.url + (m ? m[1] : ''); if (frame.getAttribute('src') !== u) frame.src = u;
+    if (!e) { if (frame.hasAttribute('src')) put(); document.title = 'web experiments — smacadams'; Gallery.show(id.startsWith('about-') ? id.slice(6) : ''); return; }  // stop heavy pages
+    const u = e.url + (m ? m[1] : ''); if (frame.getAttribute('src') !== u) put(u);
     $('title').innerHTML = `<span>${nameOf(e)}</span>${e.version ? `<small>${e.version}</small>` : ''}`;
     document.title = `${nameOf(e)} — web experiments`;
   };
