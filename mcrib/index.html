@@ -1,171 +1,125 @@
 <meta charset="utf-8">
-<title>McRib</title>
+<title>Goo Hobby</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Nunito:wght@200..1000&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@200..1000&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-
-:root{
-  --bg:#0b0607; --panel:rgba(20,10,12,.74); --ink:#f4e7e3; --muted:#a88f8a;
-  --accent:#ff8463; --line:rgba(255,196,184,.16);
-  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
-  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  color-scheme:dark;
-}
-html,body{height:100%;color:var(--ink);overflow:hidden;background:transparent}html{background:var(--bg)}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+/* v20: the panel stands beside the goo, never on it, and takes its colour from the look (--go, set in syncLook) */
+:root{--go:#19d81f;--on:#101010;--card:#151317;--ink:#fff;--muted:#a9a3ad;--line:#ffffff1f;--key:#ffffff14;
+  --f:Nunito,ui-rounded,system-ui,sans-serif;--side:312px;--low:46dvh;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;color:var(--ink);overflow:hidden;background:transparent}html{background:#6a00ff}
+canvas{position:fixed;top:0;right:0;width:calc(100% - var(--side));height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
-.panel{position:fixed;z-index:2;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);
-  max-width:calc(100vw - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));width:300px;
-  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;font-family:var(--f-mono);font-size:12px}
-.phead{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.panel.min{width:auto;padding:8px 10px}.panel.min > :not(.phead){display:none}
-#minbtn{width:30px;padding:3px 0;font-size:14px;line-height:1}
-h1{margin:0;font-family:var(--f-display);font-size:22px;letter-spacing:-.01em;line-height:1}
-.sub{margin:0;color:var(--muted);line-height:1.45}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.lbl{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;width:56px}
-button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}
-button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#1a0806}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
-.stats{color:var(--muted);font-variant-numeric:tabular-nums}
-.hint{position:fixed;z-index:2;left:calc(env(safe-area-inset-left,0px) + 14px);top:calc(env(safe-area-inset-top,0px) + 12px);
-  font-family:var(--f-mono);font-size:11px;color:var(--muted);pointer-events:none}
-@media (max-width:520px){.panel{max-height:45vh;overflow:auto;width:auto;right:calc(env(safe-area-inset-right,0px) + 14px);padding:10px;gap:7px}.sub,.hint{display:none}h1{font-size:18px}.lbl{width:46px}button{padding:6px 10px}}
-details.fold{border-top:1px solid var(--line);padding-top:8px}
-details.fold > summary{cursor:pointer;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;list-style:none}
-details.fold > summary::before{content:"+ ";color:var(--accent)}details.fold[open] > summary::before{content:"\2013  "}
-details.fold > summary::-webkit-details-marker{display:none}
-details.fold > :not(summary){margin-top:8px}
-input[type=text]{font:inherit;color:var(--ink);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:6px;padding:5px 8px;flex:1;min-width:0}
-.sw{width:22px;height:22px;padding:0;border-radius:50%;background:var(--c)}
-.sw[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:2px;background:var(--c)}
-#bone{pointer-events:none}
-.hint{background:var(--panel);padding:3px 7px;border-radius:5px}
-input[type=color]{width:30px;height:24px;padding:0 2px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer}
-.sw.chk,.sw.chk[aria-pressed="true"]{background:repeating-conic-gradient(#777 0 25%,#ddd 0 50%) 0 0/10px 10px}
-#nogpu[hidden]{display:none}
-#nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-family:var(--f-mono);color:var(--muted);line-height:1.6}
-
-.panel{--accent:#ff8038;--muted:#c2b8c2;--line:#ffffff24;background:#18151aef;border-radius:15px;box-shadow:0 9px 32px #21032336;max-height:calc(100dvh - 60px);overflow:auto;scrollbar-width:thin}
-h1{display:flex;align-items:center;gap:9px;font-size:26px;letter-spacing:-.045em}
-h1 svg{color:var(--accent)}
-#minbtn{height:26px;width:26px;border-radius:50%}
-.panel:not(.min) .phead{padding-bottom:11px;border-bottom:1px solid var(--line)}
-.row:has([data-mat]),.row:has(#m-pull),.row:has(#q-auto){display:grid;grid-template-columns:56px repeat(3,1fr);gap:4px}
-.row:has(#q-auto){grid-template-columns:56px repeat(4,1fr)}
-.row button:not(.sw){background-color:#ffffff09;padding:6px 2px;white-space:nowrap}
-.row button[aria-pressed=true]:not(.sw){background-color:var(--accent)}
-.row button:is(#reset,#shapeUp,#shapeInv,#shapeBone,#boneBtn,#stretchAuto,#tornAuto){padding-inline:9px}
-button:hover{border-color:var(--accent)}
-#colors,#bgs{gap:5px;flex-wrap:nowrap}
-.sw{width:21px;height:auto;aspect-ratio:1}
-#colors input,#bgs input{width:26px;min-width:22px;padding:0}
-details.fold>summary{color:var(--ink);font-size:11px;padding:2px 0}
-details.fold>summary span{float:right;text-transform:none;letter-spacing:0;color:var(--muted)}
-details.fold>summary:before{display:inline-block;width:16px}
-.stats{font-size:11px;margin-left:auto}
-.hint{background:#18151aef;color:#ede7ed;border-radius:8px;padding:7px 10px}
-kbd{font:inherit;color:#ff9557;margin-right:3px}
-#shapeMsg{display:block;overflow-wrap:anywhere;font-size:11px}
-@media(max-width:520px){
-.panel{max-height:43dvh;font-size:11px}
-.panel.min{right:auto}
-.row:has([data-mat]),.row:has(#m-pull){grid-template-columns:44px repeat(3,1fr)}
-.row:has(#q-auto){grid-template-columns:44px repeat(4,1fr)}
-#colors,#bgs{gap:4px}
-h1{font-size:21px}
-.stats{font-size:10px}
+.panel{position:fixed;z-index:2;top:14px;max-height:calc(100dvh - 28px);left:calc(env(safe-area-inset-left,0px) + 14px);width:300px;padding:18px;overflow:auto;scrollbar-width:thin;
+  display:flex;flex-direction:column;gap:16px;background:var(--card);border-radius:26px;font:700 14px var(--f)}
+.phead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:45px;font-weight:1000;line-height:.84;letter-spacing:-.035em;color:var(--go)}
+h1 small{font-size:12px;font-weight:700;letter-spacing:0;color:var(--muted)}
+button{font:inherit;color:var(--ink);background:var(--key);border:0;border-radius:13px;min-height:38px;padding:0 12px;cursor:pointer}
+button:hover{background:#ffffff26}
+button[aria-pressed=true]{background:var(--go);color:var(--on)}
+:is(button,input,textarea,summary):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hbtns{display:flex;gap:6px}
+.hbtns button{display:grid;place-items:center;width:38px;height:38px;padding:0;font-size:20px}
+.hbtns svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hbtns button[aria-pressed=true]{background:var(--key);color:var(--ink)}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tools button{display:grid;justify-items:center;align-content:center;gap:5px;height:90px;padding:0;border-radius:18px;white-space:nowrap}
+.tools svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+#looks{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+#looks button{display:grid;place-items:center;min-height:0;aspect-ratio:1;padding:0;border-radius:11px;background:var(--b)}
+#looks button::before{content:"";width:56%;aspect-ratio:1;border-radius:50%;background:var(--c)}
+#looks button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center}
+.row>button{flex:1;white-space:nowrap}
+.lbl,label{flex:none;width:64px;color:var(--muted)}
+.words,.settings,#originalOptions,#textOptions{display:grid;gap:8px}
+[hidden]{display:none!important}
+textarea{width:100%;resize:vertical;font:1000 27px/1 var(--f);padding:12px 14px;color:var(--ink);background:#0007;border:0;border-radius:16px}
+input[type=range]{flex:1;min-width:0;height:24px;accent-color:var(--go)}
+input[type=color]{width:44px;height:36px;padding:3px;border:0;border-radius:11px;background:var(--key);cursor:pointer}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--muted)}details[open]>summary::after{content:"\2013"}
+details>:not(summary){margin-top:10px}
+#shapeMsg{margin:0;font-size:13px}#shapeMsg:empty{display:none}
+#imageOptions{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}
+.stats{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sw{width:22px;height:22px;min-height:0;padding:0;border-radius:50%;background:var(--c)}
+.sw:hover{background:var(--c)}
+.sw[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px;background:var(--c)}
+.sw.chk,.sw.chk[aria-pressed=true]{background:repeating-conic-gradient(#777 0 25%,#ddd 0 50%) 0 0/10px 10px}
+#nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font:700 16px/1.5 var(--f)}
+body.shut canvas{width:100%;height:100%}
+body.shut .panel{width:auto;bottom:auto;padding:12px 14px;border-radius:20px}
+body.shut .panel>:not(.phead){display:none!important}
+body.shut .phead{align-items:center}body.shut h1{font-size:22px;line-height:1}body.shut h1 br,body.shut h1 small{display:none}
+/* taller than wide (phones, tablets upright): goo on top, panel under it */
+@media(max-aspect-ratio:1/1){
+  canvas{width:100%;height:calc(100% - var(--low))}
+  .panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:none;height:var(--low);padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));gap:12px;border-radius:26px 26px 0 0}
+  h1{font-size:30px;line-height:1}h1 br{display:none}
+  .tools button{height:66px}.tools svg{width:28px;height:28px}
+  body.shut .panel{left:12px;right:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);height:auto;border-radius:20px}
 }
-h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
-.panel.min ~ .hint{display:none}
-#shapeMsg:empty{display:none}
-.source .lbl{width:auto}
-.source button,#textOptions button{flex:auto}
-#shapeText{box-sizing:border-box;width:100%;resize:vertical;font:600 18px var(--f-display);padding:6px 9px;background:#0004;color:inherit;border:1px solid var(--line);border-radius:6px;margin-bottom:6px}
-#shapeText:focus{outline:1px solid var(--accent)}
-#originalOptions .row+.row{margin-top:6px}
-#imageOptions:not([hidden]){display:flex;justify-content:space-between;align-items:center;overflow-wrap:anywhere;gap:8px}
-#minbtn{margin-left:auto}
-
-
-#controls>summary{cursor:pointer;color:var(--ink);padding:4px 0;list-style:none}
-#controls>summary:before{content:"+ ";color:var(--accent)}
-#controls[open]>summary:before{content:"− "}
-#looks{display:grid;grid-template-columns:auto repeat(7,1fr);gap:4px}
-#looks .lbl{width:auto;margin-right:4px}
-#looks button:not(.sw){height:28px;padding:0;font-size:11px;font-weight:500;color:var(--t);border:0;background:linear-gradient(90deg,var(--c) 62%,var(--b) 62%);text-align:left;padding-left:6px}
-#looks button[aria-pressed=true]:not(.sw){outline:2px solid var(--ink);outline-offset:1px;background:linear-gradient(90deg,var(--c) 62%,var(--b) 62%)}
-.settings{display:grid;gap:10px;padding-top:8px}
-#shapeText{font-size:16px;line-height:1.1;padding:5px 8px}
-.panel{gap:8px}
-.panel:has(#controls[open]){scroll-padding:8px}
-@media(max-width:520px){.panel{gap:5px;max-height:46dvh}.panel:not(.min) .phead{padding-bottom:5px}}
+@media(min-width:600px) and (max-aspect-ratio:1/1){.panel{padding-inline:calc(50% - 270px)}body.shut .panel{padding:12px 14px}}
+@media(max-height:520px) and (min-aspect-ratio:1/1){.panel{gap:11px;padding:14px}h1{font-size:30px}.tools button{height:58px}.tools svg{width:24px;height:24px}}
 </style>
 
 
 <canvas id="c"></canvas>
 <div class="panel">
-  <div class="phead"><h1><svg width="29" height="26" viewBox="0 0 30 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M3 16Q7 7 13 4M9 20Q14 10 21 5M17 22Q21 14 27 11"/></svg><small title="McRib version 19.1">v19.1</small></h1><button id="minbtn" title="Toggle controls (H)" aria-expanded="true" aria-label="Minimize controls">–</button></div>
+  <div class="phead"><h1>Goo<br> Hobby <small>v20</small></h1><div class="hbtns"><button id="fullbtn" title="Full screen (F)" aria-label="Full screen" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button><button id="minbtn" title="Toggle controls (H)" aria-expanded="true" aria-label="Minimize controls">–</button></div></div>
+  <div class="tools">
+    <button id="m-pull" title="1" aria-pressed="true"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 31h7c8 0 7-17 17-17M4 31h32M28 14a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/></svg>Pull</button>
+    <button id="m-poke" title="2" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 20h7c6 0 4 14 9 14s3-14 9-14h7M20 5v18M14 17l6 6 6-6"/></svg>Poke</button>
+    <button id="m-hole" title="3" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 20c2-3 6 0 4 4-3 5-11 3-12-4-1-9 10-14 17-8 8 7 5 20-6 23"/></svg>Black hole</button>
+  </div>
+  <div id="looks" role="group" aria-label="Look"></div>
   <button id="palette" popovertarget="picker"><i></i>Goo <i></i>BG <span>Color wheels</span></button>
-  <div class="row" id="looks"><span class="lbl">Look</span></div>
-  <div class="row source"><span class="lbl">Goo source</span>
-    <button id="shapeBone" title="Original goo">S</button><button id="textBtn">Text</button><button id="shapeUp">Image…</button>
-    <input id="shapeFile" type="file" accept="image/*,.svg" hidden>
+  <div class="words">
+    <div class="row source"><button id="textBtn">Text</button><button id="shapeBone" title="Original goo">S</button><button id="shapeUp">Image…</button>
+      <input id="shapeFile" type="file" accept="image/*,.svg" hidden></div>
+    <div id="textOptions" hidden>
+      <textarea id="shapeText" title="Edit goo text. Press Enter for a new line." rows="2" wrap="off" spellcheck="false" aria-label="Goo text" placeholder="Enter for a new line"></textarea>
+      <div class="row"><button id="fillBtn">Fill</button><button id="fitBtn">Fit</button></div>
+      <div class="row"><label for="shapeWt">Weight</label><input id="shapeWt" type="range" min="300" max="1000" step="100"></div>
+      <div class="row"><label for="shapeRep">Repeat</label><input id="shapeRep" type="range" min="1" max="6" step="1" value="1"></div>
+    </div>
+    <div id="imageOptions" hidden><span id="fileName"></span><button id="shapeInv">Invert</button></div>
+    <div id="originalOptions"><div class="row"><span class="lbl">Puff</span><input id="shapePuff" type="range" min="0.07" max="0.18" step="0.01" aria-label="Bubble puff"></div>
+      <div class="row"><span class="lbl">Root</span><input id="shapeRoot" type="range" min="0" max="0.5" step="0.01" aria-label="Root strength"></div></div>
+    <p id="shapeMsg" role="alert"></p>
   </div>
-  <div id="textOptions" hidden>
-    <textarea id="shapeText" title="Edit goo text. Press Enter for a new line." rows="2" wrap="off" spellcheck="false" aria-label="Goo text" placeholder="Enter for a new line"></textarea>
-    <div class="row"><button id="fillBtn">Fill</button><button id="fitBtn">Fit</button>
-    <label for="shapeWt">Weight</label><input id="shapeWt" type="range" min="300" max="1000" step="100"></div>
-  </div>
-  <div id="imageOptions" hidden><span id="fileName"></span><button id="shapeInv">Invert</button></div>
-  <div id="originalOptions"><div class="row"><span class="lbl">Puff</span><input id="shapePuff" type="range" min="0.07" max="0.18" step="0.01" aria-label="Bubble puff"></div>
-    <div class="row"><span class="lbl">Root</span><input id="shapeRoot" type="range" min="0" max="0.5" step="0.01" aria-label="Root strength"></div></div>
-  <p class="sub" id="shapeMsg" role="alert"></p>
-  <details id="controls"><summary>Tools &amp; materials</summary>
-  <div class="settings">
-  <div class="row"><span class="lbl">Surface</span>
-    <button data-mat="2">Graphic</button>
-    <button data-mat="1">Old foam</button>
-    <button data-mat="0">Sinew</button>
-  </div>
-  <div class="row" id="blendRow"><span class="lbl" style="width:auto">Blend with sinew</span><input id="blend" type="range" min="0" max="1" step="0.05" value="0" aria-label="Blend with sinew"></div>
-  <div class="row"><span class="lbl">Tool</span>
-    <button id="m-pull" aria-pressed="false">Pull</button>
-    <button id="m-poke" aria-pressed="true">Poke</button>
-    <button id="m-hole" aria-pressed="false">Black hole</button>
-  </div>
-  <div class="row"><span class="lbl">Grains</span>
-    <button id="q-auto" aria-pressed="true" title="Picks the most grains this device keeps smooth">Auto</button>
-    <button data-n="65000">65k</button>
-    <button data-n="260000">260k</button>
-    <button data-n="1000000">1M</button>
-  </div>
-  <details class="fold" id="lookAdv"><summary>Shading <span>Stretch, tear &amp; shadow</span></summary>
+  <div class="row"><span class="lbl">Heal</span><input id="heal" aria-label="Heal speed" type="range" min="0" max="2" step="0.05" value="1"><button id="reset" title="R" style="flex:none">Rebuild</button></div>
+  <details class="fold" id="lookAdv"><summary>Shading</summary><div class="settings">
     <div class="row"><span class="lbl">Stretch</span><input type="color" id="stretchPick" aria-label="Colour where it stretches"><button id="stretchAuto" aria-pressed="true">Auto</button></div>
     <div class="row"><span class="lbl">Torn</span><input type="color" id="tornPick" aria-label="Colour where it tears and heals"><button id="tornAuto" aria-pressed="true">Auto</button></div>
     <div class="row"><span class="lbl">Shadow</span><input id="shadowAmt" type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Shadow depth"></div>
     <div class="row"><span class="lbl">Shift</span><input id="shiftAmt" type="range" min="0" max="1.5" step="0.05" value="1" aria-label="How strongly colours shift"></div>
-  </details>
-    <div class="row"><span class="lbl">Heal</span><input id="heal" aria-label="Heal speed" type="range" min="0" max="2" step="0.05" value="1"></div>
-  <div class="row"><button id="reset">Rebuild</button><span class="stats" id="stats">starting…</span></div>
-</div></details>
+  </div></details>
+  <details class="fold" id="controls"><summary>Materials</summary><div class="settings">
+    <div class="row"><button data-mat="2">Graphic</button><button data-mat="1">Old foam</button><button data-mat="0">Sinew</button></div>
+    <div class="row" id="blendRow"><span class="lbl" style="width:auto">Blend with sinew</span><input id="blend" type="range" min="0" max="1" step="0.05" value="0" aria-label="Blend with sinew"></div>
+    <span class="lbl">Grains</span>
+    <div class="row"><button id="q-auto" aria-pressed="true" title="Picks the most grains this device keeps smooth">Auto</button><button data-n="65000">65k</button><button data-n="260000">260k</button><button data-n="1000000">1M</button></div>
+    <span class="stats" id="stats">starting…</span>
+  </div></details>
 </div>
-<div class="hint"><kbd>1</kbd>Pull　<kbd>2</kbd>Poke　<kbd>3</kbd>Black hole　<kbd>R</kbd>Rebuild　<kbd>H</kbd>Panel</div>
 <div id="nogpu" hidden></div>
 
 <style>
-#palette{display:flex;align-items:center;gap:8px;padding:7px 9px;background:#ffffff08}
+#palette{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:44px;flex:none}
 #palette i{width:21px;height:21px;border-radius:50%;box-shadow:0 0 0 1px #ffffff40}
 #palette i+i{margin-left:10px}
 #palette span{margin-left:auto;color:var(--muted);font-size:11px}
-#picker{position:fixed;inset:auto auto 14px 356px;margin:0;width:min(302px,calc(100vw - 54px));max-height:calc(100dvh - 54px);overflow:auto;padding:12px;background:#18151afa;color:var(--ink);border:1px solid #ffffff26;border-radius:15px;font:12px var(--f-mono);box-shadow:0 10px 30px #16082042}
+#picker{position:fixed;inset:auto auto 14px 326px;margin:0;width:min(302px,calc(100vw - 54px));max-height:calc(100dvh - 54px);overflow:auto;padding:18px;background:var(--card);color:var(--ink);border:0;border-radius:26px;font:700 13px var(--f)}
 #picker:popover-open{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 #picker section{min-width:0;display:grid;gap:10px;align-content:start}
 #picker header{display:flex;align-items:center;justify-content:space-between;gap:5px}
-#picker input[type=text]{width:65px;flex:none;padding:4px;font-size:11px;text-align:center}
+#picker input[type=text]{font:inherit;color:inherit;background:#0007;border:0;border-radius:9px;width:65px;flex:none;padding:4px;font-size:11px;text-align:center}
 .wheel{width:100%;aspect-ratio:1;position:relative;touch-action:none;cursor:crosshair;border-radius:50%;background:radial-gradient(circle closest-side,#fff,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
 .wheel:before{content:'';position:absolute;inset:0;border-radius:50%;background:black;opacity:var(--shade)}
 .wheel i{position:absolute;width:10px;height:10px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 2px 1px #0009}
@@ -174,7 +128,7 @@ h1 small{font:500 11px var(--f-mono);letter-spacing:.03em;color:var(--muted)}
 #picker .lbl,#picker input[type=color]{display:none}
 #picker .sw{width:100%;max-width:23px}
 #picker footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px}
-@media(max-width:710px){#picker{left:14px;bottom:auto;top:12px}}
+@media(max-aspect-ratio:1/1),(max-width:710px){#picker{left:14px;bottom:auto;top:12px}}
 </style>
 <div id="picker" popover>
  <section><header>Goo<input type="text" maxlength="7" aria-label="Goo hex"></header>
@@ -770,7 +724,7 @@ const maskTex = (() => {
 })();
 const CU = new Float32Array(32);
 const cBuf = device.createBuffer({ size: 128, usage: BU.UNIFORM | BU.COPY_DST });
-const state = { bh: 0, bhc: [0.9, 0.5], lastTouch: -1e9, mat: 2, mode: 1, heal: 1, down: 0,
+const state = { bh: 0, bhc: [0.9, 0.5], lastTouch: -1e9, mat: 2, mode: 0, heal: 1, down: 0,
   ms: [0, 0], layer: 0, grabW: [0, 0], target: coarse ? 260000 : 1000000, autoQ: true };
 const cam = { cx: 0.9, cy: 0.5 }; // fixed camera, centred on the S
 const auto = { kind: 'pluck', mask: 0, size: 0.3, amt: 0, off: [0, 0], on: false, t0: 0, dur: 1.5, dir: [0, 0], startS: [0, 0], ms: [0, 0], grabW: [0, 0], r: 0.08, layer: 0, next: 1.5 };
@@ -832,7 +786,7 @@ function deriveLook() {
   look.hue = Math.atan2(Q, I) - 0.385; look.sat = Math.min(1.6, Math.hypot(I, Q) / 0.36);
 }
 const urlLook = parseInt(new URLSearchParams(location.search).get('look')); // ?look=1..6 opens on a look
-if (urlLook >= 0 && urlLook < LOOKS.length) putLook(urlLook);
+putLook(urlLook >= 0 && urlLook < LOOKS.length ? urlLook : 1); // v20 opens on look 1
 if (!LOOKS[look.n]) look.n = 0;
 deriveLook();
 function putLook(n) { // 0 = v18; your v18 colours are kept aside while a look is on
@@ -850,7 +804,7 @@ function lookUniforms(S, aspect) {
 }
 
 // ---- shape source: text or uploaded image -> 512px mask (white = casing) ----
-const SHAPE_DEFAULT = { kind: 'text', fill:true, puff: 0.11, root: 0.2, text: 'GOO\nHOBBY', weight: 1000, inv: false, data: null, name: '' };
+const SHAPE_DEFAULT = { kind: 'text', fill:true, puff: 0.11, root: 0.2, text: 'GOO\nHOBBY', weight: 1000, rep: 1, inv: false, data: null, name: '' };
 let shape = Object.assign({}, SHAPE_DEFAULT);
 try { const j = JSON.parse(readSaved('mcrib15-shape') || 'null'); if (j) shape = Object.assign(shape, j); } catch (e) {}
 let SM = null, imgRaw = null;
@@ -908,7 +862,7 @@ function makeSM() {
   g.fillStyle = '#000'; g.fillRect(0, 0, TW, TH);
   if (shape.kind === 'img' && imgRaw) g.drawImage(imgRaw, 0, 0);
   else if (shape.kind === 'bone') drawBoneMask(g);
-  else drawText(g, shape.text || 'S', shape.weight);
+  else drawText(g, Array(shape.rep).fill(shape.text || 'S').join('\n'), shape.weight);
   if (shape.inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, TW, TH); g.globalCompositeOperation = 'source-over'; }
   const out = mk512(), o = out.getContext('2d', { willReadFrequently: true });
   const read = (blur) => { o.filter = 'none'; o.fillStyle = '#000'; o.fillRect(0, 0, TW, TH);
@@ -1067,7 +1021,7 @@ const byId=id=>document.getElementById(id);
 const pressed=(id,on)=>byId(id).setAttribute('aria-pressed',String(on));
 function syncShapeUI(){
   if(document.activeElement!==shapeText)shapeText.value=shape.text;
-  shapeWt.value=shape.weight;
+  shapeWt.value=shape.weight;byId('shapeRep').value=shape.rep;
   byId('shapePuff').value=shape.puff;
   byId('shapeRoot').value=shape.root;
   for(const [kind,button,options] of [['bone','shapeBone','originalOptions'],['text','textBtn','textOptions'],['img','shapeUp','imageOptions']]){
@@ -1102,6 +1056,7 @@ shapeText.oninput=()=>{
 shapeText.onblur=()=>shapeText.value=shape.text;
 byId('fillBtn').onclick=()=>{shape.fill=true;applyShape()};
 byId('fitBtn').onclick=()=>{shape.fill=false;applyShape()};
+byId('shapeRep').oninput=e=>{shape.rep=+e.target.value;later(applyShape)};
 shapeWt.oninput=()=>{shape.weight=+shapeWt.value;later(applyShape)};
 shapeInv.onclick=()=>{shape.inv=!shape.inv;applyShape()};
 byId('shapeRoot').oninput=e=>{shape.root=+e.target.value;saveShape()};
@@ -1132,10 +1087,11 @@ const bgRow = makeRow('bgs', BGS, (hex) => { if (hex) { look.bg = hex; look.clea
 const looksRow = document.getElementById('looks');
 LOOKS.forEach((l, n) => { const b = document.createElement('button'), c = l ? l.col : '#ff6a00', bg = l ? l.bg : '#ff00ff';
   b.style.setProperty('--c', c); b.style.setProperty('--b', bg); b.style.setProperty('--t', [0, 1, 4].includes(n) ? '#160a24' : '#fff');
-  b.textContent = n || 'v18'; b.title = n ? 'Look ' + n : 'v18'; b.dataset.look = n;
+  b.title = n ? 'Look ' + n : 'v18'; b.setAttribute('aria-label', b.title); b.dataset.look = n;
   b.onclick = () => { const was = look.blend, m = state.mat; putLook(n); if (n) state.mat = 2; blendEl.value = look.blend; syncLook();
     if (was !== look.blend || m !== state.mat) build(state.target); };
   looksRow.appendChild(b); });
+looksRow.appendChild(looksRow.firstElementChild); // v18 last
 const blendEl = document.getElementById('blend'); blendEl.value = look.blend;
 blendEl.oninput = () => { look.blend = +blendEl.value; saveLook(); later(() => build(state.target)); };
 // advanced colour: stretch / torn colours (Auto = derived from the main colour), shift strength, smoothing
@@ -1163,6 +1119,10 @@ function syncLook() {
   document.querySelectorAll('[data-mat]').forEach(b => b.setAttribute('aria-pressed', String(!look.n && +b.dataset.mat === state.mat)));
   document.documentElement.style.background = look.clear ? 'transparent' : look.n ? look.bg
     : 'radial-gradient(120% 90% at 50% 42%, ' + look.bg + ', ' + dim(look.bg, 0.8) + ')';
+  { // the panel's colour: the goo, or the background when the goo is too dark to read on the panel
+    const lum = h => hexRgb(h).map(v => v <= .04 ? v / 12.9 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+    const go = [look.col, look.bg].find(h => lum(h) > .13) || '#ffffff', st = document.documentElement.style;
+    st.setProperty('--go', go); st.setProperty('--on', lum(go) > .22 ? '#101010' : '#ffffff'); }
   window.syncWheels?.(); saveLook(); if (typeof syncAdv === 'function') syncAdv();
 }
 // bone S: separate 2D layer behind the sim, never interacts.
@@ -1315,13 +1275,20 @@ requestAnimationFrame(frame);
 })().catch(err => { console.error(err); const d = document.getElementById('nogpu'); d.textContent = 'Could not start WebGPU: ' + err.message; d.hidden = false; });
 </script>
 <script>(() => {
-  const p = document.querySelector('.panel'), b = document.getElementById('minbtn');
-  const set = (m) => { p.classList.toggle('min', m); b.textContent = m ? '+' : '–';
+  const p = document.querySelector('.panel'), b = document.getElementById('minbtn'); let was = false;
+  const set = (m) => { p.classList.toggle('min', m); if (document.body.classList.toggle('shut', m) !== was) { was = m; dispatchEvent(new Event('resize')); } b.textContent = m ? '+' : '–';
     b.setAttribute('aria-expanded', String(!m)); b.setAttribute('aria-label', m ? 'Show controls' : 'Minimize controls');
     try { writeSaved('panelMin', m ? '1' : '0'); } catch (e) {} };
   let m = false; try { m = readSaved('panelMin') === '1'; } catch (e) {}
   set(m);
   b.onclick = () => set(!p.classList.contains('min'));
+  // full screen: the panel folds away, leaving full screen brings it back as it was
+  const f = document.getElementById('fullbtn'); f.hidden = !document.fullscreenEnabled; let before = false;
+  const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  f.onclick = full;
+  addEventListener('keydown', (e) => { if (!f.hidden && !e.ctrlKey && !e.metaKey && !e.target.matches('input,textarea') && (e.key === 'f' || e.key === 'F')) full(); });
+  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; f.setAttribute('aria-pressed', String(on));
+    if (on) { before = p.classList.contains('min'); set(true); } else set(before); });
   addEventListener('keydown', (e) => { if (!e.target.matches('input,textarea') && (e.key === 'h' || e.key === 'H')) set(!p.classList.contains('min')); });
 })();
 // Fold-out sections: only one open at a time, and on phones they all fold shut when you touch the picture,
@@ -1332,7 +1299,5 @@ requestAnimationFrame(frame);
     d.addEventListener('toggle', () => { if (d.open) for (const o of secs) if (o !== d && o.open) o.open = false; }); });
   const controls=document.getElementById('controls');
   controls.ontoggle=()=>{if(controls.open)controls.querySelector('summary').scrollIntoView({block:'nearest'})};
-  const phone = matchMedia('(max-width:520px)');
-  addEventListener('pointerdown', (e) => { if (phone.matches && e.target.tagName === 'CANVAS') for (const d of secs) d.open = false; }, true);
 })();
 </script>

@@ -33,7 +33,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | fractal-solo | `fractal-solo/` | `E:\webExperiments\fractalsolo\publish\fractal-solo\` (= `index_vNN.html` plus sharing tags, see `PUBLISH.md` there) |
 | tear-wall | `tear-wall/` | `E:\webExperiments\mutantball\tear-wall_vNN_*.html` |
 | tear-wall-screen | `tear-wall-screen/` | `E:\webExperiments\mutantball\tear-wall-screen_vNN.html` |
-| mcrib | `mcrib/` | `E:\webExperiments\mutantball\mcrib_vNN.html` |
+| mcrib | `mcrib/` | `E:\webExperiments\mutantball\goo-hobby_vNN.html` (up to v19.1: `mcrib_vNN.html`) |
 | htop2d | `htop2d/` | `E:\webExperiments\htop2d\htop2d_vNN.html` |
 | makerlines | `makerlines/` | `E:\webExperiments\makerlines\makerlines_vNN.html` |
 | gearguys | `gearguys/` | `E:\webExperiments\gearguys web\gearguys_vNN.html` (Houdini side: `E:\Houdini_labs\gearguys`, read HANDOFF.md) |

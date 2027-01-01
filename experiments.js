@@ -24,7 +24,7 @@ window.EXPERIMENTS = [
   { id: 'tear-wall-screen', title: 'Tear Wall Screen', version: 'v04.1', isNew: true,
     url: 'tear-wall-screen/',
     thumb: 'tear-wall-screen/thumb.jpg' },
-  { id: 'mcrib', title: 'McRib', version: 'v19.1', isNew: true,
+  { id: 'mcrib', title: 'Goo Hobby', version: 'v20', isNew: true,
     url: 'mcrib/',
     thumb: 'mcrib/thumb.png' },
   { id: 'htop2d', title: 'htop2d', version: 'v12', icon: 'htop2d/img/h.svg', isNew: true,
