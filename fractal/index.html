@@ -22,6 +22,9 @@
 <meta name="twitter:description" content="Nine shortest-path mandalas on a drafting grid. Randomize the shape and the motion, then export PNG, SVG or video.">
 <meta name="twitter:image" content="https://webexperiments.smacadams.com/fractal/og.png">
 <!--
+  Fractal Sheet v13 (2027-01-01). Random picks the detailed shapes again (the Tile button's picker from v11.1) and skips plain ones,
+  see plain(). v12 picked whatever was least like the last few, so stripes, bare spokes and chunky ones got through.
+  Those are still there: SHAPE "any", or one family. Numbers open the same fractals as before.
   Fractal Sheet v12 (2027-01-01). One app: Fractal Solo v03 and Fractal Sheet v11.1 in one page, so both views have the same
   controls, growths and exports. Nine at a time, or one (Z, double-click); phones start on one; ?one opens on one.
   GROW, MOVE, Replay act on everything in view. NEW, Shape, Motion and the sliders act on the selected fractal.
@@ -155,7 +158,7 @@
 <div id="nav"><button id="prev" title="Previous tile">‹</button><button id="new2" title="New shape and new motion">⟳ New</button><button id="mot2" title="New motion for this one">≈ Motion</button><button id="next" title="Next tile">›</button></div><button id="allBtn" title="All nine (Z, Esc)">‹ All 9</button>
 <button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
 <aside id="panel">
-  <h1>Fractal Sheet <small>v12</small></h1>
+  <h1>Fractal Sheet <small>v13</small></h1>
   <div class="head">
     <div id="mini"></div>
     <div><div id="tileName">TILE 01</div><div class="sub" style="margin:0"><span class="sheet mouse" id="howZoom">double-click a tile to zoom in</span><span class="touch">tap a tile to zoom in</span></div></div>
@@ -180,7 +183,7 @@
     <button id="still" title="Stop all motion">■ Still</button>
   </div>
   <div class="allrow"><span>MOTION</span><select id="kind" style="flex:1;height:26px" title="Which motion; NEW and Motion use it too"><option value="">any</option></select></div>
-  <div class="allrow"><span>SHAPE</span><select id="style" style="flex:1;height:26px" title="Which family NEW and Shape pick from"><option value="">any</option></select></div>
+  <div class="allrow"><span>SHAPE</span><select id="style" style="flex:1;height:26px" title="Which shapes every random picks from"><option value="">detailed</option></select></div>
   <div class="allrow" id="presets"><span>PRESET</span></div>
   <div class="allrow" id="show"><span>SHOW</span>
     <button data-look="noiseView" title="Cost noise in the source wedge: bright is hard to cross. Not in the SVG">Noise</button>
@@ -1376,11 +1379,20 @@ const ran = [];                    // the motions of the last few NEWs
 const freshKind = () => { let k; do k = anyKind(); while (ran.length > 1 && ran.at(-1) === k && ran.at(-2) === k); return k; };
 const byNum = (num, kind) => (num >= 1e6 ? numbered7 : sixth)(num, kind);
 const looks = t => traits({ ...t, full: t.full && t.full.segs ? t.full : t.G, per: t.per || 6, kind: t.gro ? t.gro.mode : t.M ? t.M.name : "" });
+// too plain to keep: hardly a bend or fork in the wedge, all lines one way, nearly empty, or so dense it turns white
+function plain(g, sect) {
+  const at = new Map(); let h = 0, v = 0, o = 0, bends = 0;
+  for (let i = 0; i < g.segs.length; i += 2) { const a = g.segs[i], b = g.segs[i + 1], x = g.xs[b] - g.xs[a], y = g.ys[b] - g.ys[a], l = Math.hypot(x, y);
+    if (Math.abs(x) < 1e-6) v += l; else if (Math.abs(y) < 1e-6) h += l; else o += l; at.set(b, [x / l, y / l]); }
+  for (let i = 0; i < g.segs.length; i += 2) { const p = at.get(g.segs[i]), q = at.get(g.segs[i + 1]); if (p && Math.abs(p[0] * q[1] - p[1] * q[0]) > .1) bends++; }
+  const ink = (h + v + o) * sect * 2;
+  return bends < (sect <= 4 ? 34 : sect <= 12 ? 26 : 20) || bends < 40 && Math.min(h, v) / (h + v + o) < .06 || ink < 40 || ink > 210;
+}
 function variedNumbers(count, K, F, near) {      // from a bigger pool, always the one least like those already taken, and like the locked ones
   const pool = [], size = Math.min(700, Math.max(40, count * 7)), cap = Math.ceil((count + near.length) / 3);
   for (let i = 0, n = 0; n < size && i < size * 30; i++) {
-    const num = F === "tile" ? 1e5 + Math.floor(Math.random() * 9e5) : 1e6 + Math.floor(Math.random() * 9e6); if (F !== "" && F !== "tile" && Math.floor(mulberry(num)() * STYLES.length) !== +F) continue;
-    n++; const t = byNum(num, K || anyKind()); if (t.score > .75) { const tr = looks(t); pool.push({ num, kind: t.kind, tr, d: Math.min(1e9, ...near.map(o => apart(tr, o))) }); }
+    const num = F === "" || F === "any" && Math.random() < .45 ? 1e5 + Math.floor(Math.random() * 9e5) : 1e6 + Math.floor(Math.random() * 9e6); if (F !== "" && F !== "any" && Math.floor(mulberry(num)() * STYLES.length) !== +F) continue;
+    const t = byNum(num, K || anyKind()); if (F === "" && plain(t.G, t.P.sect)) continue; n++; if (t.score > .75) { const tr = looks(t); pool.push({ num, kind: t.kind, tr, d: Math.min(1e9, ...near.map(o => apart(tr, o))) }); }
   }
   const out = [], used = {}; for (const o of near) used[o.kind] = (used[o.kind] || 0) + 1;
   while (pool.length && out.length < count) {
@@ -1405,9 +1417,9 @@ function doNew() {
   const K = $("kind").value, F = $("style").value, till = performance.now() + 120;
   let best = null, bs = -1, last = null;
   for (let good = 0, i = 0; good < 7 && i < 400 && (i < 3 || !best || performance.now() < till); i++) {
-    const six = F === "tile" || F === "" && Math.random() < .45, num = six ? 1e5 + Math.floor(Math.random() * 9e5) : 1e6 + Math.floor(Math.random() * 9e6);
-    if (!six && F !== "" && Math.floor(mulberry(num)() * STYLES.length) !== +F) continue;      // the first roll of a number picks its family
-    const t = last = (six ? sixth : numbered7)(num, K || freshKind()); if (!(t.score > .75)) continue;
+    const six = F === "" || F === "any" && Math.random() < .45, num = six ? 1e5 + Math.floor(Math.random() * 9e5) : 1e6 + Math.floor(Math.random() * 9e6);
+    if (!six && F !== "any" && Math.floor(mulberry(num)() * STYLES.length) !== +F) continue;      // the first roll of a number picks its family
+    const t = last = (six ? sixth : numbered7)(num, K || freshKind()); if (!(t.score > .75) || F === "" && plain(t.G, t.P.sect)) continue;
     good++; const tr = traits({ ...t, full: t.full || t.G }), d = Math.min(9, ...seen.map(o => apart(tr, o))) + (GROW[t.kind] ? .3 : 0); if (d > bs) { bs = d; best = { t, tr }; }
   }
   if (best) { seen.push(best.tr); if (seen.length > 5) seen.shift(); }
@@ -1427,10 +1439,10 @@ function setShape(P, t = tile) {             // new shape under the motion that 
 const SHAPE_KEYS = [...TREE_KEYS, "trsh", "rot", "width"], only = P => Object.fromEntries(SHAPE_KEYS.map(k => [k, P[k]]));
 function rollShape() {
   const F = $("style").value, base = makeTile(null).P; let best = null, bs = -1;
-  const old = F === "tile" || F === "" && Math.random() < .55;
-  for (let k = 0; k < 8 && bs < 1; k++) {
-    let P; if (old) P = sampleShape(base); else { P = sampleShape7(base); if (F !== "") { P = { ...P, ...STYLES[+F]() }; P.rot = one([0, 0, 180 / P.sect]); } }
-    const g = build(P), v = score(g); if (v > bs) { bs = v; best = P; }
+  const old = F === "" || F === "any" && Math.random() < .55;
+  for (let k = 0; k < (F === "" ? 24 : 8) && bs < 1; k++) {
+    let P; if (old) P = sampleShape(base); else { P = sampleShape7(base); if (F !== "any") { P = { ...P, ...STYLES[+F]() }; P.rot = one([0, 0, 180 / P.sect]); } }
+    const g = build(P), v = score(g) * (F === "" && plain(g, P.sect) ? .5 : 1); if (v > bs) { bs = v; best = P; }
   }
   return only(best);
 }
@@ -1658,7 +1670,7 @@ document.querySelectorAll("[data-png]").forEach(b => b.onclick = () => savePng(+
 $("svg").onclick = () => put(oneName() + ".svg", new Blob([svgDoc(1000, 1000, [svgGroup(tile, 500, 500, 1000, "w")])], { type: "image/svg+xml" }));
 $("html").onclick = saveHtml; $("steady").onclick = toggleSteady; $("spin").onclick = toggleSpin; $("still").onclick = doStill;
 KINDS.forEach(k => $("kind").add(new Option(k, k))); $("kind").onchange = e => { if (e.target.value && !tile.lock) { remember(); edited(tile); setMotion(e.target.value); } syncHeld(); e.target.blur(); };
-$("style").add(new Option("Sheet tile", "tile")); FAMILIES.forEach((n, i) => $("style").add(new Option(n, i))); $("style").onchange = e => { if (e.target.value && !tile.lock) doShape(); syncHeld(); e.target.blur(); };
+$("style").add(new Option("any, also plain and bold", "any")); FAMILIES.forEach((n, i) => $("style").add(new Option(n, i))); $("style").onchange = e => { if (e.target.value && !tile.lock) doShape(); syncHeld(); e.target.blur(); };
 PRESETS.forEach((p, i) => { const b = document.createElement("button"); b.textContent = i + 1; b.title = "Preset shape " + (i + 1); b.style.padding = "5px 0"; b.onclick = free(() => doPreset(i)); $("presets").append(b); });
 document.querySelectorAll("[data-look]").forEach(b => { b.style.padding = "5px 2px"; b.onclick = () => { const k = lk(b.dataset.look); look[k] = !look[k]; syncLook(); if (b.dataset.look === "wedge") tile.flash = performance.now(); redraw = true; }; });
 $("stop").onclick = () => { if (job) job.stop = true; }; $("skip").onclick = () => { if (job) job.skip = true; };

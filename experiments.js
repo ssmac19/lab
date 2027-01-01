@@ -9,7 +9,7 @@ window.EXPERIMENTS = [
   // Lowest tier: keep these first, so they show last on the page.
   { id: 'pr0ggiz', title: 'pr0GGi3Z Splash Factory', version: 'v03', url: 'pr0ggiz/', thumb: 'pr0ggiz/thumb.jpg' },
   { id: 'bevelhell', title: 'BeVeL HeLL', version: 'v01.1', url: 'bevelhell/', thumb: 'bevelhell/thumb.jpg' },
-  { id: 'fractal', title: 'Fractal Sheet', version: 'v12',
+  { id: 'fractal', title: 'Fractal Sheet', version: 'v13',
     url: 'fractal/',
     thumb: 'fractal/thumb.png' },
   { id: 'tilt-builder', title: 'Tilt Builder', version: 'v01', isNew: true,

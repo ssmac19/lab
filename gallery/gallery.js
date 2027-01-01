@@ -11,7 +11,8 @@ const TOOLS = EACH.filter(t => !by[t.in]), set = t => [t, ...EACH.filter(k => k.
 const TIERS = [
   { cls: 'one', name: 'Ready', line: 'These work. Play with them.', high: 190, small: 122 },
   { cls: 'two', name: 'In progress', line: 'May not work, or be useful yet.', high: 125, small: 92 },
-  { cls: 'three', name: 'Decommissioned', line: 'Here for parts.', high: 95, small: 74 }
+  { cls: 'three', name: 'Decommissioned', line: 'Here for parts.', high: 95, small: 74 },
+  { cls: 'four', name: 'Dev tools', line: 'For making the other stuff.', high: 95, small: 74, fold: true }
 ];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
@@ -41,7 +42,7 @@ function more(t) {
   return m;
 }
 const page = document.getElementById('page');
-let open = null, pick = null, sift = false, kind = '';
+let open = null, pick = null, sift = false, kind = '', unfolded = false;
 
 function draw() {
   watch.disconnect(); page.replaceChildren();
@@ -53,8 +54,12 @@ function draw() {
       const f = btn(kind || 'Filter', () => { sift = !sift; if (!sift) kind = ''; draw(); }, 'sift'); f.setAttribute('aria-expanded', sift); head.append(f);
       if (sift) { const k = el('div', 'kinds'); for (const g of ['', ...new Set(TOOLS.map(t => t.kind).filter(Boolean))]) { const b = btn(g || 'All', () => { kind = g; open = null; draw(); }); b.setAttribute('aria-pressed', kind === g); k.append(b); } box.append(k); }
     }
-    const list = TOOLS.filter(t => t.tier === n + 1 && (!kind || t.kind === kind)), high = phone ? T.small : T.high;
+    const list = TOOLS.filter(t => t.tier === n + 1 && (!kind || set(t).some(k => k.kind === kind))), high = phone ? T.small : T.high;
     if (!list.length) box.append(el('p', 'none', 'Nothing here.'));
+    if (T.fold && list.length) {      // shut until asked for, or until a link opens one of its tools
+      const on = unfolded || list.includes(open), b = btn(on ? 'Hide' : 'Show', () => { unfolded = !on; if (on && list.includes(open)) go(null); else draw(); page.querySelector('.fold').focus({ preventScroll: true }); }, 'fold'); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', (on ? 'Hide ' : 'Show ') + T.name); head.append(b);
+      if (!on) { page.append(box); return; }
+    }
     let row = [], sum = 0; const rows = []; const all = list.reduce((a, t) => a + (t.ratio), 0), want = W / high, full = all > want ? all / Math.round(all / want) : want;      // even rows, nothing left alone at the end
     const sets = []; for (const t of list) { const s = sets.find(s => s.some(k => k.id === t.with)); s ? s.push(t) : sets.push([t]); }      // tools that belong together never end up on two rows
     for (const s of sets) { const r = s.reduce((a, t) => a + t.ratio, 0); if (row.length && sum + r / 2 > full) { rows.push([row, sum]); row = []; sum = 0; } row.push(...s); sum += r; }
@@ -76,7 +81,7 @@ function peek(b, v, t) {
 }
 function tile(t) {
   const r = t.ratio, b = btn(null, () => go(open === t ? null : t), 'tool'), p = el('span', 'pic'); b.dataset.id = t.id; b.style.flex = r + ' 1 0'; p.style.aspectRatio = r;
-  p.append(t.thumb ? media(t.thumb, t.own) : el('span', 'no', 'No picture yet')); const l = el('span', 'label', t.group || t.name); if (t.level != null) { l.prepend(dial(t.level)); b.title = LEVELS[t.level]; p.style.filter = `saturate(${[.12, .4, .7, 1][t.level]}) brightness(${[.6, .75, .9, 1][t.level]})`; } b.append(p, l); b.setAttribute('aria-expanded', t === open); if (t.close) peek(b, p.firstChild, t); return b;
+  p.append(t.thumb ? media(t.thumb, t.own) : el('span', 'no', 'No picture yet')); const l = el('span', 'label', t.group || t.name), inside = t.set ? PIECES.filter(k => k.in === t.id).length : set(t).length; if (inside > 1) l.append(' ', el('small', '', inside + ' inside')); if (t.level != null) { l.prepend(dial(t.level)); b.title = LEVELS[t.level]; p.style.filter = `saturate(${[.12, .4, .7, 1][t.level]}) brightness(${[.6, .75, .9, 1][t.level]})`; } b.append(p, l); b.setAttribute('aria-expanded', t === open); if (t.close) peek(b, p.firstChild, t); return b;
 }
 // The play box. A page with a height of its own gets a box that tall, and the box follows it. A tool that fills whatever window it gets has no height of its own:
 // it always asks for a bit more than the box, so that one gets a good fixed size instead.
@@ -121,8 +126,12 @@ function panel(first) {
   const p = el('article', 'panel'), x = btn('\u00d7', () => go(null), 'x'); x.setAttribute('aria-label', 'Close'); p.append(x);
   const top = el('div', 'top'), show = el('div', 'show'), words = el('div', 'words'); top.append(show, words); p.append(top);
   if (t.big || t.thumb) { const e = media(t.big || t.thumb, t.own); if (!first.set) { top.classList.add('fit'); shape(e, t.big || t.thumb, r => top.style.setProperty('--r', r)); } show.append(e); } else show.append(el('p', 'none', 'No picture yet'));
-  const line = el('p', 'blurb', first.say); words.append(el('h3', '', first.group || t.name), line);
-  if (all.length > 1) { const s = el('div', 'switch'); s.setAttribute('role', 'group'); for (const k of all) { const b = btn(k.mode || k.name, () => { pick = k; history.replaceState(null, '', '#about-' + k.id); p.querySelectorAll('video').forEach(v => watch.unobserve(v)); const q = panel(first); p.replaceWith(q); q.querySelector('.switch [aria-pressed=true]').focus({ preventScroll: true }); }); b.setAttribute('aria-pressed', k === t); s.append(b); } words.append(s); }
+  words.append(el('h3', '', t.mode ? first.group : t.name), el('p', 'blurb', t.mode ? first.say : t.say));
+  if (all.length > 1) {      // a family: a picture of each one, before anything else, so none is missed
+    const s = el('div', 'fam'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', first.group); s.style.setProperty('--n', all.length);
+    for (const k of all) { const b = btn(null, () => { pick = k; history.replaceState(null, '', '#about-' + k.id); p.querySelectorAll('video').forEach(v => watch.unobserve(v)); const q = panel(first); p.replaceWith(q); q.querySelector('.fam [aria-pressed=true]').focus({ preventScroll: true }); }); b.append(media(k.thumb, k.own), el('span', '', k.mode || k.name)); b.setAttribute('aria-pressed', k === t); s.append(b); }
+    top.before(s);
+  }
   if (t.level != null) { const m = el('div', 'meter'), bars = el('span', 'bars'); m.setAttribute('role', 'img'); m.setAttribute('aria-label', LEVELS[t.level]); for (let i = 0; i < 4; i++) bars.append(el('i', i === t.level ? 'on' : '')); m.append('Back burner', bars, 'In the works'); words.append(m); }
   if (first.set) { pieces(first, p, top, show, words); return p; }
   const links = el('div', 'go');
