@@ -38,16 +38,19 @@
 }}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-.app{display:grid;grid-template-columns:1fr 340px;height:100vh}
+body{overflow:hidden}
+.app{position:relative;display:grid;grid-template-columns:1fr 340px;grid-template-rows:minmax(0,1fr);height:100vh;height:100dvh}
 .stage{position:relative;min-height:0;background:#000;color:#ebebe8;
   --bg:#000;--panel:#141414;--ink:#ebebe8;--muted:#8a8984;--line:#2a2a2a;--body:#4a4b4d;--arm:#3a3b3d;
   --chair:#2c2c2c;--chairBack:#3c3c3c;--chairDark:#555;--cushion:#262626;--grid:rgba(255,255,255,.06);--floor:#2e2e2e;--spine:#ccc}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 .hud{position:absolute;left:14px;top:12px;pointer-events:none}
 .hud h1{font-size:15px;margin:0 0 2px;font-weight:650}
+.hud h1 small{font-weight:500;font-size:12px;color:var(--muted);margin-left:3px}
 .hud p{margin:0;color:var(--muted);font-size:12px}
 .hint{position:absolute;left:14px;bottom:10px;color:var(--muted);font-size:11.5px;pointer-events:none}
-aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:14px 16px 28px}
+aside{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:8px 16px 10px}
+.row.pickRow{display:none}
 section{border-bottom:1px solid var(--line);padding:10px 0 12px}
 section:last-child{border-bottom:0}
 h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
@@ -61,6 +64,9 @@ h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 .chips button:hover{border-color:var(--accent);color:var(--accent)}
 .row{display:grid;grid-template-columns:96px 1fr 46px;align-items:center;gap:8px;margin:6px 0}
 .row label{color:var(--muted)}
+.cmpRow{grid-template-columns:96px 1fr}
+#cmpSeg{margin:0 0 8px;flex:none}
+#cmpSeg[hidden]{display:none}
 .row output{text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--accent)}
 select{width:100%;font:inherit;padding:5px;border-radius:6px;border:1px solid var(--muted);background:var(--panel);color:var(--ink)}
@@ -84,12 +90,22 @@ td small{color:var(--muted);font-weight:400}
 #shareDlg .cp{display:flex;gap:6px;align-items:stretch}
 #shareDlg input,#shareDlg textarea{flex:1;min-width:0;font:11.5px/1.4 ui-monospace,Consolas,monospace;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:none}
 #shareDlg .cp button{border:1px solid var(--muted);background:transparent;color:var(--ink);border-radius:6px;padding:0 10px;font:inherit;cursor:pointer}
-#drawer>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);
-  font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);font-weight:650;user-select:none}
-#drawer>summary small{flex:1;text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)}
-#drawer>summary::-webkit-details-marker{display:none}
-#drawer>summary::after{content:"+";font-size:16px;line-height:1;color:var(--accent)}
-#drawer[open]>summary::after{content:"\2212"}
+.foot{margin-top:auto;padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);font-size:12px}
+.foot{gap:8px}
+.build{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:4px 10px;border-radius:10px;background:#b9503e;color:#fff;font-size:14px;font-weight:650;line-height:1.15;text-decoration:none}
+.build:hover{background:#a84534}
+.build:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.build[hidden]{display:none}
+.build[hidden]+#drawer{margin-left:auto}
+#drawer>summary,.sub>summary{list-style:none;cursor:pointer;user-select:none;color:var(--muted)}
+#drawer>summary{display:flex;align-items:center;gap:4px;min-height:44px;padding:4px 12px;border:1px solid var(--muted);border-radius:10px;color:var(--ink)}
+.sub>summary{padding:7px 0;border-top:1px solid var(--line)}
+summary::-webkit-details-marker{display:none}
+#drawer>summary::after,.sub>summary::after{content:" +";color:var(--accent)}
+#drawer[open]>summary::after,.sub[open]>summary::after{content:" \2212"}
+.sub .seg,.sub .note{margin:0 0 8px}
+/* opens over the panel, so nothing gets longer */
+.pop{position:absolute;left:0;right:0;bottom:62px;max-height:calc(100% - 62px);overflow:auto;z-index:6;background:var(--panel);border-top:1px solid var(--muted);padding:12px 16px 8px;box-shadow:0 -12px 24px rgba(0,0,0,.18)}
 .btn.ghost{background:var(--ink);border-color:var(--ink);color:var(--panel);user-select:none;-webkit-user-select:none;touch-action:none}
 .btn.ghost.held{background:var(--accent);border-color:var(--accent);color:#fff}
 #fx{position:absolute;inset:0;pointer-events:none}
@@ -103,6 +119,17 @@ td small{color:var(--muted);font-weight:400}
 .tele .bar{height:5px;border-radius:3px;background:#3a3a3a;margin:3px 0 6px;overflow:hidden}
 .tele .bar i{display:block;height:100%;background:#8fbf5a}
 .tele canvas{width:100%;height:38px;display:block}
+.tele{top:58px}
+.stage.tight .read{width:190px}.stage.tight .read .x{display:none}
+.read{width:262px;transition:opacity .25s}
+.read .hd{color:#fff;font-weight:600;letter-spacing:0}
+.read .r span{color:#a9a79f}
+.read .r b{white-space:nowrap}
+.read .r b small{font-weight:400;font-size:inherit;color:#a9a79f}
+.read .r b .warn,.read .r b.warn{color:#ff8a78}.read .r b.ok{color:#7fd0a8}
+.read.b{top:176px}.read.b .hd{color:var(--cmp)}
+.stage.side .read.b{top:58px;left:calc(50% + 14px)}
+.stage.rel .read{opacity:0}
 #over{position:fixed;inset:0;z-index:50;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:pointer;
   font:600 13px/1 ui-monospace,Consolas,monospace;letter-spacing:.3em}
 #over[hidden]{display:none}
@@ -178,21 +205,40 @@ td small{color:var(--muted);font-weight:400}
 .chips.mod{box-shadow:-3px 0 0 var(--custom);padding-left:6px}
 .modTag{font-size:10px;letter-spacing:.06em;color:#000;background:var(--custom);border-radius:4px;padding:1px 5px}
 .custNote{color:var(--custom)}
-@media (max-width:820px){
-  .app{display:block;height:auto}
-  /* stage + actions pinned to the top; everything else scrolls underneath */
-  .top{position:sticky;top:0;z-index:5;height:58vh;height:58svh;border-bottom:1px solid #222}
-  aside{border-left:0}
-  .hint{display:none}
+/* not enough height for the chair buttons: they become one drop-down */
+@media (max-height:759px),(max-width:820px){
+  #chairs{display:none}
+  .row.pickRow{display:grid}
+}
+/* narrow: smaller overlay, main numbers only */
+@media (max-width:820px),(max-height:480px){
   .hud p{display:none}
   .hud{left:10px;top:8px}
   .hud h1{font-size:13px}
   .tele{left:10px;top:30px;width:150px;font-size:9.5px;line-height:1.38}
+  .read.b{top:116px}
+  .stage.side .read.b{top:30px;left:calc(50% + 8px)}
+  .read .x{display:none}
+  .stage.tight .read{width:150px}
   .tele .hd{margin-bottom:1px}
   .tele canvas{height:20px}
   .scrub{left:8px;right:8px;bottom:6px;padding:3px 10px;gap:8px}
   .acts{padding:8px 10px}
-  .act{max-width:none;padding:11px 6px}
+  .act{max-width:none;padding:10px 6px}
+}
+@media (max-width:820px) and (orientation:landscape){.app{grid-template-columns:1fr 250px}aside{padding:6px 10px 8px}.row{grid-template-columns:84px 1fr 40px}.cmpRow{grid-template-columns:84px 1fr}}
+/* very short: the pop-up goes wide, in two columns */
+@media (max-height:480px) and (orientation:landscape){
+  aside{position:static}
+  aside .row{margin:3px 0}#cmpSeg button{padding:4px}#chairInfo{font-size:11px;line-height:1.3;margin-top:2px}
+  .pop{left:auto;right:0;bottom:60px;width:min(620px,100%);max-height:calc(100% - 60px);columns:2;column-gap:20px;padding:8px 14px 6px}
+  .pop>*{break-inside:avoid}
+}
+@media (max-width:820px) and (orientation:portrait){
+  .app{display:flex;flex-direction:column}
+  .top{flex:1}
+  aside{position:static;flex:none;border-left:0;border-top:1px solid #222;overflow:visible}
+  .foot{margin-top:8px}
 }
 </style>
 </head>
@@ -202,13 +248,14 @@ td small{color:var(--muted);font-weight:400}
   <div class="stage" id="stage">
     <canvas id="cv"></canvas>
     <canvas id="fx"></canvas>
+    <div id="read" class="tele read"></div>
+    <div id="read2" class="tele read b"></div>
     <div id="tele" class="tele"></div>
     <div id="warnTx" class="warnTx" aria-live="polite"></div>
     <div class="hud">
-      <h1>Tilt Mech Sim</h1>
+      <h1>Tilt Mech Sim <small>v05</small></h1>
       <p id="hudMode">Side view · mm · sitter faces left</p>
     </div>
-    <div class="hint">Drag the pivot target · drag a tail joint to curl it · drag the orange square to move the tail root</div>
     <div class="scrub"><label for="back">Recline</label><input id="back" type="range" min="0" max="30" step="0.1"><output id="backo"></output></div>
   </div>
   <div class="acts">
@@ -218,107 +265,28 @@ td small{color:var(--muted);font-weight:400}
   </div>
 
   <aside>
-    <section>
-      <h2>Chair presets</h2>
-      <div id="chairs"></div>
-      <p class="note" id="chairInfo"></p>
-      <div id="devBox" hidden>
-        <div class="chips"><button id="devSave">Save as fictional chair</button><button id="devCopy">Copy as code</button><button id="devDel">Delete draft</button></div>
-        <textarea id="devOut" hidden readonly rows="5" style="width:100%;margin-top:6px;font:11px ui-monospace,Consolas,monospace"></textarea>
-        <p class="note">Dev mode. Drafts (✎) live only in this browser. To publish: Copy as code → paste over the FICTIONAL block in index.html → re-upload.</p>
-      </div>
-    </section>
+    <div class="row cmpRow pickRow"><label for="pick">Chair</label><select id="pick"></select></div>
+    <div class="row cmpRow"><label for="cmp">Compare with</label><select id="cmp"></select></div>
+    <div class="seg" id="cmpSeg" hidden><button data-cmp="ghost">On top</button><button data-cmp="side">Side by side</button></div>
+    <div id="chairs"></div>
+    <p class="note" id="chairInfo"></p>
 
-    <details id="drawer" open>
-      <summary>Advanced <b class="modTag" id="modTag" hidden>custom</b><small>mechanism · pivot · tail bone · smoke · readouts</small></summary>
-
-    <section>
-      <h2>Mechanism</h2>
-      <div class="row" data-mod="ratio"><label>Seat : back</label><input id="ratio" type="range" min="0" max="1" step="0.01"><output id="ratioo"></output></div>
-      <div class="row" data-mod="maxBack"><label>Max recline</label><input id="maxBack" type="range" min="5" max="35" step="1"><output id="maxBacko"></output></div>
-      <div class="row" data-mod="fwd"><label>Forward tilt</label><input id="fwd" type="range" min="0" max="12" step="1"><output id="fwdo"></output></div>
-      <div class="row" data-mod="glide"><label>Seat glide <small>mm/° · − = back</small></label><input id="glide" type="range" min="-5" max="5" step="0.1"><output id="glideo"></output></div>
-      <div class="row" data-mod="backPivot"><label>Back pivot</label>
-        <select id="backPivot" style="grid-column:2/4">
-          <option value="same">Same as seat pivot</option>
-          <option value="hip">Hip joint (H-point)</option>
-          <option value="l5s1">L5/S1 (follows torso)</option>
-        </select>
-      </div>
-      <div class="seg" data-mod="mat" id="matSeg" style="margin-top:8px"><button data-mat="pad">Padded seat</button><button data-mat="mesh">Mesh seat</button></div>
-    </section>
-
-    <section>
-      <h2>Pivot (seat rotates about this)</h2>
-      <div class="seg" data-mod="pivot" id="modeSeg">
-        <button data-mode="ankle">Ankle</button>
-        <button data-mode="tail">Tail tip</button>
-        <button data-mode="free">Free (world)</button>
-      </div>
-      <div class="chips" data-mod="pivot" id="presets">
-        <button data-p="0,90">Ankle</button>
-        <button data-p="90,380">Knee-tilt</button>
-        <button data-p="430,370">Center-tilt</button>
-        <button data-p="410,545">H-point</button>
-        <button data-p="650,360">Rear</button>
-        <button data-p="372,1232">Eyes</button>
-      </div>
-      <p class="note" id="modeNote"></p>
-    </section>
-
-    <section id="tailBox">
-      <h2>Tail bone (root → tip)</h2>
-      <div class="checks" style="grid-template-columns:1fr">
-        <label><input type="checkbox" id="tailFollow"> Tip moves with root (keep tail shape)</label>
-      </div>
-      <div class="chips" data-mod="root" id="rootPresets">
-        <button data-r="500,505">Root: coccyx</button>
-        <button data-r="455,650">L5/S1</button>
-        <button data-r="425,460">Ischium</button>
-        <button data-r="410,545">Hip joint</button>
-      </div>
-      <div class="row" data-mod="tailJ"><label>Joints</label><input id="tailJ" type="range" min="1" max="8" step="1"><output id="tailJo"></output></div>
-      <div class="row" data-mod="curl"><label>Curl</label><input id="curl" type="range" min="-2" max="2" step="0.01"><output id="curlo"></output></div>
-      <table>
-        <tr><td>Tail length</td><td id="tLen"></td></tr>
-        <tr><td>Root from H-point <small>(back, up)</small></td><td id="tRoot"></td></tr>
-        <tr><td>Tip from root <small>(back, up)</small></td><td id="tOff"></td></tr>
-        <tr><td>Tip from H-point <small>(back, up)</small></td><td id="tHip"></td></tr>
-        <tr><td>Chord angle <small>(below pelvis horiz.)</small></td><td id="tAng"></td></tr>
-      </table>
-      <p class="note">Drag the orange square to move where the tail attaches. The tail is a rigid bone parented to the pelvis. Its tip is the seat pivot, so the pivot is defined <i>relative to the skeleton</i> and scales/moves with the sitter.</p>
-    </section>
-
-    <section>
-      <h2>Smoke</h2>
-      <div class="seg" id="smokeSeg"><button data-smoke="green">Neon green</button><button data-smoke="purple">Neon purple</button></div>
-      <div class="row"><label>Turbulence</label><input id="turb" type="range" min="0" max="900" step="10"><output id="turbo"></output></div>
-      <div class="row"><label>Density</label><input id="dens" type="range" min="0.4" max="3" step="0.05"><output id="denso"></output></div>
-    </section>
-
-    <section>
-      <h2>Sitter</h2>
-      <div class="row"><label>Body size</label>
-        <select id="size" style="grid-column:2/4">
-          <option value="0.88|52">5th %ile female</option>
-          <option value="1|78">50th %ile male</option>
-          <option value="1.07|100">95th %ile male</option>
-        </select>
-      </div>
-      <div class="checks" style="margin-top:6px">
-        <label><input type="checkbox" id="levelGaze"> Keep gaze level</label>
-      </div>
-    </section>
-
-    <section>
-      <h2>View</h2>
+    <div class="foot">
+    <!-- needs the builder folder next to this file; without it the picture fails and the button hides -->
+    <a class="build" id="build" href="builder/index.html"><img src="builder/icon.svg" alt="" width="22" height="22" onerror="this.parentNode.hidden=true">Build your own chair</a>
+    <details id="drawer">
+      <summary>Advanced</summary>
+      <div class="pop">
+      <h2>Show</h2>
       <div class="checks">
+        <label><input type="checkbox" data-show="read"> Numbers</label>
         <label><input type="checkbox" data-show="body"> Body</label>
+        <label><input type="checkbox" data-show="chair"> Chair</label>
         <label><input type="checkbox" data-show="skel"> Skeleton</label>
         <label><input type="checkbox" data-show="traces"> Motion traces</label>
         <label><input type="checkbox" data-show="ghost"> Upright ghost</label>
         <label><input type="checkbox" data-show="ankleRef"> Ankle-tilt ref</label>
-        <label><input type="checkbox" data-show="chair"> Chair</label>
+        <label><input type="checkbox" id="levelGaze"> Keep gaze level</label>
       </div>
       <div class="legend">
         <span><i style="background:var(--t1)"></i>Eye</span>
@@ -327,16 +295,25 @@ td small{color:var(--muted);font-weight:400}
         <span><i style="background:var(--t4)"></i>Seat front</span>
         <span><i style="background:var(--accent)"></i>Body CoM</span>
       </div>
-    </section>
-
-    <section>
-      <h2>Readout <small style="text-transform:none;letter-spacing:0">(vs upright · +x = backward)</small></h2>
-      <table id="metrics"></table>
-    </section>
-
-    <section>
-      <p class="note">Reference: Okamura ankle-tilt animation; Herman Miller, <a href="https://www.hermanmiller.com/research/categories/white-papers/supporting-the-biomechanics-of-movement/" target="_blank" rel="noopener">Supporting the Biomechanics of Movement</a>. Kinematic sketch only: segment sizes and masses are approximate (Dempster-style fractions), not a validated model.</p>
+      <div class="row cmpRow"><label for="size">Body size</label>
+        <select id="size">
+          <option value="0.88|52">5th %ile female</option>
+          <option value="1|78">50th %ile male</option>
+          <option value="1.07|100">95th %ile male</option>
+        </select>
+      </div>
+      <details class="sub" name="sub"><summary>Sources</summary>
+        <p class="note">Numbers are against upright, +x = backward. Reference: Okamura ankle-tilt animation; Herman Miller, <a href="https://www.hermanmiller.com/research/categories/white-papers/supporting-the-biomechanics-of-movement/" target="_blank" rel="noopener">Supporting the Biomechanics of Movement</a>. Kinematic sketch only: segment sizes and masses are approximate (Dempster-style fractions), not a validated model.</p>
+      </details>
+      <details class="sub" name="sub"><summary>Fart look</summary>
+        <div class="seg" id="smokeSeg"><button data-smoke="green">Neon green</button><button data-smoke="purple">Neon purple</button></div>
+        <div class="row"><label for="turb">Turbulence</label><input id="turb" type="range" min="0" max="900" step="10"><output id="turbo"></output></div>
+        <div class="row"><label for="dens">Density</label><input id="dens" type="range" min="0.4" max="3" step="0.05"><output id="denso"></output></div>
+      </details>
       <p class="note">Share: <a href="#" id="shareOpen">link &amp; embed code</a> · Contact: <a href="mailto:ss@smacadams.com">ss@smacadams.com</a></p>
+      </div>
+    </details>
+    </div>
       <dialog id="shareDlg">
         <form method="dialog" class="dlgHd"><b>Share</b><button aria-label="Close">×</button></form>
         <label>Link</label>
@@ -346,8 +323,6 @@ td small{color:var(--muted);font-weight:400}
         <div class="cp"><textarea id="shareEmbed" rows="4" readonly></textarea><button data-copy="shareEmbed">Copy</button></div>
         <p class="note">Contact: <a href="mailto:ss@smacadams.com">ss@smacadams.com</a></p>
       </dialog>
-    </section>
-    </details>
   </aside>
 </div>
 
@@ -457,58 +432,105 @@ const B={
   anus:[492,470], // just anterior/inferior of the coccyx tip, at the seat contact line
 
 };
-const FOOT=[[-190,15],[-186,40],[-120,62],[-50,92],[-30,140],[40,140],[62,95],[62,15]];
-const PELVIS=[[385,650],[380,560],[410,478],[470,456],[532,470],[562,530],[556,650]];
-const TORSO=[[392,640],[378,760],[384,880],[402,980],[420,1060],[452,1095],[520,1102],[566,1060],[582,990],[574,880],[552,760],[548,700],[550,630]];
+// body outlines and bones in rest-pose mm, drawn by Astra (body-astra/body_v1.1.js); contours are estimated by eye
+const BODY_V1={skin:{
+pelvis:[[304,614],[305,625],[307,634],[309,643],[312,652],[316,660],[322,667],[329,674],[338,680],[348,686],[359,691],[370,696],[381,700],[392,704],[405,708],[417,711],[430,714],[442,715],[454,716],[466,715],[478,714],[490,711],[502,708],[512,704],[521,699],[528,693],[534,687],[538,680],[542,672],[545,664],[548,656],[551,647],[553,639],[555,629],[557,620],[558,610],[559,600],[560,590],[560,579],[560,569],[559,558],[559,548],[557,538],[555,529],[552,520],[550,512],[546,504],[542,497],[537,490],[531,484],[525,478],[518,474],[510,469],[503,465],[495,462],[487,459],[480,457],[472,456],[463,455],[454,454],[445,454],[435,454],[424,454],[412,454],[400,454],[389,455],[379,457],[370,460],[361,463],[352,466],[344,471],[337,476],[331,482],[326,489],[321,497],[318,505],[315,514],[312,524],[310,535],[308,547],[306,560],[305,575],[304,589],[303,602],[304,614]],
+torso:[[303,650],[298,665],[295,680],[293,696],[293,714],[294,734],[297,755],[300,778],[301,800],[298,823],[294,848],[289,871],[287,892],[287,909],[289,923],[292,937],[297,950],[304,964],[313,979],[324,993],[336,1005],[350,1015],[367,1024],[383,1032],[398,1040],[411,1048],[422,1057],[433,1065],[444,1072],[455,1079],[467,1085],[478,1090],[488,1093],[496,1093],[503,1091],[510,1087],[518,1081],[528,1072],[539,1060],[550,1046],[559,1034],[566,1023],[571,1012],[575,1001],[578,990],[580,978],[581,965],[581,952],[581,938],[580,923],[579,906],[577,889],[574,871],[570,851],[566,830],[561,809],[557,789],[554,770],[552,753],[550,736],[548,720],[547,706],[547,694],[546,681],[543,668],[538,652],[532,635],[524,618],[513,604],[498,593],[479,584],[458,577],[437,574],[415,574],[391,578],[367,584],[348,593],[333,604],[321,619],[311,634],[303,650]],
+head:[[404,1061],[406,1080],[411,1104],[412,1122],[405,1129],[393,1130],[383,1130],[375,1131],[368,1132],[363,1134],[361,1138],[360,1143],[360,1147],[361,1150],[362,1153],[363,1156],[361,1159],[359,1162],[357,1165],[357,1167],[358,1169],[359,1171],[358,1172],[357,1174],[356,1176],[357,1180],[359,1185],[359,1189],[354,1191],[348,1193],[343,1195],[341,1197],[341,1200],[343,1205],[348,1214],[355,1224],[360,1234],[360,1240],[358,1246],[357,1252],[358,1261],[361,1271],[365,1281],[371,1290],[379,1299],[388,1306],[399,1312],[413,1316],[427,1319],[443,1320],[459,1319],[475,1316],[489,1311],[503,1304],[514,1295],[523,1284],[531,1271],[536,1258],[539,1244],[539,1229],[538,1215],[535,1202],[531,1191],[526,1180],[521,1171],[516,1164],[512,1155],[511,1144],[512,1130],[514,1116],[520,1099],[527,1081],[531,1064],[529,1049],[524,1036],[516,1026],[503,1019],[487,1015],[471,1015],[453,1021],[435,1031],[421,1041],[412,1047],[407,1052],[404,1061]],
+thigh:[[-91,561],[-90,569],[-88,577],[-84,584],[-80,591],[-75,597],[-70,602],[-66,606],[-60,609],[-52,611],[-41,614],[-26,616],[-8,618],[12,619],[32,621],[53,623],[73,626],[94,628],[116,631],[137,634],[159,637],[181,639],[204,642],[227,644],[249,646],[271,647],[292,648],[313,650],[334,651],[354,651],[372,650],[389,648],[405,645],[420,641],[434,636],[446,630],[457,622],[467,612],[475,601],[482,589],[487,578],[490,566],[491,554],[490,541],[488,529],[484,518],[479,508],[471,498],[463,488],[453,480],[442,473],[431,468],[419,464],[406,461],[392,459],[374,457],[353,456],[328,455],[302,455],[275,455],[250,456],[225,457],[200,459],[176,461],[153,464],[131,467],[111,471],[94,476],[77,481],[61,486],[45,489],[29,491],[14,492],[0,492],[-14,492],[-26,494],[-37,497],[-48,500],[-57,503],[-66,508],[-73,514],[-79,522],[-84,531],[-88,542],[-90,552],[-91,561]],
+shank:[[-88,552],[-87,565],[-85,577],[-81,586],[-77,594],[-71,601],[-63,607],[-54,611],[-44,614],[-34,616],[-24,616],[-15,615],[-5,612],[4,608],[12,602],[19,595],[24,586],[28,574],[31,561],[33,549],[34,537],[34,527],[33,517],[32,508],[31,498],[32,486],[35,472],[39,457],[45,441],[49,425],[53,411],[56,398],[58,387],[59,376],[60,364],[60,351],[59,337],[57,322],[55,306],[53,290],[50,272],[47,253],[44,232],[41,210],[38,189],[36,170],[35,152],[36,136],[36,120],[37,106],[36,94],[34,84],[32,77],[30,70],[26,66],[21,62],[14,59],[5,58],[-4,58],[-13,59],[-20,61],[-25,64],[-29,69],[-32,75],[-35,82],[-37,93],[-38,106],[-39,121],[-39,139],[-39,159],[-40,181],[-42,207],[-45,237],[-49,268],[-53,300],[-56,329],[-59,356],[-63,383],[-66,409],[-70,434],[-73,457],[-77,479],[-81,500],[-84,519],[-87,536],[-88,552]],
+foot:[[-223,26],[-225,30],[-225,34],[-224,39],[-222,44],[-220,48],[-218,51],[-216,54],[-213,56],[-208,59],[-201,61],[-190,63],[-176,65],[-161,67],[-146,69],[-133,72],[-122,76],[-112,80],[-103,85],[-94,90],[-85,95],[-76,101],[-68,109],[-59,116],[-51,123],[-43,128],[-35,132],[-27,135],[-19,136],[-12,137],[-4,137],[4,136],[12,133],[19,129],[26,125],[32,119],[36,112],[40,104],[42,95],[44,85],[46,76],[47,66],[48,56],[49,46],[49,36],[49,29],[49,24],[50,20],[49,18],[47,16],[43,15],[35,15],[25,15],[13,15],[0,15],[-12,15],[-24,16],[-36,18],[-49,19],[-61,20],[-73,21],[-84,20],[-95,19],[-106,18],[-117,16],[-129,15],[-143,15],[-157,15],[-172,15],[-186,15],[-197,15],[-205,16],[-212,18],[-217,20],[-220,23],[-223,26]],
+upperArm:[[400,1012],[402,1022],[404,1031],[406,1038],[409,1045],[413,1051],[418,1056],[424,1061],[431,1064],[440,1067],[448,1069],[456,1070],[464,1070],[472,1068],[479,1066],[487,1062],[494,1057],[501,1052],[506,1046],[510,1040],[514,1033],[517,1026],[519,1018],[521,1009],[522,1000],[522,989],[522,978],[521,965],[519,952],[518,939],[517,927],[516,916],[516,905],[516,894],[515,883],[515,870],[514,856],[513,839],[513,819],[512,799],[511,778],[510,760],[508,745],[506,734],[504,726],[502,719],[499,714],[496,710],[492,706],[487,702],[480,699],[473,697],[465,696],[458,695],[452,696],[447,698],[442,700],[438,703],[434,708],[430,715],[427,723],[425,734],[423,746],[422,761],[420,777],[419,793],[417,810],[414,828],[411,848],[407,869],[403,889],[400,909],[398,927],[397,943],[397,959],[397,974],[397,988],[398,1001],[400,1012]],
+forearm:[[177,740],[176,744],[177,749],[178,753],[182,757],[187,761],[196,764],[209,767],[225,769],[244,771],[264,772],[283,774],[301,776],[317,778],[332,781],[347,784],[361,786],[375,788],[389,789],[402,789],[415,788],[428,787],[440,786],[451,783],[461,781],[470,778],[478,775],[485,771],[491,767],[496,763],[500,758],[503,753],[505,747],[506,741],[506,734],[505,728],[504,723],[503,718],[501,713],[498,708],[495,704],[490,700],[483,697],[474,695],[464,693],[453,692],[440,691],[426,691],[412,691],[397,692],[380,693],[363,695],[345,698],[327,700],[310,702],[292,704],[273,706],[253,708],[235,710],[219,712],[206,715],[196,718],[189,722],[184,727],[180,731],[178,736],[177,740]],
+hand:[[224,740],[222,747],[218,753],[212,760],[204,764],[195,766],[183,766],[171,766],[160,766],[150,767],[139,768],[129,769],[119,769],[109,767],[98,765],[88,762],[78,758],[68,754],[58,749],[49,744],[41,738],[34,731],[27,724],[22,717],[19,711],[18,707],[19,704],[21,701],[23,700],[26,699],[29,700],[33,701],[38,703],[43,707],[49,713],[55,719],[61,723],[68,726],[77,729],[84,730],[88,730],[87,728],[82,724],[77,720],[74,716],[73,713],[74,710],[76,708],[78,707],[81,707],[84,708],[89,709],[94,710],[100,711],[107,713],[115,715],[124,716],[134,716],[144,715],[155,714],[166,714],[176,714],[187,713],[197,714],[205,716],[212,720],[218,727],[222,733],[224,740]]},
+bones:{
+ribs:{"part":"torso","pts":[[473,1024],[463,1025],[454,1026],[444,1026],[433,1024],[423,1021],[412,1016],[400,1009],[387,1001],[374,991],[362,981],[351,970],[342,959],[336,948],[331,937],[328,925],[326,913],[325,902],[325,891],[325,880],[326,869],[327,858],[330,848],[334,840],[339,835],[345,835],[353,839],[362,845],[372,852],[383,855],[396,855],[412,848],[431,837],[451,823],[471,810],[489,799],[503,794],[513,794],[521,797],[527,803],[531,812],[534,821],[538,832],[541,845],[544,860],[547,877],[548,894],[548,910],[548,925],[547,938],[545,951],[542,963],[538,974],[533,984],[527,993],[520,1001],[512,1008],[503,1013],[493,1018],[483,1022],[473,1024]]},
+ilium:{"part":"pelvis","pts":[[341,641],[354,654],[375,664],[397,668],[420,660],[444,646],[461,631],[469,618],[471,605],[468,592],[458,581],[444,569],[432,555],[428,533],[427,509],[424,490],[417,481],[407,478],[398,480],[390,489],[383,503],[373,516],[357,526],[339,534],[330,542],[338,550],[355,557],[367,565],[366,574],[360,583],[354,594],[347,609],[340,626],[341,641]]},
+sacrum:{"part":"pelvis","pts":[[444,644],[450,651],[465,651],[479,645],[489,631],[499,611],[506,593],[511,578],[513,563],[514,552],[512,543],[508,536],[503,536],[499,544],[495,558],[487,575],[472,598],[454,625],[444,644]]},
+coccyx:{"part":"pelvis","pts":[[504,538],[508,542],[512,542],[515,540],[515,533],[514,524],[512,516],[508,511],[504,507],[500,505],[498,505],[498,506],[498,510],[499,519],[501,530],[504,538]]},
+L5:{"part":"torso","pts":[[434,660],[437,654],[469,651],[474,655],[476,674],[473,680],[441,683],[436,679],[434,660]]},
+L4:{"part":"torso","pts":[[437,697],[440,691],[472,686],[477,690],[481,709],[478,715],[446,720],[441,716],[437,697]]},
+L3:{"part":"torso","pts":[[446,735],[449,729],[481,722],[486,726],[490,745],[487,751],[455,758],[450,754],[446,735]]},
+L2:{"part":"torso","pts":[[454,770],[458,764],[490,759],[494,763],[498,780],[494,786],[462,791],[458,787],[454,770]]},
+L1:{"part":"torso","pts":[[459,802],[462,797],[494,793],[499,797],[501,814],[498,819],[466,823],[461,819],[459,802]]},
+T12:{"part":"torso","pts":[[464,838],[466,836],[495,830],[498,831],[500,842],[498,844],[469,850],[466,849],[464,838]]},
+T11:{"part":"torso","pts":[[468,856],[470,854],[499,849],[501,850],[503,861],[501,863],[473,869],[470,867],[468,856]]},
+T10:{"part":"torso","pts":[[472,875],[474,873],[502,868],[504,870],[506,880],[504,882],[476,887],[474,885],[472,875]]},
+T9:{"part":"torso","pts":[[476,893],[477,891],[505,887],[507,889],[508,899],[507,901],[480,906],[477,904],[476,893]]},
+T8:{"part":"torso","pts":[[479,912],[481,910],[507,906],[509,908],[511,918],[509,920],[483,924],[480,922],[479,912]]},
+T7:{"part":"torso","pts":[[482,930],[484,928],[509,925],[511,927],[513,937],[511,939],[485,942],[483,941],[482,930]]},
+T6:{"part":"torso","pts":[[484,949],[486,947],[511,944],[513,946],[514,956],[512,958],[488,961],[485,959],[484,949]]},
+T5:{"part":"torso","pts":[[487,968],[488,965],[512,963],[515,965],[515,975],[514,977],[490,979],[487,977],[487,968]]},
+T4:{"part":"torso","pts":[[488,986],[490,984],[514,982],[516,984],[516,994],[515,996],[491,998],[489,996],[488,986]]},
+T3:{"part":"torso","pts":[[490,1005],[492,1003],[514,1001],[517,1003],[517,1013],[515,1015],[493,1016],[491,1014],[490,1005]]},
+T2:{"part":"torso","pts":[[491,1023],[493,1021],[515,1020],[517,1022],[517,1032],[515,1034],[494,1035],[492,1033],[491,1023]]},
+T1:{"part":"torso","pts":[[492,1042],[494,1040],[515,1039],[517,1041],[517,1051],[515,1053],[495,1053],[493,1051],[492,1042]]},
+C7:{"part":"head","pts":[[496,1056],[499,1055],[517,1062],[518,1066],[514,1074],[511,1075],[493,1068],[492,1064],[496,1056]]},
+C6:{"part":"head","pts":[[489,1072],[492,1071],[510,1078],[511,1082],[507,1090],[504,1091],[486,1084],[485,1080],[489,1072]]},
+C5:{"part":"head","pts":[[482,1088],[485,1087],[503,1094],[504,1098],[500,1106],[497,1107],[479,1100],[478,1096],[482,1088]]},
+C4:{"part":"head","pts":[[475,1105],[478,1103],[495,1110],[497,1113],[493,1121],[490,1123],[473,1116],[471,1113],[475,1105]]},
+C3:{"part":"head","pts":[[469,1122],[472,1121],[489,1125],[491,1127],[489,1136],[486,1137],[469,1133],[467,1131],[469,1122]]},
+C2:{"part":"head","pts":[[466,1141],[468,1139],[486,1139],[488,1141],[488,1149],[486,1151],[468,1151],[466,1149],[466,1141]]},
+C1:{"part":"head","pts":[[467,1157],[469,1155],[486,1153],[489,1155],[489,1163],[487,1165],[470,1167],[467,1165],[467,1157]]},
+skull:{"part":"head","pts":[[369,1251],[370,1257],[371,1264],[374,1271],[378,1278],[383,1284],[390,1290],[398,1295],[408,1300],[418,1304],[428,1307],[439,1308],[451,1308],[463,1307],[475,1304],[485,1300],[494,1294],[503,1287],[512,1278],[518,1269],[523,1260],[526,1250],[526,1239],[526,1228],[524,1217],[521,1208],[517,1200],[512,1192],[506,1185],[500,1179],[493,1175],[485,1172],[477,1171],[467,1171],[459,1172],[451,1174],[445,1179],[439,1186],[434,1193],[429,1200],[423,1203],[415,1202],[406,1197],[397,1191],[389,1185],[382,1183],[377,1184],[374,1186],[372,1190],[370,1195],[370,1199],[371,1204],[375,1209],[379,1215],[382,1221],[383,1226],[381,1231],[378,1236],[374,1241],[370,1246],[369,1251]]},
+jaw:{"part":"head","pts":[[369,1177],[377,1177],[389,1173],[401,1172],[413,1179],[425,1188],[433,1191],[435,1182],[433,1167],[426,1154],[412,1147],[393,1143],[378,1141],[371,1141],[369,1143],[368,1147],[366,1157],[366,1169],[369,1177]]},
+femur:{"part":"thigh","pts":[[433,548],[430,556],[423,563],[415,568],[406,567],[396,564],[384,561],[374,559],[362,558],[335,559],[280,563],[209,568],[146,573],[98,575],[57,576],[25,578],[3,585],[-10,593],[-23,597],[-39,592],[-53,582],[-62,571],[-62,557],[-56,542],[-47,531],[-37,526],[-24,526],[-11,528],[-2,534],[8,542],[29,548],[66,550],[113,549],[165,546],[226,540],[292,531],[343,524],[367,519],[376,515],[382,514],[388,518],[392,524],[396,529],[403,528],[411,525],[418,525],[425,531],[431,540],[433,548]]},
+tibia:{"part":"shank","pts":[[-62,523],[-43,533],[-15,533],[5,527],[9,517],[5,501],[0,484],[-6,474],[-13,462],[-16,427],[-12,346],[-4,241],[3,158],[9,118],[15,100],[16,89],[8,80],[-6,78],[-16,83],[-19,91],[-19,106],[-21,146],[-28,230],[-36,337],[-44,425],[-54,475],[-62,504],[-62,523]]},
+foot:{"part":"foot","pts":[[-197,39],[-185,43],[-158,47],[-129,54],[-99,67],[-66,82],[-38,91],[-16,90],[1,84],[14,75],[23,64],[28,52],[29,42],[25,36],[17,32],[5,31],[-11,35],[-30,42],[-52,46],[-79,43],[-109,37],[-136,33],[-163,33],[-187,36],[-197,39]]},
+humerus:{"part":"upperArm","pts":[[433,1016],[437,1027],[445,1036],[453,1040],[463,1039],[475,1034],[482,1025],[482,1017],[479,1006],[476,979],[475,922],[475,850],[476,793],[480,764],[486,751],[488,740],[483,728],[474,720],[465,717],[457,719],[450,727],[446,738],[446,749],[449,764],[451,793],[449,849],[446,919],[443,973],[439,998],[434,1008],[433,1016]]},
+forearm:{"part":"forearm","pts":[[199,751],[253,753],[329,753],[392,753],[428,756],[452,760],[469,760],[481,754],[487,744],[487,735],[483,727],[474,719],[460,715],[444,717],[423,723],[389,727],[328,728],[254,727],[201,729],[179,736],[178,744],[199,751]]},
+hand:{"part":"hand","pts":[[192,750],[174,753],[149,755],[125,754],[105,751],[86,746],[70,739],[54,729],[39,717],[34,710],[43,714],[60,723],[78,730],[93,733],[108,733],[125,733],[147,731],[171,729],[188,729],[196,735],[198,743],[192,750]]}}};
 const SEAT=[[20,428],[44,454],[200,456],[520,452],[566,468],[570,418],[480,402],[60,404],[22,412]];
 const SEAT_FRONT=[40,452], SEAT_ATTACH=[440,402];
 const ARM_POST=[[488,404],[478,688]], ARM_PAD=[[350,690],[565,690]];
 const BACKREST=[[576,470],[569,600],[568,720],[584,860],[598,990],[602,1115]];
 const BACK_BAR=[[606,640],[618,470]];   // in the backrest frame; its lower end runs to the hinge
 const BACK_HINGE=[600,432];             // in the seat frame, just behind the seat's rear edge
+const BASE_X=300; // centre post, measured from side-view clips (v01 had 450)
 const CHAIR_BACK_TOP=[602,1115];
 
 // ---------- state ----------
 const st={
-  mode:'tail', free:[430,370], tailRoot:B.coccyx.slice(), tailTip:[430,330], tailFollow:true, tailJoints:4, curl:0.45,
-  back:18, ratio:0.4, backPivot:'hip', scale:1, mass:78, levelGaze:false,
+  mode:'body', free:[430,370], seatPivot:[0,90],
+  back:18, ratio:0.4, backPivot:'hip', axle:[300,290], ratio2:null, scale:1, mass:78, levelGaze:false,
   maxBack:30, fwd:0, glide:0, chair:null, seatMat:'pad', smoke:'green', turb:300, dens:1.4,
-  show:{body:true,skel:true,traces:true,ghost:true,ankleRef:false,chair:true},
+  show:{read:true,body:true,skel:true,traces:true,ghost:true,ankleRef:false,chair:true},
 };
 // ---------- chair presets ----------
 // ratio = back:seat. v = which numbers were checked against a maker / primary source (true) vs estimates (false).
-// Pivots are NOT published by any maker; class pivots below are modelling assumptions.
+// Pivots: Herman Miller says in words that its seat pivots at about ankle height and its back at about the hip (Mirra 2, Celle,
+// white paper linked in the Reference note). No maker gives coordinates. Amia, Leap and Mirra 2 were compared with side-view clips
+// (MEASURED.md); the rest are assumptions by class. axle = a second, fixed axle the back turns about.
 const CLASSES={
   body:{name:'Body-pivot synchro',sub:'hip · knee · ankle aligned',color:'#cc6a58'},
   glide:{name:'Seat glide',sub:'seat translates forward',color:'#2a9d8f'},
   synchro:{name:'Conventional synchro',sub:'axle under seat',color:'#3a7bd5'},
   weight:{name:'Weight-activated',sub:'seat rises as you recline · your weight is the counterweight',color:'#d4699e'},
-  fictional:{name:'Fictional',sub:'invented mechanisms',color:'#a35ad6'},
-};
-const BODY={mode:'tail',pivot:[0,90],backPivot:'hip',glide:0,pname:'ankle'};      // seat about ankle, back about hip
+  };
+const BODY={mode:'body',pivot:[0,90],backPivot:'hip',glide:0,pname:'ankle'};      // seat about ankle, back about hip
 const WGT={mode:'free',pivot:[650,360],backPivot:'same',glide:0}; // axle behind the hip: reclining lifts the sitter
-const SYN={mode:'free',pivot:[110,385],backPivot:'same',glide:0};   // axle under front of seat
+const SYN={mode:'free',pivot:[126,291],backPivot:'axle',axle:[300,290],glide:0};   // seat axle towards the front, back axle at the post: both measured on an Amia clip
 const CHAIRS=[
   {cls:'body',fam:'Ankle-tilt',name:'Nuova Contessa',maker:'Teknion',mech:'Ankle-tilt synchro',ratio:1.8,travel:32,fwd:0,...BODY,glide:-3,
    v:{ratio:false,travel:false,fwd:true},note:'Measured from the official Okamura ankle-tilt animation: about 32 degrees of back recline against 18 degrees of seat tilt (about 1.8:1), with the seat pan sliding back roughly 100 mm. The whole body rotates about the ankle. Teknion spec sheet says 2.8:1, which the animation does not match.'},
   {cls:'body',fam:'Kinemat',seat:'mesh',name:'Aeron Classic',maker:'Herman Miller',mech:'Kinemat tilt',ratio:2.4,travel:26,fwd:5,...BODY,
    v:{ratio:false,travel:false,fwd:true},note:'HM: Kinemat follows hips, knees and ankles; back turns about the hip. HM\'s classic-vs-remastered page confirms Kinemat. 5° forward tilt is optional. Ratio and travel are estimates.'},
-  {cls:'body',fam:'Harmonic',seat:'mesh',name:'Mirra 1',maker:'Herman Miller',mech:'Harmonic tilt (original)',ratio:2.3,travel:25,fwd:4,...BODY,
-   v:{ratio:false,travel:false,fwd:false},note:'Original Harmonic tilt. No maker numbers found; all values are estimates.'},
+  {cls:'body',fam:'Harmonic',seat:'mesh',name:'Mirra 1',maker:'Herman Miller',mech:'Harmonic tilt (original)',ratio:2.3,travel:23,fwd:4,...BODY,
+   v:{ratio:false,travel:true,fwd:false},note:'Herman Miller lists 23 degrees of recline for both Mirra and Mirra 2. Ratio and forward tilt are estimates.'},
   {cls:'body',fam:'Harmonic',seat:'mesh',name:'Celle',maker:'Herman Miller',mech:'Harmonic tilt',ratio:2.2,travel:28,fwd:5,...BODY,
-   v:{ratio:false,travel:false,fwd:false},note:'Harmonic tilt and optional forward tilt are published. 28° comes from a retailer; 2.2:1 is an unconfirmed claim.'},
-  {cls:'body',fam:'Harmonic 2',seat:'mesh',name:'Mirra 2',maker:'Herman Miller',mech:'Harmonic 2 tilt (leaf spring)',ratio:2.25,travel:23,fwd:5,...BODY,
-   v:{ratio:false,travel:true,fwd:true},note:'HM performance-support lists a 23° recline range for Harmonic 2. The 2.1→2.4:1 variable ratio is unconfirmed (midpoint used). Forward tilt 5° (optional).'},
+   v:{ratio:true,travel:false,fwd:false},note:'2.2:1 is Herman Miller\'s own figure. 28° comes from a retailer. Open question: a side-view clip of the chair measures closer to 1.7:1, turning about the post.'},
+  {cls:'body',fam:'Harmonic 2',seat:'mesh',name:'Mirra 2',maker:'Herman Miller',mech:'Harmonic 2 tilt (leaf spring)',ratio:2.1,ratio2:2.4,travel:23,fwd:5,...BODY,
+   v:{ratio:true,travel:true,fwd:true},note:'Herman Miller: 23° of recline, ratio starts at 2.1:1 and moves to 2.4:1 in deeper recline. How it changes in between is not published; a straight line is used. Forward tilt 5° (optional).'},
   {cls:'body',fam:'Harmonic 2',seat:'mesh',name:'Aeron Remastered',maker:'Herman Miller',mech:'Harmonic 2 tilt (leaf spring)',ratio:2.4,travel:23,fwd:5,...BODY,
    v:{ratio:false,travel:true,fwd:true},note:'HM confirms the remastered Aeron moved from Kinemat to Harmonic 2. 23° is HM\'s Harmonic 2 figure (not Aeron-specific). Ratio is an estimate.'},
   {cls:'body',fam:'Haworth',name:'Zody',maker:'Haworth',mech:'Balanced 3-point tilt (original)',ratio:2.3,travel:24,fwd:5,...BODY,pivot:[90,380],pname:'knee',
    v:{ratio:false,travel:true,fwd:true},note:'Original Zody. Haworth: 24 degrees back recline, optional 5 degree forward tilt. Pivot modelled at the knee. Feels deeper than Zody II with the same published travel; modelled here as more seat drop (2.3:1, estimate).'},
   {cls:'body',fam:'Haworth',name:'Zody II',maker:'Haworth',mech:'Balanced 3-point tilt',ratio:8,travel:24,fwd:5,...BODY,pivot:[90,380],pname:'knee',
    v:{ratio:false,travel:true,fwd:true},note:'Haworth: 24 degrees back recline, seat pan moves 3 degrees down, optional 5 degree forward tilt. 8:1 is derived from 24 vs 3 degrees, not published. Pivot modelled at the knee.'},
-  {cls:'glide',name:'Leap V2',maker:'Steelcase',mech:'Natural Glide',ratio:6,travel:24,fwd:0,mode:'free',pivot:[430,385],backPivot:'l5s1',glide:2,
-   v:{ratio:false,travel:true,fwd:true},note:'Seat glides forward and does not rise. 96–120° seat-to-back angle is published; glide distance and ratio are estimates.'},
+  {cls:'glide',name:'Leap V2',maker:'Steelcase',mech:'Natural Glide',ratio:7.5,travel:24,fwd:0,mode:'free',pivot:[430,385],backPivot:'l5s1',glide:1.4,
+   v:{ratio:false,travel:true,fwd:true},note:'Seat glides forward and does not rise. 96–120° seat-to-back angle is published; glide and ratio are rough, measured from one side-view clip. The back is assumed to follow the spine.'},
   {cls:'synchro',name:'Amia',maker:'Steelcase',mech:'Synchro-tilt',ratio:2,travel:23,fwd:0,...SYN,
-   v:{ratio:false,travel:false,fwd:true},note:'Synchro-tilt is published. 2:1 and 99–122° are from unofficial sources only.'},
+   v:{ratio:false,travel:false,fwd:true},note:'Synchro-tilt is published. 2:1 and 99–122° are from unofficial sources; a side-view clip measures about 2.1:1. Axles measured from that clip.'},
   {cls:'synchro',name:'Sylphy',maker:'Okamura',mech:'Synchro-tilt (Okamura also says "ankle-tilt")',ratio:2.6,travel:23,fwd:10,...SYN,
    v:{ratio:false,travel:true,fwd:true},note:'Okamura: 23° rear recline, 10° forward tilt. Some Okamura listings call it ankle-tilt, which would put it in the body-pivot class.'},
   {cls:'synchro',name:'Sayl',maker:'Herman Miller',mech:'Synchro-tilt',ratio:2,travel:22,fwd:0,...SYN,
@@ -518,7 +540,7 @@ const CHAIRS=[
   {cls:'weight',fam:'Allsteel',name:'Acuity',maker:'Allsteel',mech:'Weight-activated synchro (AcuFit)',ratio:2.5,travel:17.5,fwd:0,...WGT,
    v:{ratio:false,travel:true,fwd:true},note:'Allsteel spec guide: back 93.5 to 111 degrees, seat 2.5 to 9.5 degrees, so about 17.5 degrees of back travel. The 2.5:1 ratio is derived from those ranges, not published. A third-party review claims up to 30 degrees.'},
   {cls:'weight',fam:'Knoll',name:'Generation',maker:'Knoll',mech:'Dynamic Suspension (weight-compensating)',ratio:4.4,travel:15,fwd:0,...WGT,
-   v:{ratio:false,travel:false,fwd:true},note:'4.4:1 and 15 degrees reportedly come from the Knoll 2018 seating technical guide (not checked here). Flexing back and seat edges are not modelled.'},
+   v:{ratio:false,travel:false,fwd:true},note:'4.4:1 and a 96 to 111 degree seat-to-back angle are quoted from a Knoll sheet that would not open, so they are not checked. If 15 degrees is the seat-to-back change, the back itself goes further than shown here. Flexing back and seat edges are not modelled.'},
   {cls:'weight',fam:'Knoll',name:'ReGeneration',maker:'Knoll',mech:'Dynamic Suspension (weight-compensating)',ratio:6,travel:15,fwd:0,...WGT,
    v:{ratio:false,travel:false,fwd:true},note:'6:1 and 15 degrees (work chair) reportedly come from the Knoll 2018 seating technical guide (not checked here). The high-task version has only 4 degrees.'},
   {cls:'weight',fam:'Humanscale',name:'Freedom',maker:'Humanscale',mech:'Weight-sensitive counterbalance',ratio:2.5,travel:22,fwd:0,...WGT,
@@ -527,32 +549,11 @@ const CHAIRS=[
    v:{ratio:false,travel:true,fwd:true},note:'Humanscale: 17 degrees of recline plus 8 degrees of extra backrest flex (flex not modelled). No tension knob or lock. Ratio not published.'},
 ];
 
-// ---------- FICTIONAL CHAIRS (invented mechanisms, shown to every visitor) ----------
-// To add one: open the page with ?dev, set up the mechanism, click "Save as fictional chair",
-// then "Copy as code" and paste the result over this whole FICTIONAL block. Re-upload index.html.
-const FICTIONAL=[
-];
-// ---------- end FICTIONAL ----------
-
-const DEV=new URLSearchParams(location.search).has('dev');
-const DRAFT_KEY='tiltsim.fictionalDrafts';
-const loadDrafts=()=>{try{return JSON.parse(localStorage.getItem(DRAFT_KEY)||'[]')}catch(e){return[]}};
-const saveDrafts=a=>{try{localStorage.setItem(DRAFT_KEY,JSON.stringify(a))}catch(e){alert('Could not save in this browser (storage blocked).')}};
-function fictionalList(){ // shipped chairs, plus your browser drafts in dev mode (a draft replaces a shipped chair of the same name)
-  const m=new Map(FICTIONAL.map(c=>[c.name,{...c}]));
-  if(DEV) for(const d of loadDrafts()) m.set(d.name,{...d,draft:true});
-  return[...m.values()].map(c=>({maker:'',mech:'Fictional mechanism',v:{},...c,cls:'fictional'}));
-}
-function rebuildChairs(){for(let i=CHAIRS.length-1;i>=0;i--) if(CHAIRS[i].cls==='fictional') CHAIRS.splice(i,1); CHAIRS.push(...fictionalList())}
-rebuildChairs();
 function applyChair(c){
-  mods.clear();st.base=null;
   st.chair=c.name; st.mode=c.mode; st.seatMat=c.seat||'pad'; // real chairs: seat type from general knowledge, not checked per model
-  st.backPivot=c.backPivot; st.glide=c.glide||0;
+  st.backPivot=c.backPivot; st.axle=c.axle||[300,290]; st.ratio2=c.ratio2||null; st.glide=c.glide||0;
   st.ratio=c.sr!=null?c.sr:+(1/c.ratio).toFixed(3); st.maxBack=c.travel; st.fwd=c.fwd||0;
-  if(c.tailRoot) st.tailRoot=c.tailRoot.slice(); else if(c.cls!=='fictional') st.tailRoot=B.coccyx.slice();
-  if(c.curl!=null) st.curl=c.curl; if(c.tailJoints) st.tailJoints=c.tailJoints;
-  if(c.mode==='tail') st.tailTip=c.pivot.slice(); else if(c.mode==='free') st.free=[c.pivot[0]*st.scale,c.pivot[1]*st.scale];
+  if(c.mode==='body') st.seatPivot=c.pivot.slice(); else if(c.mode==='free') st.free=[c.pivot[0]*st.scale,c.pivot[1]*st.scale];
   st.back=Math.min(st.back,st.maxBack);
 }
 
@@ -566,37 +567,33 @@ const K_DISS=0.35, HOLD_MAX=10, NOZZLE=5e-5; // HOLD_MAX = seconds of holding un
 let FX=null;
 // anus on the pelvis. Pad: sealed against the cushion, so gas runs rearward along the seat surface.
 // Mesh: gas passes through the weave along the anal canal axis (down and slightly back). Directions in the pelvis frame.
-function emitter(){const m=st.seatMat==='mesh',p=ap(cur.Sx,B.anus),q=ap(cur.Sx,add(B.anus,m?[30,-100]:[100,-8]));return{p,d:norm(sub(q,p)),mesh:m}}
+function emitter(){const m=st.seatMat==='mesh',p=ap(cur.T,B.anus),q=ap(cur.T,add(B.anus,m?[30,-100]:[100,-8]));return{p,d:norm(sub(q,p)),mesh:m}}
 
 function pivotWorld(mode){
   const s=st.scale;
   if(mode==='ankle') return [B.ankle[0]*s,B.ankle[1]*s];
-  if(mode==='tail') return [st.tailTip[0]*s,st.tailTip[1]*s];
+  if(mode==='body') return [st.seatPivot[0]*s,st.seatPivot[1]*s]; // moves and scales with the sitter
   return st.free.slice();
 }
-// the tail bone is only a construction for placing a skeleton-relative pivot. Real chair presets just
-// show their pivot; the tail appears once you move it or pick a fictional chair / your own setup.
-function realChair(){const c=CHAIRS.find(x=>x.name===st.chair);return c&&c.cls!=='fictional'?c:null}
-function showTail(){return st.mode==='tail'&&!realChair()}
-function tailPts(){ // rest pelvis coords (unscaled)
-  const c=st.tailRoot,t=st.tailTip,d=sub(t,c),L=len(d)||1,pp=[-d[1]/L,d[0]/L];
-  const ctrl=add(mid(c,t),[pp[0]*st.curl*L*.5,pp[1]*st.curl*L*.5]);
-  const n=st.tailJoints,out=[];
-  for(let i=0;i<=n;i++){const u=i/n,a=(1-u)*(1-u),b=2*u*(1-u),q=u*u;out.push([a*c[0]+b*ctrl[0]+q*t[0],a*c[1]+b*ctrl[1]+q*t[1]])}
-  return out;
-}
+const chairNow=()=>CHAIRS.find(x=>x.name===st.chair);
 
 // ---------- kinematics ----------
+// seat angle for a back angle. Most chairs: one fixed ratio. ratio2 = the ratio at full recline, when a maker says it changes on the way.
+function seatAngle(back){
+  if(back<0) return back;
+  if(!st.ratio2||!st.ratio) return back*st.ratio;
+  const r1=1/st.ratio,k=(st.ratio2-r1)/st.maxBack; return Math.log(1+k*back/r1)/k;
+}
 function pose(back,mode=st.mode){
   const s=st.scale,SC=[s,0,0,s,0,0];
   // forward tilt (back<0): seat and back tilt together. glide: seat slides forward (−x) per degree of recline; negative glide slides it back.
-  const P=pivotWorld(mode), seat=back<0?back:back*st.ratio;
+  const P=pivotWorld(mode), seat=seatAngle(back);
   const G=[1,0,0,1,-st.glide*Math.max(back,0)*s,0];
   const Sx=mul(G,mul(rot(P,seat),SC));                // pelvis + seat pan
-  const l5=ap(Sx,B.l5s1);
-  const T=mul(rot(l5,back-seat),Sx);                  // torso (rotates at L5/S1)
+  const T=mul(rot(ap(Sx,B.hip),back-seat),Sx);        // pelvis + torso roll together at the hip, where Herman Miller says its chairs' backs turn (v02 bent at L5/S1)
   let Bk;                                             // backrest
   if(st.backPivot==='same') Bk=mul(G,mul(rot(P,back),SC));
+  else if(st.backPivot==='axle') Bk=back<0?mul(rot(P,back),SC):mul(rot([st.axle[0]*s,st.axle[1]*s],back),SC);
   else if(st.backPivot==='hip') Bk=mul(rot(ap(Sx,B.hip),back-seat),Sx);
   else Bk=T;
   const Hd=st.levelGaze?mul(rot(ap(T,B.c7),-back),T):T; // head
@@ -609,10 +606,12 @@ function pose(back,mode=st.mode){
   const minR=Math.abs(L1-L2)+1; if(d<minR) d=minR;
   const u=norm(sub(hip,A)), a=(L2*L2-L1*L1+d*d)/(2*d), h=Math.sqrt(Math.max(0,L2*L2-a*a));
   const knee=[A[0]+u[0]*a-u[1]*h, A[1]+u[1]*a+u[0]*h];
-  const fd=sub(A,A0), foot=FOOT.map(p=>[p[0]*s+fd[0],p[1]*s+fd[1]]);
+  const fd=sub(A,A0), foot=BODY_V1.skin.foot.map(p=>[p[0]*s+fd[0],p[1]*s+fd[1]]);
 
   const p={P,seat,back,Sx,T,Bk,Hd,hip,knee,ankle:A,lift,foot,s,mode};
-  for(const k of ['coccyx','l5s1']) p[k]=ap(Sx,B[k]);
+  for(const k of ['coccyx','l5s1']) p[k]=ap(T,B[k]);
+  const limb=(a,b,A1,B1)=>{const u=sub(b,a),v=sub(B1,A1),q=dot(u,u),c=dot(u,v)/q,d=(u[0]*v[1]-u[1]*v[0])/q;return[c,d,-d,c,A1[0]-c*a[0]+d*a[1],A1[1]-d*a[0]-c*a[1]]}; // carries a limb's outline from its rest joints to its posed joints
+  p.part={pelvis:T,torso:T,head:Hd,thigh:limb(B.hip,B.knee,hip,knee),shank:limb(B.knee,B.ankle,knee,A),foot:[s,0,0,s,fd[0],fd[1]],upperArm:T,forearm:T,hand:T};
   for(const k of ['l3','t12','t6','c7','shoulder','elbow','wrist','hand','trunkCom']) p[k]=ap(T,B[k]);
   for(const k of ['ao','headC','eye','nose']) p[k]=ap(Hd,B[k]);
   p.seatFront=ap(Sx,SEAT_FRONT); p.attach=ap(Sx,SEAT_ATTACH); p.backTop=ap(Bk,CHAIR_BACK_TOP);
@@ -632,13 +631,13 @@ function pose(back,mode=st.mode){
 }
 
 // ---------- canvas / view ----------
-const cv=document.getElementById('cv'), ctx=cv.getContext('2d'), stage=document.getElementById('stage');
+let cv=document.getElementById('cv'), ctx=cv.getContext('2d'); const CV=cv, CTX=ctx, stage=document.getElementById('stage');
 let W=0,H=0,DPR=1, view={x:360,y:660,z:.4}, C={};
 function readColors(){const cs=getComputedStyle(stage);for(const k of ['bg','ink','muted','body','arm','chair','chairDark','cushion','accent','tail','t1','t2','t3','t4','warn','ok','grid','floor','spine','panel','custom','chairBack'])C[k]=cs.getPropertyValue('--'+k).trim()}
 const mods=new Set(); // mechanism settings changed since the last chair preset
 function fit(){const pad=W<=820?40:56;view.z=Math.max(.02,Math.min(W/1550,(H-pad)/1500));view.x=360;view.y=660-pad/2/view.z}
 function resize(){DPR=window.devicePixelRatio||1;const r=stage.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;if(FX)FX.resize(Math.round(W*DPR),Math.round(H*DPR));draw()}
-new ResizeObserver(()=>{resize();fit();draw()}).observe(stage);
+new ResizeObserver(()=>{fit();resize();fit();draw()}).observe(stage);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readColors();draw()});
 const S=p=>[(p[0]-view.x)*view.z+W/2, H/2-(p[1]-view.y)*view.z];
 const Wd=q=>[(q[0]-W/2)/view.z+view.x, view.y-(q[1]-H/2)/view.z];
@@ -659,7 +658,7 @@ function drawChairMoving(g,p,col){
 }
 // seat-to-back opening, labelled at the hinge
 function drawOpening(g,p){
-  const d=p.back-p.seat; if(Math.abs(d)<0.5) return;
+  const d=p.back-p.seat; if(Math.abs(d)<0.5||sideOn()&&W<=300) return;
   const q=S(ap(p.Sx,BACK_HINGE));
   g.fillStyle=C.muted;g.font='600 11px system-ui';g.fillText('seat\u2194back '+(d>0?'+':'')+d.toFixed(1)+'\u00b0',q[0]+14,q[1]+16);
 }
@@ -669,18 +668,16 @@ function drawArmrest(g,p,col){
   line(g,ARM_PAD.map(q=>ap(p.Sx,q)),col||C.chair,34*s);
 }
 function drawBody(g,p,col,armCol,between){
-  const s=p.s;
-  line(g,[p.hip,p.knee],col,160*s);
-  line(g,[p.knee,p.ankle],col,110*s);
-  fillPoly(g,p.foot,col);
-  fillPoly(g,PELVIS.map(q=>ap(p.Sx,q)),col);
-  fillPoly(g,TORSO.map(q=>ap(p.T,q)),col);
-  line(g,[p.c7,p.ao],col,95*s);
-  disc(g,p.headC,108*s,col); disc(g,p.nose,26*s,col);
+  const part=(k,c)=>fillPoly(g,BODY_V1.skin[k].map(q=>ap(p.part[k],q)),c);
+  for(const k of ['thigh','shank','foot','pelvis','torso','head']) part(k,col);
   if(between) between();
-  line(g,[p.shoulder,p.elbow],armCol,88*s);
-  line(g,[p.elbow,p.wrist],armCol,72*s);
-  line(g,[p.wrist,p.hand],armCol,58*s);
+  for(const k of ['upperArm','forearm','hand']) part(k,armCol);
+}
+function drawBones(g,p){
+  g.save();
+  for(const k in BODY_V1.bones){const b=BODY_V1.bones[k];path(g,b.pts.map(q=>ap(p.part[b.part],q)),true);
+    g.globalAlpha=k==='ribs'?.10:.34;g.fillStyle=C.ink;g.fill();g.globalAlpha=.75;g.strokeStyle=C.ink;g.lineWidth=sideOn()&&W<=300?.6:1;g.stroke()}
+  g.restore();
 }
 // draw a body onto an offscreen layer so overlapping shapes composite as one translucent silhouette
 const off=document.createElement('canvas'), og=off.getContext('2d');
@@ -692,6 +689,28 @@ function ghost(p,col,alpha,withChair){
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=alpha;ctx.drawImage(off,0,0);ctx.restore();
 }
 
+// ---------- head to head: a second chair at the same share of its own recline ----------
+const cmp={name:null,view:'ghost'}, CMP_COL='#3fb6a8';
+const KEEP=['chair','mode','seatMat','backPivot','axle','ratio','ratio2','maxBack','fwd','glide','seatPivot','free','back'];
+const sideOn=()=>!!cmp.name&&cmp.view==='side';
+function asOther(fn){ // run fn as if the other chair were picked, then put everything back
+  const c=CHAIRS.find(x=>x.name===cmp.name); if(!c) return null;
+  const k={},f=st.back>=0?st.back/(st.maxBack||1):0; KEEP.forEach(i=>k[i]=st[i]);
+  applyChair(c); st.back=f*st.maxBack;
+  try{return fn(c)}finally{Object.assign(st,k)}
+}
+let half=null;
+function draw(){
+  if(!sideOn()) return drawScene();
+  if(!W) return;
+  const w=W; W=Math.floor(w/2); fit();
+  half=half||document.createElement('canvas'); half.width=Math.round(W*DPR); half.height=CV.height; cv=half; ctx=half.getContext('2d');
+  const put=(n,t)=>{CTX.setTransform(1,0,0,1,0,0);CTX.drawImage(half,n*Math.round(w*DPR/2),0);CTX.setTransform(DPR,0,0,DPR,0,0);
+    if(!st.show.read){CTX.fillStyle=n?CMP_COL:C.ink;CTX.font='650 15px system-ui';CTX.fillText(t+'  '+st.back.toFixed(0)+'°',n*w/2+14,w<600?52:70)}};
+  try{asOther(c=>{drawScene();put(1,c.name)}); drawScene(); put(0,st.chair)}
+  finally{cv=CV;ctx=CTX;W=w}
+  CTX.fillStyle=C.grid;CTX.fillRect(w/2,0,1,H);
+}
 let cur=null, rest=null, traces=null, hoverHandle=null;
 
 function computeTraces(){
@@ -701,7 +720,7 @@ function computeTraces(){
   traces=out;
 }
 
-function draw(){
+function drawScene(){
   if(!W) return;
   if(!C.bg) readColors();
   ctx.setTransform(DPR,0,0,DPR,0,0);
@@ -718,15 +737,18 @@ function draw(){
 
   // fixed chair base (world)
   if(st.show.chair){
-    line(ctx,[[180,62],[720,62]],C.chairDark,22);
-    for(const x of [200,450,700]) disc(ctx,[x,30],30,C.chairDark);
-    line(ctx,[[450*s,345*s],[450,70]],C.chairDark,46);
-    fillPoly(ctx,[[375*s,340*s],[525*s,340*s],[525*s,392*s],[375*s,392*s]],C.chairDark);
+    line(ctx,[[BASE_X-270,62],[BASE_X+270,62]],C.chairDark,22);
+    for(const x of [BASE_X-250,BASE_X,BASE_X+250]) disc(ctx,[x,30],30,C.chairDark);
+    line(ctx,[[BASE_X*s,345*s],[BASE_X,70]],C.chairDark,46);
+    fillPoly(ctx,[[(BASE_X-75)*s,340*s],[(BASE_X+75)*s,340*s],[(BASE_X+75)*s,392*s],[(BASE_X-75)*s,392*s]],C.chairDark);
   }
 
   if(st.show.ghost && st.back>0.05) ghost(rest,C.muted,.16,st.show.chair);
   if(st.show.ankleRef && st.mode!=='ankle') ghost(pose(st.back,'ankle'),C.accent,.22,false);
 
+  // the other chair, drawn on top of this one
+  if(cmp.name&&!sideOn()){const o=asOther(()=>pose(st.back)); if(o){ghost(o,CMP_COL,.42,st.show.chair);
+    for(const [k,b] of [['eye','#fff']]){const q=S(o[k]);ring(ctx,o[k],5,CMP_COL,2);ctx.fillStyle=CMP_COL;ctx.font='650 12px system-ui';ctx.fillText(cmp.name+' '+o.back.toFixed(0)+'°',q[0]-20,q[1]-Math.max(30,130*view.z))}}}
   // live pose
   if(st.show.chair) drawChairMoving(ctx,cur);
   if(st.show.body) drawBody(ctx,cur,C.body,C.arm,st.show.chair?()=>drawArmrest(ctx,cur):null);
@@ -745,10 +767,8 @@ function draw(){
   // spine / skeleton
   const spine=[cur.coccyx,cur.l5s1,cur.l3,cur.t12,cur.t6,cur.c7,cur.ao];
   if(st.show.skel){
-    const bones=[[cur.ankle,cur.knee],[cur.knee,cur.hip],[cur.hip,cur.l5s1],[cur.c7,cur.shoulder],[cur.shoulder,cur.elbow],[cur.elbow,cur.wrist],[cur.wrist,cur.hand],[cur.ao,cur.eye]];
-    for(const b of bones) line(ctx,b,C.ink,2,true);
-    line(ctx,spine,C.ink,2.5,true);
-    for(const j of [cur.ankle,cur.knee,cur.hip,cur.coccyx,cur.l5s1,cur.l3,cur.t12,cur.t6,cur.c7,cur.ao,cur.shoulder,cur.elbow,cur.wrist]){disc(ctx,j,4.5,C.panel,true);ring(ctx,j,4.5,C.ink,1.6)}
+    drawBones(ctx,cur);
+    if(!sideOn()||W>300) for(const j of [cur.ankle,cur.knee,cur.hip,cur.l5s1,cur.c7,cur.shoulder,cur.elbow,cur.wrist]){disc(ctx,j,3.5,C.panel,true);ring(ctx,j,3.5,C.ink,1.4)}
     disc(ctx,cur.eye,4,C.t1,true);
   } else if(st.show.body){
     ctx.setLineDash([7,6]);line(ctx,spine,C.spine,4,true);ctx.setLineDash([]);
@@ -762,28 +782,16 @@ function draw(){
     ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.arc(q[0],q[1],7,-Math.PI/2,0);ctx.lineTo(q[0],q[1]);ctx.arc(q[0],q[1],7,Math.PI/2,Math.PI);ctx.closePath();ctx.fillStyle=C.ink;ctx.fill();
     ctx.setLineDash([3,4]);line(ctx,[cur.com,[cur.com[0],cur.P[1]]],C.muted,1,true);ctx.setLineDash([]); }
 
-  // tail
-  if(showTail()){
-    const tp=tailPts().map(q=>ap(cur.Sx,q)), n=tp.length-1;
-    for(let i=0;i<n;i++) line(ctx,[tp[i],tp[i+1]],C.tail,(26-16*i/n)*s);
-    tp.forEach((q,i)=>{ if(i===n||i===0) return; disc(ctx,q,6,C.panel,true);ring(ctx,q,6,C.tail,2.5)});
-    // root handle (square = draggable attachment on the pelvis)
-    const rq=S(tp[0]),rs=hoverHandle==='root'?9:7;
-    ctx.fillStyle=C.tail;ctx.fillRect(rq[0]-rs,rq[1]-rs,rs*2,rs*2);ctx.strokeStyle=C.panel;ctx.lineWidth=2;ctx.strokeRect(rq[0]-rs,rq[1]-rs,rs*2,rs*2);
-    if(dist(st.tailRoot,B.coccyx)>2){ctx.setLineDash([3,3]);line(ctx,[cur.coccyx,tp[0]],C.tail,1.2,true);ctx.setLineDash([]);disc(ctx,cur.coccyx,3,C.tail,true)}
-    ctx.fillStyle=C.tail;ctx.font='600 11px system-ui';ctx.fillText(dist(st.tailRoot,B.coccyx)>2?'tail root':'tail root · coccyx',rq[0]+12,rq[1]-8);
-  }
-
   // pivot: virtual link, angle arc, target
   const P=cur.P, Ps=S(P);
-  const pc=mods.has('pivot')?C.custom:C.accent;
+  const pc=C.accent;
   ctx.setLineDash([6,5]);line(ctx,[P,cur.attach],pc,1.5,true);line(ctx,[P,rest.attach],pc,1,true);ctx.setLineDash([]);
   if(cur.seat>0.05){const a0=Math.atan2(-(rest.attach[1]-P[1]),rest.attach[0]-P[0]),a1=Math.atan2(-(cur.attach[1]-P[1]),cur.attach[0]-P[0]);
     ctx.beginPath();ctx.arc(Ps[0],Ps[1],46,Math.min(a0,a1),Math.max(a0,a1));ctx.strokeStyle=pc;ctx.lineWidth=2;ctx.stroke()}
-  const big=hoverHandle==='pivot'?32:28;
+  const big=sideOn()?Math.max(9,Math.min(28,64*view.z)):28;
   ring(ctx,P,big,pc,5);disc(ctx,P,7,pc,true);
   ctx.fillStyle=pc;ctx.font='600 12px system-ui';
-  const rc=realChair();ctx.fillText((rc&&rc.pname?rc.pname+' · ':st.mode==='tail'&&!rc?'tail tip · ':st.mode==='ankle'?'ankle · ':'')+'pivot  seat '+cur.seat.toFixed(1)+'°',Ps[0]+big+8,Ps[1]+4);
+  const rc=chairNow();if(!sideOn()||W>300)ctx.fillText((rc.pname?rc.pname+' · ':'')+'pivot  seat '+cur.seat.toFixed(1)+'°',Ps[0]+big+8,Ps[1]+4);
 
   // release vector reading
   if(F.v>0.05){const e=emitter(),tip=add(e.p,[e.d[0]*F.v*90,e.d[1]*F.v*90]),q=S(tip);
@@ -799,87 +807,56 @@ function draw(){
 // ---------- panel ----------
 const $=id=>document.getElementById(id);
 const f=(v,d=0)=>(v>=0?'+':'')+v.toFixed(d);
-function updatePanel(){
-  const p=cur,r=rest;
+function readRows(p,r){
   const dHip=sub(p.hip,r.hip), dEye=sub(p.eye,r.eye), dSF=p.seatFront[1]-r.seatFront[1];
   const pull=Math.max(Math.abs(p.contact.backL.pull),Math.abs(p.contact.backS.pull));
   const pullSigned=Math.abs(p.contact.backL.pull)>=Math.abs(p.contact.backS.pull)?p.contact.backL.pull:p.contact.backS.pull;
   const press=p.contact.backL.press, pressS=p.contact.backS.press;
   const gaze=st.levelGaze?0:p.back;
-  const rows=[
-    ['Back / seat angle',p.back.toFixed(1)+'° / '+p.seat.toFixed(1)+'°'],
-    ['H-point Δ <small>(x, y)</small>',f(dHip[0])+', '+f(dHip[1])+' mm'],
-    ['Eye Δ <small>(x, y)</small>',f(dEye[0])+', '+f(dEye[1])+' mm'],
-    ['Gaze pitch / neck flex',(gaze>0?'up ':'')+gaze.toFixed(1)+'° / '+(st.levelGaze?p.back.toFixed(1):'0.0')+'°'],
-    ['Shirt pull <small>(max)</small>',`<span class="${pull>15?'warn':pull<5?'ok':''}">${f(pullSigned)} mm</span>`],
-    ['Back contact <small>(lumbar, scap.)</small>',`<span class="${(press<-5||pressS<-5)?'warn':''}">${f(press)}, ${f(pressS)} mm</span>`],
-    ['Feet',p.lift>0.5?`<span class="warn">lift ${p.lift.toFixed(0)} mm</span>`:'<span class="ok">planted</span>'],
-    ['Knee angle',p.kneeAng.toFixed(1)+'° <small>('+f(p.kneeAng-r.kneeAng,1)+')</small>'],
-    ['Seat front edge Δy',`<span class="${dSF>25?'warn':''}">${f(dSF)} mm</span>`],
-    ['Body moment @ pivot',p.moment.toFixed(1)+' N·m <small>('+f(p.moment-r.moment,1)+')</small>'],
-    ['Pivot from H-point <small>(x, y)</small>',f(p.P[0]-r.hip[0])+', '+f(p.P[1]-r.hip[1])+' mm'],
+  const deg=v=>v.toFixed(1)+'°', rows=[ // label, value, colour, 1 = also on small screens
+    ['back / seat',deg(p.back)+' / '+deg(p.seat),'',1],
+    ['hip x, y',f(dHip[0])+', '+f(dHip[1])+' mm',''],
+    ['eye x, y',f(dEye[0])+', '+f(dEye[1])+' mm','',1],
+    ['gaze / neck',(gaze>0?'up ':'')+deg(gaze)+' / '+(st.levelGaze?deg(p.back):'0.0°'),''],
+    ['shirt pull',f(pullSigned)+' mm',pull>15?'warn':pull<5?'ok':'',1],
+    ['lumbar, shoulder gap',f(press)+', '+f(pressS)+' mm',(press<-5||pressS<-5)?'warn':''],
+    ['feet',p.lift>0.5?'lift '+p.lift.toFixed(0)+' mm':'planted',p.lift>0.5?'warn':'ok',1],
+    ['knee',deg(p.kneeAng)+' <small>'+f(p.kneeAng-r.kneeAng,1)+'</small>',''],
+    ['seat front',f(dSF)+' mm',dSF>25?'warn':'',1],
+    ['moment at pivot',p.moment.toFixed(1)+' N·m <small>'+f(p.moment-r.moment,1)+'</small>',''],
+    ['pivot from hip',f(p.P[0]-r.hip[0])+', '+f(p.P[1]-r.hip[1])+' mm',''],
   ];
-  $('metrics').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
-  // tail
-  const c=st.tailRoot,t=st.tailTip,d=sub(t,c),s=st.scale;
-  $('tRoot').textContent=f((c[0]-B.hip[0])*s)+', '+f((c[1]-B.hip[1])*s)+' mm';
-  const tp=tailPts();let L=0;for(let i=1;i<tp.length;i++)L+=dist(tp[i],tp[i-1]);
-  $('tLen').textContent=(L*s).toFixed(0)+' mm ('+st.tailJoints+' seg)';
-  $('tOff').textContent=f(d[0]*s)+', '+f(d[1]*s)+' mm';
-  $('tHip').textContent=f((t[0]-B.hip[0])*s)+', '+f((t[1]-B.hip[1])*s)+' mm';
-  $('tAng').textContent=(Math.atan2(-d[1],Math.abs(d[0]))/D2R).toFixed(1)+'°';
-  $('backo').textContent=st.back.toFixed(1)+'°';
-  $('ratioo').textContent=st.ratio.toFixed(2);
-  $('tailJo').textContent=st.tailJoints;
-  $('curlo').textContent=st.curl.toFixed(2);
+  return `<div class="hd"><span>${st.chair}</span></div>`+rows.map(r=>`<div class="r${r[3]?'':' x'}"><span>${r[0]}</span><b class="${r[2]}">${r[1]}</b></div>`).join('');
 }
-const NOTES={
-  ankle:'Reference behaviour: seat rotates about the ankle, so hip-to-ankle distance never changes and feet stay planted.',
-  tail:'Pivot = tip of a virtual tail bone attached to the pelvis. Drag the square root to move the attachment, the red tip to place the pivot, middle joints to curl.',
-  free:'Pivot fixed in world space (where a real mechanism axle would be). It does not follow the sitter when body size changes.',
-};
+function updatePanel(){
+  $('backo').textContent=st.back.toFixed(1)+'°';
+  const on=st.show.read, two=on&&!!cmp.name;
+  stage.classList.toggle('side',sideOn());stage.classList.toggle('tight',!!cmp.name&&(!sideOn()||stage.clientWidth<1400));
+  $('read').classList.toggle('on',on);$('read2').classList.toggle('on',two);
+  if(on) $('read').innerHTML=readRows(cur,rest);
+  if(two) $('read2').innerHTML=asOther(()=>readRows(pose(st.back),pose(0)));
+}
 function syncUI(){
-  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===st.mode));
-  $('tailBox').classList.toggle('hidden',!showTail());
-  $('modeNote').textContent=NOTES[st.mode];
-  $('back').min=-st.fwd;$('back').max=st.maxBack;$('maxBack').value=st.maxBack;$('fwd').value=st.fwd;$('glide').value=st.glide;
-  $('maxBacko').textContent=st.maxBack+'°';$('fwdo').textContent=st.fwd+'°';$('glideo').textContent=(st.glide>0?'+':'')+st.glide.toFixed(1);
-  $('back').value=st.back;$('ratio').value=st.ratio;
+  $('pick').value=st.chair;$('cmp').value=cmp.name||'';$('cmpSeg').hidden=!cmp.name;$('vent').hidden=sideOn();
+  document.querySelectorAll('#cmpSeg button').forEach(b=>b.classList.toggle('on',b.dataset.cmp===cmp.view));
+  $('back').min=-st.fwd;$('back').max=st.maxBack;$('back').value=st.back;
   document.querySelectorAll('#chairs button').forEach(b=>b.classList.toggle('on',b.dataset.name===st.chair));
-  document.querySelectorAll('#matSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mat===st.seatMat));
   document.querySelectorAll('#smokeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.smoke===st.smoke));
   $('turb').value=st.turb;$('turbo').textContent=st.turb;$('dens').value=st.dens;$('denso').textContent=st.dens.toFixed(2);
-  const c=CHAIRS.find(x=>x.name===st.chair);
-  $('chairInfo').innerHTML=c&&c.cls==='fictional'?`<b>${c.name}</b> · fictional${c.draft?' (draft, this browser only)':''}<br>ratio ${c.ratio}:1 · travel ${c.travel}° · fwd tilt ${c.fwd?c.fwd+'°':'none'}${c.note?'<br>'+c.note:''}`:
-    c?`<b>${c.maker} ${c.name}</b> · ${c.mech}<br>`+
-    [['ratio',c.ratio+':1'],['travel',c.travel+'°'],['fwd tilt',c.fwd?c.fwd+'°':'none']].map(([k,v])=>`<span class="${c.v[k==='fwd tilt'?'fwd':k]?'chk':'est'}">${k} ${v}</span>`).join(' ')+
-    `<br>${c.note}`:'Pick a chair to load its class pivot, ratio, travel and forward tilt. <span class="chk">checked</span> = matches a maker/primary source, <span class="est">estimate</span> = not confirmed.';$('backPivot').value=st.backPivot;
-  $('tailFollow').checked=st.tailFollow;
-  $('tailJ').value=st.tailJoints;$('curl').value=st.curl;$('levelGaze').checked=st.levelGaze;
+  const c=chairNow();
+  $('chairInfo').innerHTML=
+    `<b>${c.maker} ${c.name}</b> · ${c.mech}<br>`+
+    [['ratio',c.ratio+(c.ratio2?'→'+c.ratio2:'')+':1'],['travel',c.travel+'°'],['fwd tilt',c.fwd?c.fwd+'°':'none']].map(([k,v])=>`<span class="${c.v[k==='fwd tilt'?'fwd':k]?'chk':'est'}">${k} ${v}</span>`).join(' ')+
+    `<br>${c.note}`;
+  $('levelGaze').checked=st.levelGaze;
   document.querySelectorAll('[data-show]').forEach(i=>i.checked=st.show[i.dataset.show]);
-  document.querySelectorAll('[data-mod]').forEach(el=>el.classList.toggle('mod',mods.has(el.dataset.mod)));
-  $('modTag').hidden=!mods.size;
-  if(!st.chair&&mods.size) $('chairInfo').innerHTML=`<span class="custNote"><b>Custom</b>${st.base?' · modified from '+st.base:''}</span> · ${mods.size} setting${mods.size>1?'s':''} changed (amber). Pick a chair to reset.`;
   $('vent').classList.toggle('purple',st.smoke==='purple');
-  $('hudMode').textContent='Side view · mm · sitter faces left · pivot: '+(realChair()?(realChair().pname||'axle')+(st.mode==='tail'?' (skeleton-relative)':' (world)'):({ankle:'ankle',tail:'tail tip (skeleton-relative)',free:'free (world)'})[st.mode]);
+  $('hudMode').textContent='Side view · mm · sitter faces left · pivot: '+(c.pname||'axle')+(st.mode==='body'?' (moves with the sitter)':' (fixed to the chair)');
 }
 
-document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{
-  const prev=cur?cur.P:null; st.mode=b.dataset.mode;
-  // keep the pivot where it was when switching into free/tail
-  if(prev&&st.mode==='free') st.free=prev.slice();
-  if(prev&&st.mode==='tail') st.tailTip=[prev[0]/st.scale,prev[1]/st.scale];
-  syncUI();draw();
-});
-document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{
-  const p=b.dataset.p.split(',').map(Number);
-  if(st.mode==='ankle') st.mode='tail';
-  if(st.mode==='tail') st.tailTip=p; else st.free=[p[0]*st.scale,p[1]*st.scale];
-  syncUI();draw();
-});
 // chair preset buttons, grouped by mechanism class
 // body class is further split by mechanism family (Kinemat / Harmonic / Harmonic 2 / other makers)
-const chip=x=>`<button data-name="${x.name}" title="${(x.maker+' '+x.name).trim()} · ${x.mech}">${x.name}${x.draft?' ✎':''}</button>`;
+const chip=x=>`<button data-name="${x.name}" title="${(x.maker+' '+x.name).trim()} · ${x.mech}">${x.name}</button>`;
 function renderChairs(){
 $('chairs').innerHTML=Object.entries(CLASSES).map(([k,c])=>{
   const list=CHAIRS.filter(x=>x.cls===k), fams=[...new Set(list.map(x=>x.fam).filter(Boolean))];
@@ -891,62 +868,19 @@ $('chairs').innerHTML=Object.entries(CLASSES).map(([k,c])=>{
 document.querySelectorAll('#chairs button').forEach(b=>b.onclick=()=>{applyChair(CHAIRS.find(x=>x.name===b.dataset.name));syncUI();draw()});
 }
 renderChairs();
+function setCmp(n,v){cmp.name=CHAIRS.some(x=>x.name===n)?n:null; if(v) cmp.view=v; fit(); syncUI(); draw()}
+function renderCmp(){$('cmp').innerHTML='<option value="">Nothing</option>'+CHAIRS.map(c=>`<option>${c.name}</option>`).join('')}
+renderCmp();
+$('pick').innerHTML=Object.entries(CLASSES).map(([k,c])=>{const l=CHAIRS.filter(x=>x.cls===k);return l.length?`<optgroup label="${c.name}">${l.map(x=>`<option>${x.name}</option>`).join('')}</optgroup>`:''}).join('');
+$('pick').onchange=e=>{applyChair(CHAIRS.find(x=>x.name===e.target.value));syncUI();draw()};
+stage.style.setProperty('--cmp',CMP_COL);
+$('cmp').onchange=e=>setCmp(e.target.value);
+document.querySelectorAll('#cmpSeg button').forEach(b=>b.onclick=()=>setCmp(cmp.name,b.dataset.cmp));
 
-// ---------- dev tools: save fictional chairs (only with ?dev) ----------
-if(DEV){
-  $('devBox').hidden=false;
-  const r1=v=>Math.round(v);
-  const snapshot=(name,note)=>({name,note,
-    mode:st.mode, pivot:st.mode==='tail'?st.tailTip.map(r1):st.mode==='free'?st.free.map(v=>r1(v/st.scale)):B.ankle.slice(),
-    tailRoot:st.tailRoot.map(r1), curl:+st.curl.toFixed(2), tailJoints:st.tailJoints,
-    backPivot:st.backPivot, sr:+st.ratio.toFixed(3), ratio:st.ratio>0?+(1/st.ratio).toFixed(2):99,
-    travel:st.maxBack, fwd:st.fwd, glide:st.glide, seat:st.seatMat});
-  $('devSave').onclick=()=>{
-    const name=(prompt('Name for this fictional chair:',st.chair&&CHAIRS.find(c=>c.name===st.chair)?.cls==='fictional'?st.chair:'')||'').trim();
-    if(!name) return;
-    const note=prompt('One-line description (optional):','')||'';
-    const d=loadDrafts().filter(x=>x.name!==name);d.push(snapshot(name,note));saveDrafts(d);
-    rebuildChairs();renderChairs();st.chair=name;syncUI();
-  };
-  $('devDel').onclick=()=>{
-    const d=loadDrafts();if(!d.some(x=>x.name===st.chair)) return alert('Select one of your ✎ drafts first.');
-    if(!confirm('Delete draft "'+st.chair+'" from this browser?')) return;
-    saveDrafts(d.filter(x=>x.name!==st.chair));st.chair=null;rebuildChairs();renderChairs();syncUI();
-  };
-  $('devCopy').onclick=async()=>{
-    const list=fictionalList().map(({cls,draft,v,maker,mech,...c})=>c);
-    const NL=String.fromCharCode(10);
-    const code='const FICTIONAL=['+NL+list.map(c=>'  '+JSON.stringify(c)+',').join(NL)+NL+'];';
-    $('devOut').hidden=false;$('devOut').value=code;$('devOut').select();
-    try{await navigator.clipboard.writeText(code);$('devCopy').textContent='Copied ✓'}catch(e){$('devCopy').textContent='Select & copy below'}
-    setTimeout(()=>$('devCopy').textContent='Copy as code',2000);
-  };
-}
-// any manual change to the mechanism means it's no longer that chair; changed controls turn amber
-function markMod(k){mods.add(k);if(st.chair){st.base=st.chair;st.chair=null}syncUI();draw()}
-document.querySelector('aside').addEventListener('input',e=>{if(['ratio','maxBack','fwd','glide','curl','tailJ'].includes(e.target.id))markMod(e.target.id)});
-document.querySelector('aside').addEventListener('change',e=>{if(e.target.id==='backPivot')markMod('backPivot')});
-document.querySelectorAll('#modeSeg button,#presets button').forEach(b=>b.addEventListener('click',()=>markMod('pivot')));
-document.querySelectorAll('#rootPresets button').forEach(b=>b.addEventListener('click',()=>markMod('root')));
-document.querySelectorAll('#matSeg button').forEach(b=>b.addEventListener('click',()=>markMod('mat')));
-$('maxBack').oninput=e=>{st.maxBack=+e.target.value;st.back=Math.min(st.back,st.maxBack);syncUI();draw()};
-$('fwd').oninput=e=>{st.fwd=+e.target.value;st.back=Math.max(st.back,-st.fwd);syncUI();draw()};
-$('glide').oninput=e=>{st.glide=+e.target.value;syncUI();draw()};
-document.querySelectorAll('#matSeg button').forEach(b=>b.onclick=()=>{st.seatMat=b.dataset.mat;syncUI()});
 document.querySelectorAll('#smokeSeg button').forEach(b=>b.onclick=()=>{st.smoke=b.dataset.smoke;syncUI()});
 $('turb').oninput=e=>{st.turb=+e.target.value;syncUI()};
 $('dens').oninput=e=>{st.dens=+e.target.value;syncUI()};
-$('tailFollow').onchange=e=>{st.tailFollow=e.target.checked};
-document.querySelectorAll('#rootPresets button').forEach(b=>b.onclick=()=>{
-  const r=b.dataset.r.split(',').map(Number), dv=sub(r,st.tailRoot);
-  st.tailRoot=r; if(st.tailFollow) st.tailTip=add(st.tailTip,dv);
-  draw();
-});
 $('back').oninput=e=>{st.back=+e.target.value;stopPlay();draw()};
-$('ratio').oninput=e=>{st.ratio=+e.target.value;draw()};
-$('backPivot').onchange=e=>{st.backPivot=e.target.value;draw()};
-$('tailJ').oninput=e=>{st.tailJoints=+e.target.value;draw()};
-$('curl').oninput=e=>{st.curl=+e.target.value;draw()};
 $('levelGaze').onchange=e=>{st.levelGaze=e.target.checked;draw()};
 $('size').onchange=e=>{const [sc,m]=e.target.value.split('|').map(Number);st.scale=sc;st.mass=m;draw()};
 document.querySelectorAll('[data-show]').forEach(i=>i.onchange=()=>{st.show[i.dataset.show]=i.checked;draw()});
@@ -961,49 +895,6 @@ $('play').onclick=()=>{
   const step=now=>{const ph=(now-t0)*(Math.PI*2/4000);st.back=st.maxBack*(0.5-0.5*Math.cos(ph));$('back').value=st.back;draw();raf=requestAnimationFrame(step)};
   raf=requestAnimationFrame(step);
 };
-
-// ---------- pointer: drag pivot, curl tail, pan, zoom ----------
-let drag=null;
-const mpos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-function hit(m){
-  if(!cur) return null;
-  if(showTail()&&dist(m,S(ap(cur.Sx,st.tailRoot)))<12) return {type:'root'};
-  if(dist(m,S(cur.P))<34) return {type:'pivot'};
-  if(showTail()){const tp=tailPts();for(let i=1;i<tp.length-1;i++) if(dist(m,S(ap(cur.Sx,tp[i])))<12) return {type:'curl',t:i/st.tailJoints}}
-  return null;
-}
-// the view is fixed: only the pivot target, tail root and tail joints can be dragged
-cv.addEventListener('pointerdown',e=>{
-  if(drag) return;
-  const m=mpos(e);drag=hit(m);if(!drag) return;
-  drag.id=e.pointerId;
-  if(drag.type==='root'){drag.iSx=inv(cur.Sx);drag.root0=st.tailRoot.slice();drag.tip0=st.tailTip.slice();drag.w0=ap(drag.iSx,Wd(m))}
-  cv.setPointerCapture(e.pointerId);cv.style.cursor='move';
-  markMod(drag.type==='pivot'?'pivot':drag.type==='root'?'root':'curl');
-});
-cv.addEventListener('pointermove',e=>{
-  const m=mpos(e);
-  if(!drag){const h=hit(m);const hh=h?h.type:null;cv.style.cursor=h?'move':'default';if(hh!==hoverHandle){hoverHandle=hh;draw()}return}
-  if(e.pointerId!==drag.id) return;
-  const w=Wd(m);
-  if(drag.type==='pivot'){
-    if(st.mode==='ankle'){st.mode='tail';syncUI()}
-    if(st.mode==='tail') st.tailTip=[w[0]/st.scale,w[1]/st.scale]; // tip is invariant under the seat rotation
-    else st.free=w;
-  } else if(drag.type==='root'){
-    // pelvis frame captured at drag start so the pose doesn't feed back while the pivot moves
-    const r=ap(drag.iSx,w), dv=sub(r,drag.w0);
-    st.tailRoot=add(drag.root0,dv);
-    if(st.tailFollow) st.tailTip=add(drag.tip0,dv);
-  } else if(drag.type==='curl'){
-    const r=ap(inv(cur.Sx),w),c=st.tailRoot,d=sub(st.tailTip,c),L=len(d)||1,pp=[-d[1]/L,d[0]/L];
-    const off=dot(sub(r,c),pp), t=drag.t;
-    st.curl=Math.max(-2,Math.min(2,off/(t*(1-t)*L)));$('curl').value=st.curl;
-  }
-  draw();
-});
-const endDrag=e=>{if(drag&&e.pointerId===drag.id){drag=null;cv.style.cursor='default'}};
-cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 
 // ---------- release fx: WebGL2 stable-fluids smoke ----------
 function makeFX(fc){
@@ -1109,7 +1000,7 @@ tele.innerHTML=`<div class="hd"><span>RELEASE TELEMETRY</span><span class="live"
 <canvas id="tSpark" width="408" height="76"></canvas>`;
 const spark=$('tSpark').getContext('2d');
 function teleUpdate(on){
-  tele.classList.toggle('on',on);
+  tele.classList.toggle('on',on);stage.classList.toggle('rel',on);
   $('tLive').style.visibility=F.hold?'visible':'hidden';
   $('tV').textContent=F.v.toFixed(2)+' m/s';
   $('tQ').textContent=F.flow.toFixed(3)+' L/s';
@@ -1188,12 +1079,8 @@ vent.addEventListener('contextmenu',e=>e.preventDefault());
 vent.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();ventStart()}});
 vent.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')ventStop()});
 
-// advanced drawer: open on wide screens, closed on phones. Follows the width (e.g. an embed that loads narrow
-// then widens) until the user opens/closes it themselves.
-{const wide=matchMedia('(min-width:821px)');let touched=false;
- $('drawer').open=wide.matches;
- $('drawer').querySelector('summary').addEventListener('click',()=>touched=true);
- wide.addEventListener('change',e=>{if(!touched)$('drawer').open=e.matches});}
+// tell the builder which sim file to come back to
+$('build').href='builder/index.html?from='+encodeURIComponent(location.pathname.split('/').pop()||'index.html');
 // share / embed
 {const URL_='https://tiltpivotsim.smacadams.com/';
  const EMBED='<iframe src="https://media.smacadams.com/webExpergies/tiltMechSim/index.html" title="Tilt Mech Sim" '+
@@ -1207,6 +1094,9 @@ vent.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')ventStop()});
    b.textContent=ok?'Copied':'Select + copy';setTimeout(()=>b.textContent='Copy',1600);
  });}
 $('size').value='1|78';
+// a link can pick the chairs: ?a=Mirra 2&b=Celle&view=side
+{const q=new URLSearchParams(location.search),a=CHAIRS.find(c=>c.name===q.get('a')); applyChair(a||CHAIRS.find(c=>c.name==='Mirra 2'));
+ if(q.get('b')) setCmp(q.get('b'),q.get('view')==='side'?'side':'ghost');}
 syncUI();
 $('play').click(); // start with the recline animating
 </script>

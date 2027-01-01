@@ -12,7 +12,7 @@ window.EXPERIMENTS = [
   { id: 'fractal', title: 'Fractal Sheet', version: 'v12',
     url: 'fractal/',
     thumb: 'fractal/thumb.png' },
-  { id: 'tilt', title: 'Tilt Mech Sim', version: 'v01',
+  { id: 'tilt', title: 'Tilt Mech Sim', version: 'v05',
     url: 'tilt/',
     thumb: 'tilt/thumb.png' },
   { id: 'krang', title: 'Krang Field', version: 'v01.1',

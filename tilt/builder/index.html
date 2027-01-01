@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tilt Builder</title>
+<style>
+:root{--bg:#cfccb9;--dot:#a9a693;--ink:#23291f;--mut:#5d6155;--paper:#e6e3d2;--line:#a5a28f;--hot:#e2552b;--body:#8f9082;--arm:#a3a494;--cush:#4b5148;--tail:#c9731f;--spring:#2f5fc4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--ink);font:14px/1.4 Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+header{display:flex;align-items:center;gap:6px;padding:8px 12px;flex-wrap:wrap}
+h1{font:900 19px Arial;letter-spacing:-.6px;margin:0 auto 0 0}
+button,select,input[type=number]{font:bold 14px Arial;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:20px;height:40px;padding:0 13px;box-shadow:0 2px 0 #0002}
+button{cursor:pointer}button:active{transform:translateY(1px);box-shadow:none}
+button.on{background:var(--hot);border-color:var(--hot);color:#fff}
+#back{display:flex;align-items:center;height:44px;padding:0 13px;border-radius:22px;background:var(--ink);color:var(--paper);font-weight:bold;text-decoration:none;white-space:nowrap}
+#back:focus-visible{outline:3px solid var(--spring);outline-offset:1px}
+button:disabled{opacity:.45}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--spring);outline-offset:1px}
+input[type=number]{width:62px;padding:0 6px;text-align:center}
+select{max-width:150px}
+#stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#read{position:absolute;left:12px;top:6px;pointer-events:none;max-width:min(330px,70%)}
+#state{font-weight:bold;font-size:16px}
+#read table{border-collapse:collapse;margin-top:4px;font-variant-numeric:tabular-nums}
+#read td{padding:1px 10px 1px 0;color:var(--mut)}#read td+td{color:var(--ink);font-weight:bold}
+#ring{position:absolute;z-index:3}#ring[hidden],#rodbar[hidden]{display:none}
+#ring button{position:absolute;transform:translate(-50%,-50%);width:84px;padding:0}
+#rodbar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:5px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:7px;width:max-content;max-width:96%;z-index:3}
+#rodbar button{height:38px}
+footer{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:8px 10px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.lean{display:flex;align-items:center;gap:5px;flex:1 1 300px;max-width:560px}
+.lean input[type=range]{flex:1;min-width:60px;accent-color:var(--hot);height:34px}
+.round{width:40px;padding:0}
+.del{color:#a5291a}
+a{color:inherit}
+@media(max-width:700px){header{padding:6px 8px;flex-wrap:nowrap}h1{font-size:15px;line-height:1.05;flex:none;width:min-content}header button,#back{padding:0 10px}select{max-width:150px;flex:0 1 150px;min-width:0;padding:0 8px}#back,header button{flex:none}#read{font-size:12px;line-height:1.25}#say{display:none}footer{gap:5px;padding:6px 6px max(8px,env(safe-area-inset-bottom))}footer>button{padding:0 10px;font-size:13px;height:38px}}
+</style></head><body>
+<header><a id="back" href="../index_v05.html">← Sim</a><h1>Tilt Builder</h1>
+ <select id="pick" aria-label="Start from a chair"></select>
+ <button id="save">Save</button><button id="open">Open</button><input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<div id="stage"><canvas id="cv"></canvas>
+ <div id="read"><div id="state" aria-live="polite"></div><div id="say"></div><table id="tab"></table></div>
+ <div id="ring" hidden></div><div id="rodbar" hidden></div>
+</div>
+<footer>
+ <button id="undo">Undo</button><button id="move">Move</button><button id="draw">Draw rod</button><button id="tail">+ Tail</button><button id="zoom">Closer</button><button id="bones">Bones</button>
+ <div class="lean"><button id="play">▶ Lean</button><button class="round" id="less" aria-label="Lean less">−</button><input type="range" id="lean" min="0" max="25" step="0.5" value="0" aria-label="Lean"><button class="round" id="more" aria-label="Lean more">+</button><input type="number" id="leanN" min="0" max="25" step="0.5" value="0" aria-label="Lean in degrees"></div>
+</footer>
+<script>
+const BODY_V1={skin:{
+pelvis:[[304,614],[305,625],[307,634],[309,643],[312,652],[316,660],[322,667],[329,674],[338,680],[348,686],[359,691],[370,696],[381,700],[392,704],[405,708],[417,711],[430,714],[442,715],[454,716],[466,715],[478,714],[490,711],[502,708],[512,704],[521,699],[528,693],[534,687],[538,680],[542,672],[545,664],[548,656],[551,647],[553,639],[555,629],[557,620],[558,610],[559,600],[560,590],[560,579],[560,569],[559,558],[559,548],[557,538],[555,529],[552,520],[550,512],[546,504],[542,497],[537,490],[531,484],[525,478],[518,474],[510,469],[503,465],[495,462],[487,459],[480,457],[472,456],[463,455],[454,454],[445,454],[435,454],[424,454],[412,454],[400,454],[389,455],[379,457],[370,460],[361,463],[352,466],[344,471],[337,476],[331,482],[326,489],[321,497],[318,505],[315,514],[312,524],[310,535],[308,547],[306,560],[305,575],[304,589],[303,602],[304,614]],
+torso:[[303,650],[298,665],[295,680],[293,696],[293,714],[294,734],[297,755],[300,778],[301,800],[298,823],[294,848],[289,871],[287,892],[287,909],[289,923],[292,937],[297,950],[304,964],[313,979],[324,993],[336,1005],[350,1015],[367,1024],[383,1032],[398,1040],[411,1048],[422,1057],[433,1065],[444,1072],[455,1079],[467,1085],[478,1090],[488,1093],[496,1093],[503,1091],[510,1087],[518,1081],[528,1072],[539,1060],[550,1046],[559,1034],[566,1023],[571,1012],[575,1001],[578,990],[580,978],[581,965],[581,952],[581,938],[580,923],[579,906],[577,889],[574,871],[570,851],[566,830],[561,809],[557,789],[554,770],[552,753],[550,736],[548,720],[547,706],[547,694],[546,681],[543,668],[538,652],[532,635],[524,618],[513,604],[498,593],[479,584],[458,577],[437,574],[415,574],[391,578],[367,584],[348,593],[333,604],[321,619],[311,634],[303,650]],
+head:[[404,1061],[406,1080],[411,1104],[412,1122],[405,1129],[393,1130],[383,1130],[375,1131],[368,1132],[363,1134],[361,1138],[360,1143],[360,1147],[361,1150],[362,1153],[363,1156],[361,1159],[359,1162],[357,1165],[357,1167],[358,1169],[359,1171],[358,1172],[357,1174],[356,1176],[357,1180],[359,1185],[359,1189],[354,1191],[348,1193],[343,1195],[341,1197],[341,1200],[343,1205],[348,1214],[355,1224],[360,1234],[360,1240],[358,1246],[357,1252],[358,1261],[361,1271],[365,1281],[371,1290],[379,1299],[388,1306],[399,1312],[413,1316],[427,1319],[443,1320],[459,1319],[475,1316],[489,1311],[503,1304],[514,1295],[523,1284],[531,1271],[536,1258],[539,1244],[539,1229],[538,1215],[535,1202],[531,1191],[526,1180],[521,1171],[516,1164],[512,1155],[511,1144],[512,1130],[514,1116],[520,1099],[527,1081],[531,1064],[529,1049],[524,1036],[516,1026],[503,1019],[487,1015],[471,1015],[453,1021],[435,1031],[421,1041],[412,1047],[407,1052],[404,1061]],
+thigh:[[-91,561],[-90,569],[-88,577],[-84,584],[-80,591],[-75,597],[-70,602],[-66,606],[-60,609],[-52,611],[-41,614],[-26,616],[-8,618],[12,619],[32,621],[53,623],[73,626],[94,628],[116,631],[137,634],[159,637],[181,639],[204,642],[227,644],[249,646],[271,647],[292,648],[313,650],[334,651],[354,651],[372,650],[389,648],[405,645],[420,641],[434,636],[446,630],[457,622],[467,612],[475,601],[482,589],[487,578],[490,566],[491,554],[490,541],[488,529],[484,518],[479,508],[471,498],[463,488],[453,480],[442,473],[431,468],[419,464],[406,461],[392,459],[374,457],[353,456],[328,455],[302,455],[275,455],[250,456],[225,457],[200,459],[176,461],[153,464],[131,467],[111,471],[94,476],[77,481],[61,486],[45,489],[29,491],[14,492],[0,492],[-14,492],[-26,494],[-37,497],[-48,500],[-57,503],[-66,508],[-73,514],[-79,522],[-84,531],[-88,542],[-90,552],[-91,561]],
+shank:[[-88,552],[-87,565],[-85,577],[-81,586],[-77,594],[-71,601],[-63,607],[-54,611],[-44,614],[-34,616],[-24,616],[-15,615],[-5,612],[4,608],[12,602],[19,595],[24,586],[28,574],[31,561],[33,549],[34,537],[34,527],[33,517],[32,508],[31,498],[32,486],[35,472],[39,457],[45,441],[49,425],[53,411],[56,398],[58,387],[59,376],[60,364],[60,351],[59,337],[57,322],[55,306],[53,290],[50,272],[47,253],[44,232],[41,210],[38,189],[36,170],[35,152],[36,136],[36,120],[37,106],[36,94],[34,84],[32,77],[30,70],[26,66],[21,62],[14,59],[5,58],[-4,58],[-13,59],[-20,61],[-25,64],[-29,69],[-32,75],[-35,82],[-37,93],[-38,106],[-39,121],[-39,139],[-39,159],[-40,181],[-42,207],[-45,237],[-49,268],[-53,300],[-56,329],[-59,356],[-63,383],[-66,409],[-70,434],[-73,457],[-77,479],[-81,500],[-84,519],[-87,536],[-88,552]],
+foot:[[-223,26],[-225,30],[-225,34],[-224,39],[-222,44],[-220,48],[-218,51],[-216,54],[-213,56],[-208,59],[-201,61],[-190,63],[-176,65],[-161,67],[-146,69],[-133,72],[-122,76],[-112,80],[-103,85],[-94,90],[-85,95],[-76,101],[-68,109],[-59,116],[-51,123],[-43,128],[-35,132],[-27,135],[-19,136],[-12,137],[-4,137],[4,136],[12,133],[19,129],[26,125],[32,119],[36,112],[40,104],[42,95],[44,85],[46,76],[47,66],[48,56],[49,46],[49,36],[49,29],[49,24],[50,20],[49,18],[47,16],[43,15],[35,15],[25,15],[13,15],[0,15],[-12,15],[-24,16],[-36,18],[-49,19],[-61,20],[-73,21],[-84,20],[-95,19],[-106,18],[-117,16],[-129,15],[-143,15],[-157,15],[-172,15],[-186,15],[-197,15],[-205,16],[-212,18],[-217,20],[-220,23],[-223,26]],
+upperArm:[[400,1012],[402,1022],[404,1031],[406,1038],[409,1045],[413,1051],[418,1056],[424,1061],[431,1064],[440,1067],[448,1069],[456,1070],[464,1070],[472,1068],[479,1066],[487,1062],[494,1057],[501,1052],[506,1046],[510,1040],[514,1033],[517,1026],[519,1018],[521,1009],[522,1000],[522,989],[522,978],[521,965],[519,952],[518,939],[517,927],[516,916],[516,905],[516,894],[515,883],[515,870],[514,856],[513,839],[513,819],[512,799],[511,778],[510,760],[508,745],[506,734],[504,726],[502,719],[499,714],[496,710],[492,706],[487,702],[480,699],[473,697],[465,696],[458,695],[452,696],[447,698],[442,700],[438,703],[434,708],[430,715],[427,723],[425,734],[423,746],[422,761],[420,777],[419,793],[417,810],[414,828],[411,848],[407,869],[403,889],[400,909],[398,927],[397,943],[397,959],[397,974],[397,988],[398,1001],[400,1012]],
+forearm:[[177,740],[176,744],[177,749],[178,753],[182,757],[187,761],[196,764],[209,767],[225,769],[244,771],[264,772],[283,774],[301,776],[317,778],[332,781],[347,784],[361,786],[375,788],[389,789],[402,789],[415,788],[428,787],[440,786],[451,783],[461,781],[470,778],[478,775],[485,771],[491,767],[496,763],[500,758],[503,753],[505,747],[506,741],[506,734],[505,728],[504,723],[503,718],[501,713],[498,708],[495,704],[490,700],[483,697],[474,695],[464,693],[453,692],[440,691],[426,691],[412,691],[397,692],[380,693],[363,695],[345,698],[327,700],[310,702],[292,704],[273,706],[253,708],[235,710],[219,712],[206,715],[196,718],[189,722],[184,727],[180,731],[178,736],[177,740]],
+hand:[[224,740],[222,747],[218,753],[212,760],[204,764],[195,766],[183,766],[171,766],[160,766],[150,767],[139,768],[129,769],[119,769],[109,767],[98,765],[88,762],[78,758],[68,754],[58,749],[49,744],[41,738],[34,731],[27,724],[22,717],[19,711],[18,707],[19,704],[21,701],[23,700],[26,699],[29,700],[33,701],[38,703],[43,707],[49,713],[55,719],[61,723],[68,726],[77,729],[84,730],[88,730],[87,728],[82,724],[77,720],[74,716],[73,713],[74,710],[76,708],[78,707],[81,707],[84,708],[89,709],[94,710],[100,711],[107,713],[115,715],[124,716],[134,716],[144,715],[155,714],[166,714],[176,714],[187,713],[197,714],[205,716],[212,720],[218,727],[222,733],[224,740]]},
+bones:{
+ribs:{"part":"torso","pts":[[473,1024],[463,1025],[454,1026],[444,1026],[433,1024],[423,1021],[412,1016],[400,1009],[387,1001],[374,991],[362,981],[351,970],[342,959],[336,948],[331,937],[328,925],[326,913],[325,902],[325,891],[325,880],[326,869],[327,858],[330,848],[334,840],[339,835],[345,835],[353,839],[362,845],[372,852],[383,855],[396,855],[412,848],[431,837],[451,823],[471,810],[489,799],[503,794],[513,794],[521,797],[527,803],[531,812],[534,821],[538,832],[541,845],[544,860],[547,877],[548,894],[548,910],[548,925],[547,938],[545,951],[542,963],[538,974],[533,984],[527,993],[520,1001],[512,1008],[503,1013],[493,1018],[483,1022],[473,1024]]},
+ilium:{"part":"pelvis","pts":[[341,641],[354,654],[375,664],[397,668],[420,660],[444,646],[461,631],[469,618],[471,605],[468,592],[458,581],[444,569],[432,555],[428,533],[427,509],[424,490],[417,481],[407,478],[398,480],[390,489],[383,503],[373,516],[357,526],[339,534],[330,542],[338,550],[355,557],[367,565],[366,574],[360,583],[354,594],[347,609],[340,626],[341,641]]},
+sacrum:{"part":"pelvis","pts":[[444,644],[450,651],[465,651],[479,645],[489,631],[499,611],[506,593],[511,578],[513,563],[514,552],[512,543],[508,536],[503,536],[499,544],[495,558],[487,575],[472,598],[454,625],[444,644]]},
+coccyx:{"part":"pelvis","pts":[[504,538],[508,542],[512,542],[515,540],[515,533],[514,524],[512,516],[508,511],[504,507],[500,505],[498,505],[498,506],[498,510],[499,519],[501,530],[504,538]]},
+L5:{"part":"torso","pts":[[434,660],[437,654],[469,651],[474,655],[476,674],[473,680],[441,683],[436,679],[434,660]]},
+L4:{"part":"torso","pts":[[437,697],[440,691],[472,686],[477,690],[481,709],[478,715],[446,720],[441,716],[437,697]]},
+L3:{"part":"torso","pts":[[446,735],[449,729],[481,722],[486,726],[490,745],[487,751],[455,758],[450,754],[446,735]]},
+L2:{"part":"torso","pts":[[454,770],[458,764],[490,759],[494,763],[498,780],[494,786],[462,791],[458,787],[454,770]]},
+L1:{"part":"torso","pts":[[459,802],[462,797],[494,793],[499,797],[501,814],[498,819],[466,823],[461,819],[459,802]]},
+T12:{"part":"torso","pts":[[464,838],[466,836],[495,830],[498,831],[500,842],[498,844],[469,850],[466,849],[464,838]]},
+T11:{"part":"torso","pts":[[468,856],[470,854],[499,849],[501,850],[503,861],[501,863],[473,869],[470,867],[468,856]]},
+T10:{"part":"torso","pts":[[472,875],[474,873],[502,868],[504,870],[506,880],[504,882],[476,887],[474,885],[472,875]]},
+T9:{"part":"torso","pts":[[476,893],[477,891],[505,887],[507,889],[508,899],[507,901],[480,906],[477,904],[476,893]]},
+T8:{"part":"torso","pts":[[479,912],[481,910],[507,906],[509,908],[511,918],[509,920],[483,924],[480,922],[479,912]]},
+T7:{"part":"torso","pts":[[482,930],[484,928],[509,925],[511,927],[513,937],[511,939],[485,942],[483,941],[482,930]]},
+T6:{"part":"torso","pts":[[484,949],[486,947],[511,944],[513,946],[514,956],[512,958],[488,961],[485,959],[484,949]]},
+T5:{"part":"torso","pts":[[487,968],[488,965],[512,963],[515,965],[515,975],[514,977],[490,979],[487,977],[487,968]]},
+T4:{"part":"torso","pts":[[488,986],[490,984],[514,982],[516,984],[516,994],[515,996],[491,998],[489,996],[488,986]]},
+T3:{"part":"torso","pts":[[490,1005],[492,1003],[514,1001],[517,1003],[517,1013],[515,1015],[493,1016],[491,1014],[490,1005]]},
+T2:{"part":"torso","pts":[[491,1023],[493,1021],[515,1020],[517,1022],[517,1032],[515,1034],[494,1035],[492,1033],[491,1023]]},
+T1:{"part":"torso","pts":[[492,1042],[494,1040],[515,1039],[517,1041],[517,1051],[515,1053],[495,1053],[493,1051],[492,1042]]},
+C7:{"part":"head","pts":[[496,1056],[499,1055],[517,1062],[518,1066],[514,1074],[511,1075],[493,1068],[492,1064],[496,1056]]},
+C6:{"part":"head","pts":[[489,1072],[492,1071],[510,1078],[511,1082],[507,1090],[504,1091],[486,1084],[485,1080],[489,1072]]},
+C5:{"part":"head","pts":[[482,1088],[485,1087],[503,1094],[504,1098],[500,1106],[497,1107],[479,1100],[478,1096],[482,1088]]},
+C4:{"part":"head","pts":[[475,1105],[478,1103],[495,1110],[497,1113],[493,1121],[490,1123],[473,1116],[471,1113],[475,1105]]},
+C3:{"part":"head","pts":[[469,1122],[472,1121],[489,1125],[491,1127],[489,1136],[486,1137],[469,1133],[467,1131],[469,1122]]},
+C2:{"part":"head","pts":[[466,1141],[468,1139],[486,1139],[488,1141],[488,1149],[486,1151],[468,1151],[466,1149],[466,1141]]},
+C1:{"part":"head","pts":[[467,1157],[469,1155],[486,1153],[489,1155],[489,1163],[487,1165],[470,1167],[467,1165],[467,1157]]},
+skull:{"part":"head","pts":[[369,1251],[370,1257],[371,1264],[374,1271],[378,1278],[383,1284],[390,1290],[398,1295],[408,1300],[418,1304],[428,1307],[439,1308],[451,1308],[463,1307],[475,1304],[485,1300],[494,1294],[503,1287],[512,1278],[518,1269],[523,1260],[526,1250],[526,1239],[526,1228],[524,1217],[521,1208],[517,1200],[512,1192],[506,1185],[500,1179],[493,1175],[485,1172],[477,1171],[467,1171],[459,1172],[451,1174],[445,1179],[439,1186],[434,1193],[429,1200],[423,1203],[415,1202],[406,1197],[397,1191],[389,1185],[382,1183],[377,1184],[374,1186],[372,1190],[370,1195],[370,1199],[371,1204],[375,1209],[379,1215],[382,1221],[383,1226],[381,1231],[378,1236],[374,1241],[370,1246],[369,1251]]},
+jaw:{"part":"head","pts":[[369,1177],[377,1177],[389,1173],[401,1172],[413,1179],[425,1188],[433,1191],[435,1182],[433,1167],[426,1154],[412,1147],[393,1143],[378,1141],[371,1141],[369,1143],[368,1147],[366,1157],[366,1169],[369,1177]]},
+femur:{"part":"thigh","pts":[[433,548],[430,556],[423,563],[415,568],[406,567],[396,564],[384,561],[374,559],[362,558],[335,559],[280,563],[209,568],[146,573],[98,575],[57,576],[25,578],[3,585],[-10,593],[-23,597],[-39,592],[-53,582],[-62,571],[-62,557],[-56,542],[-47,531],[-37,526],[-24,526],[-11,528],[-2,534],[8,542],[29,548],[66,550],[113,549],[165,546],[226,540],[292,531],[343,524],[367,519],[376,515],[382,514],[388,518],[392,524],[396,529],[403,528],[411,525],[418,525],[425,531],[431,540],[433,548]]},
+tibia:{"part":"shank","pts":[[-62,523],[-43,533],[-15,533],[5,527],[9,517],[5,501],[0,484],[-6,474],[-13,462],[-16,427],[-12,346],[-4,241],[3,158],[9,118],[15,100],[16,89],[8,80],[-6,78],[-16,83],[-19,91],[-19,106],[-21,146],[-28,230],[-36,337],[-44,425],[-54,475],[-62,504],[-62,523]]},
+foot:{"part":"foot","pts":[[-197,39],[-185,43],[-158,47],[-129,54],[-99,67],[-66,82],[-38,91],[-16,90],[1,84],[14,75],[23,64],[28,52],[29,42],[25,36],[17,32],[5,31],[-11,35],[-30,42],[-52,46],[-79,43],[-109,37],[-136,33],[-163,33],[-187,36],[-197,39]]},
+humerus:{"part":"upperArm","pts":[[433,1016],[437,1027],[445,1036],[453,1040],[463,1039],[475,1034],[482,1025],[482,1017],[479,1006],[476,979],[475,922],[475,850],[476,793],[480,764],[486,751],[488,740],[483,728],[474,720],[465,717],[457,719],[450,727],[446,738],[446,749],[449,764],[451,793],[449,849],[446,919],[443,973],[439,998],[434,1008],[433,1016]]},
+forearm:{"part":"forearm","pts":[[199,751],[253,753],[329,753],[392,753],[428,756],[452,760],[469,760],[481,754],[487,744],[487,735],[483,727],[474,719],[460,715],[444,717],[423,723],[389,727],[328,728],[254,727],[201,729],[179,736],[178,744],[199,751]]},
+hand:{"part":"hand","pts":[[192,750],[174,753],[149,755],[125,754],[105,751],[86,746],[70,739],[54,729],[39,717],[34,710],[43,714],[60,723],[78,730],[93,733],[108,733],[125,733],[147,731],[171,729],[188,729],[196,735],[198,743],[192,750]]}}};
+
+// Tilt builder engine. A chair is joints and rods, like a DobblePlopper machine. mm, y up, sitter faces -x.
+// joint {x,y,type:'Hinge'|'Fixed'|'Slider', tail?}   rod {a,b,part:'rod'|'seat'|'back'|'spring', k?}
+// The sitter leans the back rod; everything else has to follow from the rods. Nothing types in a ratio.
+const RAD=Math.PI/180;
+function partOf(m,p){return m.rods.find(r=>r.part===p)}
+function unknowns(m){ // which coordinates can move: fixed none, slider sideways only (as in DobblePlopper)
+  const at=[];let n=0;
+  m.joints.forEach(j=>{at.push(j.type==='Fixed'?[-1,-1]:j.type==='Slider'?[n++,-1]:[n++,n++])});return{at,n};
+}
+function constraints(m,U,P,lean,back){
+  const J=[],R=[];
+  const row=(i,k,ux,uy)=>{const w=new Float64Array(U.n),A=U.at[i],B=U.at[k];if(A[0]>=0)w[A[0]]-=ux;if(A[1]>=0)w[A[1]]-=uy;if(B[0]>=0)w[B[0]]+=ux;if(B[1]>=0)w[B[1]]+=uy;return w};
+  for(const r of m.rods){ if(r.part==='spring') continue;
+    const a=m.joints[r.a],b=m.joints[r.b],L=Math.hypot(b.x-a.x,b.y-a.y),dx=P[r.b][0]-P[r.a][0],dy=P[r.b][1]-P[r.a][1],d=Math.hypot(dx,dy)||1e-6;
+    J.push(row(r.a,r.b,dx/d,dy/d));R.push(d-L);
+  }
+  if(back&&lean!=null){ // hold the back rod at its leaned direction
+    const a=m.joints[back.a],b=m.joints[back.b],t=Math.atan2(b.y-a.y,b.x-a.x)-lean*RAD,nx=-Math.sin(t),ny=Math.cos(t);
+    J.push(row(back.a,back.b,nx,ny));R.push((P[back.b][0]-P[back.a][0])*nx+(P[back.b][1]-P[back.a][1])*ny);
+  }
+  return{J,R};
+}
+// smallest move that satisfies the rows: dx = Jt (J Jt + e)^-1 r
+function least(J,R,n){
+  const m=J.length,A=[];
+  for(let i=0;i<m;i++){A.push(new Float64Array(m+1));for(let k=0;k<=i;k++){let s=0;for(let q=0;q<n;q++)s+=J[i][q]*J[k][q];A[i][k]=s;A[k][i]=s}A[i][i]+=1e-7}
+  for(let i=0;i<m;i++)A[i][m]=R[i];
+  for(let i=0;i<m;i++){const p=A[i][i]||1e-12;for(let r=i+1;r<m;r++){const f=A[r][i]/p;if(f)for(let c=i;c<=m;c++)A[r][c]-=f*A[i][c]}}
+  const y=new Float64Array(m);for(let i=m-1;i>=0;i--){let s=A[i][m];for(let c=i+1;c<m;c++)s-=A[i][c]*y[c];y[i]=s/(A[i][i]||1e-12)}
+  const x=new Float64Array(n);for(let i=0;i<m;i++)for(let q=0;q<n;q++)x[q]+=J[i][q]*y[i];return x;
+}
+const STEP=.5;
+function solve(m,maxLean){
+  const back=partOf(m,'back'),seat=partOf(m,'seat'),rest=m.joints.map(j=>[j.x,j.y]),out={path:[rest],travel:0,state:'works'};
+  if(!seat||!back) return{...out,state:seat?'noback':'noseat'};
+  const U=unknowns(m);let P=rest;
+  for(let lean=STEP;lean<=maxLean+1e-6;lean+=STEP){
+    let Q=P.map(p=>p.slice()),ok=false;
+    for(let it=0;it<14;it++){
+      const{J,R}=constraints(m,U,Q,lean,back);
+      if(Math.max(...R.map(Math.abs))<.02){ok=true;break}
+      const d=least(J,R,U.n);
+      m.joints.forEach((_,i)=>{const[a,b]=U.at[i];if(a>=0)Q[i][0]-=d[a];if(b>=0)Q[i][1]-=d[b]});
+    }
+    const jump=Math.max(...Q.map((p,i)=>Math.hypot(p[0]-P[i][0],p[1]-P[i][1])));
+    if(!ok||!(jump<45)) break; // rods can't reach, or would have to snap over to the other side
+    P=Q;out.path.push(Q);out.travel=lean;
+  }
+  if(out.travel<1){out.state='locked';return out}
+  // anything that can still move while the back is held still is loose
+  const held=constraints(m,U,out.path[2],1,back),loose=i=>U.at[i].some(c=>{if(c<0)return false;const e=new Float64Array(U.n);e[c]=1;
+    const x=least(held.J,held.J.map(w=>w[c]),U.n);let s=0;for(let q=0;q<U.n;q++)s+=(e[q]-x[q])**2;return s>1e-3});
+  out.loose=m.joints.map((_,i)=>loose(i));
+  if([seat.a,seat.b,back.a,back.b].some(i=>out.loose[i])) out.state='floppy';
+  else if(out.travel<maxLean-1e-6) out.state='jams';
+  return out;
+}
+function at(sol,lean){ // joint positions at any lean
+  const f=Math.max(0,Math.min(sol.path.length-1,lean/STEP)),i=Math.floor(f),t=f-i,a=sol.path[i],b=sol.path[i+1]||a;
+  return a.map((p,k)=>[p[0]+(b[k][0]-p[0])*t,p[1]+(b[k][1]-p[1])*t]);
+}
+// how a rod's own frame has moved since upright
+function frame(m,r,P){
+  const a=m.joints[r.a],b=m.joints[r.b],A=P[r.a],B=P[r.b];
+  const t=Math.atan2(B[1]-A[1],B[0]-A[0])-Math.atan2(b.y-a.y,b.x-a.x),c=Math.cos(t),s=Math.sin(t);
+  return{deg:-Math.atan2(s,c)/RAD,M:[c,s,-s,c,A[0]-c*a.x+s*a.y,A[1]-s*a.x-c*a.y]};
+}
+// A DobblePlopper file. DobblePlopper needs a motor, so a fixed joint becomes one and rocks the chair between upright and full lean.
+function toDobble(m,sol){
+  const end=sol.travel;let pick=null;
+  m.joints.forEach((j,i)=>{ if(j.type!=='Fixed') return;
+    const near=m.rods.filter(r=>r.part!=='spring'&&(r.a===i||r.b===i)),turn=near.map(r=>frame(m,r,at(sol,end)).deg);
+    if(!near.length||near.some(r=>m.joints[r.a===i?r.b:r.a].type==='Fixed')||Math.max(...turn)-Math.min(...turn)>.5) return;
+    if(!pick||Math.abs(turn[0])>Math.abs(pick.deg)) pick={i,deg:turn[0],rod:near[0]};
+  });
+  let lean=end/2; if(pick) for(let l=0;l<=end;l+=STEP) if(Math.abs(frame(m,pick.rod,at(sol,l)).deg)>=Math.abs(pick.deg)/2){lean=l;break}
+  const P=at(sol,lean),W=1400,H=1400,k=.5;
+  const rods=m.rods.filter(r=>r.part!=='spring'),seen=new Set(rods.flatMap(r=>[r.a,r.b])),ids=m.joints.map((_,i)=>i).filter(i=>seen.has(i)),at2=new Map(ids.map((i,n)=>[i,n]));
+  return{format:'DobblePlopper-1',width:W*k,height:H*k,name:m.name||'Chair',
+    nodes:ids.map(i=>{const j=m.joints[i],o={x:+((P[i][0]+380)*k).toFixed(2),y:+((1340-P[i][1])*k).toFixed(2),type:j.type};
+      return pick&&pick.i===i?{...o,type:'Motor',speed:15,wave:'Sine',amp:+Math.abs(pick.deg/2).toFixed(2),phase:0}:o}),
+    links:rods.map(r=>[at2.get(r.a),at2.get(r.b)]),shapes:rods.map(()=>null),
+    tilt:{name:m.name,joints:m.joints.map(({x,y,type,tail})=>({x:Math.round(x),y:Math.round(y),type,...tail?{tail}:{}})),rods:m.rods.map(({a,b,part,k})=>({a,b,part,...k!=null?{k}:{}}))}};
+}
+function readMachine(f){
+  const t=f&&f.tilt,ok=v=>{if(!v)throw Error('not a chair file')};
+  ok(t&&Array.isArray(t.joints)&&Array.isArray(t.rods)&&t.joints.length<=80&&t.rods.length<=200);
+  for(const j of t.joints)ok([j.x,j.y].every(v=>Number.isFinite(v)&&Math.abs(v)<5000)&&['Hinge','Fixed','Slider'].includes(j.type));
+  for(const r of t.rods)ok([r.a,r.b].every(i=>Number.isInteger(i)&&t.joints[i])&&r.a!==r.b&&['rod','seat','back','spring'].includes(r.part)&&(r.k==null||Number.isFinite(r.k)&&r.k>=0&&r.k<=100));
+  return{name:String(t.name||'Chair').slice(0,60),joints:t.joints.map(({x,y,type,tail})=>({x,y,type,...tail?{tail:true}:{}})),rods:t.rods.map(({a,b,part,k})=>({a,b,part,...k!=null?{k}:{}}))};
+}
+const J_=(x,y,type='Hinge',o={})=>({x,y,type,...o}), R_=(s,o={})=>s.trim().split(/\s+/).map(t=>{const[p,q]=t.split(':'),[a,b]=p.split('-').map(Number);return{a,b,part:q||'rod'}});
+const CHAIRS=[
+  {name:'Tail',say:'The seat hangs off a tail that ends at the ankle.',
+   joints:[J_(0,90,'Fixed',{tail:true}),J_(60,430),J_(520,430),J_(410,545),J_(590,470),J_(600,1000),J_(300,290,'Fixed')],
+   rods:R_('1-2:seat 0-1 0-2 1-3 2-3 4-5:back 3-4 3-5 4-6')},
+  {name:'Office synchro',say:'The back turns on the post and drags the rear of the seat down. The front slides.',
+   joints:[J_(300,290,'Fixed'),J_(100,430,'Slider'),J_(520,430),J_(600,1000)],
+   rods:R_('1-2:seat 0-2 0-3 2-3:back')},
+  {name:'Lifter',say:'Lean back and it lifts you. Your own weight is the spring.',
+   joints:[J_(600,330,'Fixed'),J_(340,440),J_(600,1000),J_(240,395,'Fixed'),J_(60,430)],
+   rods:R_('4-1:seat 0-1 0-2:back 1-2 3-4')},
+  {name:'Bar stool',say:'Seat and back are one piece on one axle. Your knees come up.',
+   joints:[J_(300,380,'Fixed'),J_(60,430),J_(520,430),J_(600,1000)],
+   rods:R_('1-2:seat 0-1 0-2 2-3:back 0-3')},
+  {name:'Loose parts',say:'A seat, a back and a post. Hook them up.',
+   joints:[J_(60,430),J_(520,430),J_(600,470),J_(600,1000),J_(300,290,'Fixed')],
+   rods:R_('0-1:seat 2-3:back')},
+];
+
+// ---------- way back: the sim file that sent us here (a plain file name only) ----------
+{const f=new URLSearchParams(location.search).get('from');if(/^[\w-][\w.-]*\.html$/.test(f||''))document.getElementById('back').href='../'+f}
+// ---------- state ----------
+const $=i=>document.getElementById(i),cv=$('cv'),ctx=cv.getContext('2d'),MAX=25,MASS=78;
+const KEY='tiltbuilder.v1',copy=o=>JSON.parse(JSON.stringify(o)),css=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim();
+const C={};for(const k of ['bg','dot','ink','mut','paper','line','hot','body','arm','cush','tail','spring'])C[k]=css(k);
+let m=copy(CHAIRS[0]),sol,lean=0,tool='move',past=[],W=0,H=0,D=1,view={x:360,y:660,z:.4},close=false,bones=false,sel=null,drag=null,raf=0;
+const keep=()=>{past.push(copy(m));if(past.length>60)past.shift()};
+function changed(){sol=solve(m,MAX);if(lean>sol.travel)lean=sol.travel;try{localStorage.setItem(KEY,JSON.stringify(m))}catch{}read();draw()}
+// ---------- sitter: rides the seat rod's frame, trunk leans with the back rod about the hip ----------
+const Bd={ankle:[0,90],knee:[-25,560],hip:[410,545],coccyx:[500,505],c7:[505,1065],head:[448,1212],trunk:[478,860],shoulder:[458,1015],elbow:[468,735],wrist:[200,740],eye:[372,1232],backS:[578,990],backL:[548,720]};
+const SEAT=[[20,428],[44,454],[200,456],[520,452],[566,468],[570,418],[480,402],[60,404]],BACK=[[576,470],[569,600],[568,720],[584,860],[598,990],[602,1115]];
+const ap=(M,p)=>[M[0]*p[0]+M[2]*p[1]+M[4],M[1]*p[0]+M[3]*p[1]+M[5]],mul=(a,n)=>[a[0]*n[0]+a[2]*n[1],a[1]*n[0]+a[3]*n[1],a[0]*n[2]+a[2]*n[3],a[1]*n[2]+a[3]*n[3],a[0]*n[4]+a[2]*n[5]+a[4],a[1]*n[4]+a[3]*n[5]+a[5]];
+const turnAt=(c,deg)=>{const t=-deg*RAD,k=Math.cos(t),s=Math.sin(t);return[k,s,-s,k,c[0]-k*c[0]+s*c[1],c[1]-s*c[0]-k*c[1]]},I=[1,0,0,1,0,0],hyp=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const limb=(a,b,p,q)=>{const u=[b[0]-a[0],b[1]-a[1]],v=[q[0]-p[0],q[1]-p[1]],n=u[0]**2+u[1]**2,c=(u[0]*v[0]+u[1]*v[1])/n,d=(u[0]*v[1]-u[1]*v[0])/n;return[c,d,-d,c,p[0]-c*a[0]+d*a[1],p[1]-d*a[0]-c*a[1]]};
+function sitter(l){
+  const P=at(sol,l),sr=partOf(m,'seat'),br=partOf(m,'back'),s=sr?frame(m,sr,P):{deg:0,M:I},b=br?frame(m,br,P):{deg:0,M:I};
+  const T=mul(turnAt(ap(s.M,Bd.hip),b.deg-s.deg),s.M),hip=ap(s.M,Bd.hip);
+  const L1=hyp(Bd.hip,Bd.knee),L2=hyp(Bd.knee,Bd.ankle);let A=Bd.ankle,lift=0,d=hyp(hip,A);const far=(L1+L2)*.9999;
+  if(d>far){const k=(d-far)/d;lift=d-far;A=[A[0]+(hip[0]-A[0])*k,A[1]+(hip[1]-A[1])*k];d=far}
+  d=Math.max(d,Math.abs(L1-L2)+1);const u=[(hip[0]-A[0])/d,(hip[1]-A[1])/d],a=(L2*L2-L1*L1+d*d)/(2*d),h=Math.sqrt(Math.max(0,L2*L2-a*a)),knee=[A[0]+u[0]*a-u[1]*h,A[1]+u[1]*a+u[0]*h];
+  const part={pelvis:T,torso:T,head:T,upperArm:T,forearm:T,hand:T,thigh:limb(Bd.hip,Bd.knee,hip,knee),shank:limb(Bd.knee,Bd.ankle,knee,A),foot:[1,0,0,1,A[0]-Bd.ankle[0],A[1]-Bd.ankle[1]]};
+  // share of body weight carried by the chair: head, trunk, arms, thighs (feet and shanks stand on the floor)
+  const at2=(k,M)=>ap(M,Bd[k]),mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2],segs=[[.081,at2('head',T)],[.497,at2('trunk',T)],[.056,mid(at2('shoulder',T),at2('elbow',T))],[.044,mid(at2('elbow',T),at2('wrist',T))],[.2,mid(hip,knee)]];
+  const f=segs.reduce((q,x)=>q+x[0],0),com=[0,1].map(i=>segs.reduce((q,x)=>q+x[0]*x[1][i],0)/f);
+  let E=MASS*f*9.81*com[1]/1000; // joules
+  for(const r of m.rods)if(r.part==='spring'){const a=m.joints[r.a],c=m.joints[r.b],x=(hyp(P[r.a],P[r.b])-Math.hypot(c.x-a.x,c.y-a.y))/1000;E+=.5*(r.k??8)*1000*x*x}
+  const t=ap(T,Bd.backS),w=ap(b.M,Bd.backS),n=ap(b.M,[Bd.backS[0]+1,Bd.backS[1]]),gap=(w[0]-t[0])*(n[0]-w[0])+(w[1]-t[1])*(n[1]-w[1]);
+  return{P,seat:s.deg,back:b.deg,Ms:s.M,Mb:b.M,part,com,E,hip,knee,lift,eye:ap(T,Bd.eye),coccyx:ap(T,Bd.coccyx),gap};
+}
+const WORDS={works:'Works. One clean lean.',floppy:'Floppy. Something is not held.',locked:'Locked solid. Too much is holding it.',noseat:'No seat. Tap a rod and pick Seat.',noback:'No back. Tap a rod and pick Back.'};
+function read(){
+  $('state').textContent=sol.state==='jams'?'Jams at '+sol.travel+'°.':WORDS[sol.state];
+  $('state').style.color=sol.state==='works'?C.ink:'#a5291a';$('say').textContent=m.say||'';
+  const ok=sol.state==='works'||sol.state==='jams',rows=[];
+  if(ok){const e=sitter(sol.travel),o=sitter(0),p=sitter(sol.travel-1),up=e.com[1]-o.com[1],push=(e.E-p.E)/RAD;
+    const s=sitter(lean);rows.push(['Back / seat now',s.back.toFixed(1)+'° / '+s.seat.toFixed(1)+'°'],['Back to seat',Math.abs(e.seat)<.5?'seat stays level':e.seat<0?'seat tips forward '+(-e.seat).toFixed(0)+'°':(e.back/e.seat).toFixed(1)+' : 1'],
+    ['Your weight',(up>=0?'lifts ':'sinks ')+Math.abs(up).toFixed(0)+' mm'],['Let go at the end',Math.abs(push)<3?'stays put':push>0?'sits you up, '+push.toFixed(0)+' N·m':'falls back, '+(-push).toFixed(0)+' N·m']);
+    if(Math.abs(e.gap)>12)rows.push([e.gap>0?'Gap behind you':'Back digs in',Math.abs(e.gap).toFixed(0)+' mm']);
+    if(e.lift>1)rows.push(['Feet','lift '+e.lift.toFixed(0)+' mm']);}
+  $('tab').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
+  const t=sol.travel;for(const i of ['lean','leanN']){$(i).max=t;$(i).value=lean}$('undo').disabled=!past.length;$('play').disabled=t<1;
+  $('move').classList.toggle('on',tool==='move');$('draw').classList.toggle('on',tool==='draw');$('bones').classList.toggle('on',bones);$('zoom').classList.toggle('on',close);
+  const i=CHAIRS.findIndex(c=>c.name===m.name);$('pick').value=i<0?'':i;
+}
+// ---------- drawing ----------
+const S=p=>[(p[0]-view.x)*view.z+W/2,H/2-(p[1]-view.y)*view.z],Wd=q=>[(q[0]-W/2)/view.z+view.x,view.y-(q[1]-H/2)/view.z];
+function fit(){const top=W<700?0:0;if(close){view={x:340,y:330,z:Math.min(W/900,H/900)}}else view={x:330,y:W<700?760:690,z:Math.min(W/1150,H/(W<700?1620:1480))}}
+const path=(pts,shut)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=S(p);i?ctx.lineTo(...q):ctx.moveTo(...q)});if(shut)ctx.closePath()};
+const fill=(pts,c)=>{path(pts,true);ctx.fillStyle=c;ctx.fill()},line=(pts,c,w,px)=>{path(pts);ctx.strokeStyle=c;ctx.lineWidth=px?w:w*view.z;ctx.lineCap=ctx.lineJoin='round';ctx.stroke()},dot=(p,r,c)=>{const q=S(p);ctx.beginPath();ctx.arc(q[0],q[1],r,0,7);ctx.fillStyle=c;ctx.fill()};
+function trace(f,c){ctx.globalAlpha=.6;const pts=[];for(let l=0;l<=sol.travel;l+=1)pts.push(f(l));if(pts.length>1)line(pts,c,1.5,true);ctx.globalAlpha=1}
+function draw(){
+  if(!W)return;ctx.setTransform(D,0,0,D,0,0);ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=C.dot;const g=Math.max(100*view.z,24);for(let x=W/2%g;x<W;x+=g)for(let y=H/2%g;y<H;y+=g)ctx.fillRect(x,y,1.5,1.5);
+  const q0=Wd([0,0]),q1=Wd([W,0]);line([[q0[0],-6],[q1[0],-6]],C.line,12);
+  const s=sitter(lean),P=s.P;
+  // chair base, scenery: fixed joints belong to it
+  line([[30,62],[570,62]],C.line,22);for(const x of [50,300,550])dot([x,30],30*view.z,C.line);line([[300,70],[300,290]],C.line,40);m.joints.forEach(j=>{if(j.type==='Fixed'&&!j.tail)line([[300,290],[j.x,j.y]],C.line,22)});
+  // body
+  const sk=(k,c)=>fill(BODY_V1.skin[k].map(p=>ap(s.part[k],p)),c);
+  line(BACK.map(p=>ap(s.Mb,p)),C.cush,38);
+  for(const k of ['thigh','shank','foot','pelvis','torso','head'])sk(k,C.body);
+  fill(SEAT.map(p=>ap(s.Ms,p)),C.cush);
+  for(const k of ['upperArm','forearm','hand'])sk(k,C.arm);
+  if(bones)for(const k in BODY_V1.bones){const b=BODY_V1.bones[k];path(b.pts.map(p=>ap(s.part[b.part],p)),true);ctx.globalAlpha=k==='ribs'?.15:.6;ctx.fillStyle=C.paper;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=C.mut;ctx.lineWidth=.8;ctx.stroke()}
+  // paths every joint and the eye will take
+  trace(l=>sitter(l).eye,C.spring);m.joints.forEach((j,i)=>{if(j.type!=='Fixed')trace(l=>at(sol,l)[i],C.hot)});
+  // plates: three joints all tied together can't change shape
+  const tie=new Set(m.rods.filter(r=>r.part!=='spring').flatMap(r=>[r.a+'-'+r.b,r.b+'-'+r.a])),n=m.joints.length;
+  ctx.globalAlpha=.13;for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)if(tie.has(a+'-'+b))for(let c=b+1;c<n;c++)if(tie.has(a+'-'+c)&&tie.has(b+'-'+c))fill([P[a],P[b],P[c]],C.ink);ctx.globalAlpha=1;
+  // the tail: what you see is the bone, what works is its rods
+  m.joints.forEach((j,i)=>{if(!j.tail)return;const a=s.coccyx,b=P[i],mid=[(a[0]+b[0])/2+(b[1]-a[1])*.28,(a[1]+b[1])/2-(b[0]-a[0])*.28],pts=[];
+    for(let t=0;t<=1.001;t+=.05)pts.push([0,1].map(k=>(1-t)**2*a[k]+2*t*(1-t)*mid[k]+t*t*b[k]));
+    for(let t=0;t<pts.length-1;t++)line([pts[t],pts[t+1]],C.tail,34-22*t/pts.length)});
+  const slim=Math.max(.55,Math.min(1,view.z*2));
+  m.rods.forEach((r,i)=>{const a=P[r.a],b=P[r.b],hot=sel&&sel.rod===i;
+    if(r.part==='spring'){const A=S(a),B=S(b),dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1;ctx.beginPath();ctx.moveTo(...A);for(let t=1;t<14;t++){const o=t===1||t===13?0:t%2?7:-7;ctx.lineTo(A[0]+dx*t/14-dy/L*o,A[1]+dy*t/14+dx/L*o)}ctx.lineTo(...B);ctx.strokeStyle=hot?C.hot:C.spring;ctx.lineWidth=3;ctx.stroke();return}
+    line([a,b],C.ink,13*slim,true);line([a,b],hot?C.hot:r.part==='seat'?'#e8c05a':r.part==='back'?'#9fc4ae':'#d9d7ca',8*slim,true)});
+  if(drag&&drag.to){line([P[drag.from]||drag.start,drag.to],C.hot,5,true)}
+  m.joints.forEach((j,i)=>{const q=S(P[i]),r=(sel&&sel.joint===i?12:9)*Math.max(.8,slim);ctx.strokeStyle=C.ink;ctx.lineWidth=2;
+    if(j.type==='Fixed'){ctx.beginPath();ctx.moveTo(q[0]-r*1.6,q[1]+r*1.7);ctx.lineTo(q[0],q[1]-r*.6);ctx.lineTo(q[0]+r*1.6,q[1]+r*1.7);ctx.closePath();ctx.fillStyle=C.ink;ctx.fill()}
+    if(j.type==='Slider'){ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(q[0]-46,q[1]);ctx.lineTo(q[0]+46,q[1]);ctx.stroke();ctx.setLineDash([])}
+    ctx.beginPath();ctx.arc(q[0],q[1],r,0,7);ctx.fillStyle=sel&&sel.joint===i?C.hot:sol.loose&&sol.loose[i]?'#f0b7a6':'#fbf9ec';ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(q[0],q[1],r*.36,0,7);ctx.fillStyle=C.ink;ctx.fill()});
+}
+// ---------- menus ----------
+function shut(){sel=null;$('ring').hidden=$('rodbar').hidden=true;draw()}
+function btn(box,t,on,fn,cls){const b=document.createElement('button');b.textContent=t;if(on)b.classList.add('on');if(cls)b.classList.add(cls);b.onclick=fn;box.append(b);return b}
+function jointMenu(i){
+  shut();sel={joint:i};const q=S(at(sol,lean)[i]),R=$('ring');R.replaceChildren();R.hidden=false;
+  R.style.left=Math.max(128,Math.min(W-128,q[0]))+'px';R.style.top=Math.max(92,Math.min(H-92,q[1]))+'px';
+  ['Hinge','Fixed','Slider','Delete'].forEach((t,k)=>{const b=btn(R,t,m.joints[i].type===t,()=>{keep();if(t==='Delete')dropJoint(i);else{m.joints[i].type=t;if(t!=='Fixed')delete m.joints[i].tail}edited()},t==='Delete'?'del':'');
+    b.style.left=[0,84,0,-84][k]+'px';b.style.top=[-66,0,66,0][k]+'px'});
+  R.style.pointerEvents='none';setTimeout(()=>R.style.pointerEvents='',150);draw();
+}
+function rodMenu(i){
+  shut();sel={rod:i};const r=m.rods[i],R=$('rodbar');R.replaceChildren();R.hidden=false;
+  for(const[t,p]of[['Rod','rod'],['Seat','seat'],['Back','back'],['Spring','spring']])btn(R,t,r.part===p,()=>{keep();if(p==='seat'||p==='back')m.rods.forEach(x=>{if(x.part===p)x.part='rod'});r.part=p;if(p==='spring')r.k??=8;else delete r.k;edited(false);rodMenu(i)});
+  if(r.part==='spring'){const num=document.createElement('input'),sl=document.createElement('input');num.type='number';sl.type='range';for(const e of[num,sl]){e.min=0;e.max=40;e.step=1;e.value=r.k;e.setAttribute('aria-label','Spring strength, N per mm')}
+    const set=v=>{if(v===''||!Number.isFinite(+v))return;r.k=Math.max(0,Math.min(40,+v));num.value=sl.value=r.k;changed()};let once=false;const first=()=>{if(!once){keep();once=true}};
+    num.oninput=()=>{first();set(num.value)};sl.oninput=()=>{first();set(sl.value)};btn(R,'−',0,()=>{first();set(r.k-1)},'round');R.append(sl);btn(R,'+',0,()=>{first();set(r.k+1)},'round');R.append(num,'N/mm')}
+  btn(R,'Delete',0,()=>{keep();m.rods.splice(i,1);tidy();edited()},'del');btn(R,'Done',0,shut);draw();
+}
+function dropJoint(i){m.joints.splice(i,1);m.rods=m.rods.filter(r=>r.a!==i&&r.b!==i).map(r=>({...r,a:r.a>i?r.a-1:r.a,b:r.b>i?r.b-1:r.b}));tidy()}
+function tidy(){for(let i=m.joints.length-1;i>=0;i--)if(m.joints[i].type!=='Fixed'&&!m.rods.some(r=>r.a===i||r.b===i)){m.joints.splice(i,1);m.rods.forEach(r=>{if(r.a>i)r.a--;if(r.b>i)r.b--})}}
+function edited(close_=true){const c=CHAIRS.find(c=>c.name===m.name);if(c){m.name='My chair';delete m.say}changed();if(close_)shut()}
+// ---------- pointer ----------
+const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function nearJoint(q,skip=-1,r=26){let b=r,i=-1;at(sol,lean).forEach((p,k)=>{const s=S(p),d=Math.hypot(s[0]-q[0],s[1]-q[1]);if(k!==skip&&d<b){b=d;i=k}});return i}
+function nearRod(q){const P=at(sol,lean);let b=16,i=-1;m.rods.forEach((r,k)=>{const A=S(P[r.a]),B=S(P[r.b]),dx=B[0]-A[0],dy=B[1]-A[1],t=Math.max(0,Math.min(1,((q[0]-A[0])*dx+(q[1]-A[1])*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(A[0]+dx*t-q[0],A[1]+dy*t-q[1]);if(d<b){b=d;i=k}});return i}
+function toRest(){stop();if(lean){lean=0;read();draw()}}
+cv.onpointerdown=e=>{if(drag)return;const q=pos(e);if(sel){shut()}let i=nearJoint(q);drag={id:e.pointerId,q,i,rod:i<0?nearRod(q):-1,moved:false};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const q=pos(e);
+  if(!drag.moved){if(Math.hypot(q[0]-drag.q[0],q[1]-drag.q[1])<6)return;drag.moved=true;
+    if(tool==='draw'){toRest();const s=drag.i;drag.from=s;drag.start=Wd(drag.q)}
+    else if(drag.i>=0){if(m.joints[drag.i].type!=='Fixed')toRest();else stop();keep();drag.live=true}}
+  const w=Wd(q).map(Math.round);
+  if(tool==='draw'){drag.to=w;const k=nearJoint(q,drag.from);if(k>=0)drag.to=at(sol,lean)[k];draw()}
+  else if(drag.live){m.joints[drag.i].x=w[0];m.joints[drag.i].y=Math.max(0,w[1]);edited(false)}};
+function up(e){if(!drag||drag.id!==e.pointerId)return;const d=drag,q=pos(e);drag=null;
+  if(!d.moved){if(d.i>=0)jointMenu(d.i);else if(d.rod>=0)rodMenu(d.rod);return}
+  if(tool==='draw'&&d.to&&e.type!=='pointercancel'){const before=copy(m);let a=d.from,b=nearJoint(q,d.from);
+    if(a<0){m.joints.push({x:Math.round(d.start[0]),y:Math.max(0,Math.round(d.start[1])),type:'Hinge'});a=m.joints.length-1}
+    if(b<0){const w=Wd(q);m.joints.push({x:Math.round(w[0]),y:Math.max(0,Math.round(w[1])),type:'Hinge'});b=m.joints.length-1}
+    if(a===b||m.rods.some(r=>r.a===a&&r.b===b||r.a===b&&r.b===a)){m=before}else{past.push(before);m.rods.push({a,b,part:'rod'});edited();return}}
+  draw()}
+cv.onpointerup=cv.onpointercancel=up;
+// ---------- buttons ----------
+function setLean(v){if(v===''||!Number.isFinite(+v))return;lean=Math.max(0,Math.min(sol.travel,+v));read();draw()}
+function stop(){cancelAnimationFrame(raf);raf=0;$('play').textContent='▶ Lean'}
+$('play').onclick=()=>{if(raf)return stop();shut();$('play').textContent='❚❚ Stop';const t0=performance.now()-Math.acos(1-2*lean/(sol.travel||1))/Math.PI*2000;
+  const go=t=>{lean=sol.travel*(.5-.5*Math.cos((t-t0)/2000*Math.PI));$('lean').value=lean;$('leanN').value=lean.toFixed(1);draw();raf=requestAnimationFrame(go)};raf=requestAnimationFrame(go)};
+$('lean').oninput=e=>{stop();shut();setLean(e.target.value)};$('leanN').onchange=e=>{stop();shut();setLean(e.target.value)};
+$('less').onclick=()=>{stop();setLean(Math.round(lean)-1)};$('more').onclick=()=>{stop();setLean(Math.round(lean)+1)};
+$('move').onclick=()=>{tool='move';shut();read()};$('draw').onclick=()=>{tool='draw';shut();read()};
+$('bones').onclick=()=>{bones=!bones;read();draw()};$('zoom').onclick=()=>{close=!close;shut();fit();read();draw()};
+$('undo').onclick=()=>{if(past.length){m=past.pop();changed();shut()}};
+$('tail').onclick=()=>{const s=partOf(m,'seat');if(!s)return changed();keep();toRest();m.joints.push({x:0,y:90,type:'Fixed',tail:true});const i=m.joints.length-1;m.rods.push({a:i,b:s.a,part:'rod'},{a:i,b:s.b,part:'rod'});edited()};
+$('pick').innerHTML='<option value="" disabled>My chair</option>'+CHAIRS.map((c,i)=>'<option value="'+i+'">'+c.name+'</option>').join('');
+$('pick').onchange=e=>{stop();keep();m=copy(CHAIRS[e.target.value]);lean=0;changed();shut()};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(toDobble(m,sol))],{type:'application/json'}));a.download=(m.name||'chair').replace(/[^\w -]/g,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
+$('open').onclick=()=>$('file').click();
+async function load(f){try{if(f.size>1e6)throw 0;const n=readMachine(JSON.parse(await f.text()));stop();keep();m=n;lean=0;changed();shut()}catch{alert('That file is not a chair saved here.')}}
+$('file').onchange=e=>{if(e.target.files[0])load(e.target.files[0]);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files[0])load(e.dataTransfer.files[0])});
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('undo').click()}if(e.key==='Escape')shut()});
+try{const s=localStorage.getItem(KEY);if(s)m=Object.assign(readMachine({tilt:JSON.parse(s)}),{say:(CHAIRS.find(c=>c.name===JSON.parse(s).name)||{}).say})}catch{}
+new ResizeObserver(()=>{const r=$('stage').getBoundingClientRect();W=r.width;H=r.height;D=devicePixelRatio||1;cv.width=W*D;cv.height=H*D;fit();shut()}).observe($('stage'));
+sol=solve(m,MAX);changed();
+</script></body></html>
