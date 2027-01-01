@@ -1,7 +1,4 @@
-// The paint family: one list for the Web Experiments panel, and later the Werk post. Made 2027-01-01.
-// ALL WORDS HERE ARE PLACEHOLDERS BY CLAUDE, the family name too. Steve rewrites them and cuts pieces.
-// Order here = order on the page. To cut a piece: delete its line, then run build.py (remakes the combined clip and the copies).
-// url = folder in here to open (none = clip only). clip = media/<clip>.mp4 with a .jpg still. from = how it came about.
+// The paint pieces: names, words, clips and where each opens. Order here = order in the panel.
 window.PAINT_SET = {
   name: 'Paint experiments (WIP)',
   line: 'Thick paint for web pages, tried six ways over two days.',
