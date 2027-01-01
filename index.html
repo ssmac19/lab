@@ -9,35 +9,11 @@
 <link rel="apple-touch-icon" href="https://media.smacadams.com/brand/apple-touch-icon.png">
 <meta property="og:title" content="web experiments — smacadams">
 <meta property="og:image" content="https://media.smacadams.com/brand/og.png">
+<link rel="stylesheet" href="gallery/site.css">
+<link rel="stylesheet" href="gallery/gallery.css">
 <style>
-  *{box-sizing:border-box}
-  html,body{margin:0;background:#111;color:#fff;font-family:system-ui,sans-serif}
-  a{color:inherit}
-  button{font:inherit;color:inherit}
-
-  /* ---------- grid (home: no # in the URL) ---------- */
-  #home{min-height:100vh;min-height:100dvh;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
-  #home header{display:flex;align-items:flex-end;gap:16px;max-width:1200px;margin:0 auto 20px}
-  #home h1{margin:0;font:900 clamp(34px,7vw,72px)/.88 system-ui,sans-serif;letter-spacing:-.05em}
-  .sm{margin-left:auto;flex:none;text-decoration:none;font:800 13px system-ui;border:2px solid #fff;border-radius:999px;padding:7px 13px;white-space:nowrap}
-  .sm:hover{background:#fff;color:#111}
-  #grid{max-width:1200px;margin:0 auto;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
-  .card{position:relative;display:block;text-decoration:none;border-radius:14px;overflow:hidden;background:#222;aspect-ratio:11/10;
-    outline:3px solid transparent;outline-offset:-3px;transition:transform .15s,outline-color .15s}
-  .card:hover,.card:focus-visible{transform:translateY(-3px);outline-color:#fff}
-  .card img,.card video{width:100%;height:100%;object-fit:cover;display:block}
-  .card span{position:absolute;inset:auto 0 0 0;padding:28px 12px 10px;font:800 15px/1.15 system-ui;background:linear-gradient(transparent,rgba(0,0,0,.75))}
-  .card small{display:block;font:12px monospace;margin-top:3px}
-  .card[href="#htop2d"] img{object-position:50% 50%;transform:translateY(-4%) scale(1.03)}
-  .card b{position:absolute;top:8px;left:8px;padding:3px 6px;background:#7cff4f;color:#111;border-radius:5px;font-size:10px}
-  @media (max-width:520px){
-    #home{padding-left:10px;padding-right:10px}
-    #grid{grid-template-columns:1fr 1fr;gap:8px}
-    .card span{font-size:13px;padding:22px 8px 7px}
-  }
-
   /* ---------- one experiment (#id) ---------- */
-  #view{position:fixed;inset:0;display:none;flex-direction:column;background:#111}
+  #view{z-index:10;font:400 16px system-ui,sans-serif;position:fixed;inset:0;display:none;flex-direction:column;background:#111}
   body.open #view{display:flex} body.open #home{display:none}
   #bar{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px;padding-top:max(6px,env(safe-area-inset-top));background:#fff;color:#111;border-bottom:2px solid #111}
   #bar button,#bar a{flex:none;height:34px;min-width:34px;padding:0 11px;border:2px solid #111;border-radius:10px;background:#fff;
@@ -68,10 +44,13 @@
 </style>
 </head>
 <body>
-<main id="home">
-  <header><h1>web<br>experiments</h1><a class="sm" href="https://smacadams.com/">← smacadams.com</a></header>
-  <div id="grid"></div>
-</main>
+<div id="home">
+  <header class="site">
+    <a class="name" href="https://smacadams.com/">STEVEMACADAMS</a>
+    <nav aria-label="Site"><a href="https://smacadams.com/werk/">WERK</a><a class="here" aria-current="page" href="./"><span class="long">WEB EXPERIMENTS</span><span class="short">EXPERIMENTS</span></a><a href="https://robotsketchbook.smacadams.com/">SKETCHBOOK</a></nav>
+  </header>
+  <main id="page"></main>
+</div>
 
 <div id="view">
   <nav id="bar">
@@ -92,36 +71,28 @@
 
 <!-- Fresh copy of the list on every visit, so new experiments show right after a push. -->
 <script>document.write('<script src="experiments.js?t=' + Date.now() + '"><\/script>');</script>
+<script src="gallery/gallery-data.js"></script>
+<script src="gallery/gallery.js"></script>
 <script>
 (() => {
   // Shell: you shouldn't need to touch this. Add experiments in experiments.js.
-  const $ = (id) => document.getElementById(id);
+  const $ = (id) => document.getElementById(id), nameOf = (e) => Gallery.name(e.id) || e.title;
   const list = window.EXPERIMENTS.slice().reverse();   // newest first
   const frame = $('frame'), stage = $('stage'), body = document.body;
 
-  // ---- grid ----
-  for (const e of list) {
-    const a = document.createElement('a');
-    a.className = 'card'; a.href = '#' + e.id; a.title = `${e.title} ${e.version || ''}`;
-    const t = e.thumb || '';
-    a.innerHTML = (/\.(mp4|webm)$/i.test(t) ? `<video src="${t}" muted loop playsinline autoplay></video>`
-      : t ? `<img src="${t}" alt="" loading="lazy">` : '') +
-      (e.isNew ? '<b>NEW</b>' : '') + `<span>${e.title}${e.version ? '<small>'+e.version+'</small>' : ''}</span>`;
-    $('grid').appendChild(a);
-  }
-
-  // ---- show one experiment, or the grid ----
+  // ---- show one experiment (#id), or the wall (nothing, or #about-id) ----
   const tabIcon = document.querySelector('link[rel="icon"]'), homeIcon = tabIcon.href;
   let cur = -1;
   const show = (id) => {
     cur = list.findIndex((x) => x.id === id);
     const e = list[cur];
+    if (e) Gallery.hide();
     body.classList.toggle('open', !!e);
     tabIcon.href = e?.icon || homeIcon;
-    if (!e) { frame.removeAttribute('src'); document.title = 'web experiments — smacadams'; return; }  // stop heavy pages
+    if (!e) { frame.removeAttribute('src'); document.title = 'web experiments — smacadams'; Gallery.show(id.startsWith('about-') ? id.slice(6) : ''); return; }  // stop heavy pages
     if (frame.getAttribute('src') !== e.url) frame.src = e.url;
-    $('title').innerHTML = `<span>${e.title}</span>${e.version ? `<small>${e.version}</small>` : ''}`;
-    document.title = `${e.title} — web experiments`;
+    $('title').innerHTML = `<span>${nameOf(e)}</span>${e.version ? `<small>${e.version}</small>` : ''}`;
+    document.title = `${nameOf(e)} — web experiments`;
   };
   const go = (step) => { if (cur < 0) return; location.hash = list[(cur + step + list.length) % list.length].id; };
   $('prev').onclick = () => go(-1);

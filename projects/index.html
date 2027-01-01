@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>projects in progress — smacadams</title>
+<meta name="description" content="Projects Steve MacAdams is working on.">
+<link rel="icon" href="https://media.smacadams.com/brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../gallery/site.css">
+<style>
+section { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.6rem; align-items: center; min-height: 88vh; padding: 1.5rem var(--edge); border-bottom: 1px solid #333; }
+video { display: block; width: 100%; max-height: 76vh; object-fit: contain; background: #000; }
+h1 { font-weight: 900; font-size: clamp(1.9rem, 3.6vw, 3.2rem); line-height: 1.08; letter-spacing: -.03em; }
+p { margin-top: .8rem; font-size: 1.15rem; line-height: 1.4; max-width: 34em; }
+@media (max-width: 719px) { section { grid-template-columns: minmax(0, 1fr); align-content: center; } }
+</style>
+</head>
+<body>
+<header class="site">
+  <a class="name" href="https://smacadams.com/">STEVEMACADAMS</a>
+  <nav aria-label="Site"><a href="https://smacadams.com/werk/">WERK</a><a href="../"><span class="long">WEB EXPERIMENTS</span><span class="short">EXPERIMENTS</span></a><a href="https://robotsketchbook.smacadams.com/">SKETCHBOOK</a></nav>
+</header>
+<main>
+  <section id="colon">
+    <video muted loop playsinline autoplay poster="colon.jpg" src="https://media.smacadams.com/coloncard720_t1m11.mp4"></video>
+    <div><h1>QBC Colon For Men</h1><p>Film project. It is being remixed for ComfyUI experiments. New work will be added here.</p></div>
+  </section>
+  <section id="tod">
+    <video muted loop playsinline autoplay poster="tod.jpg" src="https://media.smacadams.com/todcard720_t1m11.mp4"></video>
+    <div><h1>Tod's Talkin</h1><p>Film project. It will be remixed for ComfyUI experiments. New work will be added here.</p></div>
+  </section>
+</main>
+<script>if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('video').forEach(v => { v.autoplay = false; v.pause(); });</script>
+</body>
+</html>

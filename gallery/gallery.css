@@ -1,0 +1,52 @@
+/* The gallery wall in three tiers. Colours and the bar come from site.css */
+#page { padding: 0 var(--edge) 4rem; }
+section.tier { padding-top: 1.4rem; }
+.head { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .9rem; margin-bottom: .7rem; }
+.head h2 { font-weight: 900; font-size: 1.5rem; letter-spacing: -.02em; }
+.head p { color: var(--dim); }
+.two .head h2 { font-size: 1.2rem; } .three .head h2 { font-size: 1.05rem; color: var(--dim); }
+
+.head .sift { margin-left: auto; padding: .5rem 0; background: none; border: 0; color: var(--dim); }
+.sift:hover, .sift[aria-expanded=true] { color: var(--white); }
+.kinds { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin-bottom: .7rem; }
+.kinds button { padding: .45rem 0; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); }
+.kinds button[aria-pressed=true] { color: var(--white); border-color: var(--mint); }
+
+.row { display: flex; gap: 8px; margin-bottom: .8rem; }
+.tool { min-width: 0; padding: 0; background: none; border: 0; text-align: left; line-height: 1.2; }
+.tool .pic { display: block; width: 100%; overflow: hidden; background: var(--hold); }
+.tool img, .tool video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tool .no { display: grid; place-items: center; height: 100%; padding: .3rem; text-align: center; color: var(--dim); }
+.tool .label { display: block; padding-top: .3rem; overflow: hidden; text-overflow: ellipsis; }
+.two .label, .three .label { font-size: .85rem; color: var(--dim); }
+.tool:hover .label, .tool[aria-expanded=true] .label { color: var(--mint); }
+.tool[aria-expanded=true] .pic { outline: 3px solid var(--mint); outline-offset: -3px; }
+.three .pic { filter: grayscale(1); opacity: .42; transition: opacity .2s, filter .2s; }
+.three .tool:hover .pic, .three .tool:focus-visible .pic, .three .tool[aria-expanded=true] .pic { filter: none; opacity: 1; }
+.none { color: var(--dim); padding: .5rem 0 1rem; }
+
+.panel { position: relative; margin: 0 0 1.2rem; padding: 1.1rem; background: #161616; }
+.panel .x { position: absolute; z-index: 2; top: 0; right: 0; width: 2.9rem; height: 2.9rem; background: var(--white); color: var(--black); border: 0; font-size: 1.6rem; line-height: 1; }
+.top { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.6rem; }
+.show { position: relative; height: min(56vh, 30rem); background: var(--black); }
+.show img, .show video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.show iframe { width: 100%; height: 100%; border: 0; background: var(--black); }
+.words h3 { padding-right: 2.6rem; font-weight: 900; font-size: 2.2rem; line-height: 1.05; letter-spacing: -.03em; }
+.words p { margin-top: .6rem; font-size: 1.1rem; line-height: 1.35; max-width: 48ch; }
+.go { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.1rem 0; }
+.go a, .go button { padding: .6rem 1rem; border: 2px solid var(--mint); background: var(--mint); color: var(--black); font-weight: 900; text-decoration: none; }
+.go .plain { background: none; color: var(--mint); }
+.words h4 { margin: 1rem 0 .3rem; color: var(--dim); font-size: 1rem; }
+.words ol { padding-left: 1.2rem; line-height: 1.4; } .words li { margin-bottom: .2rem; }
+.more { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 8px; margin-top: 1.1rem; }
+.more img, .more video { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; background: var(--black); }
+
+@media (max-width: 719px) {
+  .top { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .show { height: 62vw; } .show.playing { height: 74vh; }
+  .panel { margin-inline: calc(-1 * var(--edge)); padding: .8rem var(--edge) 1.2rem; }
+  .words h3 { font-size: 1.8rem; padding-right: 0; }
+  .tool .label { font-size: .9rem; } .two .label, .three .label { font-size: .78rem; }
+  .more { grid-template-columns: 1fr 1fr; }
+}
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
