@@ -10,7 +10,7 @@
 <meta property="og:title" content="web experiments — smacadams">
 <meta property="og:image" content="https://media.smacadams.com/brand/og.png">
 <link rel="stylesheet" href="gallery/site.css">
-<link rel="stylesheet" href="gallery/gallery.css?v=18">
+<link rel="stylesheet" href="gallery/gallery.css?v=19">
 <style>
   /* ---------- one experiment (#id) ---------- */
   #view{z-index:10;font:400 16px system-ui,sans-serif;position:fixed;inset:0;display:none;flex-direction:column;background:#111}
@@ -34,13 +34,9 @@
   #tab{display:none;position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:3;border:2px solid #111;border-top:0;border-radius:0 0 12px 12px;
     background:#fff;color:#111;padding:3px 12px 5px;font:900 11px system-ui;cursor:pointer;opacity:.85;box-shadow:0 2px 8px rgba(0,0,0,.35)}
   body.min #bar{display:none} body.min #tab{display:block}
-  /* full screen: hold to exit, so a scribbling kid can't leave by accident (Esc still works) */
-  #exit{display:none;position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:4;border:2px solid #fff;border-radius:20px;overflow:hidden;
-    background:rgba(17,17,17,.85);color:#fff;padding:7px 14px;font:800 13px system-ui;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .4s}
-  #exit i{position:absolute;inset:0;width:0;background:#ff5a36;z-index:-1}
-  #exit.dim{opacity:.4}#exit:hover{opacity:1}
-  #stage:fullscreen #exit,#stage:-webkit-full-screen #exit{display:block}
-  #stage:fullscreen #tab,#stage:-webkit-full-screen #tab{display:none!important}
+  #stage.fill{position:fixed;inset:0;z-index:50}
+  #stage:fullscreen #tab,#stage.fill #tab{display:none!important}
+  #stage:-webkit-full-screen #tab{display:none!important}
 </style>
 </head>
 <body>
@@ -58,22 +54,21 @@
     <div id="title"></div>
     <button id="prev" title="Previous (newer)" aria-label="Previous">&#8249;</button>
     <button id="next" title="Next (older)" aria-label="Next">&#8250;</button>
-    <button id="full" title="Full screen (exit: hold the Exit button, or Esc)" aria-label="Full screen">&#x26F6;</button>
+    <button id="full" title="Full screen (exit: hold the Exit button, or Esc)" aria-label="Full screen">&#x26F6;<span class="wide">&nbsp;Full screen</span></button>
     <button id="hide" title="Hide this bar" aria-label="Hide bar">&#9652;<span class="wide">&nbsp;Hide</span></button>
     <a href="https://smacadams.com/" title="smacadams.com" aria-label="smacadams.com"><span class="wide">smacadams.com</span><span class="short">S</span></a>
   </nav>
   <div id="stage">
     <iframe id="frame" title="experiment" allow="fullscreen; clipboard-write"></iframe>
     <button id="tab" aria-label="Show bar">web experiments &#9662;</button>
-    <button id="exit"><i></i>&#10005; Hold to exit full screen</button>
   </div>
 </div>
 
 <!-- Fresh copy of the list on every visit, so new experiments show right after a push. -->
 <script>document.write('<script src="experiments.js?t=' + Date.now() + '"><\/script>');</script>
-<script src="paint/set.js?v=18"></script>
-<script src="gallery/gallery-data.js?v=18"></script>
-<script src="gallery/gallery.js?v=18"></script>
+<script src="paint/set.js?v=19"></script>
+<script src="gallery/gallery-data.js?v=19"></script>
+<script src="gallery/gallery.js?v=19"></script>
 <script>
 (() => {
   // Shell: you shouldn't need to touch this. Add experiments in experiments.js.
@@ -113,22 +108,8 @@
   $('tab').onclick = () => setMin(false);
   $('hide').onclick = () => setMin(true);
 
-  // ---- full screen (hidden where unsupported, e.g. iPhone Safari) ----
-  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-  if (!(stage.requestFullscreen || stage.webkitRequestFullscreen)) $('full').style.display = 'none';
-  $('full').onclick = () => { try { const r = (stage.requestFullscreen || stage.webkitRequestFullscreen).call(stage); if (r && r.catch) r.catch(() => setMin(true)); } catch (e) { setMin(true); } };
-  const leave = () => (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-  let dimT = 0;
-  const onFs = () => { const ex = $('exit'); ex.classList.remove('dim'); clearTimeout(dimT); if (fsEl()) dimT = setTimeout(() => ex.classList.add('dim'), 3000); };
-  document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
-  { // hold the exit button ~1.2 s
-    const ex = $('exit'), fill = ex.firstElementChild; let t0 = 0, raf = 0;
-    const tick = () => { const k = Math.min(1, (performance.now() - t0) / 1200); fill.style.width = k * 100 + '%'; if (k >= 1) { stop(); leave(); } else raf = requestAnimationFrame(tick); };
-    const stop = () => { cancelAnimationFrame(raf); fill.style.width = '0'; t0 = 0; };
-    ex.addEventListener('pointerdown', (e) => { e.preventDefault(); ex.classList.remove('dim'); t0 = performance.now(); try { ex.setPointerCapture(e.pointerId); } catch (_) {} tick(); });
-    ex.addEventListener('pointerup', stop); ex.addEventListener('pointercancel', stop); ex.addEventListener('lostpointercapture', stop);
-    ex.addEventListener('contextmenu', (e) => e.preventDefault());
-  }
+  // ---- full screen: shared with the play box (Full in gallery/gallery.js) ----
+  $('full').onclick = () => Gallery.full.on(stage);
 
   // ---- pen/touch-safe drawing inside same-site experiments: no page scroll/bounce, drag-and-drop,
   //      long-press menu or text selection on canvases. Pages on media.smacadams.com are left as they are.

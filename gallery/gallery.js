@@ -1,11 +1,35 @@
 // The gallery wall. Which tools exist comes from experiments.js, words and pictures from gallery-data.js.
 // Addresses: #fractal opens the tool (index.html does that), #about-fractal opens its panel here.
 window.Gallery = (() => {
+// Full screen, the same for the play box and a launched tool. Where the browser has none (iPhone) or refuses, the box fills the window. Out: hold the button, or Esc.
+const Full = (() => {
+  const real = () => document.fullscreenElement || document.webkitFullscreenElement, root = document.documentElement;
+  let filled = null, dim = 0;
+  const off = () => { if (filled) { filled.classList.remove('fill'); filled = null; root.classList.remove('filled'); } if (real()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); };
+  const esc = e => { if (e.key === 'Escape' && (filled || real())) { e.stopImmediatePropagation(); off(); } };      // Esc leaves full screen only, it does not also close the panel
+  const fill = box => { filled = box; box.classList.add('fill'); };
+  function button(box) {      // held for ~1.2 s, so a scribbling kid can't leave by accident
+    const b = document.createElement('button'), bar = document.createElement('i'); let t0 = 0, raf = 0; b.type = 'button'; b.className = 'fsx'; b.append(bar, '\u2715 Hold to exit full screen');
+    const stop = () => { cancelAnimationFrame(raf); bar.style.width = '0'; t0 = 0; }, tick = () => { const k = Math.min(1, (performance.now() - t0) / 1200); bar.style.width = k * 100 + '%'; if (k >= 1) { stop(); off(); } else raf = requestAnimationFrame(tick); };
+    b.onpointerdown = e => { e.preventDefault(); b.classList.remove('dim'); t0 = performance.now(); try { b.setPointerCapture(e.pointerId); } catch (_) {} tick(); };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = stop; b.oncontextmenu = e => e.preventDefault(); b.onclick = e => { if (!e.detail) off(); };      // detail 0 = pressed with a key
+    box.append(b); return b;
+  }
+  addEventListener('keydown', esc, true);
+  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { if (!real() && !filled) root.classList.remove('filled'); });
+  return { off, is: box => box === filled || box === real(), on(box) {
+    try { box.querySelector('iframe').contentWindow.addEventListener('keydown', esc, true); } catch (e) { /* other site */ }
+    const b = box.querySelector(':scope > .fsx') || button(box); b.classList.remove('dim'); clearTimeout(dim); dim = setTimeout(() => b.classList.add('dim'), 3000);
+    root.classList.add('filled'); const ask = box.requestFullscreen || box.webkitRequestFullscreen; if (!ask) return fill(box);
+    try { ask.call(box)?.catch(() => fill(box)); } catch (e) { fill(box); }
+  } };
+})();
 // a tool with a set: its name, line and pieces come from that set's own list (paint/set.js)
 const PIECES = window.WORDS.filter(t => t.set && window[t.set]).flatMap(t => { const S = window[t.set], dir = window.EXPERIMENTS.find(e => e.id === t.id)?.url; Object.assign(t, { name: S.name, say: S.line }); return S.pieces.map(p => ({ ...p, say: p.line, in: t.id, piece: true, url: p.url && dir + p.url, clip: dir + 'media/' + p.clip + '.mp4' })); });
 const words = Object.fromEntries(window.WORDS.map(t => [t.id, t])), clean = { kind: '', say: 'No description yet.', how: [], gives: [], ratio: 1.1, more: [], tier: 2 };
 const EXP = window.EXPERIMENTS, EACH = [...EXP].reverse().filter(e => !words[e.id]).map(e => ({ ...clean, id: e.id, name: e.title, thumb: e.thumb, own: true }))
   .concat([...window.WORDS, ...PIECES].filter(t => EXP.some(e => e.id === t.id || e.id === t.in))), by = Object.fromEntries(EACH.map(t => [t.id, t])), url = Object.fromEntries([...EXP, ...window.WORDS.filter(t => t.url), ...PIECES].map(e => [e.id, e.url]));
+const VER = Object.fromEntries(EXP.map(e => [e.id, e.version])), version = t => VER[t.id] || t.mode && VER[t.in];      // one place to change it: experiments.js
 const TOOLS = EACH.filter(t => !by[t.in]), set = t => [t, ...EACH.filter(k => k.in === t.id && !k.piece)];      // set = the tools behind one thumb
 // Placeholder names, dry on purpose. Change them here.
 const TIERS = [
@@ -44,8 +68,14 @@ function more(t) {
 const page = document.getElementById('page');
 let open = null, pick = null, sift = false, kind = '', unfolded = false;
 
+// the strip on top of a playing box: same parts as the bar of a launched tool
+function playbar(name, ver, show, extra) {
+  const bar = el('div', 'nowbar'), title = el('b'), f = btn('\u26f6 Full screen', () => Full.on(show)); title.append(el('span', '', name)); if (ver) title.append(el('small', '', ver));
+  f.title = 'Full screen (exit: hold the Exit button, or Esc)'; bar.append(title, f); if (extra) bar.append(extra); return bar;
+}
+
 function draw() {
-  watch.disconnect(); page.replaceChildren();
+  Full.off(); watch.disconnect(); page.replaceChildren();
   const W = page.clientWidth - parseFloat(getComputedStyle(page).paddingLeft) * 2, phone = innerWidth < 720;
   TIERS.forEach((T, n) => {
     const box = el('section', 'tier ' + T.cls), head = el('div', 'head'); head.append(el('h2', '', T.name), el('p', '', T.line)); box.append(head);
@@ -86,12 +116,12 @@ function tile(t) {
 // The play box. A page with a height of its own gets a box that tall, and the box follows it. A tool that fills whatever window it gets has no height of its own:
 // it always asks for a bit more than the box, so that one gets a good fixed size instead.
 // scrolls: a page that is made to be scrolled. Its box stays lower than the screen, so there is always some of this page left to scroll by.
-function fitBox(show, f, min = 0, scrolls = false) {
+function fitBox(show, f, min = 0, scrolls = false) {      // while the box is full screen it keeps the height it had
   let h = 0, timer = 0, wide = 0;
   const set = v => { h = Math.min(4000, Math.round(v)); show.style.height = h + 'px'; }, base = () => scrolls ? Math.max(320, innerHeight * (innerWidth < 720 ? .6 : .75)) : innerWidth < 720 ? innerHeight * .8 : Math.max(min, 600, Math.min(900, innerHeight * .84));
   const need = () => { const d = f.contentDocument; return Math.max(d.documentElement.scrollHeight, d.body.scrollHeight); };
   const fit = () => {
-    if (!f.isConnected) return stop(); if (scrolls) return set(base()); if (!f.contentDocument?.body) return;
+    if (!f.isConnected) return stop(); if (Full.is(show)) return; if (scrolls) return set(base()); if (!f.contentDocument?.body) return;
     const y = scrollY; set(base()); let over = need() - h, last = Infinity, stuck = 0;
     for (let i = 0; i < 40 && over > 1 && stuck < 6; i++) { if (over > last * .9) stuck++; last = over; set(h + over); over = need() - h; }      // stuck = it asks for the same bit more every time
     if (over > 1) { set(base()); if (over < 25) f.contentDocument.documentElement.style.overflow = 'hidden'; }
@@ -104,12 +134,12 @@ function fitBox(show, f, min = 0, scrolls = false) {
 }
 // Several pieces in one panel: all thumbs together where others have one big picture, in order. The picked one has its words beside them; Play puts it in the box, only that one is loaded.
 function pieces(t, p, top, show, words) {
-  const all = EACH.filter(k => k.piece && k.in === t.id), wall = el('div', 'six'), info = el('div', 'piece'), bar = el('div', 'nowbar'); info.setAttribute('aria-live', 'polite');
+  const all = EACH.filter(k => k.piece && k.in === t.id), wall = el('div', 'six'), info = el('div', 'piece'); let bar; info.setAttribute('aria-live', 'polite');
   const to = e => scrollTo({ top: Math.max(0, e.getBoundingClientRect().top + scrollY - 10), behavior: 'instant' });
-  const stop = () => { bar.remove(); show.style.height = ''; show.replaceChildren(wall); p.classList.remove('playing'); show.classList.add('all'); to(p); wall.querySelector('[aria-pressed=true]').focus({ preventScroll: true }); };
+  const stop = () => { Full.off(); bar.remove(); show.style.height = ''; show.replaceChildren(wall); p.classList.remove('playing'); show.classList.add('all'); to(p); wall.querySelector('[aria-pressed=true]').focus({ preventScroll: true }); };
   const play = k => {
     const f = el('iframe'); f.src = url[k.id]; f.title = k.name; f.allow = 'fullscreen; clipboard-write'; show.replaceChildren(f); p.classList.add('playing'); show.classList.remove('all');
-    bar.replaceChildren(el('b', '', k.name), btn('Stop, back to all', stop)); top.before(bar); fitBox(show, f, k.box, k.scrolls); to(p); bar.querySelector('button').focus({ preventScroll: true });
+    const s = btn('Stop', stop); s.append(el('span', 'wide', ', back to all')); bar?.remove(); bar = playbar(k.name, version(k), show, s); top.before(bar); fitBox(show, f, k.box, k.scrolls); to(p); s.focus({ preventScroll: true });
   };
   const choose = k => {
     wall.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === k.id));
@@ -126,7 +156,8 @@ function panel(first) {
   const p = el('article', 'panel'), x = btn('\u00d7', () => go(null), 'x'); x.setAttribute('aria-label', 'Close'); p.append(x);
   const top = el('div', 'top'), show = el('div', 'show'), words = el('div', 'words'); top.append(show, words); p.append(top);
   if (t.big || t.thumb) { const e = media(t.big || t.thumb, t.own); if (!first.set) { top.classList.add('fit'); shape(e, t.big || t.thumb, r => top.style.setProperty('--r', r)); } show.append(e); } else show.append(el('p', 'none', 'No picture yet'));
-  words.append(el('h3', '', t.mode ? first.group : t.name), el('p', 'blurb', t.mode ? first.say : t.say));
+  const h3 = el('h3', '', t.mode ? first.group : t.name); if (version(t)) h3.append(' ', el('small', '', version(t)));
+  words.append(h3, el('p', 'blurb', t.mode ? first.say : t.say));
   if (all.length > 1) {      // a family: a picture of each one, before anything else, so none is missed
     const s = el('div', 'fam'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', first.group); s.style.setProperty('--n', all.length);
     for (const k of all) { const b = btn(null, () => { pick = k; history.replaceState(null, '', '#about-' + k.id); p.querySelectorAll('video').forEach(v => watch.unobserve(v)); const q = panel(first); p.replaceWith(q); q.querySelector('.fam [aria-pressed=true]').focus({ preventScroll: true }); }); b.append(media(k.thumb, k.own), el('span', '', k.mode || k.name)); b.setAttribute('aria-pressed', k === t); s.append(b); }
@@ -137,8 +168,8 @@ function panel(first) {
   const links = el('div', 'go');
   const toy = by[t.play] || t;      // Copy Hop plays Froggy
   links.append(btn('Play it here', e => {
-    const f = el('iframe'), was = show.getBoundingClientRect().top; f.src = url[toy.id]; f.title = toy.name; f.allow = 'fullscreen; clipboard-write'; show.replaceChildren(f); p.classList.add('playing'); e.target.remove(); fitBox(show, f, toy.box, toy.scrolls);
-    scrollBy({ top: show.getBoundingClientRect().top - (was < 0 ? 8 : was), behavior: 'instant' });      // the box stays where it was
+    const f = el('iframe'), was = show.getBoundingClientRect().top; f.src = url[toy.id]; f.title = toy.name; f.allow = 'fullscreen; clipboard-write'; show.replaceChildren(f); p.classList.add('playing'); e.target.remove(); const bar = playbar(toy.name, version(toy), show); top.before(bar); fitBox(show, f, toy.box, toy.scrolls);
+    scrollBy({ top: show.getBoundingClientRect().top - Math.max(was, bar.offsetHeight + 8), behavior: 'instant' });      // the box stays where it was, with its strip in sight
   }));
   const a = el('a', 'plain', 'Launch ' + toy.name); a.href = '#' + toy.id; links.append(a); if (t.about) { const m = el('a', 'plain', 'More about ' + t.name); m.href = t.about; links.append(m); } for (const id of t.also || []) if (by[id]) { const m = el('a', 'plain', 'See ' + by[id].name); m.href = '#about-' + id; links.append(m); } words.append(links);
   if (t.how.length) { const o = el('ol'); t.how.forEach(h => o.append(el('li', '', h))); words.append(el('h4', '', 'How it works'), o); }
@@ -157,10 +188,11 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && open && on) { const
 let last = 0, on = false, at = 0;
 addEventListener('resize', () => { if (on && innerWidth !== last && !page.querySelector('iframe')) { last = innerWidth; draw(); } });
 return {
+  full: Full,
   name: id => by[id]?.name,
   // id = the panel to open, '' = just the wall
   show(id) { const want = by[id] || null, t = want && by[want.in] || want; if (on && t === open && want === pick) return; const back = !on && !t; on = true; last = innerWidth; open = t; pick = want; draw(); if (t) { reveal(); if (document.readyState !== 'complete') addEventListener('load', () => open === t && reveal(), { once: true }); } else if (back) scrollTo({ top: at, behavior: 'instant' }); },
   // a tool is on screen: stop the clips and anything playing in the panel. Called before the page is hidden, so the place is kept.
-  hide() { if (!on) return; on = false; at = scrollY; watch.disconnect(); page.replaceChildren(); }
+  hide() { Full.off(); if (!on) return; on = false; at = scrollY; watch.disconnect(); page.replaceChildren(); }
 };
 })();
