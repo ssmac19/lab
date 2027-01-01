@@ -83,14 +83,17 @@
   // ---- show one experiment (#id), or the wall (nothing, or #about-id) ----
   const tabIcon = document.querySelector('link[rel="icon"]'), homeIcon = tabIcon.href;
   let cur = -1;
+  // ids that moved into another tool: [its id, what to add to its address]. Old links keep working.
+  const moved = { 'fractal-solo': ['fractal', '?one'] };
   const show = (id) => {
+    const about = id.startsWith('about-') ? 'about-' : '', m = moved[id.slice(about.length)]; if (m) id = about + m[0];
     cur = list.findIndex((x) => x.id === id);
     const e = list[cur];
     if (e) Gallery.hide();
     body.classList.toggle('open', !!e);
     tabIcon.href = e?.icon || homeIcon;
     if (!e) { frame.removeAttribute('src'); document.title = 'web experiments — smacadams'; Gallery.show(id.startsWith('about-') ? id.slice(6) : ''); return; }  // stop heavy pages
-    if (frame.getAttribute('src') !== e.url) frame.src = e.url;
+    const u = e.url + (m ? m[1] : ''); if (frame.getAttribute('src') !== u) frame.src = u;
     $('title').innerHTML = `<span>${nameOf(e)}</span>${e.version ? `<small>${e.version}</small>` : ''}`;
     document.title = `${nameOf(e)} — web experiments`;
   };

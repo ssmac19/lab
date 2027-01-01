@@ -9,7 +9,7 @@ window.EXPERIMENTS = [
   // Lowest tier: keep these first, so they show last on the page.
   { id: 'pr0ggiz', title: 'pr0GGi3Z Splash Factory', version: 'v03', url: 'pr0ggiz/', thumb: 'pr0ggiz/thumb.jpg' },
   { id: 'bevelhell', title: 'BeVeL HeLL', version: 'v01.1', url: 'bevelhell/', thumb: 'bevelhell/thumb.jpg' },
-  { id: 'fractal', title: 'Fractal Sheet', version: 'v11.1',
+  { id: 'fractal', title: 'Fractal Sheet', version: 'v12',
     url: 'fractal/',
     thumb: 'fractal/thumb.png' },
   { id: 'tilt', title: 'Tilt Mech Sim', version: 'v01',
@@ -67,7 +67,6 @@ window.EXPERIMENTS = [
     url: 'ripfoam/',
     thumb: 'ripfoam/thumb.jpg' },
   { id: 'tooth-booth', title: 'Tooth Booth', version: 'v06', isNew: true, url: 'tooth-booth/', thumb: 'tooth-booth/thumb-v02.mp4' },
-  { id: 'fractal-solo', title: 'Fractal Solo', version: 'v03', isNew: true, url: 'fractal-solo/', thumb: 'fractal-solo/thumb.jpg' },
   { id: 'copyhop', title: 'Copy Hop', version: 'v04', isNew: true, url: 'copyhop/', thumb: 'copyhop/thumb.png' },
   { id: 'froggy', title: 'Froggy', version: 'v02', isNew: true, url: 'froggy/', thumb: 'froggy/thumb.png' },
   // Top tier (Steve, 2026-12-30): keep this last, so it shows first. New experiments go above this line.

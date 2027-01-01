@@ -30,7 +30,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | Gallery id | lab folder | Source (copy the newest over `index.html`) |
 |---|---|---|
 | fractal | `fractal/` | `E:\webExperiments\fractalmakerthingfromhoudinitest\index_vNN.html` |
-| fractal-solo | `fractal-solo/` | `E:\webExperiments\fractalsolo\publish\fractal-solo\` (= `index_vNN.html` plus sharing tags, see `PUBLISH.md` there) |
+| (fractal-solo) | `fractal-solo/` | No card since 2027-01-01: part of Fractal Sheet v12. The folder only forwards old links to `fractal/?one`; `#fractal-solo` is in `moved` in `index.html`. Keep both, Werk links to them |
 | tear-wall | `tear-wall/` | `E:\webExperiments\mutantball\tear-wall_vNN_*.html` |
 | tear-wall-screen | `tear-wall-screen/` | `E:\webExperiments\mutantball\tear-wall-screen_vNN.html` |
 | mcrib | `mcrib/` | `E:\webExperiments\mutantball\goo-hobby_vNN.html` (up to v19.1: `mcrib_vNN.html`) |

@@ -22,29 +22,14 @@
 <meta name="twitter:description" content="Nine shortest-path mandalas on a drafting grid. Randomize the shape and the motion, then export PNG, SVG or video.">
 <meta name="twitter:image" content="https://webexperiments.smacadams.com/fractal/og.png">
 <!--
-  Web port of the Houdini setup in OdMott2.hiplc (/obj/geo1).
-  v02 (2026-12-16): Tile / Motion up top, motion recipes (grow, unfold, bloom, tick, morph, chaos),
-  growth reveal ("Grow"), Back history, picky tile randomizer, source wedge highlight.
-  v03 (2026-12-30): three "grow out" animations that build the design once and come to rest
-  (branch, seed, open), with replay; they share the Speed slider and Play / Pause.
-  v04 (2026-12-30): sprout and reach replace seed and open. The path solver runs live during these:
-  noise weight, cull threshold and the ends move, routes are solved again, lines ease after them.
-  v05 (2026-12-30): batch. Plays one random at a time, big, and saves each as a clip into a folder.
-  Every random is made from a number, which is in the file name: type it in, or drop the clip on the page, to get it back.
-  v06 (2026-12-30): HTML button. Saves the batch as one small page of live one-cycle loops: remove the bad ones there,
-  save the keepers, or save a single one as its own full-window page. No libraries, works offline.
-  v07 (2026-12-30): a batch is picked for variety (shape, line weight, speed, rhythm, direction) from a bigger pool.
-  New settings Tail, Direction and Sweep, so growth can go out, in, through, across or around. 7-digit numbers = v07 randoms.
-  v08 (2026-12-30): "Random all 9" (key A): nine new shapes, each with its own motion, picked to differ. NUMBER shows the selected one.
-  Lock a tile (padlock in its corner, or L) and every randomize, grow and Back leaves it alone.
-  v09 (2026-12-30): the hidden note about the Houdini file and its picture are out; the rest is v08.
-  v10 (2026-12-30): one fractal at a time on the computer too (double-click a tile, or Z): only its own controls beside it, and an
-  Export row for just that one (PNG, SVG, MP4 loop, live HTML). Phones had this view since v01.
-  v11 (2026-12-30): Branch, Sprout and Reach keep going: grow out, hold, go back in the same way, again. They work on one fractal
-  when zoomed in, on all nine otherwise, and save as MP4 and live HTML. Branch is new: nothing is uncovered any more, a stem grows
-  from nothing and side shoots uncurl from it. The page opens with it, and Random all 9 / BATCH "any" pick real growth first.
-  SAVE row always there, for the selected fractal only; double-tap zooms on tablets; smaller clips. "Record all 9, one cycle"
-  comes from the public v10 (made from v09 by Astra the same day; this file's v10 is another one).
+  Fractal Sheet v12 (2027-01-01). One app: Fractal Solo v03 and Fractal Sheet v11.1 in one page, so both views have the same
+  controls, growths and exports. Nine at a time, or one (Z, double-click); phones start on one; ?one opens on one.
+  GROW, MOVE, Replay act on everything in view. NEW, Shape, Motion and the sliders act on the selected fractal.
+  Curl, Constant, Spin, Speed and the two menus stay on from one fractal to the next; HELD lists the ones that are on.
+  Clean slate puts them, the colours and the fractals in view back as the page opens; locked ones stay, Back undoes it.
+  Opens on a mix of Branch, Sprout and Reach (v11 opened on Branch only). Any-picks never take more than a third of one motion,
+  NEW never the same one three times in a row. Random all 9 also keeps its distance from the locked ones.
+  Numbers from the Sheet and Solo open the same fractal. Nothing is kept between visits; embed links carry their settings.
 -->
 <script>try { if (window.top !== window.self) document.documentElement.classList.add("framed"); } catch (e) { document.documentElement.classList.add("framed"); }</script>
 <style>
@@ -68,7 +53,7 @@
   #nav { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 2; display: none; justify-content: center; gap: 8px; }
   body.focus #nav { display: flex; }
   #nav button { background: rgba(0,0,0,.6); padding: 8px 14px; font-size: 13px; }
-  #nav #rnd2, #nav #mot2 { min-width: 104px; border-color: #fff; color: #fff; }
+  #nav #new2, #nav #mot2 { min-width: 104px; border-color: #fff; color: #fff; }
   #panel { width: 330px; flex: none; border-left: 1px solid var(--frame); overflow-y: auto; padding: 18px 16px 40px;
     background:
       linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 22px 22px,
@@ -116,6 +101,8 @@
   .section::after { content: ""; flex: 1; border-top: 1px solid var(--frame); }
   .row { padding: 5px 0; }
   .row .top { display: grid; grid-template-columns: 96px 1fr 56px 24px; gap: 8px; align-items: center; }
+  .row.off, #curlRow.off { opacity: .35; }
+  .row.gone { display: none; }
   .row label { color: #a9b0b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   input[type=range] { width: 100%; accent-color: #fff; height: 14px; }
   input[type=number] { width: 100%; background: #000; color: var(--text); border: 1px solid var(--frame);
@@ -138,56 +125,72 @@
   body.focus #allBtn { display: block; }
   .touch { display: none; }
   #c { touch-action: manipulation; }
-  body.solo .sheet, body.solo #nav, body.solo #stats, body.solo label:has(#wedge) { display: none !important; }
+  body.focus .sheet, body.solo #nav, body:not(.focus) .one { display: none !important; }
+
+  h1 { margin-bottom: 14px; }
+  .big1 { width: 100%; padding: 17px 6px; font-size: 16px; font-weight: 600; letter-spacing: .12em; border-color: #fff; color: #fff; margin-bottom: 8px; }
+  .big1:hover { background: #fff; color: #000; }
+  .big1 { margin-top: 2px; }
+  #heldRow { align-items: flex-start; } #heldRow #held { flex: 1; color: #fff; font-size: 11px; padding-top: 5px; } #heldRow button { flex: none; padding: 5px 9px; }
+  #growRow span, .allrow > span { overflow: hidden; }
   #batchView { position: absolute; inset: 0; z-index: 5; background: #000; display: none; flex-direction: column; }
   #batchView.open { display: flex; }
   #batchView canvas { flex: 1; min-height: 0; width: 100%; object-fit: contain; cursor: default; }
   #batchBar { display: flex; gap: 8px; align-items: center; padding: 8px; border-top: 1px solid var(--frame); }
   #batchInfo { flex: 1; color: var(--muted); }
-  #batchMsg { color: var(--muted); font-size: 11px; }
+  #msg { color: var(--muted); font-size: 11px; min-height: 16px; }
+  body.busy #panel { pointer-events: none; opacity: .4; }
   @media (max-width: 760px) {
     body { flex-direction: column; overflow: auto; }
     #stage { flex: none; height: 100vw; max-height: 75vh; position: sticky; top: 0; z-index: 3; background: var(--bg); }
-    #stats, .mouse, #zoomBtn { display: none; }
+    #stats, #toggle, .mouse, #zoomBtn { display: none; }
     body:not(.focus) .touch { display: inline; }
     #panel { width: 100%; border-left: 0; border-top: 1px solid var(--frame); }
   }
-  /* the gallery puts a round menu button top-right over framed pages on phones */
-  @media (max-width: 600px) { html.framed #toggle { right: 58px; } }
 </style>
 </head>
 <body>
 <div id="stage"><div id="scroller"><canvas id="c"></canvas></div><div id="stats"></div>
-<div id="batchView"><canvas id="bc"></canvas><div id="batchBar"><span id="batchInfo"></span><button id="batchSkip" title="Don't save this one (X)">Skip · X</button><button id="batchStop" title="Stop the batch; saved clips stay">■ Stop</button></div></div>
-<div id="nav"><button id="prev" title="Previous tile">‹</button><button id="rnd2" title="New shape for this tile (R)">⟳ Tile</button><button id="mot2" title="New motion for this tile (M)">≈ Motion</button><button id="next" title="Next tile">›</button></div><button id="allBtn" title="Zoom back out to all 9 tiles">‹ All 9</button><button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
+<div id="batchView"><canvas id="bc"></canvas><div id="batchBar"><span id="batchInfo"></span><button id="skip" title="Don't save this one (X)">Skip · X</button><button id="stop">Cancel</button></div></div>
+<div id="nav"><button id="prev" title="Previous tile">‹</button><button id="new2" title="New shape and new motion">⟳ New</button><button id="mot2" title="New motion for this one">≈ Motion</button><button id="next" title="Next tile">›</button></div><button id="allBtn" title="All nine (Z, Esc)">‹ All 9</button>
+<button id="toggle" title="Show / hide panel (H)">Panel ›</button></div>
 <aside id="panel">
-  <h1>Fractal Sheet <small>v11.1</small></h1>
-  <div class="sub">one wedge · shortest paths · mirrored &amp; copied</div>
+  <h1>Fractal Sheet <small>v12</small></h1>
   <div class="head">
     <div id="mini"></div>
     <div><div id="tileName">TILE 01</div><div class="sub" style="margin:0"><span class="sheet mouse" id="howZoom">double-click a tile to zoom in</span><span class="touch">tap a tile to zoom in</span></div></div>
-    <button id="lock" style="margin-left:auto;white-space:nowrap" title="Keep the selected tile when randomizing (L)" class="lockbtn">Lock · L</button>
+    <button id="lock" style="margin-left:auto;white-space:nowrap" title="Keep this one when randomizing or clearing (L)">Lock · L</button>
   </div>
   <div class="bar fill"><button id="zoomBtn" title="One fractal at a time, or all nine (Z, Esc)">Zoom in · Z</button></div>
-  <div class="allrow" id="oneExport"><span id="oneNo">SAVE 1</span>
-    <button id="onePng" title="3000 px picture of this one">PNG</button>
-    <button id="oneSvg" title="Vector file of this one">SVG</button>
-    <button id="oneMp4" title="One full loop of this one, 1080 px">MP4</button>
-    <button id="oneHtml" title="This one as its own live page">HTML</button>
+  <button id="all9" class="big1 sheet" title="Nine new shapes, each with its own motion; locked ones stay (A)">⟳ RANDOM ALL 9 · A</button>
+  <button id="new" class="big1" title="New shape and new motion for the selected one (N or space)">⟳ NEW · N</button>
+  <div class="bar fill">
+    <button id="back" title="Go back one (B)" disabled>↺ Back</button>
+    <button id="rnd" title="New shape, same motion (R)">⟳ Shape</button>
+    <button id="mot" title="New motion, same shape (M)">≈ Motion</button>
   </div>
-  <div class="allrow" id="growRow"><span>GROW</span>
+  <div class="allrow" id="growRow" title="Everything in view"><span>GROW</span>
     <button data-grow="branch" title="A stem first, side shoots uncurl from it (1)">Branch</button>
-    <button data-grow="sprout" title="Live paths: new branches split off the lines and find their way (2)">Sprout</button>
-    <button data-grow="reach" title="Live paths: all branches push out from the centre together (3)">Reach</button>
-    <button id="replay" title="Start it again from the centre (G)">Replay</button>
+    <button data-grow="sprout" title="New branches split off the lines and find their way (2)">Sprout</button>
+    <button data-grow="reach" title="All branches push out from the centre together (3)">Reach</button>
   </div>
-  <div class="hero">
-    <button id="rnd" title="New shape for the selected tile (R)">⟳ TILE<small>SHAPE · R</small></button>
-    <button id="randAnim" title="New motion for the selected tile (M)">≈ MOTION<small>ANIMATE · M</small></button>
+  <div class="allrow" title="Everything in view"><span>MOVE</span>
+    <button id="steady" title="Never stops: no holds, no pauses, even speed (C)">Constant</button>
+    <button id="spin" title="Turns steadily on top of any motion (S)">Spin</button>
+    <button id="still" title="Stop all motion">■ Still</button>
+  </div>
+  <div class="allrow"><span>MOTION</span><select id="kind" style="flex:1;height:26px" title="Which motion; NEW and Motion use it too"><option value="">any</option></select></div>
+  <div class="allrow"><span>SHAPE</span><select id="style" style="flex:1;height:26px" title="Which family NEW and Shape pick from"><option value="">any</option></select></div>
+  <div class="allrow" id="presets"><span>PRESET</span></div>
+  <div class="allrow" id="show"><span>SHOW</span>
+    <button data-look="noiseView" title="Cost noise in the source wedge: bright is hard to cross. Not in the SVG">Noise</button>
+    <button data-look="mesh" title="The grid the paths run on. Not in the SVG">Mesh</button>
+    <button data-look="wedge" title="The one wedge everything is copied from. Screen only">Wedge</button>
+    <button data-look="marks" title="Start point and path ends. Not in the SVG">Ends</button>
+    <button data-look="glow" title="Not in the SVG">Glow</button>
   </div>
   <div class="bar fill">
-    <button id="back" title="Undo the last randomize (B)" disabled>↺ Back</button>
-    <button id="both" title="New shape and new motion">⟳ + ≈ Both</button>
+    <button id="replay" title="Start again from the beginning (G)">Replay</button>
     <button id="play">▶ Play</button>
   </div>
   <div class="row"><div class="top" style="grid-template-columns:96px 1fr 56px">
@@ -195,76 +198,78 @@
     <input id="tspeed" type="range" min="0.05" max="2" step="0.01" value="1">
     <input id="tspeedNum" type="number" min="0" step="0.05" value="1">
   </div></div>
-  <div class="bar fill sheet"><button id="all9" style="padding:12px 6px;border-color:#fff;color:#fff;font-weight:600" title="Nine new shapes, each with its own motion (A)">⟳ + ≈ RANDOM ALL 9 · A</button></div>
-  <div class="allrow sheet"><span>ALL 9</span>
-    <button id="shuffleAll" title="New shape for every tile">⟳ Tiles</button>
-    <button id="motionAll" title="One motion for the whole sheet, rippling out from the centre">≈ Motion</button>
-    <button id="stopAnim" title="Stop all motion">■ Stop</button>
+  <div class="row" id="curlRow"><div class="top" style="grid-template-columns:96px 1fr 56px">
+    <label style="color:#fff" title="How far new tips bend in the Branch growth; 0 = straight">Curl</label>
+    <input id="curl" type="range" min="0" max="2" step="0.01" value="1">
+    <input id="curlNum" type="number" min="0" max="2" step="0.05" value="1">
+  </div></div>
+  <div class="allrow" id="heldRow"><span>HELD</span><div id="held"></div><button id="clear" title="Everything back as the page opens; locked ones stay. Back undoes it">Clean slate</button></div>
+  <div class="tier" style="margin:18px 0 6px" id="oneNo">Save 1</div>
+  <div class="allrow"><span>VIDEO</span>
+    <button data-mp4="1080" title="One full loop, 1080 x 1080">MP4 1080</button>
+    <button data-mp4="2160" title="One full loop, 2160 x 2160">MP4 2160</button>
   </div>
-  <div class="allrow sheet" style="margin-top:14px"><span>BATCH</span>
-    <input id="bCount" type="number" min="1" max="999" step="1" value="20" title="How many randoms" style="width:56px;flex:none">
-    <select id="bKind" title="Which motion" style="flex:1;height:26px"><option value="">any motion</option></select>
-    <button id="bGo" title="Plays randoms one at a time and saves each as a clip">● Save</button>
+  <div class="allrow"><span>STILL</span>
+    <button data-png="4096" title="4096 x 4096">PNG 4K</button>
+    <button data-png="8192" title="8192 x 8192">PNG 8K</button>
+    <button id="svg" title="Vector lines, any size">SVG</button>
   </div>
+  <div class="allrow"><span>LIVE</span><button id="html" title="A page that draws it live, any size">HTML</button></div>
+  <div id="msg"></div>
   <div class="allrow"><span>NUMBER</span>
-    <input id="bNum" type="text" title="Number from a clip's file name" style="flex:1;min-width:0;background:#000;color:inherit;border:1px solid var(--frame);padding:4px;font:11px var(--mono)">
-    <button id="bOpen" title="Bring this random back on the selected tile" style="flex:none;padding:5px 9px">Open</button>
+    <input id="num" type="text" title="Number from a file name, also from Fractal Sheet" style="flex:1;min-width:0;background:#000;color:inherit;border:1px solid var(--frame);padding:4px;font:11px var(--mono)">
+    <button id="open" style="flex:none;padding:5px 9px">Open</button>
   </div>
-  <label class="sheet" style="display:flex;align-items:center;gap:6px;color:#a9b0b8;margin:0 0 6px 50px" title="Saves as quickly as the computer can, instead of at watching speed"><input type="checkbox" id="bFast"> Fast</label>
-  <div class="bar sheet" style="margin:0 0 6px 50px"><button id="bHtml" style="flex:1" title="One small file: all randoms looping live, bad ones can be removed in it">HTML, live loops</button></div>
-  <div id="batchMsg"></div>
+  <div class="sheet">
+  <div class="tier" style="margin:18px 0 6px">All nine</div>
+  <div class="allrow"><span>NEW</span>
+    <button id="shuffleAll" title="New shape for every tile, same motions">⟳ Shapes</button>
+    <button id="motionAll" title="One motion for the whole sheet, rippling out from the centre">≈ One motion</button>
+  </div>
+  <div class="allrow"><span>SAVE</span>
+    <button id="rec" title="All nine in one video, one full cycle">MP4</button>
+    <button id="pngSheet" title="3600 x 3600">PNG</button>
+    <button id="svgSheet">SVG</button>
+    <button id="embedLink" title="Copies a link with these exact settings, panel hidden, for an iframe">Link</button>
+  </div>
+  <div class="allrow"><span>BATCH</span>
+    <input id="bCount" type="number" min="1" max="999" step="1" value="20" title="How many randoms; the MOTION and SHAPE menus count here too" style="width:56px;flex:none">
+    <button id="bGo" title="Plays randoms one at a time and saves each as a clip">Clips</button>
+    <button id="bHtml" title="One small file: all randoms looping live, bad ones can be removed in it">HTML</button>
+    <label style="display:flex;align-items:center;gap:4px;color:#a9b0b8" title="Saves as quickly as the computer can, instead of at watching speed"><input type="checkbox" id="bFast">Fast</label>
+  </div>
+  </div>
   <div class="tier">Fine-tune</div>
   <div id="params"></div>
   <div class="section" data-sec="Look">Look</div>
-  <div class="group" data-group="Look">
-  <div class="opts">
+  <div class="group" data-group="Look"><div class="opts">
     <label><input type="color" id="fg" value="#ffffff"> Lines</label>
-    <label><input type="color" id="bgc" value="#000000"> Paper</label>
-    <label><input type="checkbox" id="transparent"> Transparent</label>
-    <label><input type="checkbox" id="bggrid" checked> Grid paper</label>
-    <label><input type="checkbox" id="wedge" checked> Source wedge</label>
-    <label><input type="checkbox" id="labels"> Labels</label>
-    <label><input type="checkbox" id="glow"> Glow</label>
-    <label><input type="checkbox" id="mesh"> Show mesh</label>
-    <label><input type="checkbox" id="noiseView"> Cost noise</label>
-    <label><input type="checkbox" id="marks"> Start / ends</label>
-  </div>
-  <div class="bar" style="margin-top:10px"><button id="reset" title="Back to this tile's original preset">Reset tile</button></div>
-  </div>
-  <div class="section" data-sec="Export">Export</div>
-  <div class="group" data-group="Export">
-  <div class="bar">
-    <button class="sheet" id="pngSheet">PNG sheet</button>
-    <button class="sheet" id="pngTile">PNG tile</button>
-    <button class="sheet" id="svgTile">SVG tile</button>
-    <button class="sheet" id="svgSheet">SVG sheet</button>
-  </div>
-  <div class="bar">
-    <button class="sheet" id="rec" title="All nine as one MP4, one full cycle">● Record all 9, one cycle</button>
-  </div>
-  <div class="bar">
-    <button class="sheet" id="embedLink" title="Copies a link with these exact settings baked in, panel hidden — for an iframe">Copy embed link</button>
-  </div>
-  </div>
-  <div class="notes">
-    <p class="note">Contact: <a href="mailto:ss@smacadams.com">ss@smacadams.com</a></p>
-  </div>
+    <label><input type="color" id="bg" value="#000000"> Paper</label>
+    <label title="PNG, SVG and HTML; video can't be see-through"><input type="checkbox" id="transparent"> Transparent</label>
+    <label title="Not in the SVG"><input type="checkbox" id="bggrid"> Grid paper</label>
+    <label class="sheet"><input type="checkbox" id="labels"> Labels</label>
+  </div></div>
+  <div class="notes"><p class="note">Contact: <a href="mailto:ss@smacadams.com">ss@smacadams.com</a></p></div>
 </aside>
-
 <script>
 "use strict";
-// ---------------- parameters ----------------
+const $ = id => document.getElementById(id);
+let redraw = true, playing = false, time = 0, last = performance.now(), tspeed = 1, job = null;
+const look = { fg: "#ffffff", bg: "#000000", transparent: false, bggrid: false, noiseView: false, mesh: false, wedge: false, marks: false, glow: false, labels: false, grid9: true, wedge9: true };
+const LOOK0 = { ...look }, VIEW9 = { bggrid: "grid9", wedge: "wedge9" };      // grid paper and wedge are remembered for each view
+let steady = false, spin = false, curl = 1;
+// ================ from Fractal Sheet v11.1; v02 adds flat (Constant) to growths and waves, v03 adds P.curl ================
 const DEFS = [
   { key: "sect",    label: "Sectors",        min: 2,    max: 32,  step: 1,     def: 6,    int: true, grp: "Shape" },
-  { key: "seed",    label: "Seed",           min: 0,    max: 500, step: 1,     def: 71,   int: true },
-  { key: "trsh",    label: "Cull threshold", min: 0,    max: 1,   step: 0.005, def: 0.39 },
+  { key: "seed",    label: "Seed",           min: 0,    max: 500, step: 1,     def: 71,   int: true, hide: true },
+  { key: "trsh",    label: "Cull",           min: 0,    max: 1,   step: 0.005, def: 0.39, lim: t => [0, cullTop(t.G, t.P)] },
   { key: "cell",    label: "Cell size",      min: 0.012,max: 0.12,step: 0.001, def: 0.03 },
-  { key: "startU",  label: "Start nudge X",  min: -0.3, max: 0.3, step: 0.005, def: 0 },
-  { key: "startV",  label: "Start nudge Y",  min: -0.3, max: 0.3, step: 0.005, def: 0 },
-  { key: "nscale",  label: "Noise size",     min: 0.1,  max: 4,   step: 0.01,  def: 1.59, grp: "Cost noise" },
-  { key: "noffset", label: "Noise offset",   min: 0,    max: 20,  step: 0.01,  def: 3.7 },
-  { key: "ninf",    label: "Noise weight",   min: 0,    max: 30,  step: 0.1,   def: 6 },
-  { key: "nshift",  label: "Noise drift X",  min: -3,   max: 3,   step: 0.01,  def: 0 },
+  { key: "startU",  label: "Start X",        min: -1,   max: 1,   step: 0.005, def: 0, lim: t => startLim(t.P)[0] },
+  { key: "startV",  label: "Start Y",        min: -1,   max: 1,   step: 0.005, def: 0, lim: t => startLim(t.P)[1] },
+  { key: "nscale",  label: "Noise size",     min: 0.1,  max: 4,   step: 0.01,  def: 1.59, grp: "Cost noise", to: v => Math.log(v / .1) / Math.log(40), from: x => .1 * Math.pow(40, x) },
+  { key: "noffset", label: "Noise offset",   min: 0,    max: 20,  step: 0.01,  def: 3.7, hide: true },
+  { key: "ninf",    label: "Noise weight",   min: 0,    max: 30,  step: 0.1,   def: 6, hide: true },
+  { key: "nshift",  label: "Noise drift X",  min: -3,   max: 3,   step: 0.01,  def: 0, hide: true },
   { key: "grow",    label: "Grow",           min: 0,    max: 1,   step: 0.005, def: 1, grp: "Display" },
   { key: "tail",    label: "Tail",           min: 0,    max: 1,   step: 0.005, def: 0 },
   { key: "dir",     label: "Direction",      min: 0,    max: 1,   step: 1,     def: 0, int: true },
@@ -288,6 +293,19 @@ const PRESETS = [
   { sect: 12, seed: 140, cell: 0.022, trsh: 0.28, ninf: 12 },
   { sect: 16, seed: 301, cell: 0.02,  trsh: 0.33, nscale: 0.6 },
 ];
+// the highest cull that still leaves three branches
+function cullTop(g, P) {
+  if (!g) return 1; const seed = Math.round(P.seed), v = [];
+  for (let i = 0; i < g.N; i++) if (g.onEdge[i] && i !== g.start) v.push(rand01(i, seed));
+  v.sort((a, b) => b - a); return Math.max(0, Math.floor(((v[2] || 0) - 1e-4) / .005) * .005);
+}
+// how far the start point can move and still be inside the wedge
+function startLim(P) {
+  const h = Math.PI / Math.max(2, Math.round(P.sect)), S = Math.sin(h), C = Math.cos(h), rng = mulberry(Math.round(P.seed) * 9973 + 1);
+  let u = rng(), v = rng(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+  const sx = -v * S, sy = u + v * C, y = clamp(sy + P.startV, 0, 1), left = y <= C && C > 1e-6 ? y * S / C : S * (1 - y) / (1 - C);
+  return [[-left - sx, -sx], [-sy, 1 - sy]];
+}
 const freshAnim = d => ({ on: false, lo: d.min, hi: d.max, period: 8, wave: "sine", phase: 0 });
 function makeTile(preset) {
   const P = {}, A = {};
@@ -295,8 +313,8 @@ function makeTile(preset) {
   // B = base values of the keys a motion recipe animates, M = the recipe; intro/flash = timestamps
   return { P, A, G: null, dirty: true, B: null, M: null, intro: 0, flash: 0 };
 }
-let tiles = PRESETS.map(makeTile);
-let sel = 4;
+let tiles = PRESETS.map(makeTile), sel = 4;
+Object.defineProperty(window, "tile", { get: () => tiles[sel], set: t => { tiles[sel] = t; } });      // the selected one
 const ring = i => Math.abs(i % 3 - 1) + Math.abs(Math.floor(i / 3) - 1);   // 0 centre, 1 edges, 2 corners
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -612,10 +630,13 @@ function liveSegs(S, cb) {         // lines that run together are drawn once
 // The live growth runs once, in even steps, and is kept as a tape; the tape plays forward, backward and again.
 // t.gro = { mode, t, rate }: t runs through one round: out, hold, back in, pause
 const TAPE = 15;                                  // kept pictures per second, blended in between (the solver steps at twice that)
-function growCycle(mode) { return 2 * GROW[mode].up + GHOLD + GREST; }
+// flat = Constant: only the stretch where something moves, from the first shoots to the last ends landing
+function growTop(go) { return go.flat ? { branch: 6.7, sprout: 8.7, reach: 7.1 }[go.mode] : GROW[go.mode].up; }
+function growLow(go) { return go.flat ? { branch: .1, sprout: .5, reach: .9 }[go.mode] : 0; }
+function growCycle(mode, flat) { const go = { mode, flat }; return flat ? 2 * (growTop(go) - growLow(go)) : 2 * GROW[mode].up + GHOLD + GREST; }
 function growAt(go) {              // how far the growth has got, in its own seconds
-  const u = GROW[go.mode].up, t = go.t;
-  return t <= 0 ? 0 : t <= u ? t : t <= u + GHOLD ? u : Math.max(0, 2 * u + GHOLD - t);
+  const lo = growLow(go), u = growTop(go) - lo, t = go.t, H = go.flat ? 0 : GHOLD;
+  return lo + (t <= 0 ? 0 : t <= u ? t : t <= u + H ? u : Math.max(0, 2 * u + H - t));
 }
 function growTape(g, P, mode) {
   if (g.tape && g.tape.mode === mode) return g.tape;
@@ -643,31 +664,31 @@ function tapeView(T, x) {          // the lines at moment x, as liveSegs() reads
 }
 // what to draw now; null = the finished design itself
 function growDraw(g, P, go) {
-  const x = growAt(go), G = GROW[go.mode]; if (x >= G.up) return null;
+  const x = growAt(go), G = GROW[go.mode]; if (x >= growTop(go) && !(go.flat && (!G.live || growTape(g, P, go.mode).fr.length - 1 >= x * TAPE))) return null;
   if (!G.live) return growOut(g, P, x / G.secs);
   const T = growTape(g, P, go.mode), V = tapeView(T, x);
   if (!T.out) { const p = new Path2D(); liveSegs(V, (a, b, c, d) => { p.moveTo(a, b); p.lineTo(c, d); }); T.out = { full: false, paths: [[p, 0.35 + 0.65 * smooth(x / G.secs * 2)]] }; }
   return T.out;
 }
 function growTick(g, P, go, h, until) {      // moves t on; never past what the tape holds. until = when to stop working ahead
-  const G = GROW[go.mode], u = G.up, C = growCycle(go.mode); h *= go.rate || 1;
+  const G = GROW[go.mode], lo = growLow(go), u = growTop(go) - lo, H = go.flat ? 0 : GHOLD, C = growCycle(go.mode, go.flat); h *= go.rate || 1;
   if (go.wait > 0) { go.wait -= h; return; }
   let t = go.t + h;
   if (G.live && t > 0) {
     const T = growTape(g, P, go.mode);
     if (t < u) {
-      for (let k = 0; k < 12 && !T.done && T.fr.length - 1 < t * TAPE; k++) tapeStep(T);
-      if (!T.done) t = Math.min(t, (T.fr.length - 1) / TAPE);
+      for (let k = 0; k < 12 && !T.done && T.fr.length - 1 < (t + lo) * TAPE; k++) tapeStep(T);
+      if (!T.done) t = Math.max(0, Math.min(t, (T.fr.length - 1) / TAPE - lo));
     } else if (!T.done) {
       do tapeStep(T); while (!T.done && performance.now() < until);
-      if (!T.done) t = Math.min(t, u + GHOLD);     // the design stands until the way back is known
+      if (!T.done) t = Math.min(t, u + H);     // the design stands until the way back is known
     }
   }
   go.t = t >= C ? t % C : t;
 }
 function growFull(g, P, go) { if (GROW[go.mode].live) { const T = growTape(g, P, go.mode); while (!T.done) tapeStep(T); } }
 const growNew = (mode, t = 0, rate = 1) => ({ mode, t, rate });
-const growHeld = go => { go.t = GROW[go.mode].up; };
+const growHeld = go => { go.t = growTop(go) - growLow(go); };
 // ---- branch: every line has a parent line, a moment it splits off and its own speed ----
 function plant(g, P) {
   if (g.plant) return g.plant;
@@ -697,7 +718,7 @@ function plantAt(g, P, f, cb) {
     const d = o.run * (1 - Math.pow(1 - Math.min(1, w), 1.25)), turn = mom ? mom.A[j0] : 0;
     X[j0] = mom ? mom.X[j0] : g.xs[L.nodes[j0]]; Y[j0] = mom ? mom.Y[j0] : g.ys[L.nodes[j0]]; A[j0] = turn;
     for (let j = j0 + 1; j < n; j++) {
-      const a = L.nodes[j - 1], b = L.nodes[j], m = clamp((d - (L.at[j - 1] - L.from)) / o.soft, 0, 1), q = (1 - m) * (1 - m), t = turn * (1 - m) + o.curl * q;
+      const a = L.nodes[j - 1], b = L.nodes[j], m = clamp((d - (L.at[j - 1] - L.from)) / o.soft, 0, 1), q = (1 - m) * (1 - m), t = turn * (1 - m) + o.curl * q * (P.curl ?? 1);
       const dx = (g.xs[b] - g.xs[a]) * m, dy = (g.ys[b] - g.ys[a]) * m, c = Math.cos(t), s = Math.sin(t);
       X[j] = X[j - 1] + dx * c - dy * s; Y[j] = Y[j - 1] + dx * s + dy * c; A[j] = t;
       if (m > 0) cb(X[j - 1], Y[j - 1], X[j], Y[j], m);
@@ -705,48 +726,13 @@ function plantAt(g, P, f, cb) {
   }
 }
 function growOut(g, P, f) {
-  if (g.pf === f) return g.po;
+  if (g.pf === f && g.pc === P.curl) return g.po;
   const B = 6, ps = [];
   plantAt(g, P, f, (a, b, c, d, m) => { const i = Math.min(B - 1, Math.floor(m * B)), p = ps[i] || (ps[i] = [new Path2D(), .35 + .65 * (i + 1) / B]); p[0].moveTo(a, b); p[0].lineTo(c, d); });
-  g.pf = f; return g.po = { full: false, paths: ps.filter(Boolean) };
+  g.pf = f; g.pc = P.curl; return g.po = { full: false, paths: ps.filter(Boolean) };
 }
 
 // ---------------- drawing ----------------
-const cv = document.getElementById("c"), ctx = cv.getContext("2d");
-let DPR = 1, redraw = true, hover = -1;
-const scroller = document.getElementById("scroller");
-function resize() {
-  // the whole 3x3 sheet fits the stage (square board centred)
-  cv.style.height = "100%";
-  const r = cv.getBoundingClientRect();
-  // render at the screen's real pixel density (sharp lines), capped so huge screens stay fast
-  DPR = Math.min(3, window.devicePixelRatio || 1);
-  DPR = Math.min(DPR, Math.sqrt(36e6 / Math.max(1, r.width * r.height)));
-  cv.width = Math.round(r.width * DPR); cv.height = Math.round(r.height * DPR); redraw = true;
-}
-const look = { fg: "#ffffff", bg: "#000000", transparent: false, bggrid: true, wedge: true, labels: false, glow: false, mesh: false, noiseView: false, marks: false };
-// ?embed=1 hides the panel (for an iframe in Webstudio etc.); settings can come in the #hash
-const EMBED = new URLSearchParams(location.search).has("embed");
-
-function layout(w, h) {           // square 3x3 board centred in the canvas
-  const pad = Math.min(w, h) * 0.008, size = Math.floor((Math.min(w, h) - 2 * pad) / 3);
-  return { size, x0: Math.round((w - 3 * size) / 2), y0: Math.round((h - 3 * size) / 2) };
-}
-function drawPaper(c, w, h, L, k) {
-  c.clearRect(0, 0, w, h);
-  if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, h); }
-  if (!look.bggrid) return;
-  // fine drafting grid: minor lines, brighter major line every 4th
-  const minor = L.size / 16;
-  const lines = (step, col) => {
-    c.strokeStyle = col; c.lineWidth = 1 * k; c.beginPath();
-    for (let x = L.x0 % step; x < w; x += step) { const X = Math.round(x) + .5; c.moveTo(X, 0); c.lineTo(X, h); }
-    for (let y = L.y0 % step; y < h; y += step) { const Y = Math.round(y) + .5; c.moveTo(0, Y); c.lineTo(w, Y); }
-    c.stroke();
-  };
-  lines(minor, "rgba(255,255,255,0.07)");
-  lines(minor * 4, "rgba(150,190,210,0.16)");
-}
 const INTRO_MS = 750, FLASH_MS = 1500;
 function introF(t, now) {         // a new shape draws itself out from the centre
   if (!t.intro) return 1;
@@ -755,43 +741,49 @@ function introF(t, now) {         // a new shape draws itself out from the centr
   return x <= 0 ? 0 : 1 - Math.pow(1 - x, 3);
 }
 // mode: 0 = export, 1 = on screen, 2 = on screen + selected (source wedge)
+function under(c, g, P, k, R, look, first) {      // noise (source wedge only) and mesh, below the lines
+  if (look.noiseView && first) { const r = Math.max(0.004, P.cell * 0.45);
+    for (let n = 0; n < g.N; n++) { c.fillStyle = `rgba(255,120,60,${(g.mask[n] * 0.85).toFixed(3)})`; c.fillRect(g.xs[n] - r, g.ys[n] - r, 2 * r, 2 * r); } }
+  if (look.mesh) {
+    if (!g.meshP) { g.meshP = new Path2D(); for (let a = 0; a < g.N; a++) for (const b of g.adj[a]) if (b > a) { g.meshP.moveTo(g.xs[a], g.ys[a]); g.meshP.lineTo(g.xs[b], g.ys[b]); } }
+    c.save(); c.strokeStyle = "rgba(120,160,180,0.25)"; c.lineWidth = 0.5 * k / R; c.stroke(g.meshP); c.restore(); }
+}
+function dots(c, g) {
+  c.fillStyle = "#3dff8a"; c.beginPath(); c.arc(g.xs[g.start], g.ys[g.start], 0.014, 0, 7); c.fill();
+  c.fillStyle = "#ff4060"; for (const e of g.ends) { c.beginPath(); c.arc(g.xs[e], g.ys[e], 0.008, 0, 7); c.fill(); }
+}
+function halo(c, k, lines) {       // lines(context) draws them three times as wide; blurred once, laid under the real ones
+  const o = halo.cv || (halo.cv = document.createElement("canvas")), W = c.canvas.width, H = c.canvas.height; if (o.width !== W || o.height !== H) { o.width = W; o.height = H; }
+  const x = o.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.setTransform(c.getTransform()); lines(x);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = .6; c.filter = `blur(${3 * k}px)`; c.drawImage(o, 0, 0); c.restore();
+}
 function drawMandala(c, t, cx, cy, size, k, mode = 0) {
   const g = t.G, P = t.P; if (!g) return;
   const now = performance.now();
   const intro = mode ? introF(t, now) : 1;
   const go = t.gro && intro >= 1 ? growDraw(g, P, t.gro) : null;
   const path0 = wedgePath(g, P, 0, P.grow * intro);
-  const hl = mode === 2 && look.wedge ? Math.max(0, 1 - (now - t.flash) / FLASH_MS) : -1;
+  const hl = mode === 2 ? Math.max(0, 1 - (now - t.flash) / FLASH_MS) : -1;
   const R = 0.47 * size * P.zoom;
   c.save();
   c.translate(cx, cy); c.rotate(P.rot * Math.PI / 180); c.scale(R, -R);
   const step = 2 * Math.PI / g.sect;
-  let mesh = null;
-  if (look.mesh) { mesh = new Path2D();
-    for (let a = 0; a < g.N; a++) for (const b of g.adj[a]) if (b > a) { mesh.moveTo(g.xs[a], g.ys[a]); mesh.lineTo(g.xs[b], g.ys[b]); } }
   c.lineJoin = "round"; c.lineCap = "round";
   const strokeLines = list => {
     c.strokeStyle = look.fg;
     for (const [p, w] of list) {
       c.lineWidth = P.width * w * k / R;
-      if (look.glow) { c.save(); c.globalAlpha *= 0.5; c.filter = `blur(${3 * k}px)`; c.lineWidth *= 3; c.stroke(p); c.restore(); }
       c.stroke(p);
     }
   };
   if (go && go.full) strokeLines(go.paths);
-  for (let i = 0; i < g.sect; i++) for (let m = 0; m < 2; m++) {
+  for (let i = 0; i < g.sect; i++) for (let m = 0; m < 2; m++) {        // mode 3 = only the lines, for the glow
     c.save(); c.rotate(i * step); if (m) c.scale(-1, 1);                // mirror1 + copy1
-    if (look.noiseView && i === 0 && m === 0) {
-      const r = Math.max(0.004, P.cell * 0.45);
-      for (let n = 0; n < g.N; n++) { c.fillStyle = `rgba(255,120,60,${(g.mask[n] * 0.85).toFixed(3)})`;
-        c.fillRect(g.xs[n] - r, g.ys[n] - r, 2 * r, 2 * r); }
-    }
-    if (mesh) { c.strokeStyle = "rgba(120,160,180,0.25)"; c.lineWidth = 0.5 * k / R; c.stroke(mesh); }
+    if (mode < 3) under(c, g, P, k, R, look, i === 0 && m === 0);
     if (go) { if (!go.full) strokeLines(go.paths); }
     else {
     const path = P.fan ? wedgePath(g, P, i, P.grow * intro) : path0;
     c.strokeStyle = look.fg; c.lineWidth = P.width * k / R;
-    if (look.glow) { c.save(); c.globalAlpha = 0.5; c.filter = `blur(${3 * k}px)`; c.lineWidth *= 3; c.stroke(path); c.restore(); }
     c.stroke(path);
     }
     if (hl >= 0 && i === 0 && m === 0) {                                // the one wedge everything is copied from
@@ -803,91 +795,19 @@ function drawMandala(c, t, cx, cy, size, k, mode = 0) {
       if (hl > 0 && !go) { c.setLineDash([]); c.globalAlpha = hl; c.strokeStyle = "#6fd6ff"; c.lineWidth = P.width * 1.6 * k / R; c.stroke(path0); }
       c.restore();
     }
-    if (look.marks && i === 0 && m === 0) {
-      c.fillStyle = "#3dff8a"; c.beginPath(); c.arc(g.xs[g.start], g.ys[g.start], 0.014, 0, 7); c.fill();
-      c.fillStyle = "#ff4060"; for (const e of g.ends) { c.beginPath(); c.arc(g.xs[e], g.ys[e], 0.008, 0, 7); c.fill(); }
-    }
+    if (look.marks && mode < 3 && i === 0 && m === 0) dots(c, g);
     c.restore();
   }
   c.restore();
 }
-// phone: starts on one tile at full width; "All 9" zooms out, tapping a tile zooms in (screen only, exports stay 3x3)
-const MOBILE = matchMedia("(max-width: 760px)");
-let focused = MOBILE.matches;
-const focusView = () => focused, soloView = () => focused && !MOBILE.matches;
-function setFocus(on) {
-  focused = on; hover = -1; document.body.classList.toggle("focus", on); document.body.classList.toggle("solo", soloView());
-  if (soloView() && !document.querySelector("#panel .section.open")) { const s = document.querySelector("#panel .section[data-sec]"); if (s) s.click(); }     // sliders at hand
-  document.getElementById("zoomBtn").textContent = on ? "‹ All 9 · Z" : "Zoom in · Z"; syncGrow(); redraw = true;
-}
-MOBILE.addEventListener("change", e => { setFocus(e.matches); resize(); });
-let zoomT = focused ? 1 : 0;                  // 0 = all 9, 1 = selected tile full size; animated in frame()
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-let rec = null;
-function drawLock(c, x, y, k, on) {
-  c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = look.bg; c.fillRect(-11, -12, 22, 24);
-  c.globalAlpha *= on ? 1 : 0.45; c.strokeStyle = c.fillStyle = on ? "#6fd6ff" : "#fff"; c.lineWidth = 1.6;
-  c.beginPath(); c.arc(on ? 0 : 5, -3, 3.6, Math.PI, 0); c.moveTo(on ? -3.6 : 1.4, -3); c.lineTo(on ? -3.6 : 1.4, 1); if (on) { c.moveTo(3.6, -3); c.lineTo(3.6, 1); } c.stroke();
-  if (on) c.fillRect(-6, 0, 12, 8); else c.strokeRect(-6, 0, 12, 8);
-  c.restore();
-}
-function setLock(i, v) { tiles[i].lock = v; syncAll(); save(); }
-function onLock(ev, i) {             // is the pointer on tile i's padlock?
-  const r = cv.getBoundingClientRect(), L = layout(cv.width, cv.height), x = (ev.clientX - r.left) * DPR - L.x0 - (i % 3 + 1) * L.size, y = (ev.clientY - r.top) * DPR - L.y0 - Math.floor(i / 3) * L.size;
-  return x > -36 * DPR && y < 36 * DPR;
-}
-function drawSheet(c, w, h, k, ui) {
-  const L = layout(w, h);
-  const z = ui && !EMBED ? ease(zoomT) : 0;
-  const marks = ui && !EMBED && !rec;          // no selection marks / wedge in recordings
-  if (z > 0) {                    // camera move: grow the selected tile into the full canvas
-    c.clearRect(0, 0, w, h);
-    if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, h); }
-    const tx = L.x0 + (sel % 3) * L.size, ty = L.y0 + Math.floor(sel / 3) * L.size;
-    const fs = Math.min(w, h) * (1 - 0.016), fx = (w - fs) / 2, fy = (h - fs) / 2;
-    const s = 1 + (fs / L.size - 1) * z, px = tx + (fx - tx) * z, py = ty + (fy - ty) * z;
-    c.save(); c.translate(px - tx * s, py - ty * s); c.scale(s, s); k /= s;
-  }
-  drawPaper(c, w, h, L, k);
-  c.font = `${Math.round(9 * k)}px ui-monospace, Consolas, monospace`;
-  for (let i = 0; i < 9; i++) {
-    const x = L.x0 + (i % 3) * L.size, y = L.y0 + Math.floor(i / 3) * L.size;
-    if (z > 0 && i !== sel) { if (z > 0.98) continue; c.globalAlpha = 1 - z; }
-    c.save(); c.beginPath(); c.rect(x, y, L.size, L.size); c.clip();
-    drawMandala(c, tiles[i], x + L.size / 2, y + L.size / 2, L.size, k, !ui ? 0 : marks && i === sel && !soloView() ? 2 : 1);
-    c.restore(); c.globalAlpha = 1;
-    if (marks && z === 0 && (tiles[i].lock || i === hover || i === sel)) drawLock(c, x + L.size - 20 * k, y + 20 * k, k, tiles[i].lock);
-    if (look.labels) {
-      const t = tiles[i].P;
-      c.fillStyle = "rgba(255,255,255,0.38)";
-      c.fillText(`${String(i + 1).padStart(2, "0")}  S${Math.round(t.sect)}·${Math.round(t.seed)}`, x + 7 * k, y + L.size - 7 * k);
-    }
-  }
-  if (marks) {
-    const mark = (i, col, len) => {
-      const x = L.x0 + (i % 3) * L.size + 4 * k, y = L.y0 + Math.floor(i / 3) * L.size + 4 * k, s = L.size - 8 * k, a = len * k;
-      c.strokeStyle = col; c.lineWidth = 1.5 * k; c.beginPath();
-      c.moveTo(x, y + a); c.lineTo(x, y); c.lineTo(x + a, y);
-      c.moveTo(x + s - a, y); c.lineTo(x + s, y); c.lineTo(x + s, y + a);
-      c.moveTo(x + s, y + s - a); c.lineTo(x + s, y + s); c.lineTo(x + s - a, y + s);
-      c.moveTo(x + a, y + s); c.lineTo(x, y + s); c.lineTo(x, y + s - a);
-      c.stroke();
-    };
-    if (z === 0) {
-      if (hover >= 0 && hover !== sel) mark(hover, "rgba(255,255,255,0.35)", 10);
-      mark(sel, "#fff", 16);
-    }
-  }
-  if (z > 0) c.restore();
-}
-
-// ---------------- animation ----------------
-let playing = false, time = 0, last = performance.now(), tspeed = 1;
 function waveVal(a, tm) {
   if (a.wave === "part" && !a.k) a.k = [0, 0.6];
   const per = Math.max(0.05, a.period), ph = ((tm / per + a.phase) % 1 + 1) % 1;
   let w;
-  if (a.wave === "sine") w = 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI);
+  if (a.flat && a.wave === "swell") w = ph < .5 ? ph * 2 : 2 - ph * 2;             // Constant: no holds, even speed
+  else if (a.flat && /ease|part/.test(a.wave)) { const [u, v] = a.flat; w = clamp((ph - u) / (v - u), 0, 1); }
+  else if (a.wave === "sine") w = 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI);
   else if (a.wave === "triangle") w = ph < 0.5 ? ph * 2 : 2 - ph * 2;
   else if (a.wave === "saw") w = ph;
   else if (a.wave === "ease") w = ease(Math.min(1, ph / 0.6));            // eased move, then hold (a keyframe step)
@@ -897,87 +817,6 @@ function waveVal(a, tm) {
   else { const i = Math.floor(tm / per + a.phase), e = ph * ph * (3 - 2 * ph), r0 = rand01(i, 3), r1 = rand01(i + 1, 3); w = r0 + (r1 - r0) * e; }
   return a.lo + (a.hi - a.lo) * w;
 }
-const stats = document.getElementById("stats");
-function rebuild(t) {
-  t.G = build(t.P, t.G); t.dirty = false;
-  if (t.gro && t.gro.t > 0) { growHeld(t.gro); t.gro.wait = .25; }       // shape changed while growing: show the new one whole, then go on
-}
-function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (batch) { batchFrame(dt); requestAnimationFrame(frame); return; }
-  if (playing) {
-    time += dt * tspeed;
-    const until = performance.now() + 5;
-    for (const t of tiles) if (t.gro && (zoomT < 1 || t === tiles[sel])) {      // hidden ones wait
-      if (t.dirty) rebuild(t);
-      growTick(t.G, t.P, t.gro, dt * tspeed, until); redraw = true;
-      if (t === tiles[sel] && GROW[t.gro.mode].live) { const x = growAt(t.gro); showDriven(x > 0 && x < GROW[t.gro.mode].up ? tapeView(growTape(t.G, t.P, t.gro.mode), x) : null); }
-    }
-    if (!anyMotion()) setPlaying(false);
-    tiles.forEach((t, ti) => {
-      for (const d of DEFS) if (t.A[d.key].on) {
-        let v = waveVal(t.A[d.key], time); if (d.int) v = Math.round(v);
-        if (v !== t.P[d.key]) { t.P[d.key] = v; if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; if (ti === sel) ui[d.key].sync(); }
-      }
-    });
-  }
-  const zt = focusView() ? 1 : 0;   // zoom transition, ~0.45 s
-  if (zoomT !== zt) { zoomT = zt ? Math.min(1, zoomT + dt / 0.45) : Math.max(0, zoomT - dt / 0.45); redraw = true; }
-  if (tiles.some(t => t.intro) || now - tiles[sel].flash < FLASH_MS + 50) redraw = true;
-  let ms = 0;
-  for (const t of tiles) if (t.dirty && (zoomT < 1 || t === tiles[sel])) { const t0 = performance.now(); rebuild(t); ms += performance.now() - t0; redraw = true; }
-  if (redraw) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    drawSheet(ctx, cv.width, cv.height, DPR, true);
-    const g = tiles[sel].G, M = tiles[sel].M;
-    stats.textContent = `TILE ${String(sel + 1).padStart(2, "0")} · ${g.N} PTS · ${g.ends.length} ENDS · ${g.segs.length / 2} SEGS${M ? " · MOTION " + M.name.toUpperCase() : ""}${ms ? " · BUILD " + ms.toFixed(1) + "MS" : ""}`;
-    redraw = false;
-  }
-  requestAnimationFrame(frame);
-}
-function tileAt(ev) {
-  const r = cv.getBoundingClientRect(), L = layout(cv.width, cv.height);
-  const x = (ev.clientX - r.left) * DPR - L.x0, y = (ev.clientY - r.top) * DPR - L.y0;
-  if (x < 0 || y < 0 || x >= 3 * L.size || y >= 3 * L.size) return -1;
-  return Math.floor(y / L.size) * 3 + Math.floor(x / L.size);
-}
-cv.addEventListener("click", ev => {
-  if (focusView() || zoomT > 0) return;
-  const i = tileAt(ev); if (i < 0) return;
-  if (onLock(ev, i) && !EMBED && !rec) { setLock(i, !tiles[i].lock); return; }
-  select(i); if (MOBILE.matches) setFocus(true);
-});
-let tap = { t: 0, i: -1 }, touched = 0;               // tablets: two quick taps, counted here because not every browser sends dblclick for touch
-if (matchMedia("(pointer: coarse)").matches) document.getElementById("howZoom").textContent = "double-tap a tile to zoom in";
-cv.addEventListener("click", ev => {
-  if (ev.pointerType !== "touch" || EMBED || MOBILE.matches) return;
-  const now = performance.now(), i = focusView() ? sel : tileAt(ev), two = i >= 0 && i === tap.i && now - tap.t < 420; touched = now; tap = two ? { t: 0, i: -1 } : { t: now, i };
-  if (!two) return;
-  if (focusView()) setFocus(false); else if (zoomT === 0 && !onLock(ev, i)) { select(i); setFocus(true); }
-});
-cv.addEventListener("dblclick", ev => {
-  if (EMBED || MOBILE.matches || performance.now() - touched < 800) return;
-  if (focusView()) { setFocus(false); return; }
-  const i = tileAt(ev); if (i < 0 || zoomT > 0 || onLock(ev, i)) return;
-  select(i); setFocus(true);
-});
-document.getElementById("zoomBtn").onclick = () => setFocus(!focused);
-document.getElementById("allBtn").onclick = () => setFocus(false);
-document.getElementById("prev").onclick = () => select((sel + 8) % 9);
-document.getElementById("next").onclick = () => select((sel + 1) % 9);
-// swipe left/right on the zoomed tile = next/previous
-let swipeX = null;
-cv.addEventListener("touchstart", e => { swipeX = focusView() ? e.touches[0].clientX : null; }, { passive: true });
-cv.addEventListener("touchend", e => {
-  if (swipeX === null) return; const dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
-  if (Math.abs(dx) > 50) select((sel + (dx < 0 ? 1 : 8)) % 9);
-}, { passive: true });
-cv.addEventListener("mousemove", ev => { if (focusView()) return; const i = tileAt(ev); if (i !== hover) { hover = i; redraw = true; } });
-cv.addEventListener("mouseleave", () => { hover = -1; redraw = true; });
-
-// ---------------- motion recipes ----------------
-// Every key a recipe animates shares one period and starts "now" (+ a ripple delay),
-// so the parts move together like keyframed animation instead of drifting apart.
 function anim(t, k, lo, hi, wave, period, off = 0, shape = undefined) {
   Object.assign(t.A[k], { on: true, lo: +lo.toFixed(4), hi: +hi.toFixed(4), wave, k: shape, period: +period.toFixed(2),
     phase: ((-(time / period) - off) % 1 + 1) % 1 });
@@ -1028,28 +867,8 @@ function applyMotion(t, name, per, off = 0) {
   t.M = { name, per, off };
 }
 function stopMotion(t) { restoreBase(t); t.M = null; t.gro = null; DEFS.forEach(d => t.A[d.key].on = false); }
-const moves = t => !!t.gro || DEFS.some(d => t.A[d.key].on), anyMotion = () => tiles.some(moves);
-let growMode = null;
-function showDriven(S) {           // the two settings the growth is moving, shown live on their own sliders
-  if (!S) { ui.ninf.sync(); ui.trsh.sync(); return; }
-  document.querySelectorAll('[data-key="ninf"]').forEach(e => e.value = S.ninf.toFixed(2));
-  document.querySelectorAll('[data-key="trsh"]').forEach(e => e.value = S.cull.toFixed(3));
-}
-function syncGrow() { document.querySelectorAll("#growRow [data-grow]").forEach(b => { b.classList.toggle("on", !!cur().gro && b.dataset.grow === cur().gro.mode); b.disabled = focusView() && !!cur().lock; }); }
-function growAll(mode) {           // the whole sheet, centre tile first; zoomed in: only that one
-  growMode = mode;
-  tiles.forEach((t, i) => { if (t.lock || focusView() && i !== sel) return; stopMotion(t); t.P.grow = 1; t.P.tail = 0; t.intro = 0; t.gro = growNew(mode, focusView() ? 0 : -0.35 * ring(i)); });
-  setPlaying(true); syncGrow();
-}
+const moves = t => !!t.gro || DEFS.some(d => t.A[d.key].on);
 const newPer = () => 5 + Math.random() * 3;
-function motionAll(name) {
-  name = name || pickMotion("chaos");
-  const per = newPer();
-  tiles.forEach((t, i) => { if (!t.lock) applyMotion(t, name, per, ring(i) * 0.07); });   // ripples out from the centre tile
-  setPlaying(true);
-}
-
-// ---------------- tile randomizer ----------------
 function sampleShape(base) {
   const P = { ...base };
   if (Math.random() < 0.3) {                     // a relative of one of the curated presets
@@ -1094,8 +913,6 @@ function shuffle(t) {
     a.lo = +(mid - half).toFixed(4); a.hi = +(mid + half).toFixed(4); });
 }
 
-// ---------------- batch: numbered randoms, one clip each ----------------
-// the same number always gives the same shape and motion
 function numbered(num, kind) {
   const real = Math.random; Math.random = mulberry(num);
   try {
@@ -1182,56 +999,7 @@ function traits(t) {
     move: [.9 * Math.log(t.per) / 1.2, up, P.dir * .5, t.A.rot.on ? .5 * Math.sign(t.A.rot.hi - t.A.rot.lo) : 0], kind: t.kind };
 }
 const apart = (a, b) => Math.hypot(...a.shape.map((v, i) => v - b.shape[i])) + .45 * Math.hypot(...a.move.map((v, i) => v - b.move[i])) + (a.kind === b.kind ? 0 : .35);
-function variedNumbers(count, kind) {      // from a bigger pool, always take the one least like those already taken
-  const pool = []; for (let i = 0; i < Math.min(700, Math.max(40, count * 7)); i++) { const num = 1e6 + Math.floor(Math.random() * 9e6), x = Math.random(), t = numbered7(num, kind || (x < .45 ? "branch" : x < .72 ? "sprout" : one(["bloom", "tick", "morph"]))); if (t.score > .75) pool.push({ num, kind: t.kind, tr: traits(t), d: 1e9 }); }
-  const out = []; let next = pool[0];
-  while (next && out.length < count) { out.push(next); pool.splice(pool.indexOf(next), 1);
-    const used = out.reduce((m, o) => (m[o.kind] = (m[o.kind] || 0) + 1, m), {}); let best = -1, b = null;
-    for (const p of pool) { p.d = Math.min(p.d, apart(p.tr, next.tr)); const v = p.d + (GROW[p.kind] && !kind ? .3 : 0) - (GROW[p.kind] ? .06 : .16) * (used[p.kind] || 0) * (kind ? 0 : 10 / Math.max(10, out.length)); if (b === null || v > best) { best = v; b = p; } }
-    next = b; }
-  return out;
-}
-function randomAll9() {
-  const free = tiles.map((t, i) => i).filter(i => !tiles[i].lock); if (!free.length) return;
-  remember(); if (!(tspeed > 0)) setSpeed(1);
-  variedNumbers(free.length, "").forEach((o, n) => { const i = free[n], t = numbered7(o.num, o.kind), at = clipSecs(t) * roll(.22, .5);   // each starts partway in, so none opens empty
-    for (const d of DEFS) if (t.A[d.key].on) t.A[d.key].phase = (t.A[d.key].phase + at / t.A[d.key].period) % 1;
-    if (t.gro) t.gro.t = GROW[t.gro.mode].up + roll(0, GHOLD);      // these open on the finished design
-    tiles[i] = t; });
-  growMode = null;
-  setPlaying(true); syncAll(); save(); pulse("all9");
-}
-document.getElementById("all9").onclick = randomAll9;
-document.getElementById("lock").onclick = () => setLock(sel, !cur().lock);
-// clip length: exactly one loop of the motion; chaos never loops
-const clipSecs = t => t.gro ? growCycle(t.gro.mode) / t.gro.rate : t.full ? Math.max(...DEFS.filter(d => t.A[d.key].on).map(d => t.A[d.key].period)) : t.kind === "morph" ? t.per * 2 : t.kind === "chaos" ? 8 : t.per;
-let batch = null;
-const bc = document.getElementById("bc"), $b = id => document.getElementById(id);
-const CLIP = 1080, FPS = 60;
-[...MOVES.map(m => m.name), ...Object.keys(GROW)].forEach(n => $b("bKind").add(new Option(n, n)));
-function batchDraw() {
-  const c = bc.getContext("2d"), S = CLIP, t = batch.t; c.setTransform(1, 0, 0, 1, 0, 0);
-  drawPaper(c, S, S, { size: S, x0: 0, y0: 0 }, S / 450);
-  drawMandala(c, t, S / 2, S / 2, S, S / 450, 0);
-}
-function batchStep(t, h, at) {     // one frame forward
-  if (t.gro) { if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; } growFull(t.G, t.P, t.gro); growTick(t.G, t.P, t.gro, h, 0); }
-  else for (const d of DEFS) if (t.A[d.key].on) { let v = waveVal(t.A[d.key], at); if (d.int) v = Math.round(v);
-    if (v !== t.P[d.key]) { t.P[d.key] = v; if (!DISPLAY.has(d.key)) t.dirty = true; } }
-  if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; }
-}
-function batchFrame(dt) {          // every clip frame is drawn and encoded, none dropped; Fast doesn't wait for real time
-  const b = batch; if (!b.t || b.over) return;
-  b.clock += dt; const t0 = performance.now();
-  while (b.i < b.n && (b.fast ? performance.now() - t0 < 12 : b.i / FPS <= b.clock) && b.enc.encodeQueueSize < 12) {
-    batchStep(b.t, b.i ? b.secs / b.n : 0, b.secs * b.i / b.n);
-    batchDraw();
-    const f = new VideoFrame(bc, { timestamp: Math.round(b.i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-    b.enc.encode(f, { keyFrame: b.i % FPS === 0 }); f.close(); b.i++;
-  }
-  if (b.i >= b.n) { b.over = true; b.done(); }
-}
-// smallest possible mp4: one H.264 track, constant frame rate
+const clipSecs0 = t => t.gro ? growCycle(t.gro.mode) / t.gro.rate : t.full ? Math.max(...DEFS.filter(d => t.A[d.key].on).map(d => t.A[d.key].period)) : t.kind === "morph" ? t.per * 2 : t.kind === "chaos" ? 8 : t.per;
 function mp4(chunks, avcC, size) {
   const u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255], z = n => new Array(n).fill(0), str = x => [...x].map(c => c.charCodeAt(0));
   const box = (name, ...parts) => { const len = parts.reduce((a, p) => a + p.length, 8), o = new Uint8Array(len); o.set(u32(len)); o.set(str(name), 4); let i = 8; for (const p of parts) { o.set(p, i); i += p.length; } return o; };
@@ -1247,58 +1015,6 @@ function mp4(chunks, avcC, size) {
   const moov = box("moov", box("mvhd", u32(0), z(8), u32(1000), u32(ms), u32(65536), u16(256), z(10), mtx, z(24), u32(2)), trak);
   return new Blob([ftyp, new Uint8Array([...u32(total + 8), ...str("mdat")]), ...chunks.map(c => c.data), moov], { type: "video/mp4" });
 }
-async function clipConf(bitrate) { // the best kind of H.264 this device can make
-  for (const codec of ["avc1.64002A", "avc1.4D402A", "avc1.42E02A"]) {
-    const conf = { codec, width: CLIP, height: CLIP, bitrate, framerate: FPS, avc: { format: "avc" } };
-    try { if ((await VideoEncoder.isConfigSupported(conf)).supported) return conf; } catch (e) {}
-  }
-  return null;
-}
-async function batchRun(count, kind, fast, one) {
-  if (batch || rec) return;
-  const conf = await clipConf(2.5e6);
-  if (!conf) { alert("Saving clips isn't supported in this browser."); return; }
-  let dir = null;                 // Chrome / Edge: straight into a folder; elsewhere: normal downloads
-  if (window.showDirectoryPicker && !one) { try { dir = await window.showDirectoryPicker({ id: "fractal-batch", mode: "readwrite" }); } catch (e) { if (e.name === "AbortError") return; } }
-  const keepTime = time; if (!(tspeed > 0)) setSpeed(1);
-  const b = batch = { saved: 0, stop: false, fast, t: null };
-  bc.width = bc.height = CLIP; $b("batchView").classList.add("open"); $b("batchMsg").textContent = "";
-  let fail = "";
-  try {
-    time = 0; const list = one ? null : variedNumbers(count, kind); if (list) count = list.length;
-    for (let i = 0; i < count && !b.stop; i++) {
-      const chunks = []; let avcC = null, err = null; time = 0;
-      const num = list ? list[i].num : 100000 + Math.floor(Math.random() * 900000), t = one || (list ? numbered7(num, list[i].kind) : numbered(num, kind)), secs = one ? one.secs : clipSecs(t);
-      const enc = new VideoEncoder({ error: e => { err = e; b.over = true; b.done(); }, output: (c, meta) => {
-        if (meta && meta.decoderConfig && meta.decoderConfig.description) { const d = meta.decoderConfig.description; avcC = new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength).slice(); }
-        const data = new Uint8Array(c.byteLength); c.copyTo(data); chunks.push({ data, key: c.type === "key" }); } });
-      enc.configure(conf);
-      Object.assign(b, { enc, secs, n: Math.max(2, Math.round(secs / tspeed * FPS)), i: 0, clock: 0, skip: false, over: false });
-      const finished = new Promise(ok => b.done = ok); b.t = t;
-      $b("batchInfo").textContent = one ? one.name : `${i + 1} / ${count} · ${num} ${t.kind} · saved ${b.saved}`;
-      await finished; b.t = null;
-      if (err) throw err;
-      if (b.skip || b.stop) { enc.close(); continue; }
-      await enc.flush(); enc.close(); if (err) throw err;
-      const name = one ? one.name + ".mp4" : `fractal_${num}_${t.kind}.mp4`, blob = mp4(chunks, avcC, CLIP);
-      if (dir) { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close(); }
-      else { const u = URL.createObjectURL(blob); download(name, u); setTimeout(() => URL.revokeObjectURL(u), 60000); }
-      b.saved++;
-    }
-  } catch (e) { fail = " · " + e.message; }
-  $b("batchMsg").textContent = `${b.saved} saved${fail}`;
-  batch = null; time = keepTime; last = performance.now(); $b("batchView").classList.remove("open"); redraw = true;
-}
-function batchEnd(how) { if (!batch) return; if (how === "stop") batch.stop = true; if (batch.t && !batch.over) { batch[how] = true; batch.over = true; batch.done(); } }
-function openNumber(text) {        // "483920", "483920 unfold" or a clip's file name
-  const m = /(\d{6,7})(?:[_ ]+([a-z]+))?/.exec(text || ""); if (!m || batch) return false;
-  const kind = m[2] && (GROW[m[2]] || (m[1].length === 7 ? MOVES : MOTIONS).some(x => x.name === m[2])) ? m[2] : "";
-  remember(); const t = m[1].length === 7 ? numbered7(+m[1], kind) : numbered(+m[1], kind), old = tiles[sel];
-  old.gro = null; tiles[sel] = t; t.flash = performance.now();
-  if (GROW[t.kind]) growMode = t.kind;
-  setPlaying(true); syncAll(); save(); $b("bNum").value = `${m[1]} ${t.kind}`; return true;
-}
-// ---- live HTML: the drawing code below is copied into the saved page as text, with the settings of each random ----
 const SHEET_CSS = `*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:#d6d9de;font:12px/1.4 ui-monospace,Consolas,monospace}
 #g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,45vw),1fr));gap:8px;padding:8px}.c{position:relative}.c canvas{display:block;width:100%;aspect-ratio:1;cursor:zoom-in}
 .c.big{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;align-items:center;justify-content:center}.c.big canvas{width:min(100vw,100vh);cursor:zoom-out}
@@ -1340,63 +1056,169 @@ function sheetMain() {             // runs inside the saved page
     for (const k in it.A) { let v = waveVal(it.A[k], tm); if (k === "sect" || k === "seed" || k === "dir") v = Math.round(v); if (v !== P[k]) { P[k] = v; if (!["grow", "tail", "dir", "fan", "rot", "zoom", "width"].includes(k)) dirty = true; } }
     if (dirty) q.G = build(P, q.G);
     const now = performance.now(); let go = null;
-    if (it.gro) { if (!q.go) q.go = { mode: it.gro.mode, rate: it.gro.rate, t: D.items.length > 1 ? GROW[it.gro.mode].up + Math.random() * GHOLD : 0 };
+    if (it.gro) { if (!q.go) q.go = { mode: it.gro.mode, rate: it.gro.rate, flat: it.gro.flat, t: D.items.length > 1 ? GROW[it.gro.mode].up + Math.random() * GHOLD : 0 };
       growTick(q.G, P, q.go, Math.min(.1, (now - (q.was || now)) / 1000), now + 3); q.was = now; go = growDraw(q.G, P, q.go); }
     const g = q.G, c = cv.getContext("2d"), k = w / 450, R = 0.47 * w * P.zoom, step = 2 * Math.PI / g.sect;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, w); if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, w); }
     if (look.bggrid) for (const [n, col] of [[16, "rgba(255,255,255,0.07)"], [4, "rgba(150,190,210,0.16)"]]) { c.strokeStyle = col; c.lineWidth = Math.max(1, k * .6); c.beginPath(); for (let i = 0; i <= n; i++) { const p = Math.round(i * w / n) + .5; c.moveTo(p, 0); c.lineTo(p, w); c.moveTo(0, p); c.lineTo(w, p); } c.stroke(); }
     c.translate(w / 2, w / 2); c.rotate(P.rot * Math.PI / 180); c.scale(R, -R); c.lineJoin = c.lineCap = "round"; c.strokeStyle = look.fg; c.lineWidth = P.width * k / R;
-    if (go) { for (let i = 0; i < g.sect; i++) for (let m = 0; m < 2; m++) { c.save(); c.rotate(i * step); if (m) c.scale(-1, 1); for (const [p, wt] of go.paths) { c.lineWidth = P.width * wt * k / R; c.stroke(p); } c.restore(); } return; }
-    const path0 = wedgePath(g, P, 0, P.grow);
-    for (let i = 0; i < g.sect; i++) { const path = P.fan ? wedgePath(g, P, i, P.grow) : path0; for (let m = 0; m < 2; m++) { c.save(); c.rotate(i * step); if (m) c.scale(-1, 1); c.stroke(path); c.restore(); } }
+    const at = c.getTransform(), lines = (c, mul, top) => {
+      c.save(); c.setTransform(at); c.lineJoin = c.lineCap = "round"; c.strokeStyle = look.fg; const path0 = go ? null : wedgePath(g, P, 0, P.grow);
+      for (let i = 0; i < g.sect; i++) { const list = go ? go.paths : [[P.fan ? wedgePath(g, P, i, P.grow) : path0, 1]];
+        for (let m = 0; m < 2; m++) { const first = top && !i && !m; c.save(); c.rotate(i * step); if (m) c.scale(-1, 1); if (top) under(c, g, P, k, R, look, first);
+          for (const [p, wt] of list) { c.lineWidth = P.width * wt * mul * k / R; c.stroke(p); } if (first && look.marks) dots(c, g); c.restore(); } }
+      c.restore(); };
+    if (look.glow) halo(c, k, x => lines(x, 3, false));
+    lines(c, 1, true);
   };
   const big = () => live.find(q => !q.off && q.el.classList.contains("big"));
   const loop = now => { const b = big(); for (const q of live) if (!q.off && q.vis && (!b || q === b)) draw(q, (now / 1000 + (live.length > 1 ? q.at : 0)) % q.it.secs); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
 const SHEET_CODE = () => `"use strict";\nconst TREE_KEYS = ${JSON.stringify(TREE_KEYS)}, clamp = ${clamp}, ease = ${ease}, treeKey = ${treeKey}, GROW = ${JSON.stringify(GROW)}, GHOLD = ${GHOLD}, GREST = ${GREST}, TAPE = ${TAPE}, smooth = ${smooth};\n`
-  + [hash3, worley3, worleyFBM, rand01, mulberry, buildTree, build, eachSeg, growPath, sweep, wedgePath, waveVal, plant, plantAt, solve, liveStart, liveNear, liveCourse, liveStep, liveSegs, growCycle, growAt, growTape, tapeStep, tapeView, growDraw, growTick, growOut, sheetPage, sheetMain].map(String).join("\n") + "\nsheetMain();\n";
-function sheetItems(count, kind) {
-  const keep = time; time = 0; const sp = tspeed > 0 ? tspeed : 1;
-  const items = variedNumbers(count, kind).map(({ num, kind }) => {
-    const t = numbered7(num, kind), A = {}; for (const d of DEFS) if (t.A[d.key].on) { const { lo, hi, wave, phase, period, k } = t.A[d.key]; A[d.key] = { lo, hi, wave, k, phase, period: period / sp }; }
-    return { num, kind, P: t.P, A, secs: clipSecs(t) / sp, gro: t.gro ? { mode: t.gro.mode, rate: t.gro.rate * sp } : undefined };
-  });
-  time = keep; return items;
+  + [hash3, worley3, worleyFBM, rand01, mulberry, buildTree, build, eachSeg, growPath, sweep, wedgePath, waveVal, plant, plantAt, solve, liveStart, liveNear, liveCourse, liveStep, liveSegs, under, dots, halo, growTop, growLow, growCycle, growAt, growTape, tapeStep, tapeView, growDraw, growTick, growOut, sheetPage, sheetMain].map(String).join("\n") + "\nsheetMain();\n";
+// ================ one fractal on screen ================
+const cv = $("c"), ctx = cv.getContext("2d");
+let DPR = 1;
+function resize() {
+  const r = cv.getBoundingClientRect();
+  DPR = Math.min(3, window.devicePixelRatio || 1, Math.sqrt(36e6 / Math.max(1, r.width * r.height)));
+  cv.width = Math.round(r.width * DPR); cv.height = Math.round(r.height * DPR); redraw = true;
 }
-$b("bHtml").onclick = () => {
-  const kind = $b("bKind").value;
-  const items = sheetItems(clamp(Math.round(+$b("bCount").value) || 1, 1, 200), kind);
-  const u = URL.createObjectURL(new Blob([sheetPage(items, { fg: look.fg, bg: look.bg, transparent: look.transparent, bggrid: look.bggrid }, SHEET_CSS, SHEET_CODE())], { type: "text/html" }));
-  download(items.length === 1 ? `fractal_${items[0].num}_${items[0].kind}.html` : `fractal_batch_${items[0].num}_${items.length}.html`, u); setTimeout(() => URL.revokeObjectURL(u), 60000);
-  $b("batchMsg").textContent = `${items.length} in one HTML`;
-};
-$b("bGo").onclick = () => batchRun(clamp(Math.round(+$b("bCount").value) || 1, 1, 999), $b("bKind").value, $b("bFast").checked);
-$b("batchSkip").onclick = () => batchEnd("skip");
-$b("batchStop").onclick = () => batchEnd("stop");
-$b("bOpen").onclick = () => openNumber($b("bNum").value);
-$b("bNum").addEventListener("keydown", e => { if (e.key === "Enter") openNumber(e.target.value); });
-window.addEventListener("dragover", e => e.preventDefault());
-window.addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openNumber(f.name); });
-
-// ---------------- history (Back) ----------------
-const hist = [];
-const keepGro = t => t.gro ? { mode: t.gro.mode, rate: t.gro.rate } : null;
-const snap = () => JSON.stringify({ sel, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M, gro: keepGro(t) })) });
-const backBtn = document.getElementById("back");
-function remember() { hist.push(snap()); if (hist.length > 40) hist.shift(); backBtn.disabled = false; }
-function back() {
-  if (!hist.length) return;
-  const s = JSON.parse(hist.pop());
-  s.tiles.forEach((st, i) => { const t = tiles[i]; if (t.lock) return; t.P = st.P; t.A = st.A; t.B = st.B; t.M = st.M; t.gro = st.gro ? growNew(st.gro.mode, GROW[st.gro.mode].up, st.gro.rate) : null; t.dirty = true; });
-  sel = s.sel; tiles[sel].intro = tiles[sel].flash = performance.now();
-  backBtn.disabled = !hist.length; syncAll(); save();
+// ================ nine on screen ================
+const EMBED = new URLSearchParams(location.search).has("embed");      // ?embed=1 hides the panel; settings come in the #hash
+const MOBILE = matchMedia("(max-width: 760px)");
+let focused = !EMBED && (MOBILE.matches || new URLSearchParams(location.search).has("one")), zoomT = focused ? 1 : 0, hover = -1;      // zoomT 0 = nine, 1 = one
+const soloView = () => focused && !MOBILE.matches;
+const inView = () => focused ? [tile] : tiles, lk = k => !focused && VIEW9[k] || k;
+function setFocus(on) {
+  focused = on; hover = -1; document.body.classList.toggle("focus", on); document.body.classList.toggle("solo", soloView());
+  $("zoomBtn").textContent = on ? "‹ All 9 · Z" : "Zoom in · Z"; cv.style.cursor = on || EMBED ? "default" : "pointer"; syncLook(); syncGrow(); redraw = true;
 }
-
-// ---------------- UI ----------------
+function select(i) { sel = i; tile.flash = performance.now(); syncAll(); }
+function setLock(i, v) { const t = tiles[i]; t.lock = v; if (!v) dress(t); syncAll(); }
+function layout(w, h) {           // square 3x3 board centred in the canvas
+  const pad = Math.min(w, h) * 0.008, size = Math.floor((Math.min(w, h) - 2 * pad) / 3);
+  return { size, x0: Math.round((w - 3 * size) / 2), y0: Math.round((h - 3 * size) / 2) };
+}
+function drawPaper(c, w, h, L, k) {
+  c.clearRect(0, 0, w, h);
+  if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, h); }
+  if (!look.grid9) return;
+  // fine drafting grid: minor lines, brighter major line every 4th
+  const minor = L.size / 16;
+  const lines = (step, col) => {
+    c.strokeStyle = col; c.lineWidth = 1 * k; c.beginPath();
+    for (let x = L.x0 % step; x < w; x += step) { const X = Math.round(x) + .5; c.moveTo(X, 0); c.lineTo(X, h); }
+    for (let y = L.y0 % step; y < h; y += step) { const Y = Math.round(y) + .5; c.moveTo(0, Y); c.lineTo(w, Y); }
+    c.stroke();
+  };
+  lines(minor, "rgba(255,255,255,0.07)");
+  lines(minor * 4, "rgba(150,190,210,0.16)");
+}function drawLock(c, x, y, k, on) {
+  c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = look.bg; c.fillRect(-11, -12, 22, 24);
+  c.globalAlpha *= on ? 1 : 0.45; c.strokeStyle = c.fillStyle = on ? "#6fd6ff" : "#fff"; c.lineWidth = 1.6;
+  c.beginPath(); c.arc(on ? 0 : 5, -3, 3.6, Math.PI, 0); c.moveTo(on ? -3.6 : 1.4, -3); c.lineTo(on ? -3.6 : 1.4, 1); if (on) { c.moveTo(3.6, -3); c.lineTo(3.6, 1); } c.stroke();
+  if (on) c.fillRect(-6, 0, 12, 8); else c.strokeRect(-6, 0, 12, 8);
+  c.restore();
+}
+function onLock(ev, i) {             // is the pointer on tile i's padlock?
+  const r = cv.getBoundingClientRect(), L = layout(cv.width, cv.height), x = (ev.clientX - r.left) * DPR - L.x0 - (i % 3 + 1) * L.size, y = (ev.clientY - r.top) * DPR - L.y0 - Math.floor(i / 3) * L.size;
+  return x > -36 * DPR && y < 36 * DPR;
+}
+function tileAt(ev) {
+  const r = cv.getBoundingClientRect(), L = layout(cv.width, cv.height);
+  const x = (ev.clientX - r.left) * DPR - L.x0, y = (ev.clientY - r.top) * DPR - L.y0;
+  if (x < 0 || y < 0 || x >= 3 * L.size || y >= 3 * L.size) return -1;
+  return Math.floor(y / L.size) * 3 + Math.floor(x / L.size);
+}
+function drawNine(c, w, h, k, ui) {
+  const L = layout(w, h), z = ui ? ease(zoomT) : 0, marks = ui && !EMBED, mid = i => [L.x0 + (i % 3 + .5) * L.size, L.y0 + (Math.floor(i / 3) + .5) * L.size];
+  const some = tiles.map((t, i) => i).filter(i => z === 0 || i === sel || z < .98);
+  c.save();
+  if (z > 0) {                     // camera move: the selected tile grows into the place it has in the single view
+    c.clearRect(0, 0, w, h); if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, w, h); }
+    const S = Math.floor(Math.min(w, h) * .97), [mx, my] = mid(sel), s = 1 + (S / L.size - 1) * z, px = mx + (w / 2 - mx) * z, py = my + (h / 2 - my) * z;
+    c.translate(px - mx * s, py - my * s); c.scale(s, s); k = (k + (S / 450 - k) * z) / s;
+  }
+  drawPaper(c, w, h, L, k); c.font = `${Math.round(9 * k)}px ui-monospace, Consolas, monospace`;
+  if (look.glow) halo(c, k, x => some.forEach(i => { x.save(); x.beginPath(); x.rect(...mid(i).map(v => v - L.size / 2), L.size, L.size); x.clip(); if (i !== sel) x.globalAlpha = 1 - z; drawMandala(x, tiles[i], ...mid(i), L.size, 3 * k, 3); x.restore(); }));
+  for (const i of some) {
+    const [mx, my] = mid(i), x = mx - L.size / 2, y = my - L.size / 2, t = tiles[i];
+    c.save(); if (i !== sel) c.globalAlpha = 1 - z; c.beginPath(); c.rect(x, y, L.size, L.size); c.clip();
+    drawMandala(c, t, mx, my, L.size, k, !ui ? 0 : marks && i === sel && look.wedge9 && z === 0 ? 2 : 1); c.restore();
+    if (marks && z === 0 && (t.lock || i === hover || i === sel)) drawLock(c, x + L.size - 20 * k, y + 20 * k, k, t.lock);
+    if (look.labels) { c.fillStyle = "rgba(255,255,255,0.38)"; c.fillText(`${String(i + 1).padStart(2, "0")}  S${Math.round(t.P.sect)}·${Math.round(t.P.seed)}`, x + 7 * k, y + L.size - 7 * k); }
+  }
+  if (marks && z === 0) for (const [i, col, len] of [[hover, "rgba(255,255,255,0.35)", 10], [sel, "#fff", 16]]) if (i >= 0 && (i === sel) === (len === 16)) {
+    const x = L.x0 + (i % 3) * L.size + 4 * k, y = L.y0 + Math.floor(i / 3) * L.size + 4 * k, s = L.size - 8 * k, a = len * k;
+    c.strokeStyle = col; c.lineWidth = 1.5 * k; c.beginPath();
+    for (const [X, Y, u, v] of [[x, y, a, a], [x + s, y, -a, a], [x + s, y + s, -a, -a], [x, y + s, a, -a]]) { c.moveTo(X + u, Y); c.lineTo(X, Y); c.lineTo(X, Y + v); }
+    c.stroke();
+  }
+  c.restore();
+}
+// S = side of the square that gets saved, x0 y0 = its corner; the same call draws the screen, the PNG and the video
+function draw(c, w, h, S, x0, y0, t, mode, solid) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
+  if (!look.transparent || solid) { c.fillStyle = look.bg; c.fillRect(0, 0, w, h); }
+  c.save(); c.beginPath(); c.rect(x0, y0, S, S); c.clip();
+  if (look.bggrid) for (const [n, col] of [[16, "rgba(255,255,255,0.07)"], [4, "rgba(150,190,210,0.16)"]]) {
+    c.strokeStyle = col; c.lineWidth = Math.max(1, S / 750); c.beginPath();
+    for (let i = 0; i <= n; i++) { const p = Math.round(i * S / n) + .5; c.moveTo(x0 + p, y0); c.lineTo(x0 + p, y0 + S); c.moveTo(x0, y0 + p); c.lineTo(x0 + S, y0 + p); }
+    c.stroke();
+  }
+  if (look.glow) halo(c, S / 450, x => drawMandala(x, t, x0 + S / 2, y0 + S / 2, S, S / 150, 3));
+  drawMandala(c, t, x0 + S / 2, y0 + S / 2, S, S / 450, mode);
+  c.restore();
+}
+function drawScreen() {
+  if (zoomT < 1) { ctx.setTransform(1, 0, 0, 1, 0, 0); drawNine(ctx, cv.width, cv.height, DPR, true); return; }
+  const w = cv.width, h = cv.height, S = Math.floor(Math.min(w, h) * .97), x0 = Math.round((w - S) / 2), y0 = Math.round((h - S) / 2);
+  draw(ctx, w, h, S, x0, y0, tile, look.wedge ? 2 : 1); if (EMBED) return;
+  const a = 12 * DPR, X = x0 + S, Y = y0 + S;            // corners of what gets saved; not in the files
+  ctx.strokeStyle = "rgba(140,160,170,.55)"; ctx.lineWidth = DPR; ctx.beginPath();
+  for (const [x, y, u, v] of [[x0, y0, a, a], [X, y0, -a, a], [X, Y, -a, -a], [x0, Y, a, -a]]) { ctx.moveTo(x + u, y); ctx.lineTo(x, y); ctx.lineTo(x, y + v); }
+  ctx.stroke();
+}
+function rebuild(t) {
+  t.G = build(t.P, t.G); t.dirty = false;
+  if (!t.A.trsh.on && !(t.M && t.M.num)) { const top = cullTop(t.G, t.P); if (t.P.trsh > top) { t.P.trsh = top; t.G = build(t.P, t.G); } }
+  if (t === tile) for (const k of ["trsh", "startU", "startV"]) ui[k].sync();
+  if (t.gro && t.gro.t > 0) { growHeld(t.gro); t.gro.wait = .25; }       // shape changed while growing: show the new one whole, then go on
+}
+function showDriven(S) {           // the two settings the growth is moving, shown live on their own sliders
+  if (!S) { ui.ninf.sync(); ui.trsh.sync(); return; }
+  ui.trsh.show(S.cull);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (job) return;
+  const zt = focused ? 1 : 0;      // zoom, ~0.45 s
+  if (zoomT !== zt) { zoomT = zt ? Math.min(1, zoomT + dt / .45) : Math.max(0, zoomT - dt / .45); redraw = true; }
+  const shown = tiles.filter(t => zoomT < 1 || t === tile);      // hidden ones wait
+  for (const t of shown) if (t.dirty) { rebuild(t); redraw = true; }
+  if (playing) {
+    time += dt * tspeed; const until = performance.now() + 5;
+    for (const t of shown) if (t.gro) {
+      growTick(t.G, t.P, t.gro, dt * tspeed, until); redraw = true;
+      if (t === tile && GROW[t.gro.mode].live) { const x = growAt(t.gro); showDriven(x > 0 && x < growTop(t.gro) ? tapeView(growTape(t.G, t.P, t.gro.mode), x) : null); }
+    }
+    for (const t of tiles) for (const d of DEFS) if (t.A[d.key].on) {
+      let v = waveVal(t.A[d.key], time); if (d.int) v = Math.round(v);
+      if (v !== t.P[d.key]) { t.P[d.key] = v; if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; if (t === tile) ui[d.key].sync(); }
+    }
+    for (const t of shown) if (t.dirty) { rebuild(t); redraw = true; }
+    if (!tiles.some(moves)) setPlaying(false);
+  }
+  if (shown.some(t => t.intro) || look[lk("wedge")] && now - tile.flash < FLASH_MS + 100) redraw = true;
+  if (redraw) { redraw = false; drawScreen(); $("stats").textContent = `TILE ${String(sel + 1).padStart(2, "0")} · ${tile.G.N} PTS · ${tile.G.ends.length} ENDS · ${tile.G.segs.length / 2} SEGS`; }
+}
+// ================ controls ================
 const ui = {};
 const fmt = (d, v) => d.int ? String(Math.round(v)) : (+v).toFixed(d.step < 0.01 ? 3 : 2);
-const cur = () => tiles[sel];
+const cur = () => tile, RIDES = ["rot", "zoom", "width"];        // these can move on top of a growth
 function buildUI() {
   const root = document.getElementById("params");
   let host = root;
@@ -1416,34 +1238,43 @@ function buildUI() {
         <div><span>period s</span><input type="number" data-k="period" step="0.5" min="0.1"></div>
         <div><span>wave</span><select data-k="wave"><option>sine</option><option>triangle</option><option>saw</option><option>ease</option><option>swell</option><option>part</option><option>drift</option></select></div>
       </div>`;
-    host.appendChild(row);
+    if (!d.hide) host.appendChild(row);
     const [rng, num] = row.querySelectorAll(".top input"), btn = row.querySelector(".anim-btn");
     rng.dataset.key = num.dataset.key = d.key;
-    const sync = () => { rng.value = cur().P[d.key]; num.value = fmt(d, cur().P[d.key]); };
+    if (d.to) { rng.min = 0; rng.max = 1; rng.step = .002; }
+    const lim = () => d.lim ? d.lim(cur()) : [d.min, d.max];
+    const show = v => { if (d.lim) { const [a, b] = lim(); rng.min = Math.ceil(a / d.step - 1e-6) * d.step; rng.max = Math.floor(b / d.step + 1e-6) * d.step; } rng.value = d.to ? d.to(v) : v; num.value = fmt(d, v); };
+    const sync = () => show(cur().P[d.key]);
     const syncAnim = () => { const a = cur().A[d.key];
       row.classList.toggle("animating", a.on); btn.classList.toggle("on", a.on);
       row.querySelectorAll(".anim [data-k]").forEach(el => el.value = a[el.dataset.k]); };
     const touch = t => { if (DISPLAY.has(d.key)) redraw = true; else t.dirty = true; };
-    const setV = v => { if (isNaN(v)) return; const t = cur(); t.P[d.key] = d.int ? Math.round(v) : v; touch(t); sync(); };
+    const setV = v => { if (isNaN(v)) return; const t = cur(), [a, b] = lim(); v = clamp(v, a, b); t.P[d.key] = d.int ? Math.round(v) : v; touch(t); sync(); };
     const dropBase = t => { if (t.B && d.key in t.B) { delete t.B[d.key]; t.M = null; } };
-    const manual = v => { const t = cur(), a = t.A[d.key]; if (d.key === "grow" && t.gro) { t.gro = null; showDriven(null); syncGrow(); } if (a.on) { a.on = false; dropBase(t); syncAnim(); } setV(v); save(); };
-    rng.addEventListener("input", () => manual(+rng.value));
+    const manual = v => { const t = cur(); edited(t); if (d.key === "rot") noSpin(); const a = t.A[d.key]; if (d.key === "grow" && t.gro) { t.gro = null; showDriven(null); syncGrow(); } if (a.on) { a.on = false; dropBase(t); syncAnim(); } setV(v); save(); };
+    rng.addEventListener("input", () => manual(d.to ? +d.from(+rng.value).toFixed(3) : +(+rng.value).toFixed(4)));
     num.addEventListener("change", () => manual(+num.value));
     btn.addEventListener("click", () => {
-      const t = cur(), a = t.A[d.key], P = t.P; a.on = !a.on; if (t.gro) { t.gro = null; showDriven(null); syncGrow(); }
+      const t = cur(), a = t.A[d.key], P = t.P; edited(t); if (d.key === "rot") noSpin(); a.on = !a.on; if (t.gro && !RIDES.includes(d.key)) { t.gro = null; showDriven(null); syncGrow(); }
       if (!a.on && t.B && d.key in t.B) { P[d.key] = t.B[d.key]; dropBase(t); touch(t); sync(); }
       if (a.on && a.lo === d.min && a.hi === d.max) {
-        const span = (d.max - d.min) * 0.25;
-        a.lo = +Math.max(d.min, P[d.key] - span).toFixed(4); a.hi = +Math.min(d.max, P[d.key] + span).toFixed(4);
+        const [m, n] = lim();
+        if (d.to) { const x = d.to(P[d.key]); a.lo = +d.from(clamp(x - .25, 0, 1)).toFixed(4); a.hi = +d.from(clamp(x + .25, 0, 1)).toFixed(4); }
+        else { const span = (n - m) * 0.25; a.lo = +Math.max(m, P[d.key] - span).toFixed(4); a.hi = +Math.min(n, P[d.key] + span).toFixed(4); }
       }
       if (a.on && !playing) setPlaying(true);
       syncAnim(); save();
     });
     row.querySelectorAll(".anim [data-k]").forEach(el => el.addEventListener("change", () => {
-      const k = el.dataset.k; cur().A[d.key][k] = k === "wave" ? el.value : +el.value; save();
+      const k = el.dataset.k; edited(cur()); cur().A[d.key][k] = k === "wave" ? el.value : +el.value; save();
     }));
-    ui[d.key] = { sync, syncAnim };
+    ui[d.key] = { sync, syncAnim, show, row };
   }
+  const vb = document.createElement("div"); vb.className = "bar fill"; vb.innerHTML = `<button id="vary" title="Same settings, rolled again (V)">⟳ Variation · V</button>`;
+  document.querySelector('.group[data-group="Shape"]').prepend(vb); $("vary").onclick = free(doVary);
+  const nb = document.createElement("div"); nb.className = "bar fill"; nb.innerHTML = `<button id="follow" title="On: paths go round the noise. Off: they take the shortest way">Follow noise</button>`;
+  document.querySelector('.group[data-group="Cost noise"]').prepend(nb);
+  $("follow").onclick = free(() => { remember(); const P = { ...tile.P, ...(tile.B || {}) }; edited(tile); if (P.ninf > 0) { tile.weight = P.ninf; P.ninf = 0; } else P.ninf = tile.weight || 6; setShape({ ninf: P.ninf }); });
   // collapsible sections, all closed: the two big buttons come first
   document.querySelectorAll(".section[data-sec]").forEach(s => {
     const g = document.querySelector(`.group[data-group="${s.dataset.sec}"]`);
@@ -1451,112 +1282,263 @@ function buildUI() {
     set(false);
     s.addEventListener("click", () => set(!s.classList.contains("open")));
   });
-  const mini = document.getElementById("mini");
-  for (let i = 0; i < 9; i++) { const b = document.createElement("button"); b.title = `Tile ${i + 1}`; b.onclick = () => select(i); mini.appendChild(b); }
 }
-function syncOne() { const still = !moves(cur()); for (const id of ["oneMp4", "oneHtml"]) document.getElementById(id).disabled = still; }   // nothing moves = no clip
+
+const edited = t => { if (t.M && t.M.num) t.M = { ...t.M, num: 0 }; $("num").value = ""; };      // no longer the fractal its number gives
+const save = () => { flatten(tile); syncAll2(); };
+const free = f => (...a) => { if (!tile.lock) f(...a); };      // a locked one is left alone
+function syncAll2() { const still = !moves(tile); document.querySelectorAll("[data-mp4], #html").forEach(b => b.disabled = still);
+  // a slider shows only while it does something
+  $("follow").classList.toggle("on", (tile.B && "ninf" in tile.B ? tile.B.ninf : tile.P.ninf) > 0); ui.nscale.row.classList.toggle("gone", !$("follow").classList.contains("on"));
+  const t = tile, part = !t.gro && (t.A.grow.on || t.A.tail.on || t.P.grow < 1 || t.P.tail > 0);
+  for (const k of ["grow", "tail"]) ui[k].row.classList.toggle("gone", !!t.gro);
+  for (const k of ["dir", "fan"]) ui[k].row.classList.toggle("gone", !part);
+  const off = !inView().some(t => t.gro && t.gro.mode === "branch"); $("curlRow").classList.toggle("off", off); $("curl").disabled = $("curlNum").disabled = off; syncHeld();
+}
+function setCurl(v) { if (isNaN(v)) return; curl = clamp(v, 0, 2); for (const t of tiles) if (!t.lock) t.P.curl = curl; $("curl").value = curl; $("curlNum").value = +curl.toFixed(2); syncHeld(); redraw = true; }
+function syncGrow() { document.querySelectorAll("[data-grow]").forEach(b => { b.classList.toggle("on", !!tile.gro && b.dataset.grow === tile.gro.mode); b.disabled = focused && !!tile.lock; }); $("new").textContent = focused ? "⟳ NEW · N" : `⟳ NEW TILE ${sel + 1} · N`; }
+function syncLook() {
+  for (const k of ["fg", "bg"]) $(k).value = look[k]; for (const k of ["transparent", "bggrid", "labels"]) $(k).checked = look[lk(k)];
+  document.querySelectorAll("[data-look]").forEach(b => b.classList.toggle("on", look[lk(b.dataset.look)]));
+}
+// what stays on from one fractal to the next, said out loud
+function syncHeld() {
+  const l = []; if ($("kind").value) l.push($("kind").value); if ($("style").value) l.push($("style").selectedOptions[0].text + " shapes");
+  if (curl !== 1) l.push("curl " + +curl.toFixed(2)); if (steady) l.push("constant"); if (spin) l.push("spin"); if (tspeed !== 1) l.push("speed " + +(+tspeed).toFixed(2));
+  $("held").textContent = l.join(" · ") || "–";
+}
+// Constant and Spin stay on from one fractal to the next
+function flatten(t) {
+  if (!t.lock) t.steady = steady;
+  for (const d of DEFS) t.A[d.key].flat = !t.steady ? undefined : d.key === "grow" ? [0, .6] : d.key === "tail" ? [.4, 1] : [0, 1];
+  if (t.gro && !!t.gro.flat !== !!t.steady) { const x = growAt(t.gro), back = t.gro.t > growTop(t.gro) - growLow(t.gro); t.gro.flat = !!t.steady; const lo = growLow(t.gro), u = growTop(t.gro) - lo, y = clamp(x - lo, 0, u); t.gro.t = back ? 2 * u + (t.steady ? 0 : GHOLD) - y : y; }
+}
+function dress(t) {
+  if (!t.lock) { t.P.curl = curl; t.steady = steady; t.spin = spin; }
+  const a = t.A.rot, has = a.on && a.wave === "saw" && a.spin;
+  if (t.spin) {
+    if (!has) a.was = a.on ? { on: true, lo: a.lo, hi: a.hi, wave: a.wave, k: a.k, period: a.period, phase: a.phase } : null;
+    if (!t.B) t.B = {}; if (!("rot" in t.B)) t.B.rot = t.P.rot;
+    const dir = has ? Math.sign(a.spin) : Math.random() < .5 ? 1 : -1, was = a.was, per = t.gro ? growCycle(t.gro.mode, t.steady) / t.gro.rate : Math.max(6, ...DEFS.filter(d => d.key !== "rot" && t.A[d.key].on).map(d => t.A[d.key].period));
+    const from = has ? t.P.rot : t.B.rot; anim(t, "rot", from, from + dir * 360 / Math.max(2, Math.round(t.P.sect)), "saw", per); a.spin = dir; a.was = was;
+  } else if (has) { if (a.was) Object.assign(a, a.was); else { a.on = false; if (t.B && "rot" in t.B) { t.P.rot = t.B.rot; delete t.B.rot; } } a.spin = 0; }
+  flatten(t);
+}
+function noSpin() { tile.spin = false; tile.A.rot.spin = 0; if (spin) { spin = false; $("spin").classList.remove("on"); tiles.forEach(dress); } }
+function openFull(t) {             // start at the moment the whole design stands
+  if (t.gro) { growHeld(t.gro); return; }
+  const on = DEFS.filter(d => t.A[d.key].on), v = (k, z, x) => t.A[k].on ? waveVal(t.A[k], time + x) : z, top = Math.max(0, ...on.map(d => t.A[d.key].period)); let at = 0, best = -9;
+  for (let i = 0; i < 80; i++) { const x = top * i / 80, q = v("grow", 1, x) - v("tail", 0, x) - 2 * v("trsh", 0, x); if (q > best + .004) { best = q; at = x; } }
+  for (const d of on) { const a = t.A[d.key]; a.phase = (a.phase + at / a.period) % 1; }
+}
 function syncAll() {
-  DEFS.forEach(d => { ui[d.key].sync(); ui[d.key].syncAnim(); });
-  document.querySelectorAll("#mini button").forEach((b, i) => b.classList.toggle("sel", i === sel));
-  const lk = !!cur().lock, lb0 = document.getElementById("lock"); lb0.classList.toggle("on", lk); lb0.textContent = lk ? "Locked · L" : "Lock · L";
-  for (const id of ["rnd", "rnd2", "randAnim", "mot2", "both"]) document.getElementById(id).disabled = lk;
-  document.querySelectorAll("#mini button").forEach((b, i) => { b.style.borderColor = tiles[i].lock ? "var(--hl)" : ""; });
-  syncOne(); syncGrow();
-  const M = cur().M; document.getElementById("bNum").value = M && M.num ? `${M.num} ${M.name}` : "";
-  document.getElementById("tileName").textContent = "TILE " + String(sel + 1).padStart(2, "0"); document.getElementById("oneNo").textContent = "SAVE " + (sel + 1);
-  redraw = true;
+  DEFS.forEach(d => { ui[d.key].sync(); ui[d.key].syncAnim(); }); syncAll2(); syncGrow();
+  document.querySelectorAll("#mini button").forEach((b, i) => { b.classList.toggle("sel", i === sel); b.style.borderColor = tiles[i].lock ? "var(--hl)" : ""; });
+  const no = !!tile.lock; $("lock").classList.toggle("on", no); $("lock").textContent = no ? "Locked · L" : "Lock · L";
+  document.querySelectorAll("#new, #new2, #rnd, #mot, #mot2, #vary, #follow, #presets button").forEach(b => b.disabled = no);
+  $("tileName").textContent = "TILE " + String(sel + 1).padStart(2, "0"); $("oneNo").textContent = "Save " + (sel + 1);
+  const M = tile.M; $("num").value = M && M.num ? `${M.num} ${M.name}` : ""; redraw = true;
 }
-function select(i) { sel = i; tiles[i].flash = performance.now(); syncAll(); save(); }
-function setPlaying(v) {
-  playing = v; const b = document.getElementById("play");
-  b.textContent = playing ? "❚❚ Pause" : "▶ Play"; b.classList.toggle("on", playing);
+function setPlaying(v) { playing = v; $("play").textContent = v ? "❚❚ Pause" : "▶ Play"; $("play").classList.toggle("on", v); }
+function pulse(id) { const e = $(id); e.classList.remove("pulse"); void e.offsetWidth; e.classList.add("pulse"); }
+const hist = [];
+const keepGro = t => t.gro ? { mode: t.gro.mode, rate: t.gro.rate } : null;
+const packed = t => ({ P: t.P, A: t.A, B: t.B, M: t.M, gro: keepGro(t), kind: t.kind, per: t.per, full: !!t.full, lock: !!t.lock, steady: t.steady, spin: t.spin });
+function unpack(s, at) {
+  const t = makeTile(null); for (const d of DEFS) { if (s.P && d.key in s.P) t.P[d.key] = s.P[d.key]; if (s.A && s.A[d.key]) Object.assign(t.A[d.key], s.A[d.key]); } if (s.P && "curl" in s.P) t.P.curl = s.P.curl;
+  return Object.assign(t, { B: s.B || null, M: s.M || null, kind: s.kind, per: s.per, full: s.full, lock: !!s.lock, steady: !!s.steady, spin: !!s.spin, gro: s.gro && GROW[s.gro.mode] ? growNew(s.gro.mode, at ?? GROW[s.gro.mode].up, +s.gro.rate || 1) : null });
 }
-function pulse(id) { const el = document.getElementById(id); if (!el) return; el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse"); }
-document.getElementById("play").onclick = () => {
-  if (!playing && growMode && !anyMotion()) growAll(growMode);
-  else setPlaying(!playing);
-};
-function togglePanel() {
-  const hidden = document.body.classList.toggle("hide-panel");
-  document.getElementById("toggle").textContent = hidden ? "‹ Panel" : "Panel ›";
-  resize();
+const held = () => ({ steady, spin, curl, tspeed, kind: $("kind").value, style: $("style").value, look: { ...look } });
+function hold(h) {
+  ({ steady, spin } = h); $("kind").value = h.kind; $("style").value = h.style; Object.assign(look, h.look); setSpeed(h.tspeed); setCurl(h.curl);
+  $("steady").classList.toggle("on", steady); $("spin").classList.toggle("on", spin); syncLook();
 }
-document.getElementById("toggle").onclick = togglePanel;
-
-const doGrow = mode => { remember(); growAll(mode); syncAll(); save(); };
-document.querySelectorAll("#growRow [data-grow]").forEach(b => b.onclick = () => doGrow(b.dataset.grow));
-document.getElementById("replay").onclick = () => { doGrow(growMode || "sprout"); pulse("replay"); };
-const doTile = () => { if (cur().lock) return; remember(); shuffle(cur()); syncAll(); save(); pulse("rnd"); };
-function newMotion(t) {            // half the time one of the growths, not the one it already has
-  const was = t.gro && t.gro.mode;
-  if (Math.random() < .5) { const mode = one(Object.keys(GROW).filter(m => m !== was)); stopMotion(t); t.P.grow = 1; t.P.tail = 0; t.gro = growNew(mode, 0, +roll(.75, 1.4).toFixed(2)); }
-  else applyMotion(t, pickMotion(t.M && t.M.name), newPer());
+function remember(all) { hist.push(JSON.stringify({ sel, tiles: tiles.map(packed), held: all ? held() : undefined })); if (hist.length > 80) hist.shift(); $("back").disabled = false; }
+function back() {                  // the settings that stay on come back only when it was Clean slate that took them
+  if (!hist.length) return;
+  const s = JSON.parse(hist.pop()); if (s.held) hold(s.held);
+  s.tiles.forEach((st, i) => { const was = JSON.stringify(packed(tiles[i])); if (tiles[i].lock || !focused && was === JSON.stringify(st)) return; tiles[i] = unpack({ ...st, lock: false }); dress(tiles[i]); });
+  sel = s.sel; tile.intro = tile.flash = performance.now();
+  $("back").disabled = !hist.length; if (tiles.some(moves)) setPlaying(true); syncAll();
 }
-const doMotion = () => { if (cur().lock) return; remember(); newMotion(cur()); setPlaying(true); syncAll(); save(); pulse("randAnim"); };
-const doBoth = () => { if (cur().lock) return; remember(); const t = cur(); shuffle(t); newMotion(t); setPlaying(true); syncAll(); save(); pulse("rnd"); pulse("randAnim"); };
-document.getElementById("rnd").onclick = document.getElementById("rnd2").onclick = doTile;
-document.getElementById("randAnim").onclick = document.getElementById("mot2").onclick = doMotion;
-document.getElementById("both").onclick = doBoth;
-backBtn.onclick = back;
-document.getElementById("shuffleAll").onclick = () => {
-  remember(); const now = performance.now();
-  tiles.forEach((t, i) => { if (t.lock) return; shuffle(t); t.intro = now + ring(i) * 120; });
-  syncAll(); save();
-};
-document.getElementById("motionAll").onclick = () => { remember(); motionAll(); syncAll(); save(); };
-document.getElementById("stopAnim").onclick = () => { remember(); tiles.forEach(stopMotion); setPlaying(false); syncAll(); save(); };
-document.getElementById("reset").onclick = () => { remember(); tiles[sel] = makeTile(PRESETS[sel]); tiles[sel].intro = tiles[sel].flash = performance.now(); syncAll(); save(); };
-window.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  const k = e.key.toLowerCase();
-  if (batch) { if (k === "x") batchEnd("skip"); return; }
-  if (k === "z") { setFocus(!focused); return; }
-  if (k === "escape") { setFocus(false); return; }
-  if (soloView()) {                                  // zoomed in: arrows change the fractal, the key for all nine is off
-    if (k === "arrowright" || k === "arrowdown") { e.preventDefault(); select((sel + 1) % 9); return; }
-    if (k === "arrowleft" || k === "arrowup") { e.preventDefault(); select((sel + 8) % 9); return; }
-    if (k === "a") return;
+// a mix, so no page starts as nine of the same
+function original(i, mode) { const t = makeTile(PRESETS[i]); t.gro = growNew(mode || ["branch", "sprout", "reach"][(i % 3 + Math.floor(i / 3)) % 3], focused ? 0 : -.35 * ring(i)); dress(t); return t; }
+function cleanSlate() {
+  remember(true); hold({ steady: false, spin: false, curl: 1, tspeed: 1, kind: "", style: "", look: LOOK0 }); seen.length = ran.length = 0;
+  tiles.forEach((t, i) => { if (!t.lock && (!focused || i === sel)) tiles[i] = original(i); else dress(t); });
+  setPlaying(true); syncAll(); pulse("clear");
+}
+const seen = [];                   // what the last few looked like: a new one is the least like them
+const KINDS = [...Object.keys(GROW), "bloom", "tick", "morph", "chaos", ...MOVES.map(m => m.name).filter(n => !/bloom|tick|morph/.test(n))];
+const FAMILIES = ["bold", "wandering", "plan", "classic", "star", "rosette", "lace"];      // the order of STYLES
+const anyKind = () => { const x = Math.random(); return x < .36 ? "branch" : x < .62 ? "sprout" : x < .76 ? "reach" : one(["bloom", "tick", "morph"]); };
+const ran = [];                    // the motions of the last few NEWs
+const freshKind = () => { let k; do k = anyKind(); while (ran.length > 1 && ran.at(-1) === k && ran.at(-2) === k); return k; };
+const byNum = (num, kind) => (num >= 1e6 ? numbered7 : sixth)(num, kind);
+const looks = t => traits({ ...t, full: t.full && t.full.segs ? t.full : t.G, per: t.per || 6, kind: t.gro ? t.gro.mode : t.M ? t.M.name : "" });
+function variedNumbers(count, K, F, near) {      // from a bigger pool, always the one least like those already taken, and like the locked ones
+  const pool = [], size = Math.min(700, Math.max(40, count * 7)), cap = Math.ceil((count + near.length) / 3);
+  for (let i = 0, n = 0; n < size && i < size * 30; i++) {
+    const num = F === "tile" ? 1e5 + Math.floor(Math.random() * 9e5) : 1e6 + Math.floor(Math.random() * 9e6); if (F !== "" && F !== "tile" && Math.floor(mulberry(num)() * STYLES.length) !== +F) continue;
+    n++; const t = byNum(num, K || anyKind()); if (t.score > .75) { const tr = looks(t); pool.push({ num, kind: t.kind, tr, d: Math.min(1e9, ...near.map(o => apart(tr, o))) }); }
   }
-  if (k === "h") togglePanel();
-  else if (k === "r") doTile();
-  else if (k === "m") doMotion();
-  else if (k === "b") back();
-  else if (k === "a") randomAll9();
-  else if (k === "l") setLock(sel, !cur().lock);
-  else if (k === "g") doGrow(growMode || "sprout");
-  else if (k >= "1" && k <= "3") doGrow(Object.keys(GROW)[k - 1]);
-});
-const spR = document.getElementById("tspeed"), spN = document.getElementById("tspeedNum");
-function setSpeed(v) { if (isNaN(v)) return; tspeed = Math.max(0, v); spR.value = tspeed; spN.value = tspeed; save(); }
-spR.addEventListener("input", () => setSpeed(+spR.value));
-spN.addEventListener("change", () => setSpeed(+spN.value));
-const LOOK_IDS = ["transparent", "bggrid", "wedge", "labels", "glow", "mesh", "noiseView", "marks"];
-for (const id of ["fg", "bgc", ...LOOK_IDS]) {
-  const el = document.getElementById(id), k = id === "bgc" ? "bg" : id;
-  el.addEventListener("input", () => { look[k] = el.type === "checkbox" ? el.checked : el.value; redraw = true; save(); });
+  const out = [], used = {}; for (const o of near) used[o.kind] = (used[o.kind] || 0) + 1;
+  while (pool.length && out.length < count) {
+    const ok = K ? pool : pool.filter(p => (used[p.kind] || 0) < cap); let b = null, best = -1;
+    for (const p of ok.length ? ok : pool) { const v = Math.min(p.d, 9) + (K ? 0 : (GROW[p.kind] ? .3 : 0) - .06 * (used[p.kind] || 0)); if (b === null || v > best) { best = v; b = p; } }
+    out.push(b); used[b.kind] = (used[b.kind] || 0) + 1; pool.splice(pool.indexOf(b), 1); for (const p of pool) p.d = Math.min(p.d, apart(p.tr, b.tr));
+  }
+  return out;
 }
-
-// ---------------- export ----------------
-function download(name, href) { const a = document.createElement("a"); a.href = href; a.download = name; a.click(); }
-document.getElementById("pngSheet").onclick = () => {
-  const size = 3600, off = document.createElement("canvas"); off.width = off.height = size;
-  drawSheet(off.getContext("2d"), size, size, size / 900, false);
-  download("fractal_sheet.png", off.toDataURL("image/png"));
-};
-document.getElementById("pngTile").onclick = () => {
-  const size = 3000, off = document.createElement("canvas"); off.width = off.height = size; const c = off.getContext("2d");
-  if (!look.transparent) { c.fillStyle = look.bg; c.fillRect(0, 0, size, size); }
-  drawMandala(c, cur(), size / 2, size / 2, size, size / 300);
-  download(oneName() + ".png", off.toDataURL("image/png"));
-};
-function svgGroup(t, cx, cy, size, id) {
+function randomAll9() {
+  const open = tiles.map((t, i) => i).filter(i => !tiles[i].lock); if (!open.length) return;
+  remember(); if (!(tspeed > 0)) setSpeed(1);
+  variedNumbers(open.length, $("kind").value, $("style").value, tiles.filter(t => t.lock && t.G).map(looks)).forEach((o, n) => {
+    const t = tiles[open[n]] = byNum(o.num, o.kind); dress(t); openFull(t); if (t.gro && !t.steady) t.gro.t += roll(0, GHOLD); });
+  setPlaying(true); syncAll(); pulse("all9");
+}
+function sixth(num, kind) {        // the Sheet's Tile button, with a number (six digits)
+  const t = numbered(num, kind); t.score = score(t.G); t.M = { name: t.kind, per: t.per, off: 0, num }; return t;
+}
+function doNew() {
+  remember(); if (!(tspeed > 0)) setSpeed(1);
+  const K = $("kind").value, F = $("style").value, till = performance.now() + 120;
+  let best = null, bs = -1, last = null;
+  for (let good = 0, i = 0; good < 7 && i < 400 && (i < 3 || !best || performance.now() < till); i++) {
+    const six = F === "tile" || F === "" && Math.random() < .45, num = six ? 1e5 + Math.floor(Math.random() * 9e5) : 1e6 + Math.floor(Math.random() * 9e6);
+    if (!six && F !== "" && Math.floor(mulberry(num)() * STYLES.length) !== +F) continue;      // the first roll of a number picks its family
+    const t = last = (six ? sixth : numbered7)(num, K || freshKind()); if (!(t.score > .75)) continue;
+    good++; const tr = traits({ ...t, full: t.full || t.G }), d = Math.min(9, ...seen.map(o => apart(tr, o))) + (GROW[t.kind] ? .3 : 0); if (d > bs) { bs = d; best = { t, tr }; }
+  }
+  if (best) { seen.push(best.tr); if (seen.length > 5) seen.shift(); }
+  tile = best ? best.t : last || tile; ran.push(tile.kind); dress(tile); openFull(tile);
+  setPlaying(true); syncAll(); pulse("new");
+}
+function setShape(P, t = tile) {             // new shape under the motion that is running
+  const keep = { ...t.P, ...(t.B || {}) }, on = DEFS.filter(d => t.A[d.key].on).map(d => d.key), M = t.M, gro = t.gro;
+  if (gro) { stopMotion(t); t.gro = growNew(gro.mode, GROW[gro.mode].up, gro.rate); t.P = { ...t.P, ...P, grow: 1, tail: 0 }; }
+  else {
+    t.P = { ...keep, ...P }; t.B = null; t.dirty = true;
+    if (M && !GROW[M.name]) applyMotion(t, M.name, M.per);
+    else for (const k of on) { const a = t.A[k], half = (a.hi - a.lo) / 2; if (k in P) { a.lo = +(t.P[k] - half).toFixed(4); a.hi = +(t.P[k] + half).toFixed(4); } }      // hand-made motion follows the new values
+  }
+  t.dirty = true; t.intro = t.flash = performance.now(); dress(t); if (t.gro) growHeld(t.gro); syncAll();
+}
+const SHAPE_KEYS = [...TREE_KEYS, "trsh", "rot", "width"], only = P => Object.fromEntries(SHAPE_KEYS.map(k => [k, P[k]]));
+function rollShape() {
+  const F = $("style").value, base = makeTile(null).P; let best = null, bs = -1;
+  const old = F === "tile" || F === "" && Math.random() < .55;
+  for (let k = 0; k < 8 && bs < 1; k++) {
+    let P; if (old) P = sampleShape(base); else { P = sampleShape7(base); if (F !== "") { P = { ...P, ...STYLES[+F]() }; P.rot = one([0, 0, 180 / P.sect]); } }
+    const g = build(P), v = score(g); if (v > bs) { bs = v; best = P; }
+  }
+  return only(best);
+}
+function doShape() { remember(); edited(tile); setShape(rollShape()); pulse("rnd"); }
+function shapesAll() { remember(); tiles.forEach((t, i) => { if (t.lock) return; edited(t); setShape(rollShape(), t); t.intro += ring(i) * 120; }); pulse("shuffleAll"); }
+function motionAll() {             // one motion for the whole sheet, not the one it already has
+  const was = tile.gro ? tile.gro.mode : tile.M && tile.M.name; let k = $("kind").value; while (!k || k === was && !$("kind").value) k = anyKind();
+  remember(); if (GROW[k]) growIn(k); else { const per = newPer(); tiles.forEach((t, i) => { if (t.lock) return; edited(t); stopMotion(t); Object.assign(t.P, { grow: 1, tail: 0, dir: 0, fan: 0 }); applyMotion(t, k, per, ring(i) * .07); dress(t); }); }
+  setPlaying(true); syncAll(); pulse("motionAll");
+}
+function doVary() {                // same settings, other dice
+  remember(); edited(tile); const P0 = { ...tile.P, ...(tile.B || {}) }; let best = null, bs = -1;
+  for (let k = 0; k < 8 && bs < .95; k++) {
+    const P = { ...P0, seed: Math.floor(Math.random() * 500), noffset: +(Math.random() * 20).toFixed(2), nshift: 0, startU: 0, startV: 0 }, v = score(build(P)); if (v > bs) { bs = v; best = P; }
+  }
+  setShape(only(best)); pulse("vary");
+}
+function doPreset(i) { remember(); edited(tile); setShape(only(makeTile(PRESETS[i]).P)); }
+function setMotion(kind) {
+  const t = tile; stopMotion(t); Object.assign(t.P, { grow: 1, tail: 0, dir: 0, fan: 0 });
+  if (GROW[kind]) { t.intro = 0; t.gro = growNew(kind, 0, +roll(.75, 1.4).toFixed(2)); } else applyMotion(t, kind, newPer());
+  dress(t); setPlaying(true); syncAll();
+}
+function doMotion() {              // never the one it already has, unless the menu asks for it
+  remember(); edited(tile); const was = tile.gro ? tile.gro.mode : tile.M && tile.M.name; let k = $("kind").value;
+  while (!k || k === was && !$("kind").value) k = anyKind();
+  setMotion(k); pulse("mot");
+}
+function toggleSteady() { steady = !steady; $("steady").classList.toggle("on", steady); tiles.forEach(dress); syncAll(); }
+function toggleSpin() { spin = !spin; $("spin").classList.toggle("on", spin); tiles.forEach(dress); if (spin) setPlaying(true); syncAll(); }
+function doStill() {
+  remember(); if (spin) { spin = false; $("spin").classList.remove("on"); tiles.forEach(dress); }
+  for (const t of inView()) if (!t.lock) { edited(t); stopMotion(t); Object.assign(t.P, { grow: 1, tail: 0 }); } showDriven(null); setPlaying(tiles.some(moves)); syncAll();
+}
+function growIn(mode) { for (const t of inView()) if (!t.lock) { stopMotion(t); t.P.grow = 1; t.P.tail = 0; t.intro = 0; t.gro = growNew(mode, focused ? 0 : -.35 * ring(tiles.indexOf(t))); dress(t); } }
+function doGrow(mode) { remember(); growIn(mode); setPlaying(true); syncAll(); }
+function replay() {                // everything in view from the start of its cycle
+  for (const t of inView()) {
+    if (t.gro) { t.gro.t = focused ? 0 : -.35 * ring(tiles.indexOf(t)); continue; }
+    const on = DEFS.map(d => t.A[d.key]).filter(a => a.on); if (!on.length) continue;
+    const a = on.reduce((x, y) => y.period > x.period ? y : x), dt = (1 - ((time / a.period + a.phase) % 1 + 1) % 1) * a.period; for (const b of on) b.phase = (b.phase + dt / b.period) % 1;
+  }
+  setPlaying(tiles.some(moves)); redraw = true; pulse("replay");
+}
+function openNumber(text) {        // "7142253", "7142253 branch" or a saved file's name
+  const m = /(?:^|\D)(\d{6,7})(?!\d)(?:[_ ]+([a-z]+))?/.exec(text || ""); if (tile.lock) { $("msg").textContent = "This one is locked"; return; } if (!m || job) { $("msg").textContent = "No number in there"; return; }
+  const seven = m[1].length === 7, kind = m[2] && (GROW[m[2]] || [...MOVES, ...MOTIONS].some(x => x.name === m[2])) ? m[2] : "";
+  remember(); tile = (seven ? numbered7 : sixth)(+m[1], kind); dress(tile);
+  setPlaying(true); syncAll(); $("msg").textContent = ""; $("num").value = `${m[1]} ${tile.kind}`;
+}
+function togglePanel() { const hid = document.body.classList.toggle("hide-panel"); $("toggle").textContent = hid ? "‹ Panel" : "Panel ›"; resize(); }
+function setSpeed(v) { if (isNaN(v)) return; tspeed = Math.max(0, v); $("tspeed").value = $("tspeedNum").value = tspeed; syncHeld(); }
+$("new").onclick = $("new2").onclick = free(doNew); $("back").onclick = back; $("rnd").onclick = free(doShape); $("mot").onclick = $("mot2").onclick = free(doMotion);
+$("all9").onclick = randomAll9; $("shuffleAll").onclick = shapesAll; $("motionAll").onclick = motionAll; $("clear").onclick = cleanSlate; $("lock").onclick = () => setLock(sel, !tile.lock);
+$("zoomBtn").onclick = () => setFocus(!focused); $("allBtn").onclick = () => setFocus(false); $("prev").onclick = () => select((sel + 8) % 9); $("next").onclick = () => select((sel + 1) % 9);
+for (let i = 0; i < 9; i++) { const b = document.createElement("button"); b.title = `Tile ${i + 1}`; b.onclick = () => select(i); $("mini").append(b); }
+MOBILE.addEventListener("change", e => { if (!EMBED) setFocus(e.matches); resize(); });
+// pointing at the nine: click selects, double-click or two quick taps zoom, the padlock locks, swipe goes to the next one
+let tap = { t: 0, i: -1 }, touched = 0, swipeX = null;
+if (matchMedia("(pointer: coarse)").matches) $("howZoom").textContent = "double-tap a tile to zoom in";
+cv.addEventListener("click", ev => {
+  if (EMBED || job) return; const was = focused, i = was ? sel : tileAt(ev); if (i < 0 || zoomT > 0 && zoomT < 1) return;
+  if (!was) { if (onLock(ev, i)) { setLock(i, !tiles[i].lock); return; } select(i); if (MOBILE.matches) { setFocus(true); return; } }
+  if (ev.pointerType !== "touch" || MOBILE.matches) return;
+  const now = performance.now(), two = i === tap.i && now - tap.t < 420; touched = now; tap = two ? { t: 0, i: -1 } : { t: now, i }; if (two) setFocus(!was);
+});
+cv.addEventListener("dblclick", ev => {
+  if (EMBED || job || MOBILE.matches || performance.now() - touched < 800) return; if (focused) { setFocus(false); return; }
+  const i = tileAt(ev); if (i < 0 || zoomT > 0 || onLock(ev, i)) return; select(i); setFocus(true);
+});
+cv.addEventListener("touchstart", e => { swipeX = focused && !EMBED ? e.touches[0].clientX : null; }, { passive: true });
+cv.addEventListener("touchend", e => { if (swipeX === null) return; const dx = e.changedTouches[0].clientX - swipeX; swipeX = null; if (Math.abs(dx) > 50) select((sel + (dx < 0 ? 1 : 8)) % 9); }, { passive: true });
+cv.addEventListener("mousemove", ev => { if (focused || EMBED) return; const i = tileAt(ev); if (i !== hover) { hover = i; redraw = true; } });
+cv.addEventListener("mouseleave", () => { hover = -1; redraw = true; });
+ $("replay").onclick = replay; $("toggle").onclick = togglePanel;
+$("play").onclick = () => setPlaying(!playing && tiles.some(moves));
+document.querySelectorAll("[data-grow]").forEach(b => b.onclick = () => doGrow(b.dataset.grow));
+$("tspeed").addEventListener("input", e => setSpeed(+e.target.value)); $("tspeedNum").addEventListener("change", e => setSpeed(+e.target.value));
+$("curl").addEventListener("input", e => setCurl(+e.target.value)); $("curlNum").addEventListener("change", e => setCurl(+e.target.value));
+$("open").onclick = () => openNumber($("num").value); $("num").addEventListener("keydown", e => { if (e.key === "Enter") openNumber(e.target.value); });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openNumber(f.name); });
+for (const k of ["fg", "bg", "transparent", "bggrid", "labels"]) $(k).addEventListener("input", e => { look[lk(k)] = e.target.type === "checkbox" ? e.target.checked : e.target.value; redraw = true; });
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /SELECT|TEXTAREA/.test(e.target.tagName) || e.target.tagName === "INPUT" && !/range|checkbox/.test(e.target.type)) return;
+  const k = e.key.toLowerCase();
+  if (EMBED) return; if (job) { if (k === "escape") job.stop = true; if (k === "x" && job.many) job.skip = true; return; }
+  if (k === " ") { if (e.target.tagName === "BUTTON" || e.target.type === "checkbox") return; e.preventDefault(); }
+  if (e.repeat) return;
+  if (k === "z") { setFocus(!focused); return; } if (k === "escape") { setFocus(false); return; } if (k === "l") { setLock(sel, !tile.lock); return; } if (k === "a") { if (!focused) randomAll9(); return; }
+  const go = { arrowright: 1, arrowleft: 8, arrowdown: focused ? 1 : 3, arrowup: focused ? 8 : 6 }[k]; if (go && e.target.type !== "range") { e.preventDefault(); select((sel + go) % 9); return; }
+  if (tile.lock && "nrmv ".includes(k)) return;
+  if (k === "n" || k === " ") doNew(); else if (k === "b") back(); else if (k === "r") doShape(); else if (k === "m") doMotion(); else if (k === "v") doVary(); else if (k === "c") toggleSteady(); else if (k === "s") toggleSpin();
+  else if (k === "g") replay(); else if (k === "h") togglePanel(); else if (k >= "1" && k <= "3" && !(focused && tile.lock)) doGrow(Object.keys(GROW)[k - 1]);
+});
+// ================ saving ================
+const FPS = 60;
+const oneName = () => tile.M && tile.M.num ? `fractal_${tile.M.num}_${tile.M.name}` : `fractal_s${Math.round(tile.P.sect)}_seed${Math.round(tile.P.seed)}`;
+function put(name, blob) { const a = document.createElement("a"), u = URL.createObjectURL(blob); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  $("msg").textContent = `${name} · ${blob.size > 1e6 ? (blob.size / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(blob.size / 1e3)) + " KB"}`; }
+function svgGroup(t, cx, cy, size, id, per = 450) {
   const g = t.G, P = t.P, R = 0.47 * size * P.zoom, step = 360 / g.sect, s = g.segs;
   const X = i => g.xs[i].toFixed(5), Y = i => g.ys[i].toFixed(5);
   let d = "", lastEnd = -1;
   if (P.grow >= 1 && !(P.tail > 0)) {
     for (let i = 0; i < s.length; i += 2) { if (s[i + 1] !== lastEnd) d += `M${X(s[i + 1])} ${Y(s[i + 1])}`; d += `L${X(s[i])} ${Y(s[i])}`; lastEnd = s[i]; }
   } else eachSeg(g, P.grow, (x1, y1, x2, y2) => { d += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; }, P.tail, P.dir);
-  const go = t.gro && growAt(t.gro) < GROW[t.gro.mode].up ? t.gro : null, gm = go && go.mode;
+  const go = t.gro && growAt(t.gro) < growTop(t.gro) ? t.gro : null, gm = go && go.mode;
   if (go) {                        // mid-growth: export the lines as they stand
     d = ""; const x = growAt(go), M = (x1, y1, x2, y2) => { d += `M${x1.toFixed(5)} ${y1.toFixed(5)}L${x2.toFixed(5)} ${y2.toFixed(5)}`; };
     if (GROW[gm].live) liveSegs(tapeView(growTape(g, P, gm), x), M);
@@ -1564,7 +1546,7 @@ function svgGroup(t, cx, cy, size, id) {
   }
   let uses = "";
   for (let k = 0; k < g.sect; k++) for (let m = 0; m < 2; m++) uses += `<use href="#${id}" xlink:href="#${id}" transform="rotate(${(k * step).toFixed(4)})${m ? " scale(-1,1)" : ""}"/>`;
-  const sw = (P.width * size / 300 / R).toFixed(5);
+  const sw = (P.width * size / per / R).toFixed(5);
   if (!go && P.fan && (P.grow < 1 || P.tail > 0)) {      // mid-sweep every sector has its own lines
     let body = "";
     for (let k = 0; k < g.sect; k++) { let e = ""; const [f, b] = sweep(g, P, k, P.grow);
@@ -1579,118 +1561,128 @@ function svgDoc(w, h, parts) {
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
 ${look.transparent ? "" : `<rect width="${w}" height="${h}" fill="${look.bg}"/>`}<defs>${parts.map(p => p.def).join("")}</defs>${parts.map(p => p.body).join("")}</svg>`;
 }
-// the selected fractal on its own
-const oneName = () => `fractal_tile${sel + 1}_s${cur().P.sect}_seed${Math.round(cur().P.seed)}`;
-function oneTile() {               // a copy that starts at what is on screen now, and how long it takes to come round
-  const t = makeTile(null), o = cur(), on = DEFS.filter(d => o.A[d.key].on).map(d => d.key); t.P = { ...o.P }; t.kind = "one"; t.name = oneName(); t.G = null; t.dirty = true;
-  for (const k of on) { const a = o.A[k], per = Math.max(.05, a.period); t.A[k] = { ...a, period: per, phase: ((a.phase + time / per) % 1 + 1) % 1 }; }
-  if (o.gro) { t.gro = growNew(o.gro.mode, 0, o.gro.rate); t.secs = growCycle(o.gro.mode) / o.gro.rate; t.moves = true; return t; }      // starts from the centre
+function oneTile(o = tile, at = time) {               // a copy that starts at what is on screen now, and how long it takes to come round
+  const t = makeTile(null), on = DEFS.filter(d => o.A[d.key].on).map(d => d.key); t.P = { ...o.P }; t.G = null; t.dirty = true;
+  for (const k of on) { const a = o.A[k], per = Math.max(.05, a.period); t.A[k] = { ...a, period: per, phase: ((a.phase + at / per) % 1 + 1) % 1 }; }
+  if (o.gro) { t.gro = growNew(o.gro.mode, 0, o.gro.rate); t.gro.flat = o.gro.flat; t.secs = growCycle(o.gro.mode, o.gro.flat) / o.gro.rate; t.moves = true;
+    for (const k of on) { const a = t.A[k]; if (a.wave === "drift") a.wave = "sine"; a.period = t.secs / Math.max(1, Math.round(t.secs / a.period)); } return t; }      // starts from the centre
   const pers = on.map(k => t.A[k].period), top = Math.max(0, ...pers); t.secs = 0; t.moves = on.length > 0;
   if (!on.some(k => t.A[k].wave === "drift")) for (let m = 1; m <= 8 && top * m <= 40 && !t.secs && t.moves; m++) if (pers.every(p => Math.abs(top * m / p - Math.round(top * m / p)) < .004)) t.secs = top * m;
   if (!t.secs && t.moves && !on.some(k => t.A[k].wave === "drift")) { t.secs = top; for (const k of on) t.A[k].period = top / Math.round(top / t.A[k].period); }      // shorter ones retimed a little, so it closes
   return t;                        // secs 0 = random drift, never comes round
 }
-document.getElementById("onePng").onclick = () => document.getElementById("pngTile").click();
-document.getElementById("oneSvg").onclick = () => document.getElementById("svgTile").click();
-document.getElementById("oneMp4").onclick = () => { const t = oneTile(); if (t.moves) { t.secs = t.secs || 10 * (tspeed || 1); batchRun(1, "", true, t); } };
-document.getElementById("oneHtml").onclick = () => {
-  const t = oneTile(), sp = tspeed > 0 ? tspeed : 1, A = {}; if (!t.moves) return;
-  for (const k in t.A) if (t.A[k].on) { const { lo, hi, wave, phase, period, k: shape } = t.A[k]; A[k] = { lo, hi, wave, k: shape, phase, period: period / sp }; }
-  const item = { num: oneName().slice(8), kind: "live", P: t.P, A, secs: t.secs ? t.secs / sp : 1e6, gro: t.gro ? { mode: t.gro.mode, rate: t.gro.rate * sp } : undefined };
-  const u = URL.createObjectURL(new Blob([sheetPage([item], { fg: look.fg, bg: look.bg, transparent: look.transparent, bggrid: look.bggrid }, SHEET_CSS, SHEET_CODE())], { type: "text/html" }));
-  download(oneName() + ".html", u); setTimeout(() => URL.revokeObjectURL(u), 60000);
-};
-const svgBlob = s => URL.createObjectURL(new Blob([s], { type: "image/svg+xml" }));
-document.getElementById("svgTile").onclick = () => download(oneName() + ".svg", svgBlob(svgDoc(1000, 1000, [svgGroup(cur(), 500, 500, 1000, "w")])));
-document.getElementById("svgSheet").onclick = () => {
-  const S = 1000, parts = tiles.map((t, i) => svgGroup(t, (i % 3 + 0.5) * S, (Math.floor(i / 3) + 0.5) * S, S, "w" + i));
-  download("fractal_sheet.svg", svgBlob(svgDoc(3 * S, 3 * S, parts)));
-};
-// all nine, one whole cycle (from the public v10): shorter motions are retimed so everything comes round together
-document.getElementById("rec").onclick = async () => {
-  if (batch || rec) return;
-  const sp = tspeed > 0 ? tspeed : 1, pers = tiles.flatMap(t => t.gro ? [clipSecs(t)] : DEFS.filter(d => t.A[d.key].on && t.A[d.key].wave !== "drift").map(d => Math.max(.05, t.A[d.key].period)));
-  if (!pers.length) { $b("batchMsg").textContent = "Nothing is moving"; return; }
-  const span = Math.max(...pers), fit = p => span / Math.round(span / p), n = Math.max(2, Math.round(span / sp * FPS)), conf = await clipConf(5e6);
-  if (!conf) { alert("Saving clips isn't supported in this browser."); return; }
-  const now = tiles, copy = tiles.map(t => {
-    const c = { P: { ...t.P }, A: structuredClone(t.A), G: null, dirty: true, intro: 0, flash: 0 };
-    for (const a of Object.values(c.A)) if (a.on && a.wave !== "drift") { const per = Math.max(.05, a.period); a.phase = ((a.phase + time / per) % 1 + 1) % 1; a.period = fit(per); }
-    if (t.gro) c.gro = growNew(t.gro.mode, Math.max(0, t.gro.t), growCycle(t.gro.mode) / fit(clipSecs(t)));
-    return c; });
-  const b = batch = { stop: false, skip: false, over: false, t: null, done() {} }, chunks = []; let avcC = null, err = null;
-  bc.width = bc.height = CLIP; $b("batchView").classList.add("open"); $b("batchSkip").style.display = "none"; $b("batchMsg").textContent = "";
-  const enc = new VideoEncoder({ error: e => err = e, output: (c, meta) => {
+function savePng(S) {
+  const off = document.createElement("canvas"), name = `${oneName()}_${S}.png`; off.width = off.height = S;
+  const c = off.getContext("2d"), no = () => $("msg").textContent = "Too big for this device, try PNG 4K"; if (!c) return no();
+  draw(c, S, S, S, 0, 0, tile, 0); off.toBlob(b => { b ? put(name, b) : no(); off.width = off.height = 0; }, "image/png");
+}
+async function clipConf(S) {       // the best kind of H.264 this device can make at this size; 2160 at 60 a second needs level 5.2
+  const lv = S > 1080 ? "34" : "2A", bitrate = S > 1080 ? 14e6 : 5e6;
+  if (window.VideoEncoder) for (const p of ["6400", "4D40", "42E0"]) {
+    const conf = { codec: `avc1.${p}${lv}`, width: S, height: S, bitrate, framerate: FPS, avc: { format: "avc" } };
+    try { if ((await VideoEncoder.isConfigSupported(conf)).supported) return conf; } catch (e) {}
+  }
+  return null;
+}
+function step(t, h, at) {          // one video frame forward
+  if (t.gro) { if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; } growFull(t.G, t.P, t.gro); growTick(t.G, t.P, t.gro, h, 0); }
+  for (const d of DEFS) if (t.A[d.key].on) { let v = waveVal(t.A[d.key], at); if (d.int) v = Math.round(v); if (v !== t.P[d.key]) { t.P[d.key] = v; if (!DISPLAY.has(d.key)) t.dirty = true; } }
+  if (t.dirty) { t.G = build(t.P, t.G); t.dirty = false; }
+}
+// one video from n frames; paced = at watching speed, otherwise as fast as the computer can. null = skipped or stopped
+async function film(S, n, label, paint, paced) {
+  const conf = await clipConf(S); if (!conf) throw new Error(`this browser can't make a ${S} video`);
+  const b = job, chunks = [], bc = $("bc"), c = bc.getContext("2d", { alpha: false }); let avcC = null, err = null, clock = 0, was = performance.now(); b.skip = false;
+  if (bc.width !== S) bc.width = bc.height = S; $("batchView").classList.add("open"); document.body.classList.add("busy"); $("skip").style.display = b.many ? "" : "none";
+  const enc = new VideoEncoder({ error: e => err = e, output: (k, meta) => {
     if (meta && meta.decoderConfig && meta.decoderConfig.description) { const d = meta.decoderConfig.description; avcC = new Uint8Array(d.buffer || d, d.byteOffset || 0, d.byteLength).slice(); }
-    const data = new Uint8Array(c.byteLength); c.copyTo(data); chunks.push({ data, key: c.type === "key" }); } });
-  let msg = "";
+    const data = new Uint8Array(k.byteLength); k.copyTo(data); chunks.push({ data, key: k.type === "key" }); } });
   try {
-    enc.configure(conf); const c = bc.getContext("2d");
-    for (let i = 0; i < n && !b.stop;) {
-      await new Promise(requestAnimationFrame); if (err) throw err;
-      $b("batchInfo").textContent = `All 9 · ${Math.floor(100 * i / n)}%`;
-      const t0 = performance.now();
-      while (i < n && !b.stop && enc.encodeQueueSize < 8 && performance.now() - t0 < 20) {
-        for (const t of copy) batchStep(t, i ? span / n : 0, span * i / n);
-        tiles = copy; try { c.setTransform(1, 0, 0, 1, 0, 0); drawSheet(c, CLIP, CLIP, CLIP / 900, false); } finally { tiles = now; }
-        const f = new VideoFrame(bc, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-        enc.encode(f, { keyFrame: i % FPS === 0 }); f.close(); i++;
+    enc.configure(conf);
+    for (let i = 0; i < n && !b.stop && !b.skip;) {
+      await new Promise(requestAnimationFrame); $("batchInfo").textContent = `${label} · ${(n / FPS).toFixed(1)} s · ${Math.floor(100 * i / n)}%`;
+      const t0 = performance.now(); clock += Math.min(.1, (t0 - was) / 1000); was = t0;
+      while (i < n && !err && enc.encodeQueueSize < 6 && performance.now() - t0 < 25 && (!paced || i / FPS <= clock)) {
+        paint(c, i);
+        const f = new VideoFrame(bc, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(f, { keyFrame: i % FPS === 0 }); f.close(); i++;
       }
+      if (err) throw err;
     }
-    if (!b.stop) { await enc.flush(); if (err) throw err; const u = URL.createObjectURL(mp4(chunks, avcC, CLIP)); download("fractal_all9_cycle.mp4", u); setTimeout(() => URL.revokeObjectURL(u), 60000); msg = "1 saved"; }
-  } catch (e) { msg = "Not saved · " + e.message; }
-  if (enc.state !== "closed") enc.close();
-  $b("batchMsg").textContent = msg; $b("batchSkip").style.display = ""; batch = null; last = performance.now(); $b("batchView").classList.remove("open"); redraw = true;
+    if (b.stop || b.skip) return null;
+    await enc.flush(); if (err) throw err; return mp4(chunks, avcC, S);
+  } finally { if (enc.state !== "closed") enc.close(); }
+}
+async function withJob(many, f) {  // the controls wait while something is being saved
+  if (job) return; job = { stop: false, skip: false, many }; let msg = "";
+  try { msg = await f(job) || ""; if (job.stop && !msg) msg = "Cancelled"; } catch (e) { msg = "Not saved: " + e.message; }
+  if (msg) $("msg").textContent = msg;
+  $("bc").width = $("bc").height = 1; $("batchView").classList.remove("open"); document.body.classList.remove("busy"); job = null; last = performance.now(); redraw = true;
+}
+const rate = () => tspeed > 0 ? tspeed : 1;
+function filmOne(S, t, label, paced) { t.secs = t.secs || 10 * rate(); const n = Math.max(2, Math.round(t.secs / rate() * FPS)); return film(S, n, label, (c, i) => { step(t, i ? t.secs / n : 0, t.secs * i / n); draw(c, S, S, S, 0, 0, t, 0, true); }, paced); }
+const saveMp4 = S => withJob(false, async () => { const name = `${oneName()}_${S}.mp4`, blob = await filmOne(S, oneTile(), name); if (blob) put(name, blob); });
+// all nine, one whole cycle: shorter motions are retimed so everything comes round together
+const saveNine = () => withJob(false, async () => {
+  const cyc = t => growCycle(t.gro.mode, t.gro.flat) / t.gro.rate, pers = tiles.flatMap(t => t.gro ? [cyc(t)] : DEFS.filter(d => t.A[d.key].on && t.A[d.key].wave !== "drift").map(d => Math.max(.05, t.A[d.key].period)));
+  if (!pers.length) return "Nothing is moving";
+  const span = Math.max(...pers), fit = p => span / Math.round(span / p), n = Math.max(2, Math.round(span / rate() * FPS)), now = tiles, copy = tiles.map(t => {
+    const c = Object.assign(makeTile(null), { P: { ...t.P }, A: structuredClone(t.A) });
+    for (const a of Object.values(c.A)) if (a.on && a.wave !== "drift") { const per = Math.max(.05, a.period); a.phase = ((a.phase + time / per) % 1 + 1) % 1; a.period = fit(per); }
+    if (t.gro) { c.gro = growNew(t.gro.mode, Math.max(0, t.gro.t), growCycle(t.gro.mode, t.gro.flat) / fit(cyc(t))); c.gro.flat = t.gro.flat; }
+    return c; });
+  const blob = await film(1080, n, "All 9", (c, i) => { for (const t of copy) step(t, i ? span / n : 0, span * i / n); tiles = copy; try { c.setTransform(1, 0, 0, 1, 0, 0); drawNine(c, 1080, 1080, 1.2, false); } finally { tiles = now; } });
+  if (blob) put("fractal_sheet.mp4", blob);
+});
+const batchList = max => variedNumbers(clamp(Math.round(+$("bCount").value) || 1, 1, max), $("kind").value, $("style").value, []).map(({ num, kind }) => { const t = byNum(num, kind); dress(t); return { num, kind, t: oneTile(t, 0) }; });
+async function saveBatch() {
+  let dir = null; if (job) return;  // Chrome, Edge: straight into a folder; elsewhere normal downloads
+  if (window.showDirectoryPicker) try { dir = await showDirectoryPicker({ id: "fractal-batch", mode: "readwrite" }); } catch (e) { if (e.name === "AbortError") return; }
+  return withJob(true, async b => {
+    const list = batchList(999); let n = 0, i = 0;
+    for (const { num, kind, t } of list) {
+      if (b.stop) break; const name = `fractal_${num}_${kind}.mp4`, blob = await filmOne(1080, t, `${++i} / ${list.length} · ${num} ${kind} · saved ${n}`, !$("bFast").checked); if (!blob) continue;
+      if (dir) { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close(); } else put(name, blob); n++;
+    }
+    return `${n} saved`;
+  });
+}
+function liveItem(t, num, kind) {
+  const sp = rate(), A = {}; for (const k in t.A) if (t.A[k].on) { const { lo, hi, wave, phase, period, flat, k: shape } = t.A[k]; A[k] = { lo, hi, wave, flat, k: shape, phase, period: period / sp }; }
+  return { num, kind, P: t.P, A, secs: t.secs ? t.secs / sp : 1e6, gro: t.gro ? { mode: t.gro.mode, rate: t.gro.rate * sp, flat: t.gro.flat } : undefined };
+}
+const livePage = items => new Blob([sheetPage(items, { ...look }, SHEET_CSS, SHEET_CODE())], { type: "text/html" });
+function saveBatchHtml() { const l = batchList(200); put(`fractal_batch_${l[0].num}_${l.length}.html`, livePage(l.map(o => liveItem(o.t, o.num, o.kind)))); }
+function saveHtml() { const t = oneTile(); if (t.moves) put(oneName() + ".html", livePage([liveItem(t, oneName().slice(8), "live")])); }
+document.querySelectorAll("[data-mp4]").forEach(b => b.onclick = () => saveMp4(+b.dataset.mp4));
+document.querySelectorAll("[data-png]").forEach(b => b.onclick = () => savePng(+b.dataset.png));
+$("svg").onclick = () => put(oneName() + ".svg", new Blob([svgDoc(1000, 1000, [svgGroup(tile, 500, 500, 1000, "w")])], { type: "image/svg+xml" }));
+$("html").onclick = saveHtml; $("steady").onclick = toggleSteady; $("spin").onclick = toggleSpin; $("still").onclick = doStill;
+KINDS.forEach(k => $("kind").add(new Option(k, k))); $("kind").onchange = e => { if (e.target.value && !tile.lock) { remember(); edited(tile); setMotion(e.target.value); } syncHeld(); e.target.blur(); };
+$("style").add(new Option("Sheet tile", "tile")); FAMILIES.forEach((n, i) => $("style").add(new Option(n, i))); $("style").onchange = e => { if (e.target.value && !tile.lock) doShape(); syncHeld(); e.target.blur(); };
+PRESETS.forEach((p, i) => { const b = document.createElement("button"); b.textContent = i + 1; b.title = "Preset shape " + (i + 1); b.style.padding = "5px 0"; b.onclick = free(() => doPreset(i)); $("presets").append(b); });
+document.querySelectorAll("[data-look]").forEach(b => { b.style.padding = "5px 2px"; b.onclick = () => { const k = lk(b.dataset.look); look[k] = !look[k]; syncLook(); if (b.dataset.look === "wedge") tile.flash = performance.now(); redraw = true; }; });
+$("stop").onclick = () => { if (job) job.stop = true; }; $("skip").onclick = () => { if (job) job.skip = true; };
+$("rec").onclick = saveNine; $("bGo").onclick = saveBatch; $("bHtml").onclick = saveBatchHtml;
+$("pngSheet").onclick = () => { const off = document.createElement("canvas"); off.width = off.height = 3600; drawNine(off.getContext("2d"), 3600, 3600, 4, false); off.toBlob(b => b && put("fractal_sheet.png", b), "image/png"); };
+$("svgSheet").onclick = () => put("fractal_sheet.svg", new Blob([svgDoc(3000, 3000, tiles.map((t, i) => svgGroup(t, (i % 3 + .5) * 1000, (Math.floor(i / 3) + .5) * 1000, 1000, "w" + i, 300)))], { type: "image/svg+xml" }));
+$("embedLink").onclick = async e => {
+  const b = e.target, s = { v: 12, sel, one: focused, playing, held: held(), look, tiles: tiles.map(packed) }, url = location.href.split(/[?#]/)[0] + "?embed=1#" + btoa(unescape(encodeURIComponent(JSON.stringify(s))));
+  try { await navigator.clipboard.writeText(url); b.textContent = "Copied"; } catch (err) { prompt("Link:", url); } setTimeout(() => b.textContent = "Link", 1500);
 };
-
-// ---------------- settings are not kept between visits (since v11.1); embed links still carry them ----------------
-
-const stateObj = () => ({ sel, look, playing, tspeed, growMode, tiles: tiles.map(t => ({ P: t.P, A: t.A, B: t.B, M: t.M, gro: keepGro(t), lock: !!t.lock })) });
-function save() {
-  syncOne();
-
+// ================ start ================
+function load() {                  // a link with settings in it, from this version or an older one
+  let s; try { s = location.hash.length > 1 ? JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))) : null; } catch (e) {}
+  if (!s || !Array.isArray(s.tiles) || s.tiles.length !== 9) return false;
+  if (s.held) hold(s.held); else { if (s.look) { const l = { ...s.look }; if ("bggrid" in l) l.grid9 = l.bggrid; if ("wedge" in l) { l.wedge9 = l.wedge; l.wedge = false; } Object.assign(look, l); } if (typeof s.tspeed === "number") setSpeed(s.tspeed); }
+  tiles = s.tiles.map(t => unpack(t, s.playing ? 0 : undefined)); tiles.forEach(dress); if (s.sel >= 0 && s.sel < 9) sel = s.sel;
+  if (s.one) { focused = true; zoomT = 1; } if (GROW[s.growMode] && !tiles.some(moves)) { growIn(s.growMode); s.playing = true; }
+  setPlaying(!!s.playing); return true;
 }
-function readHash() {
-  try { return location.hash.length > 1 ? JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1))))) : null; } catch (e) { return null; }
-}
-document.getElementById("embedLink").onclick = async e => {
-  const s = stateObj(); s.playing = anyMotion();
-  const url = location.href.split(/[?#]/)[0] + "?embed=1#" + btoa(unescape(encodeURIComponent(JSON.stringify(s))));
-  try { await navigator.clipboard.writeText(url); e.target.textContent = "Copied ✓"; }
-  catch (err) { prompt("Embed link:", url); }
-  setTimeout(() => e.target.textContent = "Copy embed link", 1500);
-};
-function load() {
-  try {
-    const s = readHash();
-
-    if (!s) return false;
-    if (s.playing) setPlaying(true);
-    if (typeof s.tspeed === "number") tspeed = s.tspeed;
-    if (Array.isArray(s.tiles) && s.tiles.length === 9) s.tiles.forEach((st, i) => {
-      DEFS.forEach(d => { if (st.P && d.key in st.P) tiles[i].P[d.key] = st.P[d.key]; if (st.A && st.A[d.key]) Object.assign(tiles[i].A[d.key], st.A[d.key]); });
-      tiles[i].lock = !!st.lock; if (st.B) tiles[i].B = st.B; if (st.M) tiles[i].M = st.M;
-      if (st.gro && GROW[st.gro.mode]) tiles[i].gro = growNew(st.gro.mode, s.playing ? 0 : GROW[st.gro.mode].up, +st.gro.rate || 1);
-    });
-    if (s.look) Object.assign(look, s.look);
-    if (s.sel >= 0 && s.sel < 9) sel = s.sel;
-    if (GROW[s.growMode]) growMode = s.growMode;
-    return true;
-  } catch (e) { return false; }
-}
-if (EMBED) { document.getElementById("panel").style.display = "none"; document.getElementById("stats").style.display = "none";
-  document.getElementById("toggle").style.display = "none";
-  cv.style.cursor = "default"; document.documentElement.style.background = document.body.style.background = "transparent"; }
-const restored = load();
-document.getElementById("fg").value = look.fg; document.getElementById("bgc").value = look.bg;
-LOOK_IDS.forEach(k => document.getElementById(k).checked = look[k]);
-spR.value = spN.value = tspeed;
-buildUI(); syncAll(); setFocus(focused);
-if (!restored) {                  // first visit: all nine grow from nothing, centre tile first
-  growAll("branch"); syncAll();
-} else if (growMode && !anyMotion()) { growAll(growMode); syncAll(); }   // links and saves from before v11
-window.addEventListener("resize", resize); resize();
-requestAnimationFrame(frame);
+buildUI(); if (innerWidth > 760) document.querySelector('.section[data-sec="Shape"]').click();
+if (EMBED) { for (const id of ["panel", "stats", "toggle"]) $(id).style.display = "none"; document.documentElement.style.background = document.body.style.background = "transparent"; }
+if (!load()) { tiles = tiles.map((t, i) => original(i)); setPlaying(true); }
+setFocus(focused); if (EMBED) document.body.classList.remove("focus", "solo"); syncAll();
+addEventListener("resize", resize); resize(); requestAnimationFrame(frame);
 </script>
 </body>
 </html>
