@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tilt Builder</title>
+<meta name="description" content="Build a chair from joints and rods, lean back in it, then open it in the sim.">
+<link rel="icon" href="icon-dark.svg" type="image/svg+xml">
 <style>
 :root{--bg:#cfccb9;--dot:#a9a693;--ink:#23291f;--mut:#5d6155;--paper:#e6e3d2;--line:#a5a28f;--hot:#e2552b;--body:#8f9082;--arm:#a3a494;--cush:#4b5148;--tail:#c9731f;--spring:#2f5fc4}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -35,9 +37,10 @@ footer{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:ce
 a{color:inherit}
 @media(max-width:700px){header{padding:6px 8px;flex-wrap:nowrap}h1{font-size:15px;line-height:1.05;flex:none;width:min-content}header button,#back{padding:0 10px}select{max-width:150px;flex:0 1 150px;min-width:0;padding:0 8px}#back,header button{flex:none}#read{font-size:12px;line-height:1.25}#say{display:none}footer{gap:5px;padding:6px 6px max(8px,env(safe-area-inset-bottom))}footer>button{padding:0 10px;font-size:13px;height:38px}}
 </style></head><body>
-<header><a id="back" href="../index_v05.html">← Sim</a><h1>Tilt Builder</h1>
+<header><h1>Tilt Builder</h1>
  <select id="pick" aria-label="Start from a chair"></select>
  <button id="save">Save</button><button id="open">Open</button><input type="file" id="file" accept=".json,application/json" hidden>
+ <a id="back" href="../index.html">Open in the sim</a>
 </header>
 <div id="stage"><canvas id="cv"></canvas>
  <div id="read"><div id="state" aria-live="polite"></div><div id="say"></div><table id="tab"></table></div>
@@ -207,14 +210,16 @@ const CHAIRS=[
 ];
 
 // ---------- way back: the sim file that sent us here (a plain file name only) ----------
-{const f=new URLSearchParams(location.search).get('from');if(/^[\w-][\w.-]*\.html$/.test(f||''))document.getElementById('back').href='../'+f}
+const SIM='../'+((new URLSearchParams(location.search).get('from')||'').match(/^[\w-][\w.-]*\.html$/)||['index.html'])[0];
+// a chair that moves goes along in the address; one that doesn't yet, doesn't
+function toSim(){const ok=sol.state==='works'||sol.state==='jams',a=$('back'),{name,joints,rods}=m;a.textContent=ok?'Open in the sim':'The sim';a.href=SIM+(ok?'#chair='+encodeURIComponent(JSON.stringify({name,joints,rods})):'')}
 // ---------- state ----------
 const $=i=>document.getElementById(i),cv=$('cv'),ctx=cv.getContext('2d'),MAX=25,MASS=78;
 const KEY='tiltbuilder.v1',copy=o=>JSON.parse(JSON.stringify(o)),css=k=>getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim();
 const C={};for(const k of ['bg','dot','ink','mut','paper','line','hot','body','arm','cush','tail','spring'])C[k]=css(k);
 let m=copy(CHAIRS[0]),sol,lean=0,tool='move',past=[],W=0,H=0,D=1,view={x:360,y:660,z:.4},close=false,bones=false,sel=null,drag=null,raf=0;
 const keep=()=>{past.push(copy(m));if(past.length>60)past.shift()};
-function changed(){sol=solve(m,MAX);if(lean>sol.travel)lean=sol.travel;try{localStorage.setItem(KEY,JSON.stringify(m))}catch{}read();draw()}
+function changed(){sol=solve(m,MAX);toSim();if(lean>sol.travel)lean=sol.travel;try{localStorage.setItem(KEY,JSON.stringify(m))}catch{}read();draw()}
 // ---------- sitter: rides the seat rod's frame, trunk leans with the back rod about the hip ----------
 const Bd={ankle:[0,90],knee:[-25,560],hip:[410,545],coccyx:[500,505],c7:[505,1065],head:[448,1212],trunk:[478,860],shoulder:[458,1015],elbow:[468,735],wrist:[200,740],eye:[372,1232],backS:[578,990],backL:[548,720]};
 const SEAT=[[20,428],[44,454],[200,456],[520,452],[566,468],[570,418],[480,402],[60,404]],BACK=[[576,470],[569,600],[568,720],[584,860],[598,990],[602,1115]];

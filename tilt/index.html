@@ -557,6 +557,136 @@ function applyChair(c){
   st.back=Math.min(st.back,st.maxBack);
 }
 
+// ---------- a chair built in Tilt Builder, handed over in the address (#chair=...) ----------
+const OWN=(()=>{
+// Tilt builder engine. A chair is joints and rods, like a DobblePlopper machine. mm, y up, sitter faces -x.
+// joint {x,y,type:'Hinge'|'Fixed'|'Slider', tail?}   rod {a,b,part:'rod'|'seat'|'back'|'spring', k?}
+// The sitter leans the back rod; everything else has to follow from the rods. Nothing types in a ratio.
+const RAD=Math.PI/180;
+function partOf(m,p){return m.rods.find(r=>r.part===p)}
+function unknowns(m){ // which coordinates can move: fixed none, slider sideways only (as in DobblePlopper)
+  const at=[];let n=0;
+  m.joints.forEach(j=>{at.push(j.type==='Fixed'?[-1,-1]:j.type==='Slider'?[n++,-1]:[n++,n++])});return{at,n};
+}
+function constraints(m,U,P,lean,back){
+  const J=[],R=[];
+  const row=(i,k,ux,uy)=>{const w=new Float64Array(U.n),A=U.at[i],B=U.at[k];if(A[0]>=0)w[A[0]]-=ux;if(A[1]>=0)w[A[1]]-=uy;if(B[0]>=0)w[B[0]]+=ux;if(B[1]>=0)w[B[1]]+=uy;return w};
+  for(const r of m.rods){ if(r.part==='spring') continue;
+    const a=m.joints[r.a],b=m.joints[r.b],L=Math.hypot(b.x-a.x,b.y-a.y),dx=P[r.b][0]-P[r.a][0],dy=P[r.b][1]-P[r.a][1],d=Math.hypot(dx,dy)||1e-6;
+    J.push(row(r.a,r.b,dx/d,dy/d));R.push(d-L);
+  }
+  if(back&&lean!=null){ // hold the back rod at its leaned direction
+    const a=m.joints[back.a],b=m.joints[back.b],t=Math.atan2(b.y-a.y,b.x-a.x)-lean*RAD,nx=-Math.sin(t),ny=Math.cos(t);
+    J.push(row(back.a,back.b,nx,ny));R.push((P[back.b][0]-P[back.a][0])*nx+(P[back.b][1]-P[back.a][1])*ny);
+  }
+  return{J,R};
+}
+// smallest move that satisfies the rows: dx = Jt (J Jt + e)^-1 r
+function least(J,R,n){
+  const m=J.length,A=[];
+  for(let i=0;i<m;i++){A.push(new Float64Array(m+1));for(let k=0;k<=i;k++){let s=0;for(let q=0;q<n;q++)s+=J[i][q]*J[k][q];A[i][k]=s;A[k][i]=s}A[i][i]+=1e-7}
+  for(let i=0;i<m;i++)A[i][m]=R[i];
+  for(let i=0;i<m;i++){const p=A[i][i]||1e-12;for(let r=i+1;r<m;r++){const f=A[r][i]/p;if(f)for(let c=i;c<=m;c++)A[r][c]-=f*A[i][c]}}
+  const y=new Float64Array(m);for(let i=m-1;i>=0;i--){let s=A[i][m];for(let c=i+1;c<m;c++)s-=A[i][c]*y[c];y[i]=s/(A[i][i]||1e-12)}
+  const x=new Float64Array(n);for(let i=0;i<m;i++)for(let q=0;q<n;q++)x[q]+=J[i][q]*y[i];return x;
+}
+const STEP=.5;
+function solve(m,maxLean){
+  const back=partOf(m,'back'),seat=partOf(m,'seat'),rest=m.joints.map(j=>[j.x,j.y]),out={path:[rest],travel:0,state:'works'};
+  if(!seat||!back) return{...out,state:seat?'noback':'noseat'};
+  const U=unknowns(m);let P=rest;
+  for(let lean=STEP;lean<=maxLean+1e-6;lean+=STEP){
+    let Q=P.map(p=>p.slice()),ok=false;
+    for(let it=0;it<14;it++){
+      const{J,R}=constraints(m,U,Q,lean,back);
+      if(Math.max(...R.map(Math.abs))<.02){ok=true;break}
+      const d=least(J,R,U.n);
+      m.joints.forEach((_,i)=>{const[a,b]=U.at[i];if(a>=0)Q[i][0]-=d[a];if(b>=0)Q[i][1]-=d[b]});
+    }
+    const jump=Math.max(...Q.map((p,i)=>Math.hypot(p[0]-P[i][0],p[1]-P[i][1])));
+    if(!ok||!(jump<45)) break; // rods can't reach, or would have to snap over to the other side
+    P=Q;out.path.push(Q);out.travel=lean;
+  }
+  if(out.travel<1){out.state='locked';return out}
+  // anything that can still move while the back is held still is loose
+  const held=constraints(m,U,out.path[2],1,back),loose=i=>U.at[i].some(c=>{if(c<0)return false;const e=new Float64Array(U.n);e[c]=1;
+    const x=least(held.J,held.J.map(w=>w[c]),U.n);let s=0;for(let q=0;q<U.n;q++)s+=(e[q]-x[q])**2;return s>1e-3});
+  out.loose=m.joints.map((_,i)=>loose(i));
+  if([seat.a,seat.b,back.a,back.b].some(i=>out.loose[i])) out.state='floppy';
+  else if(out.travel<maxLean-1e-6) out.state='jams';
+  return out;
+}
+function at(sol,lean){ // joint positions at any lean
+  const f=Math.max(0,Math.min(sol.path.length-1,lean/STEP)),i=Math.floor(f),t=f-i,a=sol.path[i],b=sol.path[i+1]||a;
+  return a.map((p,k)=>[p[0]+(b[k][0]-p[0])*t,p[1]+(b[k][1]-p[1])*t]);
+}
+// how a rod's own frame has moved since upright
+function frame(m,r,P){
+  const a=m.joints[r.a],b=m.joints[r.b],A=P[r.a],B=P[r.b];
+  const t=Math.atan2(B[1]-A[1],B[0]-A[0])-Math.atan2(b.y-a.y,b.x-a.x),c=Math.cos(t),s=Math.sin(t);
+  return{deg:-Math.atan2(s,c)/RAD,M:[c,s,-s,c,A[0]-c*a.x+s*a.y,A[1]-s*a.x-c*a.y]};
+}
+// A DobblePlopper file. DobblePlopper needs a motor, so a fixed joint becomes one and rocks the chair between upright and full lean.
+function toDobble(m,sol){
+  const end=sol.travel;let pick=null;
+  m.joints.forEach((j,i)=>{ if(j.type!=='Fixed') return;
+    const near=m.rods.filter(r=>r.part!=='spring'&&(r.a===i||r.b===i)),turn=near.map(r=>frame(m,r,at(sol,end)).deg);
+    if(!near.length||near.some(r=>m.joints[r.a===i?r.b:r.a].type==='Fixed')||Math.max(...turn)-Math.min(...turn)>.5) return;
+    if(!pick||Math.abs(turn[0])>Math.abs(pick.deg)) pick={i,deg:turn[0],rod:near[0]};
+  });
+  let lean=end/2; if(pick) for(let l=0;l<=end;l+=STEP) if(Math.abs(frame(m,pick.rod,at(sol,l)).deg)>=Math.abs(pick.deg)/2){lean=l;break}
+  const P=at(sol,lean),W=1400,H=1400,k=.5;
+  const rods=m.rods.filter(r=>r.part!=='spring'),seen=new Set(rods.flatMap(r=>[r.a,r.b])),ids=m.joints.map((_,i)=>i).filter(i=>seen.has(i)),at2=new Map(ids.map((i,n)=>[i,n]));
+  return{format:'DobblePlopper-1',width:W*k,height:H*k,name:m.name||'Chair',
+    nodes:ids.map(i=>{const j=m.joints[i],o={x:+((P[i][0]+380)*k).toFixed(2),y:+((1340-P[i][1])*k).toFixed(2),type:j.type};
+      return pick&&pick.i===i?{...o,type:'Motor',speed:15,wave:'Sine',amp:+Math.abs(pick.deg/2).toFixed(2),phase:0}:o}),
+    links:rods.map(r=>[at2.get(r.a),at2.get(r.b)]),shapes:rods.map(()=>null),
+    tilt:{name:m.name,joints:m.joints.map(({x,y,type,tail})=>({x:Math.round(x),y:Math.round(y),type,...tail?{tail}:{}})),rods:m.rods.map(({a,b,part,k})=>({a,b,part,...k!=null?{k}:{}}))}};
+}
+function readMachine(f){
+  const t=f&&f.tilt,ok=v=>{if(!v)throw Error('not a chair file')};
+  ok(t&&Array.isArray(t.joints)&&Array.isArray(t.rods)&&t.joints.length<=80&&t.rods.length<=200);
+  for(const j of t.joints)ok([j.x,j.y].every(v=>Number.isFinite(v)&&Math.abs(v)<5000)&&['Hinge','Fixed','Slider'].includes(j.type));
+  for(const r of t.rods)ok([r.a,r.b].every(i=>Number.isInteger(i)&&t.joints[i])&&r.a!==r.b&&['rod','seat','back','spring'].includes(r.part)&&(r.k==null||Number.isFinite(r.k)&&r.k>=0&&r.k<=100));
+  return{name:String(t.name||'Chair').slice(0,60),joints:t.joints.map(({x,y,type,tail})=>({x,y,type,...tail?{tail:true}:{}})),rods:t.rods.map(({a,b,part,k})=>({a,b,part,...k!=null?{k}:{}}))};
+}
+const J_=(x,y,type='Hinge',o={})=>({x,y,type,...o}), R_=(s,o={})=>s.trim().split(/\s+/).map(t=>{const[p,q]=t.split(':'),[a,b]=p.split('-').map(Number);return{a,b,part:q||'rod'}});
+const CHAIRS=[
+  {name:'Tail',say:'The seat hangs off a tail that ends at the ankle.',
+   joints:[J_(0,90,'Fixed',{tail:true}),J_(60,430),J_(520,430),J_(410,545),J_(590,470),J_(600,1000),J_(300,290,'Fixed')],
+   rods:R_('1-2:seat 0-1 0-2 1-3 2-3 4-5:back 3-4 3-5 4-6')},
+  {name:'Office synchro',say:'The back turns on the post and drags the rear of the seat down. The front slides.',
+   joints:[J_(300,290,'Fixed'),J_(100,430,'Slider'),J_(520,430),J_(600,1000)],
+   rods:R_('1-2:seat 0-2 0-3 2-3:back')},
+  {name:'Lifter',say:'Lean back and it lifts you. Your own weight is the spring.',
+   joints:[J_(600,330,'Fixed'),J_(340,440),J_(600,1000),J_(240,395,'Fixed'),J_(60,430)],
+   rods:R_('4-1:seat 0-1 0-2:back 1-2 3-4')},
+  {name:'Bar stool',say:'Seat and back are one piece on one axle. Your knees come up.',
+   joints:[J_(300,380,'Fixed'),J_(60,430),J_(520,430),J_(600,1000)],
+   rods:R_('1-2:seat 0-1 0-2 2-3:back 0-3')},
+  {name:'Loose parts',say:'A seat, a back and a post. Hook them up.',
+   joints:[J_(60,430),J_(520,430),J_(600,470),J_(600,1000),J_(300,290,'Fixed')],
+   rods:R_('0-1:seat 2-3:back')},
+];
+
+  let m;try{const q=location.hash.match(/^#chair=(.+)$/);if(!q)return null;m=readMachine({tilt:JSON.parse(decodeURIComponent(q[1]))})}catch{return null}
+  const sol=solve(m,25);if(sol.state!=='works'&&sol.state!=='jams')return null;
+  const sr=partOf(m,'seat'),br=partOf(m,'back'),pos=b=>at(sol,Math.max(0,b)),end=frame(m,sr,pos(sol.travel)),fix=m.joints.find(j=>j.type==='Fixed'&&!j.tail)||m.joints.find(j=>j.type==='Fixed');
+  // the point the seat turns about, upright to full recline; a seat that stays level has none, so its fixed joint is marked instead
+  let P=fix?[fix.x,fix.y]:[300,290];
+  if(Math.abs(end.deg)>.5){const[a,b,c,d,e,f]=end.M,D=(1-a)*(1-d)-c*b,x=((1-d)*e+c*f)/D,y=(b*e+(1-a)*f)/D;if(Math.hypot(x-300,y-400)<1500)P=[x,y]}
+  return{m,sol,P,pos,pose:b=>{const Q=pos(b),s=frame(m,sr,Q);return{seat:s.deg,Ms:s.M,Mb:frame(m,br,Q).M}},
+    chair:{cls:'own',name:CHAIRS.some(c=>c.name===m.name)?m.name:'My chair',maker:'',mech:'Tilt Builder',mode:'own',pivot:P,backPivot:'own',ratio:Math.abs(end.deg)>.5?+(sol.travel/end.deg).toFixed(1):0,sr:0,travel:sol.travel,fwd:0,glide:0,v:{},note:'Your joints and rods do the moving. Springs, friction and weight are left out here.'}};
+})();
+if(OWN){CLASSES.own={name:'Your own',sub:'from Tilt Builder',color:'#e8c05a'};CHAIRS.push(OWN.chair)}
+function drawOwnPost(){const s=st.scale;for(const j of OWN.m.joints)if(j.type==='Fixed'&&!j.tail)line(ctx,[[BASE_X*s,345*s],[j.x*s,j.y*s]],C.chairDark,26)}
+function drawOwnRods(){
+  const s=st.scale,Q=OWN.pos(st.back).map(p=>[p[0]*s,p[1]*s]),k=Math.max(.6,Math.min(1,view.z*2));
+  for(const r of OWN.m.rods){if(r.part==='spring'){ctx.setLineDash([3,5]);line(ctx,[Q[r.a],Q[r.b]],'#8fb3ff',4*k,true);ctx.setLineDash([]);continue}
+    line(ctx,[Q[r.a],Q[r.b]],'#1d1d1b',12*k,true);line(ctx,[Q[r.a],Q[r.b]],r.part==='seat'?'#e8c05a':r.part==='back'?'#9fc4ae':'#d9d7ca',7*k,true)}
+  OWN.m.joints.forEach((j,i)=>{disc(ctx,Q[i],8*k,j.type==='Fixed'?'#1d1d1b':'#fbf9ec',true);ring(ctx,Q[i],8*k,j.type==='Fixed'?'#fbf9ec':'#1d1d1b',2);disc(ctx,Q[i],2.6*k,j.type==='Fixed'?'#fbf9ec':'#1d1d1b',true)});
+}
+
 // release event state (hold button). p = chamber pressure 0..1, v = exit velocity m/s, volumes in litres
 const F={hold:false,t:0,p:1,v:0,expelled:0,plume:0,stew:0,flow:0,hist:[],over:false,last:-1e9};
 const PALETTES={
@@ -587,12 +717,13 @@ function seatAngle(back){
 function pose(back,mode=st.mode){
   const s=st.scale,SC=[s,0,0,s,0,0];
   // forward tilt (back<0): seat and back tilt together. glide: seat slides forward (−x) per degree of recline; negative glide slides it back.
-  const P=pivotWorld(mode), seat=seatAngle(back);
+  const mine=mode==='own'?OWN.pose(back):null, P=mine?[OWN.P[0]*s,OWN.P[1]*s]:pivotWorld(mode), seat=mine?mine.seat:seatAngle(back);
   const G=[1,0,0,1,-st.glide*Math.max(back,0)*s,0];
-  const Sx=mul(G,mul(rot(P,seat),SC));                // pelvis + seat pan
+  const Sx=mine?mul(SC,mine.Ms):mul(G,mul(rot(P,seat),SC));                // pelvis + seat pan
   const T=mul(rot(ap(Sx,B.hip),back-seat),Sx);        // pelvis + torso roll together at the hip, where Herman Miller says its chairs' backs turn (v02 bent at L5/S1)
   let Bk;                                             // backrest
-  if(st.backPivot==='same') Bk=mul(G,mul(rot(P,back),SC));
+  if(mine) Bk=mul(SC,mine.Mb);
+  else if(st.backPivot==='same') Bk=mul(G,mul(rot(P,back),SC));
   else if(st.backPivot==='axle') Bk=back<0?mul(rot(P,back),SC):mul(rot([st.axle[0]*s,st.axle[1]*s],back),SC);
   else if(st.backPivot==='hip') Bk=mul(rot(ap(Sx,B.hip),back-seat),Sx);
   else Bk=T;
@@ -743,6 +874,7 @@ function drawScene(){
     fillPoly(ctx,[[(BASE_X-75)*s,340*s],[(BASE_X+75)*s,340*s],[(BASE_X+75)*s,392*s],[(BASE_X-75)*s,392*s]],C.chairDark);
   }
 
+  if(st.show.chair&&st.mode==='own') drawOwnPost();
   if(st.show.ghost && st.back>0.05) ghost(rest,C.muted,.16,st.show.chair);
   if(st.show.ankleRef && st.mode!=='ankle') ghost(pose(st.back,'ankle'),C.accent,.22,false);
 
@@ -773,6 +905,8 @@ function drawScene(){
   } else if(st.show.body){
     ctx.setLineDash([7,6]);line(ctx,spine,C.spine,4,true);ctx.setLineDash([]);
   }
+
+  if(st.show.chair&&st.mode==='own') drawOwnRods();
 
   // shirt-pull vectors at contacts
   for(const k in cur.contact){const c=cur.contact[k];if(Math.abs(c.pull)>1){const t=norm(sub(ap(cur.Bk,add(B[k],[0,100])),c.pt));line(ctx,[c.pt,add(c.pt,[t[0]*c.pull,t[1]*c.pull])],C.warn,3,true)}}
@@ -826,7 +960,7 @@ function readRows(p,r){
     ['moment at pivot',p.moment.toFixed(1)+' N·m <small>'+f(p.moment-r.moment,1)+'</small>',''],
     ['pivot from hip',f(p.P[0]-r.hip[0])+', '+f(p.P[1]-r.hip[1])+' mm',''],
   ];
-  return `<div class="hd"><span>${st.chair}</span></div>`+rows.map(r=>`<div class="r${r[3]?'':' x'}"><span>${r[0]}</span><b class="${r[2]}">${r[1]}</b></div>`).join('');
+  return `<div class="hd"><span>${st.chair}</span></div>`+rows.slice(0,st.mode==='own'?9:11).map(r=>`<div class="r${r[3]?'':' x'}"><span>${r[0]}</span><b class="${r[2]}">${r[1]}</b></div>`).join('');
 }
 function updatePanel(){
   $('backo').textContent=st.back.toFixed(1)+'°';
@@ -845,13 +979,14 @@ function syncUI(){
   $('turb').value=st.turb;$('turbo').textContent=st.turb;$('dens').value=st.dens;$('denso').textContent=st.dens.toFixed(2);
   const c=chairNow();
   $('chairInfo').innerHTML=
+    c.cls==='own'?`<b>${c.name}</b> · ${c.mech}<br>back to seat ${c.ratio?c.ratio+':1':'seat stays level'} · travel ${c.travel}°<br>${c.note}`:
     `<b>${c.maker} ${c.name}</b> · ${c.mech}<br>`+
     [['ratio',c.ratio+(c.ratio2?'→'+c.ratio2:'')+':1'],['travel',c.travel+'°'],['fwd tilt',c.fwd?c.fwd+'°':'none']].map(([k,v])=>`<span class="${c.v[k==='fwd tilt'?'fwd':k]?'chk':'est'}">${k} ${v}</span>`).join(' ')+
     `<br>${c.note}`;
   $('levelGaze').checked=st.levelGaze;
   document.querySelectorAll('[data-show]').forEach(i=>i.checked=st.show[i.dataset.show]);
   $('vent').classList.toggle('purple',st.smoke==='purple');
-  $('hudMode').textContent='Side view · mm · sitter faces left · pivot: '+(c.pname||'axle')+(st.mode==='body'?' (moves with the sitter)':' (fixed to the chair)');
+  $('hudMode').textContent=c.cls==='own'?'Side view · mm · sitter faces left · your own chair':'Side view · mm · sitter faces left · pivot: '+(c.pname||'axle')+(st.mode==='body'?' (moves with the sitter)':' (fixed to the chair)');
 }
 
 // chair preset buttons, grouped by mechanism class
@@ -1095,7 +1230,7 @@ $('build').href='builder/index.html?from='+encodeURIComponent(location.pathname.
  });}
 $('size').value='1|78';
 // a link can pick the chairs: ?a=Mirra 2&b=Celle&view=side
-{const q=new URLSearchParams(location.search),a=CHAIRS.find(c=>c.name===q.get('a')); applyChair(a||CHAIRS.find(c=>c.name==='Mirra 2'));
+{const q=new URLSearchParams(location.search),a=CHAIRS.find(c=>c.name===q.get('a')); applyChair(OWN?OWN.chair:a||CHAIRS.find(c=>c.name==='Mirra 2'));
  if(q.get('b')) setCmp(q.get('b'),q.get('view')==='side'?'side':'ghost');}
 syncUI();
 $('play').click(); // start with the recline animating

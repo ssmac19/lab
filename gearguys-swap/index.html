@@ -61,7 +61,7 @@ body.clean .top,body.clean .bot,body.clean #ver{color:var(--title,var(--ink));di
  <div class="grp"><i id="peel" title="Flashes when the skin lets go: where a peel sound would hit"></i><button id="fresh">Start clean</button><button id="play">Pause</button><button id="tilt">Tilt</button><button id="sliders" class="on">Studio</button><button id="fs">Full screen</button></div>
 </div>
 <div id="panel"></div>
-<div id="ver">gearguys swap v01</div>
+<div id="ver">gearguys swap v02</div>
 <button id="exitfs">Exit full screen</button>
 
 <script src="studio-tex.js"></script>
@@ -196,7 +196,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, .1, 20
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: innerWidth > 700 ? 4 : 0 }));
 composer.setPixelRatio(renderer.getPixelRatio());
 composer.addPass(new RenderPass(scene, cam));
-const ao = new GTAOPass(scene, cam, innerWidth, innerHeight); composer.addPass(ao);
+const ao = new GTAOPass(scene, cam, innerWidth, innerHeight); composer.addPass(ao); if (innerWidth <= 700) { const f = ao.setSize.bind(ao); ao.setSize = (w, h) => f(Math.ceil(w / 2), Math.ceil(h / 2)); }
 { const f = ao.overrideVisibility.bind(ao); ao.overrideVisibility = () => { f(); scene.traverse(o => { if (o.userData.noAO) o.visible = false; }); }; } // light pools and face pictures aren't solid, so they get no contact shade
 const bokeh = new BokehPass(scene, cam, { focus: 8, aperture: .0018, maxblur: .005 }); composer.addPass(bokeh);
 composer.addPass(new OutputPass());
@@ -264,14 +264,14 @@ function makeFace(b) {
   if (P.face === 'My picture' && pic) {
     const t = pics[pic] ||= picLoader.load(pic, () => makeFace(b)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const w = t.image?.width || 1, h = t.image?.height || 1;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * Math.min(1, w / h), 1.2 * Math.min(1, h / w), 24, 24), own(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }))), p = m.geometry.attributes.position; m.userData.noAO = true;
-    for (let i = 0; i < p.count; i++) { const [x, y] = at(p.getX(i), p.getY(i)); p.setXYZ(i, x, y, z(x, y) + .004); } F.add(m); return;
+    for (let i = 0; i < p.count; i++) { const [x, y] = at(p.getX(i), p.getY(i)); p.setXYZ(i, x, y, z(x, y) + .004); } b.anchor(m, Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i)]), 1); F.add(m); return;
   }
   const flat = P.raise < .03 || P.flat > .5, fm = own(flat ? new THREE.MeshBasicMaterial({ color: P.faceCol }) : new THREE.MeshPhysicalMaterial({ color: P.faceCol, roughness: .32, clearcoat: .6, clearcoatRoughness: .25 })), up = flat ? .02 : P.raise * .55;
-  const dot = (x0, y0, q, m = fm, zs = up) => { const [x, y] = at(x0, y0), o = new THREE.Mesh(sph, m); q *= P.faceSize; o.scale.set(q, q, q * zs); o.position.set(x, y, z(x, y)); o.castShadow = o.receiveShadow = !flat; F.add(o); };
+  const dot = (x0, y0, q, m = fm, zs = up) => { const [x, y] = at(x0, y0), o = new THREE.Mesh(sph, m); q *= P.faceSize; o.scale.set(q, q, q * zs); o.position.set(x, y, z(x, y)); o.castShadow = o.receiveShadow = !flat; b.anchor(o, [[x, y]]); F.add(o); };
   for (const s of [-1, 1]) dot(.3 * s * P.eyeGap, .22 + P.eyeHigh, .085 * P.eyeSize);
   if (P.nose > 0) dot(0, .06, .032 * P.nose);
   const mw = .217 * P.mouthWide, sag = .11 * P.smile, th = .033 * P.mouthThick, pts = []; for (let i = 0; i <= 24; i++) { const u = i / 12 - 1, [x, y] = at(u * mw, -.1275 - sag * (1 - u * u) + Math.max(0, -sag) * -.6); pts.push(new THREE.Vector3(x, y, 0)); }
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, th * P.faceSize, 14), fm), tp = tube.geometry.attributes.position; for (let i = 0; i < tp.count; i++) tp.setZ(i, tp.getZ(i) * up + z(tp.getX(i), tp.getY(i))); tube.castShadow = tube.receiveShadow = !flat; F.add(tube);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, th * P.faceSize, 14), fm), tp = tube.geometry.attributes.position; for (let i = 0; i < tp.count; i++) tp.setZ(i, tp.getZ(i) * up + z(tp.getX(i), tp.getY(i))); tube.castShadow = tube.receiveShadow = !flat; { const q = []; for (let i = 0; i < 49; i++) { let x = 0, y = 0; for (let j = 0; j < 14; j++) { x += tp.getX(i * 15 + j) / 14; y += tp.getY(i * 15 + j) / 14; } q.push([x, y]); } b.anchor(tube, q, 15); } F.add(tube);
   for (const u of [-1, 1]) dot(u * mw, -.1275 + Math.max(0, -sag) * -.6, th);
   if (P.cheeks > 0) { const cm = own(new THREE.MeshBasicMaterial({ color: P.cheekCol, transparent: true, opacity: P.cheeks, depthWrite: false })); for (const s of [-1, 1]) dot(.46 * s, .02, .09, cm, .02); }
 }
@@ -280,7 +280,7 @@ function makeBubbles(b) { if (b.bub) b.bub.removeFromParent(); b.bub = null; con
 
 // ---------------- liquify drag ----------------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
-let drag = false, brushW = .38;
+let drag = false, shaped = false, brushW = .38;
 function brush(e) {
   const rc = canvas.getBoundingClientRect();
   ndc.set((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
@@ -292,7 +292,7 @@ function brush(e) {
     let dp = (i / N * TAU - ang) % TAU; if (dp > Math.PI) dp -= TAU; if (dp < -Math.PI) dp += TAU;
     const f = Math.exp(-((dp / brushW) ** 2)); if (f > .002) r[i] = Math.min(2.2, Math.max(.25, r[i] + (d - r[i]) * f * .4));
   }
-  remesh();
+  shaped = true;
 }
 canvas.addEventListener('pointerdown', e => { if (!e.isPrimary || drag || P.zoom > .2) return; undo.push(Float64Array.from(r)); if (undo.length > 30) undo.shift(); drag = true; canvas.classList.add('drag'); canvas.setPointerCapture(e.pointerId); brush(e); });
 canvas.addEventListener('pointermove', e => { if (drag && e.isPrimary) brush(e); });
@@ -338,7 +338,7 @@ class Body {
     for (const k of ['R', 'Rs', 'Rw', 'ks', 'c', 's', 'nx', 'ny', 'dx', 'dy', 'vx', 'vy', 'L', 'Z', 'px', 'py', 'cap', 'ox', 'oy', 'tx', 'ty', 'ex', 'ey']) this[k] = new Float32Array(n);
     // offsets blurred across neighbouring columns: sharp at the rim, wider further in, so a torn edge never folds the surface behind it
     this.lv = [2, 6, 18].map(w => ({ w, X: new Float32Array(n), Y: new Float32Array(n), S: new Float32Array(n), Z: new Float32Array(n) })); this.tmp = new Float32Array(n);
-    this.active = new Uint8Array(n).fill(1); this.held = new Uint8Array(n);
+    this.active = new Uint8Array(n).fill(1); this.held = new Uint8Array(n); this.pf = new Float32Array(n * TOP);
     const geo = this.geo = new THREE.BufferGeometry(), at = (k, s) => { const b = new THREE.BufferAttribute(new Float32Array(V * s), s); b.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, b); return b; };
     this.pos = at('position', 3); this.nor = at('normal', 3); this.skin = at('aSkin', 2); this.tens = at('aTens', 1); this.edge = at('aEdge', 1);
     const ix = []; for (let j = 0; j < ROWN - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; ix.push(a, b, b + n, a, b + n, a + n); }
@@ -358,7 +358,7 @@ class Body {
     // never let an inner row overtake the one outside it (that folds the skin over itself in a deep cleft)
     const lim = new Float32Array(n); for (let i = 0; i < n; i++) { const b = this.R[i] - Math.min(P.round, this.R[i] * .6), k3 = this.Rs[i] - this.R[i], k4 = this.Rw[i] - this.Rs[i]; let m = 1, was = 0; for (let q = 0; q < TOP; q++) { const v = TF[q] * (k3 * (1 - T3[q]) + k4 * TW[q]), up = v - was; if (up > 0) m = Math.min(m, .7 * b / TOP / up); was = v; } lim[i] = m; }
     const lo = Float32Array.from(lim, (v, i) => { let m = v; for (let q = -14; q <= 14; q++) m = Math.min(m, lim[(i + q + n) % n]); return m; }); this.blur(lo, this.ks, 7);
-    this.active.fill(2); this.R0 = faceR; if (!P.press && !P.bulge && !P.tack) for (const q of ['dx', 'dy', 'L', 'Z', 'ox', 'oy']) this[q].fill(0); // stiff looks drop any squish left over from a soft one
+    this.blow(); this.active.fill(2); this.R0 = faceR; if (!P.press && !P.bulge && !P.tack) for (const q of ['dx', 'dy', 'L', 'Z', 'ox', 'oy']) this[q].fill(0); // stiff looks drop any squish left over from a soft one
     makeFace(this); this.halo.shape(this);
   }
   top(x, y, rot) { // rough surface height under a point, for autofocus
@@ -366,8 +366,8 @@ class Body {
     const R0 = this.R[best], w = Math.min(P.round, R0 * .6), e = R0 + P.press - d; if (e < 0) return -1; if (e < w) return P.lift + P.thick * (1 + Math.sqrt(1 - ((w - e) / w) ** 2)); const f = d / R0; return P.lift + 2 * P.thick + P.dome * (1 - f * f) ** 2; }
   surf(x, y) { // height of the resting top at a point, so faces sit on the surface
     const d = Math.hypot(x, y), ca = x / (d || 1), sa = y / (d || 1); let bd = -9, i = 0; for (let q = 0; q < this.n; q += 2) { const c = this.c[q] * ca + this.s[q] * sa; if (c > bd) { bd = c; i = q; } }
-    const R0 = this.R[i], w = Math.min(P.round, R0 * .6), base = R0 - w; let r1 = base, z1 = 2 * P.thick + P.dome * 0;
-    for (let q = 0; q < TOP; q++) { const r2 = TF[q] * (base + this.ks[i] * ((this.Rs[i] - R0) * (1 - T3[q]) + (this.Rw[i] - this.Rs[i]) * TW[q])), z2 = 2 * P.thick + P.dome * TD[q]; if (d >= r2) return mix(z2, z1, clamp((d - r2) / (r1 - r2 || 1), 0, 1)); r1 = r2; z1 = z2; }
+    const R0 = this.R[i], w = Math.min(P.round, R0 * .6), base = R0 - w; let r1 = base, z1 = 2 * P.thick;
+    for (let q = 0; q < TOP; q++) { const r2 = TF[q] * (base + this.ks[i] * ((this.Rs[i] - R0) * (1 - T3[q]) + (this.Rw[i] - this.Rs[i]) * TW[q])), z2 = 2 * P.thick + P.dome * this.puff(this.c[i] * r2, this.s[i] * r2); if (d >= r2) return mix(z2, z1, clamp((d - r2) / (r1 - r2 || 1), 0, 1)); r1 = r2; z1 = z2; }
     return z1;
   }
   column(i, first) {
@@ -378,7 +378,7 @@ class Body {
     for (let j = 0; j < last; j++) {
       let rad, z, arc = 0;
       if (j < RIM) { rad = R0 - w * RC[j]; z = h * RS[j]; if (first) arc = R0 - w + (w + h) * .5 * RA[j]; }
-      else { const q = j - RIM; rad = TF[q] * (R0 - w + k3 * (1 - T3[q]) + k4 * TW[q]); z = 2 * h + P.dome * TD[q]; arc = rad; }
+      else { const q = j - RIM; rad = TF[q] * (R0 - w + k3 * (1 - T3[q]) + k4 * TW[q]); z = 2 * h + P.dome * (first ? this.pf[q * n + i] = this.puff(c * rad, s * rad) : this.pf[q * n + i]); arc = rad; }
       const e = R0 - rad > 0 ? R0 - rad : 0; if (!first && e > P.soft * 2.6) break; // further in than this nothing moves
       const u = e < .07 ? e / .07 : 1, v = e < .07 ? 0 : e < .23 ? (e - .07) / .16 : 1, le = Math.min(511, e * inv) | 0, g2 = LG[le], ed = LE[le];
       const ox = v > 0 ? x1 + (x2 - x1) * v : x0 + (x1 - x0) * u, oy = v > 0 ? y1 + (y2 - y1) * v : y0 + (y1 - y0) * u, st = v > 0 ? s1 + (s2 - s1) * v : s0 + (s1 - s0) * u, oz = v > 0 ? z1 + (z2 - z1) * v : z0 + (z1 - z0) * u;
@@ -388,6 +388,40 @@ class Body {
       const inn = (ox * nx + oy * ny) * -6; Q[o] = st * ed - (inn < 0 ? 0 : inn > 1 ? 1 : inn) * wd;
       if (first) { K[o * 2] = c * arc; K[o * 2 + 1] = s * arc; E[o] = e; }
     }
+  }
+  // Puff: a membrane blown up over the whole outline (height squared, so it starts flat at the edge; on a circle it is the old dome)
+  blow() {
+    if (!P.dome) return; const G = 64, n = this.n, H = this.hm ||= new Float32Array(G * G), bins = new Float32Array(360), far = this.far ||= new Uint16Array(G * G); let big = 0;
+    const ba = this.ba ||= Uint16Array.from({ length: n }, (_, i) => Math.floor((Math.atan2(this.s[i], this.c[i]) / TAU + 1) * 360) % 360); // angles never change, so they are worked out once
+    const ga = this.ga ||= Uint16Array.from({ length: G * G }, (_, q) => Math.floor((Math.atan2((q / G | 0) - (G - 1) / 2, q % G - (G - 1) / 2) / TAU + 1) * 360) % 360), gd = this.gd ||= Float32Array.from({ length: G * G }, (_, q) => Math.hypot((q / G | 0) - (G - 1) / 2, q % G - (G - 1) / 2));
+    for (let i = 0; i < n; i++) { const b = this.R[i] - Math.min(P.round, this.R[i] * .6), a = ba[i]; bins[a] = bins[a] ? Math.min(bins[a], b) : b; big = Math.max(big, b); }
+    for (let t = 0; t < 2; t++) for (let a = 0; a < 360; a++) if (!bins[a]) bins[a] = bins[(a + 359) % 360];
+    const d = this.hs = big * 2 / (G - 5); this.ho = (G - 1) / 2;
+    let m = 0; for (let q = 0; q < G * G; q++) if (gd[q] * d < bins[ga[q]]) far[m++] = q; else H[q] = 0;
+    for (let t = drag ? 12 : 90, e = d * d; t--;) for (let p = 0; p < m; p++) { const q = far[p]; H[q] += 1.88 * ((H[q - 1] + H[q + 1] + H[q - G] + H[q + G] + e) / 4 - H[q]); }
+    let top = 0; for (let p = 0; p < m; p++) if (H[far[p]] > top) top = H[far[p]]; this.hm1 = 1 / (top || 1);
+  }
+  puff(x, y) { // smooth lookup, nine neighbours
+    const G = 64, H = this.hm; if (!P.dome || !H) return 0; const u = clamp(x / this.hs + this.ho, 1, G - 2.01), v = clamp(y / this.hs + this.ho, 1, G - 2.01), i = Math.round(u), j = Math.round(v), a = u - i, b = v - j, q = j * G + i;
+    const l = .5 * (.5 - a) * (.5 - a), m = .75 - a * a, r = .5 * (.5 + a) * (.5 + a);
+    const s = (.5 * (.5 - b) * (.5 - b) * (l * H[q - G - 1] + m * H[q - G] + r * H[q - G + 1]) + (.75 - b * b) * (l * H[q - 1] + m * H[q] + r * H[q + 1]) + .5 * (.5 + b) * (.5 + b) * (l * H[q + G - 1] + m * H[q + G] + r * H[q + G + 1])) * this.hm1; return s * s;
+  }
+  // how far the skin moved at a resting point of the top: column i, distance from the middle, height
+  bend(i, rad, z, o) {
+    const e = Math.max(0, this.R[i] - rad), h = P.thick, [a0, a1, a2] = this.lv, u = Math.min(1, e / .07), v = clamp((e - .07) / .16, 0, 1), g = Math.exp(-((e / P.soft) ** 2)), ed = Math.exp(-e / .12);
+    const at = K => v > 0 ? mix(a1[K][i], a2[K][i], v) : mix(a0[K][i], a1[K][i], u), st = at('S'), w = mix(g, ed, st); let z1 = z + at('Z') * g * z / (2 * h); z1 += (h * .9 + (z1 - h) * .3 - z1) * st * ed;
+    o[0] = at('X') * w; o[1] = at('Y') * w; o[2] = z1 - z; return o;
+  }
+  // eyes, mouth and pictures ride on the skin instead of standing still while it moves under them
+  ride() {
+    const q = this.R0, o = this.off ||= [0, 0, 0];
+    for (const m of this.face.children) { const a = m.userData.ride; if (!a) continue;
+      if (a.pos) { this.bend(a.i[0], a.d[0], a.z[0], o); m.position.set(a.pos.x + o[0] / q, a.pos.y + o[1] / q, a.pos.z + o[2] / q); continue; }
+      const t = m.geometry.attributes.position, X = t.array; for (let j = 0; j < a.i.length; j++) { this.bend(a.i[j], a.d[j], a.z[j], o); for (let k = j * a.step; k < (j + 1) * a.step; k++) { X[k * 3] = a.rest[k * 3] + o[0] / q; X[k * 3 + 1] = a.rest[k * 3 + 1] + o[1] / q; X[k * 3 + 2] = a.rest[k * 3 + 2] + o[2] / q; } } t.needsUpdate = true; }
+  }
+  anchor(m, pts, step) { // pts in face units
+    const q = this.R0, a = { i: [], d: [], z: [], step }; for (const [x, y] of pts) { const d = Math.hypot(x, y) || 1e-6; let bd = -9, i = 0; for (let c = 0; c < this.n; c += 2) { const v = (this.c[c] * x + this.s[c] * y) / d; if (v > bd) { bd = v; i = c; } } a.i.push(i); a.d.push(d * q); a.z.push(this.surf(x * q, y * q)); }
+    if (step) a.rest = Float32Array.from(m.geometry.attributes.position.array); else a.pos = m.position.clone(); m.userData.ride = a;
   }
   blur(a, b, w) { // two box passes
     const n = this.n, t = this.tmp, q = 1 / (2 * w + 1);
@@ -556,7 +590,7 @@ function contact(dt) {
   }
   for (const b of [A, B]) for (let i = 0; i < b.n; i++) if (!b.held[i] && (b.dx[i] || b.dy[i])) b.relax(i, dt);
   { const q = 1 - Math.exp(-dt * 5); peelX += (fx - peelX) * q; peelY += (fy - peelY) * q; }
-  A.write(dt); B.write(dt);
+  A.write(dt); B.write(dt); A.ride(); B.ride();
   popT -= dt; if (pops > 2 && force > .05 && popT <= 0) { popT = .1; peel(clamp(force, 0, 1)); }
 }
 // the moment a peel sound should hit. Listen with: addEventListener('gearpeel', e => e.detail.strength)
@@ -592,11 +626,11 @@ remesh(); tabs(); finish(); frameView(); startClean();
 let last = performance.now(), n0 = last, frames = 0, slow = 0;
 function pace(now) { // frame rate next to the version number; two slow seconds in a row lowers the resolution a step
   frames++; if (now - n0 < 1000) return; const gap = now - last > 250, fps = Math.round(frames * 1000 / (now - n0)); n0 = now; frames = 0; if (gap || document.hidden) return;
-  const pr = renderer.getPixelRatio(); $('ver').textContent = `gearguys swap v01 · ${fps} fps`;
+  const pr = renderer.getPixelRatio(); $('ver').textContent = `gearguys swap v02 · ${fps} fps`;
   slow = fps < 40 && fps > 5 ? slow + 1 : 0; if (slow > 1 && pr > .7) { slow = 0; renderer.setPixelRatio(pr * .8); composer.setPixelRatio(pr * .8); frameView(); }
 }
 function frame(dt) {
-  if (dirty) rebuild();
+  if (shaped) { shaped = false; remesh(); } if (dirty) rebuild();
   const ph = -phiAt(g, theta), a = P.sunDir * TAU / 360, away = .16 * P.haloTint; pDrv.rotation.z = hDrv.rotation.z = theta; pPar.rotation.z = hPar.rotation.z = ph;
   hDrv.position.set(-Math.cos(a) * away, Math.sin(a) * away, 0); hPar.position.set(g.a - Math.cos(a) * away, Math.sin(a) * away, 0); // a coloured pool falls away from the light
   contact(dt); swapCol[0].value.set(P.colA); swapCol[1].value.set(P.colB); uLip.value = P.lip; uWet.value = P.wet; infect(dt); puttyCam(dt); composer.render();

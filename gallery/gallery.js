@@ -30,6 +30,16 @@ function dial(n) {
   const s = el('span', 'dial'), a = n / 3 * 2 * Math.PI, x = 8 + 4.2 * Math.sin(a), y = 8 - 4.2 * Math.cos(a);
   s.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.8"/>' + (n >= 3 ? '<circle cx="8" cy="8" r="4.2" fill="currentColor"/>' : n > 0 ? `<path d="M8 8V3.8A4.2 4.2 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="currentColor"/>` : '') + '</svg>'; return s;
 }
+// A picture's own shape, so its box fits it: no bars, nothing cut off.
+const shape = (e, f, done) => { const n = (window.SIZES || {})[f], got = () => done((e.naturalWidth || e.videoWidth) / (e.naturalHeight || e.videoHeight) || 1.5); done(n || 1.5); if (!n) e.addEventListener(e.tagName === 'VIDEO' ? 'loadedmetadata' : 'load', got); };
+// The other pictures: rows that fill the width, each picture whole. Tap one and it grows to the full width where it is, tap again and it goes back.
+function more(t) {
+  const m = el('div', 'more');
+  t.more.forEach((f, i) => { const e = media(f), b = btn(null, () => { const big = b.getAttribute('aria-expanded') !== 'true'; m.querySelectorAll('button').forEach(k => k.setAttribute('aria-expanded', k === b && big)); const r = b.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) scrollBy({ top: Math.min(r.top - 10, Math.max(r.top - 10, r.bottom - innerHeight + 10)), behavior: calm ? 'instant' : 'smooth' }); });
+    b.setAttribute('aria-expanded', false); b.setAttribute('aria-label', `Picture ${i + 1} of ${t.more.length}, ${t.name}`); shape(e, f, r => b.style.setProperty('--r', r)); b.append(e); m.append(b); });
+  requestAnimationFrame(() => m.querySelectorAll('button').forEach(b => b.disabled = b.offsetWidth >= m.offsetWidth - 1));      // already as wide as it gets (phones)
+  return m;
+}
 const page = document.getElementById('page');
 let open = null, pick = null, sift = false, kind = '';
 
@@ -46,7 +56,8 @@ function draw() {
     const list = TOOLS.filter(t => t.tier === n + 1 && (!kind || t.kind === kind)), high = phone ? T.small : T.high;
     if (!list.length) box.append(el('p', 'none', 'Nothing here.'));
     let row = [], sum = 0; const rows = []; const all = list.reduce((a, t) => a + (t.ratio), 0), want = W / high, full = all > want ? all / Math.round(all / want) : want;      // even rows, nothing left alone at the end
-    for (const t of list) { const r = t.ratio; if (row.length && sum + r / 2 > full) { rows.push([row, sum]); row = []; sum = 0; } row.push(t); sum += r; }
+    const sets = []; for (const t of list) { const s = sets.find(s => s.some(k => k.id === t.with)); s ? s.push(t) : sets.push([t]); }      // tools that belong together never end up on two rows
+    for (const s of sets) { const r = s.reduce((a, t) => a + t.ratio, 0); if (row.length && sum + r / 2 > full) { rows.push([row, sum]); row = []; sum = 0; } row.push(...s); sum += r; }
     if (row.length) rows.push([row, sum]);
     for (const [r, s] of rows) {
       const line = el('div', 'row'); for (const t of r) line.append(tile(t));
@@ -56,9 +67,16 @@ function draw() {
     page.append(box);
   });
 }
+// A thumb that stays close until the mouse is on it, then zooms out. Without a mouse (phones) the clip just plays on: close, zoom out, close again.
+function peek(b, v, t) {
+  let over = false; b.onpointerenter = e => { if (e.pointerType === 'mouse') { over = true; if (calm) v.currentTime = t.wide[0]; else if (v.currentTime < t.close[1]) v.currentTime = t.close[1]; } }; b.onpointerleave = () => { over = false; if (calm) v.currentTime = 0; };
+  if (calm || !matchMedia('(hover: hover)').matches) return;
+  const next = () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(look) : setTimeout(look, 30), look = () => { if (!b.isConnected && v.currentTime) return; const s = v.currentTime; if (!over && s >= t.close[1] - .06 && s < t.close[1]) v.currentTime = 0; else if (over && s >= t.wide[1] - .06 && s < t.wide[1]) v.currentTime = t.wide[0]; next(); };
+  next();
+}
 function tile(t) {
   const r = t.ratio, b = btn(null, () => go(open === t ? null : t), 'tool'), p = el('span', 'pic'); b.dataset.id = t.id; b.style.flex = r + ' 1 0'; p.style.aspectRatio = r;
-  p.append(t.thumb ? media(t.thumb, t.own) : el('span', 'no', 'No picture yet')); const l = el('span', 'label', t.group || t.name); if (t.level != null) { l.prepend(dial(t.level)); b.title = LEVELS[t.level]; p.style.filter = `saturate(${[.12, .4, .7, 1][t.level]}) brightness(${[.6, .75, .9, 1][t.level]})`; } b.append(p, l); b.setAttribute('aria-expanded', t === open); return b;
+  p.append(t.thumb ? media(t.thumb, t.own) : el('span', 'no', 'No picture yet')); const l = el('span', 'label', t.group || t.name); if (t.level != null) { l.prepend(dial(t.level)); b.title = LEVELS[t.level]; p.style.filter = `saturate(${[.12, .4, .7, 1][t.level]}) brightness(${[.6, .75, .9, 1][t.level]})`; } b.append(p, l); b.setAttribute('aria-expanded', t === open); if (t.close) peek(b, p.firstChild, t); return b;
 }
 // The play box. A page with a height of its own gets a box that tall, and the box follows it. A tool that fills whatever window it gets has no height of its own:
 // it always asks for a bit more than the box, so that one gets a good fixed size instead.
@@ -102,7 +120,7 @@ function panel(first) {
   const all = set(first), t = all.includes(pick) ? pick : first;
   const p = el('article', 'panel'), x = btn('\u00d7', () => go(null), 'x'); x.setAttribute('aria-label', 'Close'); p.append(x);
   const top = el('div', 'top'), show = el('div', 'show'), words = el('div', 'words'); top.append(show, words); p.append(top);
-  show.append(t.big || t.thumb ? media(t.big || t.thumb, t.own) : el('p', 'none', 'No picture yet'));
+  if (t.big || t.thumb) { const e = media(t.big || t.thumb, t.own); if (!first.set) { top.classList.add('fit'); shape(e, t.big || t.thumb, r => top.style.setProperty('--r', r)); } show.append(e); } else show.append(el('p', 'none', 'No picture yet'));
   const line = el('p', 'blurb', first.say); words.append(el('h3', '', first.group || t.name), line);
   if (all.length > 1) { const s = el('div', 'switch'); s.setAttribute('role', 'group'); for (const k of all) { const b = btn(k.mode || k.name, () => { pick = k; history.replaceState(null, '', '#about-' + k.id); p.querySelectorAll('video').forEach(v => watch.unobserve(v)); const q = panel(first); p.replaceWith(q); q.querySelector('.switch [aria-pressed=true]').focus({ preventScroll: true }); }); b.setAttribute('aria-pressed', k === t); s.append(b); } words.append(s); }
   if (t.level != null) { const m = el('div', 'meter'), bars = el('span', 'bars'); m.setAttribute('role', 'img'); m.setAttribute('aria-label', LEVELS[t.level]); for (let i = 0; i < 4; i++) bars.append(el('i', i === t.level ? 'on' : '')); m.append('Back burner', bars, 'In the works'); words.append(m); }
@@ -113,10 +131,12 @@ function panel(first) {
     const f = el('iframe'), was = show.getBoundingClientRect().top; f.src = url[toy.id]; f.title = toy.name; f.allow = 'fullscreen; clipboard-write'; show.replaceChildren(f); p.classList.add('playing'); e.target.remove(); fitBox(show, f, toy.box, toy.scrolls);
     scrollBy({ top: show.getBoundingClientRect().top - (was < 0 ? 8 : was), behavior: 'instant' });      // the box stays where it was
   }));
-  const a = el('a', 'plain', 'Launch ' + toy.name); a.href = '#' + toy.id; links.append(a); if (t.about) { const m = el('a', 'plain', 'More about ' + t.name); m.href = t.about; links.append(m); } words.append(links);
+  const a = el('a', 'plain', 'Launch ' + toy.name); a.href = '#' + toy.id; links.append(a); if (t.about) { const m = el('a', 'plain', 'More about ' + t.name); m.href = t.about; links.append(m); } for (const id of t.also || []) if (by[id]) { const m = el('a', 'plain', 'See ' + by[id].name); m.href = '#about-' + id; links.append(m); } words.append(links);
   if (t.how.length) { const o = el('ol'); t.how.forEach(h => o.append(el('li', '', h))); words.append(el('h4', '', 'How it works'), o); }
+  if (t.under) { const f = el('figure', 'under'), e = media(t.under); shape(e, t.under, r => e.style.aspectRatio = r); f.append(e, el('figcaption', '', t.note)); words.append(f); }
   if (t.gives.length) words.append(el('h4', '', 'Saves as'), el('div', '', t.gives.join(', ')));
-  if (t.more.length) { const m = el('div', 'more'); t.more.forEach(f => m.append(media(f))); p.append(m); }
+  if (t.more.length) p.append(more(t));
+  if (t.docs) { const d = el('section', 'docs'), o = el('ol'), m = more({ name: t.name, more: t.docs.pics }); m.classList.add('little'); t.docs.how.forEach(h => o.append(el('li', '', h))); d.append(el('h4', '', 'How to use it'), o, m); p.append(d); }
   return p;
 }
 function go(t) {
