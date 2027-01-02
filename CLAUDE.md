@@ -54,6 +54,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | bevelhell | `bevelhell/` | `E:\webExperiments\pr0ggi3z splash gen\bevelhell_vNN.html` → `index.html`, plus `bevelhell-engine.js`, `bevelhell-packs.js`, `bevelhell-ui.js` (Claude's; Astra's is `pr0ggiz`) |
 | ripfoam | `ripfoam/` | `E:\webExperiments\ripfoam\ripfoam_vNN.html` |
 | renderlab | `renderlab/` | `E:\webExperiments\renderlab\renderlab_vNN.html`, plus `assets/totem375dev_web.glb` and an `assets/assets.json` listing only Totem (never the teeth: origin not confirmed) |
+| woogiebears | `woogiebears/` | `E:\webExperiments\woogiebears`: `woogie_vNN.html` → `index.html`, `woogie_*.js`, `look/variations.js`, `env/`, `vendor/`; card words and media in its `card/` |
 | copyhop | `copyhop/` | `C:\tools\drop\frog\playground_vNN.html` → `index.html`, plus `thumb.png` (the frog motion builder only; never `..\page.html`, the private app) |
 | froggy | `froggy/` | `C:\tools\drop\frog\froggy_vNN.html` → `index.html`, plus `froggy-thumb.png` → `thumb.png` and `icon.png` (built by `build_toy.py` there) |
 | paint | `paint/` | One tile, six pieces listed in `paint/set.js`. Copies made by `E:\webExperiments\claude_mockupdatagallery\paint-set\build.py` from `E:\webExperiments\material sim loop station`. Werk smears is a clip only, never launchable (Steve) |
