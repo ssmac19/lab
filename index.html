@@ -73,7 +73,9 @@
 (() => {
   // Shell: you shouldn't need to touch this. Add experiments in experiments.js.
   const $ = (id) => document.getElementById(id), nameOf = (e) => Gallery.name(e.id) || e.title;
-  const list = window.EXPERIMENTS.slice().reverse().flatMap((e) => e.set ? window[e.set].pieces.filter((p) => p.url).map((p) => ({ id: p.id, title: p.name, url: e.url + p.url })) : e);   // newest first
+  // hidden with the Edit button (tier 0), itself or the tool it belongs to: no link or arrow opens it
+  const hidden = (id) => { const w = window.WORDS.find((t) => t.id === id), up = w ? w.in : window.EXPERIMENTS.find((e) => e.set && window[e.set].pieces.some((p) => p.id === id))?.id; return w?.tier === 0 || (!!up && hidden(up)); };
+  const list = window.EXPERIMENTS.slice().reverse().flatMap((e) => e.set ? window[e.set].pieces.filter((p) => p.url).map((p) => ({ id: p.id, title: p.name, url: e.url + p.url })) : e).filter((e) => !hidden(e.id));   // newest first
   const frame = $('frame'), stage = $('stage'), body = document.body;
 
   // ---- show one experiment (#id), or the wall (nothing, or #about-id) ----
@@ -84,7 +86,7 @@
   // ids that moved into another tool: [its id, what to add to its address]. Old links keep working.
   const moved = { 'fractal-solo': ['fractal', '?one'] };
   const show = (id) => {
-    const about = id.startsWith('about-') ? 'about-' : '', m = !about && moved[id]; if (m) id = m[0];
+    const about = id.startsWith('about-') ? 'about-' : '', m = !about && moved[id]; if (m) id = m[0]; if (hidden(id.replace('about-', ''))) id = '';
     if (window.EXPERIMENTS.some((x) => x.set && (x.id === id || window[x.set].pieces.some((p) => p.id === id && !p.url)))) id = 'about-' + id;      // nothing to open full size: its panel
     cur = list.findIndex((x) => x.id === id);
     const e = list[cur];
