@@ -1,134 +1,125 @@
 <meta charset="utf-8">
-<title>Tear Wall v20</title>
+<title>Tear Wall v25</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@200..1000&display=swap">
 <style>
-/* Layout: full-bleed GPU canvas, one compact floating control slab top-left, hint bottom-left. Single dark world by choice. */
-:root{
-  --bg:#0b0607; --panel:rgba(20,10,12,.74); --ink:#f4e7e3; --muted:#a88f8a;
-  --accent:#ff8463; --line:rgba(255,196,184,.16);
-  --f-display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
-  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  color-scheme:dark;
-}
-html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}
-.panel{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);
-  max-width:calc(100vw - 28px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));width:300px;
-  background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;font-family:var(--f-mono);font-size:12px}
-h1{margin:0;font-family:var(--f-display);font-size:22px;letter-spacing:-.01em;line-height:1}
-.sub{margin:0;color:var(--muted);line-height:1.45}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.lbl{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;width:56px}
-button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}
-button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#1a0806}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
-.stats{color:var(--muted);font-variant-numeric:tabular-nums}
-.hint[hidden]{display:none}
-.hint{position:fixed;z-index:2;left:calc(env(safe-area-inset-left,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
-  font-family:var(--f-mono);font-size:11px;color:var(--muted);pointer-events:none}
-.head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#min{padding:2px 8px;line-height:1;color:var(--muted)}
-#fab{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 14px);left:calc(env(safe-area-inset-left,0px) + 14px);
-  padding:7px 12px;border-radius:999px;background:rgba(20,10,12,.88);border:1px solid var(--accent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-  color:var(--ink);font-family:var(--f-mono);font-size:12px;line-height:1}
-.sec{border-top:1px solid var(--line);padding-top:6px}
-.sec summary{cursor:pointer;color:var(--ink);text-transform:uppercase;letter-spacing:.08em;font-size:10px;padding:3px 0;list-style:none}
-.sec summary::before{content:"\25B8  ";color:var(--muted)}.sec[open] summary::before{content:"\25BE  "}
-.sec summary::-webkit-details-marker{display:none}
-.secb{display:grid;gap:8px;margin-top:6px}
-.panel[hidden],#fab[hidden],#dot[hidden],#exp[hidden]{display:none}
-.panel{max-height:calc(100vh - 28px);overflow:auto}
-.sl{display:flex;gap:6px;align-items:center}.sl span{color:var(--muted);width:56px;font-size:10px;text-transform:uppercase;letter-spacing:.08em}.sl output{width:34px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
-#dot{position:fixed;z-index:2;right:calc(env(safe-area-inset-right,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
-  width:10px;height:10px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.18)}
-#exp{position:fixed;z-index:3;inset:10%;display:grid;grid-template-rows:auto 1fr auto;gap:8px;background:var(--panel);backdrop-filter:blur(10px);
-  border:1px solid var(--line);border-radius:10px;padding:14px;font-family:var(--f-mono);font-size:12px}
-#ed .edh{color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-size:10px;padding:2px 0}
+/* v25: Goo Hobby's layout. The panel stands beside the wall, never on it, and takes its colour from the look (--go). */
+:root{--go:#40d6c0;--on:#101010;--card:#151317;--ink:#fff;--muted:#a9a3ad;--line:#ffffff1f;--key:#ffffff14;
+  --f:Nunito,ui-rounded,system-ui,sans-serif;--side:312px;--low:46dvh;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;color:var(--ink);overflow:hidden;background:#0b0607}
+#c{position:fixed;top:0;right:0;width:calc(100% - var(--side));height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#c:active{cursor:grabbing}
+.panel{position:fixed;z-index:2;top:14px;max-height:calc(100dvh - 28px);left:calc(env(safe-area-inset-left,0px) + 14px);width:300px;padding:18px;overflow:auto;overscroll-behavior:none;scrollbar-width:thin;
+  display:flex;flex-direction:column;gap:13px;background:var(--card);border-radius:26px;font:700 14px var(--f)}
+.panel>*{flex:none}
+.phead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:45px;font-weight:1000;line-height:.84;letter-spacing:-.035em;color:var(--go)}
+h1 small{font-size:12px;font-weight:700;letter-spacing:0;color:var(--muted)}
+button{font:inherit;color:var(--ink);background:var(--key);border:0;border-radius:13px;min-height:38px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#ffffff26}
+button[aria-pressed=true]{background:var(--go);color:var(--on)}
+:is(button,input,textarea,summary):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hbtns{display:flex;gap:6px}
+.hbtns button{display:grid;place-items:center;width:38px;height:38px;padding:0;font-size:20px}
+.hbtns svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hbtns button[aria-pressed=true]{background:var(--key);color:var(--ink)}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tools button{display:grid;justify-items:center;align-content:center;gap:5px;height:84px;padding:0;border-radius:18px;white-space:nowrap}
+.tools svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+#looks{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#looks.six{grid-template-columns:repeat(6,1fr)}
+#looks button{display:grid;place-items:center;min-height:0;aspect-ratio:1;padding:0;border-radius:11px;background:var(--b)}
+#looks button::before{content:"";width:56%;aspect-ratio:1;border-radius:50%;background:var(--c)}
+#looks button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>button{flex:1;white-space:nowrap}
+#sec-beh button[data-n]{padding:0 4px}
+#deck{flex-wrap:nowrap}#deck strong{flex:3;text-align:center;font-size:13px;line-height:1.2}
+#deck button{flex:0 0 40px;font-size:22px}#deck #shuffle{flex:0 0 auto;font-size:14px}
+.lbl{flex:none;width:64px;color:var(--muted)}
+#palette{display:flex;align-items:center;gap:8px;min-height:44px}
+#palette i{width:21px;height:21px;border-radius:50%;box-shadow:0 0 0 1px #ffffff40}
+#palette i+i{margin-left:10px}
+#palette span{margin-left:auto;color:var(--muted);font-size:11px}
+.sl{display:flex;gap:10px;align-items:center}.sl>span{flex:none;width:64px;color:var(--muted)}
+.sl output{width:34px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--go)}
+.panel input[type=range],#picker input[type=range]{-webkit-appearance:none;appearance:none;height:44px;background:transparent;touch-action:pan-y;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:#ffffff2e}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-11px;border-radius:50%;background:var(--go);border:3px solid #fff;box-shadow:0 2px 6px #0008}
+input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:#ffffff2e}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--go);border:3px solid #fff}
+#picker input[type=range]{height:34px;border-radius:17px;background:linear-gradient(90deg,black,var(--bright))}
+#picker input[type=range]::-webkit-slider-runnable-track{height:34px;background:transparent}
+#picker input[type=range]::-webkit-slider-thumb{margin-top:0;background:transparent}
+
+input[type=color]{width:44px;height:36px;padding:3px;border:0;border-radius:11px;background:var(--key);cursor:pointer}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px;min-height:24px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--muted);margin-left:auto}details[open]>summary::after{content:"\2013"}
+.secb{display:grid;gap:10px}details>.secb{margin-top:10px}
+.edh{color:var(--muted);font-size:12px}
 #ed .sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
-#ed label{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:10px}
-#ed input[type=color]{width:100%;height:22px}
-#exp textarea{width:100%;height:100%;resize:none;background:rgba(0,0,0,.4);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:11px var(--f-mono)}
-@media (max-width:520px){
-  .panel{max-height:45vh;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:auto;right:calc(env(safe-area-inset-right,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px);padding:10px;gap:7px}
-  .sub,.hint{display:none}h1{font-size:18px}.lbl{width:46px}button{padding:6px 10px}
-  #fab{top:auto;left:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px)}}
-#nogpu[hidden]{display:none}
-#nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-family:var(--f-mono);color:var(--muted);line-height:1.6}
-#pinPad{position:relative;width:min(100%,var(--pin-width,100%));margin-inline:auto;overflow:hidden;border-radius:6px}
-#pinRing{position:absolute;pointer-events:none;transform:translate(-50%,-50%);aspect-ratio:1;border:1px solid white;box-shadow:0 0 0 1px #0009;border-radius:50%;box-sizing:border-box}
-#pinView{position:static;width:100%;height:auto;background:#100d11;cursor:crosshair;border-radius:6px}
-#pinning [hidden]{display:none}
-#pinning .row{flex-wrap:wrap}
-#pinText{width:100%;background:#302b31;color:white;padding:6px;border:1px solid var(--line);border-radius:5px}
-#pinning small{color:var(--muted)}
-#pinInfo{float:right;color:var(--muted);text-transform:none}
-#panel{background:#252826;color:#f7f7eb;border:1px solid #474c46;border-radius:22px;padding:14px;width:min(316px,calc(100vw - 24px));max-height:88dvh;overflow:auto;backdrop-filter:none;box-shadow:0 6px 22px #0004}
-#panel button,#fab{background:#434843;color:#fafaf0;border:0;border-radius:13px;box-shadow:0 3px #151815,inset 0 1px #ffffff21;font:bold 14px system-ui;min-height:44px;padding:6px 11px;touch-action:manipulation}
-#panel button:active{transform:translateY(2px)}
-#panel button[aria-pressed=true],#panel #shuffle{background:#ccf67b;color:#1b2417}
-#deck>div,#votes{display:flex;gap:7px;align-items:center;margin:10px 0}
-#deck button{flex:1}#look{text-align:center;flex:5;font:700 15px system-ui}
-#deck summary{padding:9px;cursor:pointer;color:#c2c9bf}
-#panel #prev,#panel #next,#panel #min{font-size:23px;min-width:44px}
-#panel [hidden],#panel [data-pal=classic],#panel [data-pal=muscle],.hint{display:none!important}
-#advanced .row{flex-wrap:wrap}
-@media(max-width:520px){#panel{top:auto;bottom:10px;left:10px}}
+#ed label{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:11px}
+#ed input[type=color]{width:100%}
+.stats{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#pinPad{position:relative;width:min(100%,var(--pin-width,100%));margin-inline:auto;overflow:hidden;border-radius:10px}
+#pinRing{position:absolute;pointer-events:none;transform:translate(-50%,-50%);aspect-ratio:1;border:1px solid white;box-shadow:0 0 0 1px #0009;border-radius:50%}
+#pinView{display:block;width:100%;height:auto;background:#100d11;cursor:crosshair;touch-action:none}
+#pinText{width:100%;font:700 18px var(--f);padding:10px 12px;color:var(--ink);background:#0007;border:0;border-radius:12px}
+#pinning small{color:var(--muted)}#pinInfo{margin-left:auto;color:var(--muted)}
+#picker{position:fixed;inset:auto auto 14px 326px;margin:0;width:min(302px,calc(100vw - 54px));max-height:calc(100dvh - 54px);overflow:auto;padding:18px;background:var(--card);color:var(--ink);border:0;border-radius:26px;font:700 13px var(--f)}
+#picker:popover-open{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#picker section{min-width:0;display:grid;gap:10px;align-content:start}
+#picker header{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#picker input[type=text]{font:inherit;color:inherit;background:#0007;border:0;border-radius:9px;width:65px;flex:none;padding:4px;font-size:11px;text-align:center}
+#picker input[type=color]{display:none}
+.wheel{width:100%;aspect-ratio:1;position:relative;touch-action:none;cursor:crosshair;border-radius:50%;background:radial-gradient(circle closest-side,#fff,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+.wheel:before{content:'';position:absolute;inset:0;border-radius:50%;background:black;opacity:var(--shade)}
+.wheel i{position:absolute;width:10px;height:10px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 2px 1px #0009}
+#picker footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px}
+#dot{position:fixed;z-index:2;right:calc(env(safe-area-inset-right,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:14px;height:14px;min-height:0;padding:0;border-radius:50%;background:rgba(255,255,255,.22)}
+#exp{position:fixed;z-index:3;inset:10%;display:grid;grid-template-rows:auto 1fr auto;gap:8px;background:var(--card);border-radius:20px;padding:14px;font:700 13px var(--f)}
+#exp textarea{width:100%;height:100%;resize:none;background:#0007;color:var(--ink);border:0;border-radius:10px;font:11px ui-monospace,Consolas,monospace}
+#nogpu{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font:700 16px/1.5 var(--f)}
+[hidden]{display:none!important}
+body.bare #c{width:100%;height:100%}
+body.shut #c{width:100%;height:100%}
+body.shut .panel{width:auto;bottom:auto;padding:12px 14px;border-radius:20px}
+body.shut .panel>:not(.phead){display:none!important}
+body.shut .phead{align-items:center}body.shut h1{font-size:22px;line-height:1}body.shut h1 br,body.shut h1 small{display:none}
+/* taller than wide (phones, tablets upright): wall on top, panel under it */
+@media(max-aspect-ratio:1/1){
+  #c{width:100%;height:calc(100% - var(--low))}
+  .panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:none;height:var(--low);padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));gap:12px;border-radius:26px 26px 0 0}
+  h1{font-size:30px;line-height:1}h1 br{display:none}
+  .tools button{height:66px}.tools svg{width:28px;height:28px}
+  #looks{grid-template-columns:repeat(10,1fr);gap:6px}#looks button{border-radius:8px}
+  #picker{left:14px;bottom:auto;top:12px}
+  body.shut .panel{left:12px;right:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);height:auto;border-radius:20px}
+}
+@media(max-width:480px) and (max-aspect-ratio:1/1){#looks{grid-template-columns:repeat(5,1fr)}#looks button{aspect-ratio:1.6}#looks.six{grid-template-columns:repeat(6,1fr)}#looks.six button{aspect-ratio:1}#looks button::before{width:auto;height:60%}}
+@media(min-width:600px) and (max-aspect-ratio:1/1){.panel{padding-inline:calc(50% - 270px)}body.shut .panel{padding:12px 14px}}
+@media(max-height:520px) and (min-aspect-ratio:1/1){.panel{gap:11px;padding:14px}h1{font-size:30px}.tools button{height:58px}.tools svg{width:24px;height:24px}}
 </style>
 
 <canvas id="c"></canvas>
-<button id="fab" aria-label="Show controls" hidden>☰ Controls</button>
 <div class="panel" id="panel">
-  <div class="head"><h1>Tear Wall <small style="font:11px monospace;color:var(--muted)">v20.1</small></h1><button id="min" aria-label="Hide controls">–</button></div>
-
-<div id="deck">
-<div><button id="prev">‹</button><strong id="look"></strong><button id="next">›</button></div>
-<div><button id="shuffle">Shuffle</button><button id="fresh">Reset</button><button id="more">Tune</button></div>
-<div id="sizes"><button>Fine</button><button>Wide</button><button>Huge</button></div>
-<details><summary id="rateLabel">Rate this size</summary><div id="votes"><button>Keep</button><button>Maybe</button><button>Pass</button></div><button id="saveVotes">Export all ratings</button><small id="voteWarn" role="status"></small></details>
-</div><section id="advanced" hidden>
-  <div class="row"><span class="lbl">Stuff</span>
-    <button data-stuff="sinew">Sinew</button>
-    <button data-stuff="foam">Old foam</button>
-    <button data-stuff="membrane">Membrane</button>
+  <div class="phead"><h1>Tear<br> Wall <small>v25</small></h1><div class="hbtns"><button id="fullbtn" title="Full screen (F)" aria-label="Full screen" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button><button id="minbtn" title="Toggle controls (H)" aria-expanded="true" aria-label="Minimize controls">–</button></div></div>
+  <div class="tools">
+    <button id="m-pull" title="1" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 31h7c8 0 7-17 17-17M4 31h32M28 14a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/></svg>Split</button>
+    <button id="m-poke" title="2" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 20h7c6 0 4 14 9 14s3-14 9-14h7M20 5v18M14 17l6 6 6-6"/></svg>Poke</button>
+    <button id="m-hole" title="3" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 20c2-3 6 0 4 4-3 5-11 3-12-4-1-9 10-14 17-8 8 7 5 20-6 23"/></svg>Vortex</button>
   </div>
-  <div class="row"><span class="lbl">Tool</span>
-    <button id="m-pull" aria-pressed="false">Split</button>
-    <button id="m-poke" aria-pressed="false">Poke</button>
-    <button id="m-hole" aria-pressed="true">Vortex</button>
-  </div>
-  <details class="sec" id="sec-col"><summary>Colors</summary><div class="secb">
-  <div class="row">
-    <button data-pal="classic">Classic</button>
-    <button data-pal="meat">Flesh</button>
-    <button data-pal="madball">Madball</button>
-    <button data-pal="muscle">Deep muscle</button>
-    <button data-pal="ember">Purple/orange</button>
-    <button data-pal="neon">White/neon</button>
-    <button data-pal="custom">Custom</button>
-  </div>
-  <div class="sl"><span>Hue</span><input id="t-hue" type="range" min="-180" max="180" step="1" value="0"><output id="o-hue">0</output></div>
-  <div class="sl"><span>Satur.</span><input id="t-sat" type="range" min="0" max="2" step="0.01" value="1"><output id="o-sat">1.00</output></div>
-  <div class="sl"><span>Light</span><input id="t-lit" type="range" min="0.4" max="1.8" step="0.01" value="1"><output id="o-lit">1.00</output></div>
-  <div class="sl"><span>Contrast</span><input id="t-con" type="range" min="0.5" max="2" step="0.01" value="1"><output id="o-con">1.00</output></div>
-  <div class="sl"><span>Shade</span><input id="t-shade" type="range" min="0" max="1" step="0.01" value="1"><output id="o-shade">1.00</output></div>
-  <div class="row"><span class="lbl">Backgr.</span><input id="t-bg" type="color" value="#12080a"><button id="t-def">Reset colors</button></div>
-  <div id="ed"><div class="edh">Colors in this preset</div>
-    <div class="sw">
-      <label><input type="color" data-slot="deep">Deep</label>
-      <label><input type="color" data-slot="mid">Mid</label>
-      <label><input type="color" data-slot="thin">Stretched</label>
-      <label><input type="color" data-slot="inner">Inner</label>
-      <label><input type="color" data-slot="dmg">Tearing</label>
-      <label><input type="color" data-slot="heal">Healing</label>
-      <label><input type="color" data-slot="shadow">Shadow</label>
-    </div>
-  </div>
-  </div></details>
-  <details class="sec" id="pinning"><summary>Pinning <span id="pinInfo">Full edge</span></summary><div class="secb">
+  <div class="row" id="surf" role="group" aria-label="Surface"><button data-surf="wall" aria-pressed="true">Wall</button><button data-surf="gummy" aria-pressed="false">Gummy</button></div>
+  <div id="looks" role="group" aria-label="Look"></div>
+  <div class="row" id="deck"><button id="prev" aria-label="Previous">‹</button><strong id="look"></strong><button id="next" aria-label="Next">›</button><button id="shuffle">Shuffle</button></div>
+  <div class="row" id="sizes"><button>Fine</button><button>Wide</button><button>Huge</button></div>
+  <button id="palette" popovertarget="picker"><i></i>Wall <i></i>BG <span>Color wheels</span></button>
+  <div class="row" style="flex-wrap:nowrap"><span class="lbl">Heal</span><input id="heal" aria-label="Heal speed" type="range" min="0" max="2" step="0.05" value="1"><output class="stats" id="o-heal">1.00</output><button id="reset" title="R" style="flex:none">Rebuild</button></div>
+<details class="sec" id="pinning"><summary>Pinning <span id="pinInfo">Full edge</span></summary><div class="secb">
     <div class="row"><span class="lbl">Edges</span><button id="fullPin" aria-pressed="true">Full edge</button><button id="cornerPin" aria-pressed="false">Corners only</button></div>
     <div class="row"><span class="lbl">Mask</span><button data-pin="off" aria-pressed="true">Off</button><button data-pin="text">Text</button><button data-pin="image">Image</button><button data-pin="draw">Draw</button></div>
     <div class="secb" id="pinTypography" hidden><input id="pinText" placeholder="Type to pin" aria-label="Pin text" maxlength="80">
@@ -142,25 +133,46 @@ input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);
     <div class="row"><button id="side">Pin inside</button><button id="view">Hide mask</button></div><div id="pinPad"><canvas id="pinView" aria-label="Pin preview and drawing area"></canvas><i id="pinRing" hidden></i></div>
     <small id="pinNote">Orange areas are pinned.</small>
   </div></details>
-  <details class="sec" id="sec-beh"><summary>Behavior</summary><div class="secb">
-  <div class="sl"><span>Heal</span><input id="heal" type="range" min="0" max="2" step="0.05" value="1"><output id="o-heal">1.00</output></div>
-  <div class="sl"><span>Strength</span><input id="b-strength" type="range" min="0.5" max="2" step="0.01" value="1"><output id="o-strength">1.00</output></div>
-  <div class="sl"><span>Loose</span><input id="b-loose" type="range" min="0" max="2" step="0.01" value="1"><output id="o-loose">1.00</output></div>
-  <div class="sl"><span>Sag</span><input id="b-sag" type="range" min="0" max="3" step="0.01" value="1"><output id="o-sag">1.00</output></div>
-  <div class="sl"><span>Bumps</span><input id="b-bump" type="range" min="0" max="1" step="0.01" value="1"><output id="o-bump">1.00</output></div>
-  <div class="row"><span class="lbl">Idle</span><button id="idle" aria-pressed="true">Black hole drifts when idle</button></div>
-  <div class="row"><span class="lbl">Grains</span>
-    <button data-n="65000">65k</button>
-    <button data-n="260000">260k</button>
-    <button data-n="1000000">1M</button>
+  <details class="sec" id="sec-col"><summary>Colors</summary><div class="secb">
+<label class="sl"><span>Hue</span><input id="t-hue" type="range" min="-180" max="180" step="1" value="0"><output id="o-hue">0</output></label>
+<label class="sl"><span>Satur.</span><input id="t-sat" type="range" min="0" max="2" step="0.01" value="1"><output id="o-sat">1</output></label>
+<label class="sl"><span>Light</span><input id="t-lit" type="range" min="0.4" max="1.8" step="0.01" value="1"><output id="o-lit">1</output></label>
+<label class="sl"><span>Contrast</span><input id="t-con" type="range" min="0.5" max="2" step="0.01" value="1"><output id="o-con">1</output></label>
+<label class="sl"><span>Shade</span><input id="t-shade" type="range" min="0" max="1" step="0.01" value="1"><output id="o-shade">1</output></label>
+<div class="row"><span class="lbl">Backgr.</span><input id="t-bg" type="color" value="#12080a"><button id="t-def">Reset colors</button></div>
+<div id="ed"><div class="edh">Colors in this preset</div>
+    <div class="sw">
+      <label><input type="color" data-slot="deep">Deep</label>
+      <label><input type="color" data-slot="mid">Mid</label>
+      <label><input type="color" data-slot="thin">Stretched</label>
+      <label><input type="color" data-slot="inner">Inner</label>
+      <label><input type="color" data-slot="dmg">Tearing</label>
+      <label><input type="color" data-slot="heal">Healing</label>
+      <label><input type="color" data-slot="shadow">Shadow</label>
+    </div>
   </div>
-  </div></details>
-  <details class="sec" id="sec-exp"><summary>Export</summary><div class="secb">
-  <div class="row"><button id="x-on">Copy embed (tool on)</button><button id="x-off">Generate code (tool off)</button></div>
-  </div></details>
-  <div class="row"><button id="reset">Reset wall</button><span class="stats" id="stats">starting…</span></div></section>
+</div></details>
+<details class="sec" id="sec-beh"><summary>Behavior</summary><div class="secb">
+<div class="row"><button data-stuff="sinew">Sinew</button><button data-stuff="foam">Old foam</button><button data-stuff="membrane">Membrane</button></div>
+<label class="sl"><span>Strength</span><input id="b-strength" type="range" min="0.5" max="2" step="0.01" value="1"><output id="o-strength">1</output></label>
+<label class="sl"><span>Loose</span><input id="b-loose" type="range" min="0" max="2" step="0.01" value="1"><output id="o-loose">1</output></label>
+<label class="sl"><span>Sag</span><input id="b-sag" type="range" min="0" max="3" step="0.01" value="1"><output id="o-sag">1</output></label>
+<label class="sl"><span>Bumps</span><input id="b-bump" type="range" min="0" max="1" step="0.01" value="1"><output id="o-bump">1</output></label>
+<div class="row"><button id="idle" aria-pressed="true">Black hole drifts when idle</button></div>
+<div class="row"><span class="lbl">Grains</span><button data-n="65000">65k</button><button data-n="260000">260k</button><button data-n="1000000">1M</button></div>
+<span class="stats" id="stats">starting…</span>
+</div></details>
+<details class="sec" id="sec-exp"><summary>Export</summary><div class="secb">
+<div class="row"><button id="x-on">Copy embed (tool on)</button><button id="x-off">Generate code (tool off)</button></div>
+</div></details>
 </div>
-<div class="hint">Drag to tear</div>
+<div id="picker" popover>
+ <section><header>Wall<input type="text" maxlength="7" aria-label="Wall hex"></header>
+ <div class="wheel"><i></i></div><input type="range" max="255" aria-label="Wall brightness"><input type="color" id="wallPick"></section>
+ <section><header>BG<input type="text" maxlength="7" aria-label="Background hex"></header>
+ <div class="wheel"><i></i></div><input type="range" max="255" aria-label="Background brightness"><input type="color" id="bgPick"></section>
+ <footer>Drag to mix · Slide for brightness<button popovertarget="picker" popovertargetaction="hide">Done</button></footer>
+</div>
 <div id="nogpu" hidden></div>
 <button id="dot" aria-label="Show controls" hidden></button>
 <div id="exp" hidden><div id="exp-msg"></div><textarea id="exp-txt" readonly></textarea><div class="row"><button id="exp-close">Close</button></div></div>
@@ -434,6 +446,127 @@ fn HB(uv: vec2f, r: vec2f) -> f32 { // 5-tap blurred height: smooth surface with
   return vec4f(outc, 1.0);
 }`;
 
+const LU = 'struct Lk { deep:vec4f, mid:vec4f, thin:vec4f, torn:vec4f, rim:vec4f, refl:vec4f, str:vec4f, a:vec4f, b:vec4f, bh:vec4f };';
+// w: deep=roughness mid=shine thin=glow torn=torn strength, rim=rim strength, refl=film, str=stripe count
+// a: shade, surface depth, stretch strength, fine blur step (uv.y)   b: aspect, stripe wobble, -, -   bh: hole x, y, strength, -
+const TRI = 'fn tri(i:u32)->vec4f{var p=array<vec2f,3>(vec2f(-1.,-1.),vec2f(3.,-1.),vec2f(-1.,3.));return vec4f(p[i],0.,1.);}';
+const BLUR = /* wgsl */`
+@group(0) @binding(0) var A: texture_2d<f32>;
+@group(0) @binding(1) var S: sampler;
+@group(0) @binding(2) var<uniform> k: Lk;
+${LU}
+${TRI}
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return tri(i); }
+fn run(uv: vec2f, o: vec2f, N: i32, q: f32) -> vec4f { var s = vec4f(0.0); var w = 0.0;
+  for (var j = -N; j <= N; j++) { let f = f32(j); let g = exp(-f * f * q); s += g * textureSampleLevel(A, S, uv + o * f, 0.0); w += g; }
+  return s / w; }
+@fragment fn fineX(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let d = vec2f(textureDimensions(A)); return run(fc.xy * 2.0 / d, vec2f(k.a.w * d.y / d.x, 0.0), 5, 0.12); }
+@fragment fn fineY(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let d = vec2f(textureDimensions(A)); return run(fc.xy / d, vec2f(0.0, k.a.w), 5, 0.12); }
+@fragment fn wideX(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let d = vec2f(textureDimensions(A)); return run(fc.xy * 2.0 / d, vec2f(0.0052 * d.y / d.x, 0.0), 3, 0.33); }
+@fragment fn wideY(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let d = vec2f(textureDimensions(A)); return run(fc.xy / d, vec2f(0.0, 0.0052), 3, 0.33); }`;
+const GUM = /* wgsl */`
+@group(0) @binding(0) var T: texture_2d<f32>;
+@group(0) @binding(1) var S: sampler;
+@group(0) @binding(2) var<uniform> k: Lk;
+@group(0) @binding(3) var Ra: texture_2d<f32>;
+@group(0) @binding(4) var F: texture_2d<f32>;
+@group(0) @binding(5) var W: texture_2d<f32>;
+${LU}
+${TRI}
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return tri(i); }
+const REST = 6.2; // Goo Hobby v20 finish // summed grain height where the letter is one unit thick
+const VK = 0.8;
+fn puff(h: f32) -> f32 { return log(1.0 + 2.0 * h / REST); }
+fn pf(uv: vec2f) -> f32 { return puff(textureSampleLevel(F, S, uv, 0.0).r); }
+fn pw(uv: vec2f) -> f32 { return puff(textureSampleLevel(W, S, uv, 0.0).r); }
+fn panel(r: vec2f, c: vec2f, half: vec2f, rot: vec2f, b: f32) -> f32 {
+  let d = r - c; let q = abs(vec2f(dot(d, rot), dot(d, vec2f(-rot.y, rot.x))));
+  return (1.0 - smoothstep(half.x - b, half.x + b, q.x)) * (1.0 - smoothstep(half.y - b, half.y + b, q.y)); }
+fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.3, 0.59, 0.11)); }
+@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let dims = vec2f(textureDimensions(T)); let ax = dims.y / dims.x;
+  let suv = fc.xy / dims; let uv = (suv - 0.5) * VK + 0.5;
+  let sharp = textureSampleLevel(T, S, uv, 0.0);
+  let f = textureSampleLevel(F, S, uv, 0.0); let wide = textureSampleLevel(W, S, uv, 0.0);
+  let h = max(f.r, sharp.r * 0.6);
+  let cov = smoothstep(0.62, 0.98, h);
+  let shade = k.a.x; let rough = k.deep.w;
+  // surface: small folds + the big rolling form
+  let e = max(k.a.w, 0.0016); let ew = 0.006;
+  let gf = vec2f(pf(uv + vec2f(e * ax, 0.0)) - pf(uv - vec2f(e * ax, 0.0)), pf(uv + vec2f(0.0, e)) - pf(uv - vec2f(0.0, e)));
+  let gw = vec2f(pw(uv + vec2f(ew * ax, 0.0)) - pw(uv - vec2f(ew * ax, 0.0)), pw(uv + vec2f(0.0, ew)) - pw(uv - vec2f(0.0, ew)));
+  let eb = 0.022; // the whole letter as one fat pillow
+  let gb = vec2f(pw(uv + vec2f(eb * ax, 0.0)) - pw(uv - vec2f(eb * ax, 0.0)), pw(uv + vec2f(0.0, eb)) - pw(uv - vec2f(0.0, eb)));
+  var g = (gf * 3.4 * 0.0016 / e + gw * 5.0 + gb * 2.6) * k.a.y;
+  g = g / (1.0 + 0.55 * length(g)); // steep folds level off, so a highlight stays one clean shape
+  let n = normalize(vec3f(-g, 1.0));
+  let L = normalize(vec3f(-0.45, -0.55, 0.75));
+  // body: colour follows thickness, stretch and tearing
+  let t = f.r / REST; let stretch = f.g / max(f.r, 1e-3); let torn = f.b / max(f.r, 1e-3);
+  let sm = clamp(smoothstep(0.06, 0.7, stretch) * k.a.z, 0.0, 1.0);
+  var base = mix(k.thin.rgb, k.mid.rgb, smoothstep(0.1, 0.6, t));
+  base = mix(base, k.deep.rgb, 0.85 * smoothstep(0.75, 1.5, t));
+  if (k.str.w > 0.01) { // stripes live on the untouched shape, so they pull and swirl with the goo
+    let rs = textureSampleLevel(Ra, S, uv, 0.0).rg / max(sharp.r, 1e-3);
+    let ph = (rs.x * 0.8 + rs.y * 0.6 + k.b.y * sin(rs.y * 9.0 + rs.x * 3.0)) * k.str.w;
+    let q = abs(fract(ph) - 0.5) * 2.0; let aw = 0.02 + 0.0022 * k.str.w;
+    base = mix(base, k.str.rgb, smoothstep(0.5 - aw, 0.5 + aw, q));
+  }
+  base = mix(base, k.thin.rgb, 0.85 * sm);
+  base = mix(base, k.torn.rgb, clamp(0.9 * k.torn.w * smoothstep(0.06, 0.42, torn) * min(k.a.z, 1.0), 0.0, 1.0));
+  let wrap = clamp((dot(n, L) + 0.45) / 1.45, 0.0, 1.0);
+  let kk = mix(1.0, mix(0.1, 1.45, wrap), 0.35 + 0.65 * shade);
+  let pale = smoothstep(0.35, 0.95, min(base.r, min(base.g, base.b))); // white needs headroom, or its folds vanish
+  let alb = base * (1.0 - 0.04 * pale);
+  let sat = pow(alb, vec3f(1.8)) * 0.55; // shadows keep the hue
+  var body = mix(mix(sat, alb * k.deep.rgb * 0.9, pale), alb, clamp(mix(kk, kk * 1.35 - 0.12, pale), 0.0, 1.0)) * mix(max(kk, 1.0), 1.0, pale);
+  // glow-through: light from behind passes thin and stretched parts, thick parts soak it up
+  let open = 1.0 - smoothstep(0.25, 0.95, wide.r / REST);
+  let pass1 = 1.1 * exp(-3.6 * t) + 0.55 * open * exp(-1.2 * t) + 0.35 * clamp(stretch * 0.5, 0.0, 1.0) * exp(-1.4 * t);
+  var gel = mix(base, k.thin.rgb, 0.45); gel = max(gel + (gel - lum(gel)) * 0.6, vec3f(0.0));
+  body += gel * pass1 * k.thin.w * (1.0 - 0.75 * pale);
+  // coloured film on the turned-away parts
+  if (k.refl.w > 0.01) {
+    let fp = 6.283 * (n.x * 0.55 - n.y * 0.75 + t * 0.35 + stretch * 0.25);
+    let film = 0.5 + 0.5 * cos(vec3f(fp, fp - 2.1, fp - 4.2));
+    let edge = smoothstep(0.04, 0.5, 1.0 - n.z);
+    body += film * film * edge * k.refl.w;
+  }
+  // rim: one bright line where the goo ends
+  let rim = (1.0 - smoothstep(0.36, 0.56, wide.r / REST)) * k.rim.w;
+  body = mix(body, k.rim.rgb, clamp(rim, 0.0, 1.0));
+  // studio: one big window up left, a long strip low right
+  let r = 1.25 * n.xy + (suv - 0.5) * vec2f(0.34, 0.26);
+  let b = 0.1 + 0.45 * rough; let rot = vec2f(0.77, -0.64);
+  let win = panel(r, vec2f(-0.62, -0.66), vec2f(0.42, 0.24), rot, b);
+  let core = panel(r, vec2f(-0.70, -0.76), vec2f(0.30, 0.15), rot, b);
+  let strip = panel(r, vec2f(0.56, 0.56), vec2f(0.5, 0.06), vec2f(0.78, -0.62), b);
+  let fres = 0.45 + 0.9 * pow(1.0 - n.z, 2.0); let dull = 1.0 / (1.0 + 2.2 * rough);
+  let tint = k.refl.rgb;
+  let refl = k.mid.w * dull * (1.0 - 0.7 * clamp(rim, 0.0, 1.0)) * (tint * (win * 0.5 + core * 1.1) * fres * 1.5 + mix(gel, tint, 0.3) * strip * 0.55);
+  var col = body + refl;
+  let m = max(col.r, max(col.g, col.b)); // brights roll off in their own colour
+  let sh0 = mix(0.82, 0.94, pale);
+  if (m > sh0) { let c = sh0 + (1.0 - sh0) * (1.0 - exp(-(m - sh0) / 0.35)); col = mix(col * c / m, tint * c, 0.7 * smoothstep(1.05, 2.0, m)); }
+  // behind: soft shadow on the background, warmed by light that came through
+  let sh = smoothstep(0.08, 0.8, textureSampleLevel(W, S, uv - vec2f(0.010 * ax, 0.014), 0.0).r / REST);
+  let sa = 0.55 * sh * shade; let sc = gel * 0.16 * k.thin.w * sh;
+  return vec4f(mix(sc * sa, clamp(col, vec3f(0.0), vec3f(1.0)), cov), mix(sa, 1.0, cov));
+}`;
+
+const LOOKS = [null,
+  { col: '#19d81f', bg: '#6a00ff', deep: '#027a1c', thin: '#c8ff2e', torn: '#00ffd0', rim: '#d8ff4a', rimA: .55, refl: '#f6ffe0', rough: .1, shine: .9, glow: .75, form: 1, blend: .3, shadow: .7 },
+  { col: '#1226d8', bg: '#00f04c', deep: '#05066e', thin: '#2f8bff', torn: '#ff2bb0', rim: '#ff2bb0', rimA: .95, refl: '#e4ecff', rough: .04, shine: 1.05, glow: .3, form: 1.15, blend: .6, shadow: .8 },
+  { col: '#e60d0d', bg: '#0b0610', deep: '#7a0004', thin: '#ff8a2a', torn: '#a8ff1a', rim: '#a8ff1a', rimA: .9, refl: '#fff0dc', rough: .08, shine: 1, glow: 1, form: 1, blend: .5, shadow: .75 },
+  { col: '#ffffff', bg: '#ff2a00', deep: '#d6cdff', thin: '#ffffff', torn: '#d4ff00', rim: '#d4ff00', rimA: .85, refl: '#ffffff', rough: .3, shine: .8, glow: .2, form: 1.1, blend: .45, shadow: .8 },
+  { col: '#ff1f8f', bg: '#00c8e6', deep: '#ff1f8f', thin: '#ffe14a', torn: '#ff6a00', rim: '#ff1f8f', rimA: 0, refl: '#ffffff', rough: .06, shine: .95, glow: .3, form: .9, blend: 0, shadow: .6, str: '#fff6e8', strN: 9, strW: .02 },
+  { col: '#160a24', bg: '#ffe600', deep: '#08030f', thin: '#7a1cff', torn: '#ff2a6d', rim: '#160a24', rimA: 0, refl: '#ffffff', rough: .03, shine: 1.2, glow: .15, form: 1.15, blend: .4, shadow: .55, film: .85 },
+];
+
 (async () => {
 const canvas = document.getElementById('c');
 const statsEl = document.getElementById('stats');
@@ -453,7 +586,8 @@ const GS = GPUShaderStage, BU = GPUBufferUsage;
 const simMod = device.createShaderModule({ code: SIM });
 const drawMod = device.createShaderModule({ code: DRAW });
 const compMod = device.createShaderModule({ code: COMP });
-for (const m of [simMod, drawMod, compMod]) {
+const blurMod = device.createShaderModule({ code: BLUR }), gumMod = device.createShaderModule({ code: GUM });
+for (const m of [simMod, drawMod, compMod, blurMod, gumMod]) {
   const info = await m.getCompilationInfo();
   const errs = info.messages.filter(x => x.type === 'error');
   if (errs.length) { console.error(errs); return fail('Shader error: ' + errs[0].message); }
@@ -494,6 +628,16 @@ const pComp = device.createRenderPipeline({
   primitive: { topology: 'triangle-list' } });
 const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
 
+const FR = GS.FRAGMENT, tex = (binding) => ({ binding, visibility: FR, texture: { sampleType: 'float' } }),
+  smpE = { binding: 1, visibility: FR, sampler: { type: 'filtering' } }, uniE = { binding: 2, visibility: FR, buffer: { type: 'uniform' } };
+const blurL = device.createBindGroupLayout({ entries: [tex(0), smpE, uniE] });
+const gumL = device.createBindGroupLayout({ entries: [tex(0), smpE, uniE, tex(3), tex(4), tex(5)] });
+const fullPass = (module, entryPoint, l, fmt) => device.createRenderPipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [l] }),
+  vertex: { module, entryPoint: 'vs' }, fragment: { module, entryPoint, targets: [{ format: fmt }] }, primitive: { topology: 'triangle-list' } });
+const pBlur = ['fineX', 'fineY', 'wideX', 'wideY'].map(n => fullPass(blurMod, n, blurL, 'rgba16float'));
+const pGum = fullPass(gumMod, 'fs', gumL, format);
+const LKU = new Float32Array(40), lkBuf = device.createBuffer({ size: 160, usage: BU.UNIFORM | BU.COPY_DST });
+let gum = null; // blur targets, made with the canvas
 const U = new Float32Array(24);
 const uBuf = device.createBuffer({ size: 96, usage: BU.UNIFORM | BU.COPY_DST });
 
@@ -533,6 +677,7 @@ function setPalette(name) {
   device.queue.writeBuffer(palBuf, 0, a);
   document.querySelectorAll('[data-pal]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pal === name)));
   const bgIn = document.getElementById('t-bg'); if (bgIn) bgIn.value = tune.bg || p.bg;
+  if (state.surf === 'wall') chrome(toHex(adj(hex3(col('mid')))), tune.bg || p.bg);
 }
 // Stuff = how it behaves (mat picks the bond pattern built into the wall) + default behaviour knobs.
 const STUFF = {
@@ -543,19 +688,28 @@ const STUFF = {
 const beh = { strength: 1, loose: 1, sag: 1, bump: 1 };
 const state = { stuff: 'sinew', idle: true, bh: 0, bhc: [0.9, 0.5], lastTouch: -1e9, mat: 0, mode: 2, heal: 1, down: 0, mouse: [0, 0], grab: [0, 0],
   target: matchMedia('(pointer: coarse)').matches ? 65000 : 260000 };
+state.surf = 'wall'; state.gum = 1;
 let sim = null, heightTex = null, restTex = null, compBG = null;
 
 function sizeCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.25 : 1.5);
   canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
   canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
-  ctx.configure({ device, format, alphaMode: 'opaque' });
+  ctx.configure({ device, format, alphaMode: 'premultiplied' });
   if (heightTex) { heightTex.destroy(); restTex.destroy(); }
   const mkT = () => device.createTexture({ size: [canvas.width, canvas.height], format: 'rgba16float',
     usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
   heightTex = mkT(); restTex = mkT();
   compBG = device.createBindGroup({ layout: compLayout, entries: [
     { binding: 0, resource: heightTex.createView() }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: uBuf } }, { binding: 3, resource: restTex.createView() }, { binding: 4, resource: { buffer: palBuf } } ] });
+  if (gum) gum.tex.forEach(t => t.destroy());
+  const tx = [2, 2, 4, 4].map(k => device.createTexture({ size: [Math.max(1, canvas.width / k | 0), Math.max(1, canvas.height / k | 0)], format: 'rgba16float',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING }));
+  const views = tx.map(t => t.createView()), hv = heightTex.createView();
+  gum = { tex: tx, views, in: [hv, views[0], views[1], views[2]].map(v => device.createBindGroup({ layout: blurL, entries: [
+      { binding: 0, resource: v }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: lkBuf } } ] })),
+    comp: device.createBindGroup({ layout: gumL, entries: [ { binding: 0, resource: hv }, { binding: 1, resource: sampler }, { binding: 2, resource: { buffer: lkBuf } },
+      { binding: 3, resource: restTex.createView() }, { binding: 4, resource: views[1] }, { binding: 5, resource: views[3] } ] }) };
 }
 
 const byId=id=>document.getElementById(id);
@@ -781,19 +935,28 @@ const setMode = (m) => { state.mode = m;
   document.getElementById('m-poke').setAttribute('aria-pressed', String(m === 1));
   document.getElementById('m-hole').setAttribute('aria-pressed', String(m === 2)); };
 document.getElementById('m-pull').onclick = () => setMode(0);
-const panelEl = document.getElementById('panel'), fabEl = document.getElementById('fab');
-const setMin = (on) => { panelEl.hidden = on; fabEl.hidden = !on; };
-
-setMin(false);
+const panelEl = document.getElementById('panel'), minEl = document.getElementById('minbtn');
+const setMin = (m) => {
+  if (document.body.classList.contains('shut') === m) return;
+  document.body.classList.toggle('shut', m); minEl.textContent = m ? '+' : '–';
+  minEl.setAttribute('aria-expanded', String(!m)); minEl.setAttribute('aria-label', m ? 'Show controls' : 'Minimize controls');
+  dispatchEvent(new Event('resize')); };
 const dotEl = document.getElementById('dot');
 if (TW_CFG.tool === 'off') {
-  panelEl.hidden = true; fabEl.hidden = true; dotEl.hidden = false;
-  document.querySelector('.hint').hidden = true;
-  dotEl.onclick = () => { dotEl.hidden = true; panelEl.hidden = false; };
-  document.getElementById('min').onclick = () => { panelEl.hidden = true; dotEl.hidden = false; };
-}
-if (TW_CFG.tool !== 'off') document.getElementById('min').onclick = () => setMin(true);
-fabEl.onclick = () => setMin(false);
+  const bare = (on) => { document.body.classList.toggle('bare', on); panelEl.hidden = on; dotEl.hidden = !on; dispatchEvent(new Event('resize')); };
+  bare(true);
+  dotEl.onclick = () => bare(false);
+  minEl.onclick = () => bare(true);
+} else minEl.onclick = () => setMin(!document.body.classList.contains('shut'));
+// full screen: the panel folds away, leaving full screen brings it back as it was
+{ const f = document.getElementById('fullbtn'); f.hidden = !document.fullscreenEnabled; let before = false;
+  const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  f.onclick = full;
+  addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.target.matches('input,textarea')) return;
+    const k = e.key.toLowerCase(); if (k === 'f' && !f.hidden) full(); else if (k === 'h' && TW_CFG.tool !== 'off') minEl.click(); });
+  document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; f.setAttribute('aria-pressed', String(on));
+    if (TW_CFG.tool === 'off') return;
+    if (on) { before = document.body.classList.contains('shut'); setMin(true); } else setMin(before); }); }
 document.getElementById('m-poke').onclick = () => setMode(1);
 document.getElementById('m-hole').onclick = () => setMode(2);
 document.querySelectorAll('[data-pal]').forEach(b => b.onclick = () => {
@@ -818,7 +981,7 @@ function currentConfig(tool) {
   return { tool, outside,size, pins:{cornerOnly,mode:pinMode,font:+byId('pinFont').value,count:+byId('pinCount').value,text:pinMode==='text'?byId('pinText').value:'',
     data:pinMode==='draw'?brush.toDataURL():pinMode==='image'?pinImg?.toDataURL():null,
     bounds:pinImg?.bounds,invert,scale:+byId('pinScale').value,size:+byId('pinSize').value}, pal: state.pal, tune: { ...tune }, custom: PRESETS.custom, stuff: state.stuff, beh: { ...beh }, idle: state.idle, mat: state.mat, mode: state.mode, heal: state.heal,
-    grains: state.target, grainsPhone: 65000 };
+    grains: state.target, grainsPhone: 65000, surf: state.surf, gum: state.gum, gumCol: { ...gumLook }, label: byId('look').textContent };
 }
 function buildEmbed(tool) {
   const style = TW_SRC.match(/<style>([\s\S]*?)<\/style>/)[1];
@@ -855,15 +1018,8 @@ function setStuff(name, keepBeh) {
 document.querySelectorAll('[data-stuff]').forEach(b => b.onclick = () => { setStuff(b.dataset.stuff); build(state.target); });
 behK.forEach(k => document.getElementById('b-' + k).oninput = (e) => { beh[k] = +e.target.value; syncBehUI(); });
 document.getElementById('idle').onclick = () => { state.idle = !state.idle; syncBehUI(); };
-// Sections fold. Phones start with everything folded.
-const narrow = matchMedia('(max-width:520px)').matches || matchMedia('(pointer: coarse)').matches;
-document.querySelectorAll('details.sec').forEach(d => {
-
-  d.open = !narrow && d.id === 'sec-col';
-
-});
 document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { state.target = +b.dataset.n; build(state.target); });
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return;
+addEventListener('keydown', e => { if (e.target.matches('input,textarea') || e.ctrlKey || e.metaKey) return;
   if (e.key === '1') setMode(0); else if (e.key === '2') setMode(1); else if (e.key === '3') setMode(2); else if (e.key === 'r' || e.key === 'R') build(state.target); });
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeCanvas(); build(state.target); }, 200); });
 
@@ -892,58 +1048,130 @@ const looks=[
 ['Ice','neon',77,'#004ccc']];
 const modes=[2,0,1,0,1,0,2,1,0,1,0,1,2,1,0,2,0,0,1,0,1,2,0,2,1,1,1,2,2,2];
 modes.splice(0,30,0,1,1,0,1,0,2,1,0,1,2,0,2,1,0,2,0,0,1,0,1,2,0,2,2,1,1,0,0,1);
-const brushNames=['Fine','Wide','Huge'];
-const voteKey=(look,brush)=>look+'-'+brushNames[brush];
-const voteStore='wall19-by-size';
 function choose(n){
  size=n;
- Array.from(byId('sizes').children).forEach((b,i)=>{
-  b.onclick=()=>choose(i);b.setAttribute('aria-pressed',i===n)
- });
- rating();
+ Array.from(byId('sizes').children).forEach((b,i)=>{b.onclick=()=>choose(i);b.setAttribute('aria-pressed',i===n)});
 }
-function rating(){
- const key=voteKey(index,size);
- const count=brushNames.filter((_,i)=>votes[voteKey(index,i)]).length;
- byId('rateLabel').textContent=brushNames[size]+' · '+(votes[key]?.vote||'Rate')+' · '+count+'/3 rated';
- Array.from(byId('votes').children).forEach(b=>{
-  b.setAttribute('aria-pressed',votes[key]?.vote===b.textContent);
-  b.onclick=()=>{
-   votes[key]={name:byId('look').textContent,brush:brushNames[size],vote:b.textContent,settings:currentConfig('on')};
-   rating();
-   try{localStorage.setItem(voteStore,JSON.stringify(votes));byId('voteWarn').textContent=''}
-   catch{byId('voteWarn').textContent='Browser storage unavailable. Export before closing.'}
+const toHex=c=>'#'+c.map(v=>Math.round(Math.max(0,Math.min(1,v))*255).toString(16).padStart(2,'0')).join('');
+const lum=h=>{const [r,g,b]=hex3(h);return .21*r+.72*g+.07*b};
+const gumLook={col:LOOKS[1].col,bg:LOOKS[1].bg,stretchCol:LOOKS[1].thin,tornCol:LOOKS[1].torn,shadow:LOOKS[1].shadow};
+// panel colour, wheels and canvas backdrop follow what is on screen
+function chrome(wall,bg){
+ const go=[wall,bg].find(h=>lum(h)>.13)||'#ffffff',st=panelStyle();
+ st.forEach(e=>{e.style.setProperty('--go',go);e.style.setProperty('--on',lum(go)>.3?'#101010':'#ffffff')});
+ canvas.style.background=bg;
+ byId('wallPick').value=wall;byId('bgPick').value=bg;syncWheels();
+}
+const panelStyle=()=>[byId('panel'),byId('picker')];
+const chips=byId('palette').querySelectorAll('i');
+const wheels=Array.from(document.querySelectorAll('#picker section'),(section,index)=>{
+ const wheel=section.querySelector('.wheel'),light=section.querySelector('[type=range]'),hex=section.querySelector('[type=text]'),target=section.querySelector('[type=color]');
+ let h=0,s=0,busy=false;
+ const rgb=v=>'#'+[5,3,1].map(n=>{const k=(n+h/60)%6;return Math.round(v*(1-s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0')}).join('');
+ function sync(){
+  const color=target.value;
+  if(!busy){
+   const [r,g,b]=color.slice(1).match(/../g).map(x=>parseInt(x,16));
+   const v=Math.max(r,g,b),d=v-Math.min(r,g,b);
+   light.value=v;if(v)s=d/v;
+   if(d)h=(360+60*(v===r?(g-b)/d:v===g?2+(b-r)/d:4+(r-g)/d))%360;
   }
- })
-}
-try{
- votes=JSON.parse(localStorage.getItem(voteStore)||'{}')||{};
- const old=JSON.parse(localStorage.getItem('wall19')||'{}')||{};
- for(const [look,v] of Object.entries(old)){
-  const n=v.settings?.size;
-  const brush=brushNames[n]||'Unknown';
-  votes[look+'-'+brush]??={...v,brush};
+  const angle=h*Math.PI/180;
+  Object.assign(wheel.firstChild.style,{left:(50+50*s*Math.sin(angle))+'%',top:(50-50*s*Math.cos(angle))+'%'});
+  wheel.style.setProperty('--shade',1-light.value/255);
+  light.style.setProperty('--bright',rgb(255));
+  chips[index].style.background=color;
+  if(document.activeElement!==hex)hex.value=color;
  }
-}catch{byId('voteWarn').textContent='Could not load saved votes.'}
-byId('saveVotes').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(votes,null,2)],{type:'application/json'}));a.download='wall19-ratings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+ const apply=color=>{(index?setBg:setWall)(color)};
+ const update=()=>{busy=true;try{apply(rgb(+light.value))}finally{busy=false}};
+ const drag=e=>{const r=wheel.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+  h=(360+Math.atan2(x,-y)*180/Math.PI)%360;s=Math.min(1,2*Math.hypot(x,y));if(+light.value<40)light.value=255;update()};
+ wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);drag(e)};
+ wheel.onpointermove=e=>{if(wheel.hasPointerCapture(e.pointerId))drag(e)};
+ light.oninput=update;
+ hex.oninput=()=>{if(/^#?[0-9a-f]{6}$/i.test(hex.value))apply('#'+hex.value.slice(-6))};
+ hex.onblur=()=>hex.value=target.value;
+ hex.onkeydown=e=>{if(e.key==='Enter')hex.blur()};
+ return sync;
+});
+function syncWheels(){wheels.forEach(f=>f())}
+function setWall(c){
+ if(state.surf==='gummy'){
+  const [h,sa,l]=rgb2hsl(hex3(c));
+  Object.assign(gumLook,{col:c,stretchCol:toHex(hsl2rgb([(h+28/360)%1,sa,Math.min(.88,l+.2)])),tornCol:toHex(hex3(c).map(v=>v*.42))});
+  chrome(c,gumLook.bg);
+ }else{
+  const [h,sa,l]=rgb2hsl(hex3(c)),rgb=hex3(c);
+  tune.bg=byId('bgPick').value;
+  tune.over={mid:c,deep:toHex(rgb.map(v=>Math.pow(v,1.6)*.5)),thin:toHex(hsl2rgb([h,sa,Math.min(.9,l+.22)])),inner:toHex(hsl2rgb([(h+28/360)%1,sa,Math.min(.88,l+.2)]))};
+  Object.assign(tune,{hue:0,sat:1,lit:1,con:1});syncTuneUI();setPalette(state.pal);
+ }
+ named('Your colors');
+}
+function setBg(c){
+ if(state.surf==='gummy'){gumLook.bg=c;chrome(gumLook.col,c)}
+ else{tune.bg=c;setPalette(state.pal)}
+ named('Your colors');
+}
+const named=t=>{byId('look').textContent=t;document.querySelectorAll('#looks button').forEach(b=>b.setAttribute('aria-pressed','false'))};
+function lookUniforms(S,aspect){
+ const l=LOOKS[state.gum],c=hex3(gumLook.col);
+ const deep=gumLook.col===l.col?hex3(l.deep):c.map(v=>Math.pow(v,1.6)*.5);
+ const step=Math.max(Math.max(S.sx,S.sy)*.46,.0011)*.8;
+ LKU.set([...deep,l.rough,...c,l.shine,...hex3(gumLook.stretchCol),l.glow,...hex3(gumLook.tornCol),1,...hex3(l.rim),l.rimA,...hex3(l.refl),l.film||0,
+  ...(l.str?hex3(l.str):[0,0,0]),l.strN||0,gumLook.shadow,l.form,1,step,aspect,l.strW||0,0,0,state.bhc[0],state.bhc[1],state.bh,0]);
+}
+// one swatch per look: wall colour dot on its background
+function swatches(){
+ const row=byId('looks'),wall=state.surf==='wall';
+ row.replaceChildren();row.classList.toggle('six',!wall);
+ const add=(name,c,bg,on,go)=>{const b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);
+  b.style.setProperty('--c',c);b.style.setProperty('--b',bg);b.setAttribute('aria-pressed',on);b.onclick=()=>keepTool(go);row.appendChild(b)};
+ if(wall)looks.forEach(([name,p,h,bg],k)=>{
+  const [hh,sa,l]=rgb2hsl(hex3(PRESETS[p].mid));
+  const c=toHex(hsl2rgb([(hh+h/360+1)%1,Math.min(1,sa*2),k===1?Math.min(1,l*1.12):l]));
+  add(name,k===1?'#64279c':c,bg,index%10===k,()=>deal(Math.floor(index/10)*10+k));
+ });
+ else for(let n=1;n<LOOKS.length;n++)add('Gummy '+n,LOOKS[n].col,LOOKS[n].bg,state.gum===n,()=>gummy(n));
+}
+const keepTool=f=>{const m=state.mode;f();setMode(m)};
+function gummy(n){
+ state.surf='gummy';state.gum=(n+LOOKS.length-2)%(LOOKS.length-1)+1;const l=LOOKS[state.gum];
+ Object.assign(gumLook,{col:l.col,bg:l.bg,stretchCol:l.thin,tornCol:l.torn,shadow:l.shadow});
+ byId('look').textContent='Gummy '+state.gum;surfUI();chrome(l.col,l.bg);
+}
+function surfUI(){
+ document.querySelectorAll('[data-surf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.surf===state.surf));
+ byId('sec-col').hidden=state.surf!=='wall';
+ swatches();
+}
+document.querySelectorAll('[data-surf]').forEach(b=>b.onclick=()=>{
+ if(b.dataset.surf===state.surf)return;
+ if(b.dataset.surf==='gummy')gummy(state.gum);else{state.surf='wall';keepTool(()=>deal(index))}
+});
 function deal(n){
  index=(n+30)%30;const k=index%10,j=Math.floor(index/10);
  const [name,p,h,bg]=looks[k];
- byId('look').textContent=(index+1)+' · '+name+' / '+['Split','Poke','Vortex'][modes[index]];
  state.idle=false;state.bh=0;setMode(modes[index]);setStuff('membrane');
  Object.assign(beh,{strength:[1.25,1.32,1.21][j],loose:[1.3,1.22,1.36][j],sag:[.5,.98,.73][j],bump:[0,.21,.09][j]});
  state.heal=[.4,.75,.55][j];byId('heal').value=state.heal;
  Object.assign(tune,{hue:h+[0,16,-16][j],sat:2,lit:k===1?1.12:1,con:k===1?1.63:2,shade:.31,bg,over:k===1?{deep:'#290f3f',mid:'#64279c',thin:'#c69af1',inner:'#fc21ed',dmg:'#ffae00',heal:'#fe4ea1'}:{}});
- syncTuneUI();syncBehUI();setPalette(p);build(state.target);rating()
+ state.surf='wall';byId('look').textContent=name+' '+(j+1)+'/3';
+ syncTuneUI();syncBehUI();setPalette(p);build(state.target);surfUI();
 }
-byId('prev').onclick=()=>deal(index-1);byId('next').onclick=()=>deal(index+1);
-byId('shuffle').onclick=()=>{if(!bag.length)bag=Array.from({length:30},(_,i)=>i);let pool=bag.filter(i=>i%10!==index%10);if(!pool.length)pool=bag;deal(bag.splice(bag.indexOf(pool[Math.floor(Math.random()*pool.length)]),1)[0])};
-byId('fresh').onclick=()=>{state.bh=0;build(state.target)};
-byId('more').onclick=()=>{pressed('more',byId('advanced').hidden);byId('advanced').hidden=!byId('advanced').hidden};
+const step=d=>state.surf==='gummy'?gummy(state.gum+d):deal(index+d);
+byId('prev').onclick=()=>step(-1);byId('next').onclick=()=>step(1);
+byId('shuffle').onclick=()=>{
+ if(state.surf==='gummy')return gummy(state.gum+1+Math.floor(Math.random()*(LOOKS.length-2)));
+ if(!bag.length)bag=Array.from({length:30},(_,i)=>i);let pool=bag.filter(i=>i%10!==index%10);if(!pool.length)pool=bag;deal(bag.splice(bag.indexOf(pool[Math.floor(Math.random()*pool.length)]),1)[0])};
 byId('side').onclick=()=>{outside=!outside;byId('side').textContent=outside?'Pin outside':'Pin inside';refreshPins()};
 byId('view').onclick=()=>{const p=byId('pinPad');p.hidden=!p.hidden;byId('view').textContent=p.hidden?'Show mask':'Hide mask'};
 choose(size);sizeCanvas();
-if(TW_CFG.pal){syncTuneUI();syncBehUI();setPalette(TW_CFG.pal);build(state.target);byId('look').textContent='Custom'}else deal(0);
+if(TW_CFG.pal){
+ syncTuneUI();syncBehUI();state.surf=TW_CFG.surf||'wall';state.gum=TW_CFG.gum||1;if(TW_CFG.gumCol)Object.assign(gumLook,TW_CFG.gumCol);
+ setPalette(TW_CFG.pal);build(state.target);surfUI();if(state.surf==='gummy')chrome(gumLook.col,gumLook.bg);byId('look').textContent=TW_CFG.label||'Your look';
+}else{deal(6);setMode(0)}
 const ITER = 8;
 let last = performance.now(), fps = 60, statT = 0;
 function frame(now) {
@@ -979,22 +1207,25 @@ function frame(now) {
   const r1 = enc.beginRenderPass({ colorAttachments: [{ view: heightTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
     { view: restTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
   r1.setPipeline(pDraw); r1.setBindGroup(0, S.dg); r1.draw(6, S.n * 2); r1.end();
+  const gummyOn = state.surf === 'gummy';
+  if (gummyOn) {
+    lookUniforms(S, S.aspect); device.queue.writeBuffer(lkBuf, 0, LKU);
+    pBlur.forEach((p, i) => { const b = enc.beginRenderPass({ colorAttachments: [{ view: gum.views[i], loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+      b.setPipeline(p); b.setBindGroup(0, gum.in[i]); b.draw(3); b.end(); });
+  }
   const r2 = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }] });
-  r2.setPipeline(pComp); r2.setBindGroup(0, compBG); r2.draw(3); r2.end();
+  r2.setPipeline(gummyOn ? pGum : pComp); r2.setBindGroup(0, gummyOn ? gum.comp : compBG); r2.draw(3); r2.end();
   device.queue.submit([enc.finish()]);
   if (now - statT > 400) { statT = now; statsEl.textContent = (S.n / 1000).toFixed(0) + 'k grains · ' + fps.toFixed(0) + ' fps'; }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 })().catch(err => { console.error(err); const d = document.getElementById('nogpu'); d.textContent = 'Could not start WebGPU: ' + err.message; d.hidden = false; });
-// Fold-out sections: only one open at a time, and on phones they all fold shut when you touch the picture,
-// so the controls cover as little of it as possible.
+// Fold-out sections: only one open at a time
 (() => {
   const secs = [...document.querySelectorAll('.panel details')];
   secs.forEach(d => { d.setAttribute('name', 'panel-sec');
-    d.addEventListener('toggle', () => { if (d.open) for (const o of secs) if (o !== d && o.open) o.open = false; }); });
-  const phone = matchMedia('(max-width:520px)');
-  addEventListener('pointerdown', (e) => { if (phone.matches && e.target.id === 'c') for (const d of secs) d.open = false; }, true);
+    d.addEventListener('toggle', () => { if (d.open) { for (const o of secs) if (o !== d && o.open) o.open = false; d.scrollIntoView({ block: 'nearest' }); } }); });
 })();
 }
 </script>
