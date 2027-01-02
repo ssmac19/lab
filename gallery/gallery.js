@@ -190,7 +190,7 @@ function panel(first) {
   if (t.under) { const f = el('figure', 'under'), e = media(t.under); shape(e, t.under, r => e.style.aspectRatio = r); f.append(e, el('figcaption', '', t.note)); words.append(f); }
   if (t.gives.length) words.append(el('h4', '', 'Saves as'), el('div', '', t.gives.join(', ')));
   if (t.thanks) { const [name, href, rest, ...clip] = t.thanks, a = el('a', '', name), d = el('div', 'thanks', 'Thanks to '); a.href = href; a.target = '_blank'; a.rel = 'noopener'; d.append(a, rest); words.append(el('h4', '', 'Thanks'), d); if (clip.length) d.after(theirs(name, ...clip)); }
-  if (t.more.length) p.append(more(t));
+  if (t.more.length) { const m = more(t); if (t.pair) m.classList.add('pair'); p.append(m); }      // pair: the first two share a full row
   if (t.small) { const m = more({ name: t.name, more: t.small }); m.classList.add('tiny'); if (/flat/.test(t.small[0])) m.classList.add('square'); p.append(m); }      // a second, small row
   if (t.docs) { const d = el('section', 'docs'), o = el('ol'), m = more({ name: t.name, more: t.docs.pics }); m.classList.add('little'); t.docs.how.forEach(h => o.append(el('li', '', h))); d.append(el('h4', '', 'How to use it'), o, m); p.append(d); }
   return p;

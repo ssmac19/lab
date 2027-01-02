@@ -106,6 +106,7 @@ html.filled, html.filled body { overflow: hidden; scrollbar-gutter: auto; }
 .more [aria-expanded=true] { flex: 1 0 100%; max-width: min(100%, calc(var(--r, 1.5) * 92vh)); cursor: zoom-out; }
 .more.tiny { --high: min(10rem, 26vw); margin-top: 8px; } .more.tiny.square { --high: 7rem; } .more.tiny button:not([aria-expanded=true]) { max-width: calc(var(--r, 1.5) * var(--high)); }
 @media (max-width: 719px) { .panel:not(.playing) .top.fit { grid-template-columns: minmax(0, 1fr); } .panel:not(.playing) .fit .show { width: min(100%, calc(var(--r, 1.5) * 80vh)); } .more { --high: 10.5rem; } .more button { max-width: 100%; } }
+.more.pair button:nth-child(-n+2):not([aria-expanded=true]) { flex: 1 1 40%; max-width: none; aspect-ratio: 1.1; }
 .under { margin-top: 1rem; max-width: 34rem; } .under video { display: block; width: 100%; background: var(--black); } .under figcaption { padding-top: .35rem; color: var(--dim); font-size: .95rem; }
 /* how to use it: words, and small pictures that grow on a tap */
 .docs { margin-top: 1.6rem; padding-top: 1rem; border-top: 1px solid #333; } .docs h4 { color: var(--dim); font-size: 1rem; } .docs ol { margin-top: .4rem; padding-left: 1.2rem; line-height: 1.4; columns: 2; column-gap: 2.4rem; } .docs li { margin-bottom: .3rem; break-inside: avoid; }

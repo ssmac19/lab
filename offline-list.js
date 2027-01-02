@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 167,
+"mb": 173,
 "files": [
 "./",
 "bevelhell/",
@@ -354,8 +354,12 @@ window.OFFLINE = {
 "gallery/media/tw-lime.mp4",
 "gallery/media/tw-night.jpg",
 "gallery/media/tw-night.mp4",
+"gallery/media/woogie-apple-big.jpg",
+"gallery/media/woogie-apple-big.mp4",
 "gallery/media/woogie-big.jpg",
 "gallery/media/woogie-big.mp4",
+"gallery/media/woogie-both-big.jpg",
+"gallery/media/woogie-both-big.mp4",
 "gallery/media/woogie-crawl.webp",
 "gallery/media/woogie-crowd-low.webp",
 "gallery/media/woogie-crowd-tile.mp4",
