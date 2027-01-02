@@ -35,8 +35,8 @@ const TOOLS = EACH.filter(t => !by[t.in]), set = t => [t, ...EACH.filter(k => k.
 const TIERS = [
   { cls: 'one', name: 'Ready', line: 'These work. Play with them.', high: 190, small: 122 },
   { cls: 'two', name: 'In progress', line: 'May not work, or be useful yet.', high: 125, small: 92 },
-  { cls: 'three', name: 'Decommissioned', line: 'Here for parts.', high: 95, small: 74 },
-  { cls: 'four', name: 'Dev tools', line: 'For making the other stuff.', high: 95, small: 74, fold: true }
+  { cls: 'four', tier: 4, name: 'Dev tools', line: 'For making the other stuff.', high: 95, small: 74 },      // shown, and above Decommissioned (Steve, 2027-01-02)
+  { cls: 'three', tier: 3, name: 'Decommissioned', line: 'Here for parts.', high: 95, small: 74 }
 ];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
@@ -84,7 +84,7 @@ function draw() {
       const f = btn(kind || 'Filter', () => { sift = !sift; if (!sift) kind = ''; draw(); }, 'sift'); f.setAttribute('aria-expanded', sift); head.append(f);
       if (sift) { const k = el('div', 'kinds'); for (const g of ['', ...new Set(TOOLS.map(t => t.kind).filter(Boolean))]) { const b = btn(g || 'All', () => { kind = g; open = null; draw(); }); b.setAttribute('aria-pressed', kind === g); k.append(b); } box.append(k); }
     }
-    const list = TOOLS.filter(t => t.tier === n + 1 && (!kind || set(t).some(k => k.kind === kind))), high = phone ? T.small : T.high;
+    const list = TOOLS.filter(t => t.tier === (T.tier || n + 1) && (!kind || set(t).some(k => k.kind === kind))), high = phone ? T.small : T.high;
     if (!list.length) box.append(el('p', 'none', 'Nothing here.'));
     if (T.fold && list.length) {      // shut until asked for, or until a link opens one of its tools
       const on = unfolded || list.includes(open), b = btn(on ? 'Hide' : 'Show', () => { unfolded = !on; if (on && list.includes(open)) go(null); else draw(); page.querySelector('.fold').focus({ preventScroll: true }); }, 'fold'); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', (on ? 'Hide ' : 'Show ') + T.name); head.append(b);
@@ -191,6 +191,7 @@ function panel(first) {
   if (t.gives.length) words.append(el('h4', '', 'Saves as'), el('div', '', t.gives.join(', ')));
   if (t.thanks) { const [name, href, rest, ...clip] = t.thanks, a = el('a', '', name), d = el('div', 'thanks', 'Thanks to '); a.href = href; a.target = '_blank'; a.rel = 'noopener'; d.append(a, rest); words.append(el('h4', '', 'Thanks'), d); if (clip.length) d.after(theirs(name, ...clip)); }
   if (t.more.length) p.append(more(t));
+  if (t.small) { const m = more({ name: t.name, more: t.small }); m.classList.add('tiny'); if (/flat/.test(t.small[0])) m.classList.add('square'); p.append(m); }      // a second, small row
   if (t.docs) { const d = el('section', 'docs'), o = el('ol'), m = more({ name: t.name, more: t.docs.pics }); m.classList.add('little'); t.docs.how.forEach(h => o.append(el('li', '', h))); d.append(el('h4', '', 'How to use it'), o, m); p.append(d); }
   return p;
 }

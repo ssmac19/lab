@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><script src="../way-back.js"></script><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Super Cape v09.1</title>
+<!doctype html><html lang=en><meta charset=utf-8><script src="../way-back.js"></script><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Concept Preview Station v10</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#86c7da;color:white;overflow:hidden;overscroll-behavior:none;font:600 14px system-ui;text-shadow:0 1px 6px #1325469c}
@@ -84,7 +84,7 @@ function joystick(dt,d){
 <style>
 #hud,#exit,#stick,#meter{position:fixed;z-index:3}#hud{inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(5vh,env(safe-area-inset-top)) 5vw max(4vh,env(safe-area-inset-bottom));background:linear-gradient(#08234496,transparent 30%,transparent 72%,#091837a6)}
 #hud>*{align-self:flex-start}h1{font:italic 1000 clamp(38px,6vw,80px)/.96 Arial,sans-serif;letter-spacing:-.07em;margin:6px 0;text-shadow:0 3px 16px #12194140}small{font:700 11px monospace;letter-spacing:.13em}em{color:#ffcf4e;font-style:inherit}#hud nav{display:flex;align-self:center;gap:6px;pointer-events:auto}button{cursor:pointer;font:bold 13px system-ui;color:white;background:#0a1c38de;border:1px solid #ffffff46;padding:13px 18px;border-radius:30px}
-button:active,#fly{background:#ffcf4e;color:#091939}
+button:active,.home #fly{background:#ffcf4e;color:#091939}
 #exit{left:50%;top:max(9px,env(safe-area-inset-top));transform:translateX(-50%);opacity:.29;font-size:11px;padding:10px 15px}
 #meter{top:0;height:5px;left:0;background:#ffc440}
 #stick{pointer-events:none;border:2px solid #fff9;background:#172f541f;width:120px;height:120px;border-radius:50%;transform:translate(-50%,-50%)}#knob{position:absolute;left:40px;top:40px;width:36px;height:36px;background:#ffcc53bd;border:2px solid #fff;border-radius:50%}
@@ -120,8 +120,20 @@ button:active,#fly{background:#ffcf4e;color:#091939}
 #hud:not(.home) #switch{display:none}
 @media(max-width:355px){#switch{top:calc(5vh + 86px)}}
 @media(max-height:480px){#switch{top:56px}}
+/* v10 controls: one size (44 px), one shape, 14 px text or bigger, a ring on whatever has the keyboard */
+button,#hud button,nav button{min-height:44px;font:700 15px/1 system-ui;padding:0 18px;border:2px solid #ffffff5c;border-radius:10px;background:#0a1c38;color:#fff;text-shadow:none}
+#hud button:hover{border-color:#fff}#hud button:active,#hud.home #fly{background:#ffcf4e;border-color:#ffcf4e;color:#091939}
+button:focus-visible,#hud button:focus-visible{outline:3px solid #ffcf4e;outline-offset:3px}
+#hud nav{gap:8px}#hud.home small,small{font:700 15px system-ui;letter-spacing:0}#motto{font-size:16px}#hud #hint{font-size:15px;bottom:calc(4vh + 62px)}
+#hud #choose{background:none;padding:0;gap:0;border-radius:0}#hud #choose button{width:44px;padding:0;border:0;background:none}#choose b{width:28px;height:28px;border:2px solid #fff}#choose button[aria-pressed=true] b{outline:3px solid #ffcf4e;outline-offset:2px}
+#hud #next{width:44px;height:44px;padding:0 0 3px;font-size:26px;letter-spacing:0;font-style:normal}#hud #switch{top:calc(max(5vh,env(safe-area-inset-top)) + 54px)}
+#hud #ability{min-height:44px;border:0;background:none;padding:0;color:#ffda69}#data div{font:700 14px system-ui;text-transform:none;grid-template-columns:78px 1fr 24px}#feature{font-size:15px}
+#exit{min-height:44px;font-size:14px;opacity:.75}
+@media(max-width:540px){#hud nav{display:grid;grid-template-columns:repeat(5,1fr);width:92vw;gap:6px}#hud nav button{padding:0 2px;font-size:14px;white-space:normal}}
+@media(max-width:355px){#hud #choose{top:calc(5vh + 100px);left:4vw}#hud #switch{top:calc(5vh + 100px)}}
+@media(max-height:480px){#hud #choose{top:8px}#hud #switch{top:56px}}
 </style>
-<div id=hud><div><small id=role></small><h1><span id=name></span><em>.</em><button id=next aria-label="Next aircraft">›</button></h1><span id=motto></span><br><button id=ability hidden>＋ Invent a power</button></div><div id=choose><button aria-label="Blue" style="--color:#1757f4"><b></b></button><button aria-label="Orange" style="--color:#fa6015"><b></b></button><button aria-label="Charcoal" style="--color:#282937"><b></b></button></div><button id=switch>Fly suits ↗</button><section id=data hidden><span id=feature></span></section><span id=hint>Drag to orbit • Pinch or scroll to zoom</span><nav><button id=view>View ↻</button><button id=roll>Stunts</button><button id=boost>Turbo</button><button id=spec>Specs</button><button id=fly>Fly ▸</button></nav></div>
+<div id=hud><div><small id=role></small><h1><span id=name></span><em>.</em><button id=next aria-label="Next aircraft">›</button></h1><span id=motto></span><br><button id=ability hidden>＋ Invent a power</button></div><div id=choose><button aria-label="Blue" style="--color:#1757f4"><b></b></button><button aria-label="Orange" style="--color:#fa6015"><b></b></button><button aria-label="Charcoal" style="--color:#282937"><b></b></button></div><button id=switch>Show suits</button><section id=data hidden><span id=feature></span></section><span id=hint>Drag to turn. Pinch or scroll to zoom.</span><nav><button id=view>View</button><button id=roll>Stunts</button><button id=boost>Turbo</button><button id=spec>Specs</button><button id=fly>Fly</button></nav></div>
 <button id=exit hidden>Hold to exit</button><div id=meter></div><div id=stick hidden><div id=knob></div></div>
 <script>
 const c=R.domElement,clock=new T.Clock(),flames=[],glows=[],points=new Map()
@@ -171,7 +183,7 @@ function loadJet(index,livery){
  mats.forEach(m=>m.dispose())}
  suited=kind>=3;lean=0;stunt=turbo=boost=0;view=0
  jet=suited?buildSuit(T,kind,paint):buildJet(T,kind,paint);ship.add(jet);ship.scale.setScalar(aircraft.scale)
- $('switch').textContent=suited?'Fly jets ↗':'Fly suits ↗'
+ $('switch').textContent=suited?'Show jets':'Show suits'
  $('choose').hidden=kind===6
  $('next').setAttribute('aria-label',suited?'Next suit':'Next aircraft')
  for(let i=0;i<2;i++){
@@ -184,9 +196,9 @@ function loadJet(index,livery){
  }
  }
  $('name').textContent=aircraft.name.toUpperCase()
- $('role').textContent='0'+(kind+1)+'  /  '+aircraft.role.toUpperCase()+'  ·  v09'
+ $('role').textContent='0'+(kind+1)+'  /  '+aircraft.role
  $('motto').textContent=aircraft.motto
- document.title=aircraft.name+' • Super Cape v09'
+ document.title=aircraft.name+' • Concept Preview Station v10'
  $('choose').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(paint===i)))
  $('data').querySelectorAll('div').forEach(el=>el.remove())
  for(const [i,value] of aircraft.stats.entries()){
@@ -227,10 +239,10 @@ function selectMode(m){
 }
 const ids=['view','roll','boost','spec','fly']
 const menus={
- home:['View ↻','Stunts','Turbo','Specs','Fly ▸','Drag to orbit • Pinch or scroll to zoom'],
- fly:['Joystick','Trace','Cruise','Stunts','Back','Cruise flies itself • Swipe in Stunts'],
- stunts:['Roll','Loop','Knife edge','Shuffle','Back','Choose a move or shuffle'],
- specs:['Idle','Turbo','Stunt','View ↻','Back','']
+ home:['View','Stunts','Turbo','Specs','Fly','Drag to turn. Pinch or scroll to zoom.'],
+ fly:['Joystick','Trace','Cruise','Stunts','Back','Cruise flies itself. Swipe in Stunts.'],
+ stunts:['Roll','Loop','Knife edge','Shuffle','Back','Pick a move.'],
+ specs:['Idle','Turbo','Stunt','View','Back','']
 }
 function menu(name){
  page=name;$('hud').classList.toggle('home',name==='home')

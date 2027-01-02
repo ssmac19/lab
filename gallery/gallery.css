@@ -104,6 +104,7 @@ html.filled, html.filled body { overflow: hidden; scrollbar-gutter: auto; }
 .more :is(img, video) { display: block; width: 100%; height: auto; aspect-ratio: var(--r, 1.5); background: var(--black); }
 .more button:disabled { cursor: default; }
 .more [aria-expanded=true] { flex: 1 0 100%; max-width: min(100%, calc(var(--r, 1.5) * 92vh)); cursor: zoom-out; }
+.more.tiny { --high: min(10rem, 26vw); margin-top: 8px; } .more.tiny.square { --high: 7rem; } .more.tiny button:not([aria-expanded=true]) { max-width: calc(var(--r, 1.5) * var(--high)); }
 @media (max-width: 719px) { .panel:not(.playing) .top.fit { grid-template-columns: minmax(0, 1fr); } .panel:not(.playing) .fit .show { width: min(100%, calc(var(--r, 1.5) * 80vh)); } .more { --high: 10.5rem; } .more button { max-width: 100%; } }
 .under { margin-top: 1rem; max-width: 34rem; } .under video { display: block; width: 100%; background: var(--black); } .under figcaption { padding-top: .35rem; color: var(--dim); font-size: .95rem; }
 /* how to use it: words, and small pictures that grow on a tap */

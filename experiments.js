@@ -51,7 +51,7 @@ window.EXPERIMENTS = [
   { id: 'gearvalentine', title: 'Gear Guys Valentine', version: 'v05.1', isNew: true,
     url: 'gearvalentine/',
     thumb: 'gearvalentine/thumb-v05.jpg' },
-  { id: 'super-cape', title: 'Super Cape', version: 'v09.1',
+  { id: 'super-cape', title: 'Concept Preview Station', version: 'v10',
     url: 'super-cape/',
     thumb: 'super-cape/thumb-v06.jpg' },
   { id: 'studio', title: 'Studio', version: 'v02.1', isNew: true,

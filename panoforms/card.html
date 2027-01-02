@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PanoForms | One sky, eight forms</title>
+<meta name="description" content="Take a panorama, trace its bands of light and build them into eight 3D forms. A browser experiment by smacadams.">
+<meta property="og:title" content="PanoForms">
+<meta property="og:description" content="One sky in, eight 3D forms out.">
+<meta property="og:image" content="https://webexperiments.smacadams.com/panoforms/img/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A cloud panorama with traced outlines, beside a striped vase, a cloud planet, a mountain strip and a melted blob made from it">
+<meta property="og:url" content="https://webexperiments.smacadams.com/panoforms/card.html">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#b5af98">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#22303a;--bg:#b5af98;--case:#c6c0a8;--dim:#3a444a;--hot:#e76f51;--hi:#e4dfca;--lo:#857e65}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;color:var(--ink);font:18px/1.5 Fredoka,system-ui,sans-serif}
+main{width:min(1160px,91%);margin:auto}a{color:inherit;text-underline-offset:4px}
+nav,footer{display:flex;justify-content:space-between;gap:16px;padding:20px 0;font-size:15px}
+h1,h2{font-weight:700;line-height:1.05;letter-spacing:-.015em;margin:0}h1{font-size:clamp(46px,8vw,92px)}h2{font-size:clamp(28px,3.6vw,42px)}
+p{margin:14px 0;max-width:46ch}.lead{font-size:clamp(19px,2vw,23px);line-height:1.4}
+img{display:block;width:100%;height:auto}figure{margin:0}
+/* the moulded frames from PanoForms itself */
+.case{background:var(--case);border-radius:20px;padding:10px;box-shadow:inset 0 2px 1px var(--hi),0 5px 0 var(--lo),0 10px 12px #5a4a2e40}
+.case img{border-radius:12px}.case figcaption{padding:2px 6px 9px;font-weight:700;font-size:18px;line-height:1.2}.case figcaption small{display:block;font-weight:400;font-size:14.5px;color:var(--dim)}
+header{padding:clamp(8px,2vw,24px) 0 0}.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px 40px;margin-bottom:26px}.top .lead{margin:0 0 6px;max-width:30ch}
+.btn{display:inline-block;background:var(--hot);color:#2b0f06;font-weight:700;text-decoration:none;border-radius:13px;padding:12px 24px;box-shadow:inset 0 2px 1px #ffb29d,0 5px 0 #a8432a,0 8px 7px #5a4a2e55}
+.btn:hover{background:#ee866b}.btn:active{transform:translateY(5px);box-shadow:none}.btn:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+section{padding:clamp(44px,7vw,88px) 0 0}
+.forms{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 16px;margin-top:24px}
+.split{display:flex;flex-wrap:wrap;gap:0 6%}.split p{flex:1 1 320px}.split+.btn{margin-top:10px}
+.two{display:grid;grid-template-columns:1fr 1.25fr;gap:6%;align-items:center}.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.still{background:#f6f4eb;border-radius:20px;overflow:hidden;box-shadow:0 0 0 2px var(--lo),0 6px 0 2px #6d664f}
+footer{margin-top:clamp(50px,8vw,96px);color:var(--dim)}
+@media(max-width:900px){.forms{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr;gap:26px}}
+@media(max-width:480px){.forms{gap:14px 10px}.case{padding:7px;border-radius:16px}.case figcaption{font-size:16px}.case figcaption small{font-size:13px}}
+.still video{display:block;width:100%;height:auto}
+</style></head><body><main>
+<nav><a href="../">&larr; Web Experiments</a><span>smacadams</span></nav>
+<header>
+  <div class="top"><h1>PanoForms</h1><p class="lead">One sky in, eight 3D forms out. All in the browser, all from the light in the picture.</p></div>
+  <figure class="case"><img src="img/panorama.jpg" width="1604" height="518" alt="A wide cloudy sky over green hills, with pink, blue, yellow and orange outlines traced around bands of brightness"></figure>
+</header>
+<section>
+  <h2>Trace the light</h2>
+  <div class="split"><p>The picture is split by brightness, and each colored line is the edge of one band. The forms are built from those bands.</p><p>Move a slider or drop in a panorama from your phone, and everything rebuilds. Your picture stays on your device.</p></div><a class="btn" href="index.html">Open PanoForms</a>
+</section>
+<section><h2>The same sky, eight ways</h2>
+  <div class="forms">
+  <figure class="case"><figcaption>Blast slabs<small>cut out and pulled apart</small></figcaption><img src="img/slabs.jpg" width="720" height="532" loading="lazy" alt="A long orange slab with clouds on its top face"></figure>
+  <figure class="case"><figcaption>Stacked bands<small>piled up like a map</small></figcaption><img src="img/terr.jpg" width="720" height="532" loading="lazy" alt="Red, orange, yellow and white layers stacked in steps"></figure>
+  <figure class="case"><figcaption>Height<small>bright means tall</small></figcaption><img src="img/height.jpg" width="720" height="532" loading="lazy" alt="The sky as a strip of cloud-colored mountains"></figure>
+  <figure class="case"><figcaption>Revolve<small>the skyline on a lathe</small></figcaption><img src="img/lathe.jpg" width="720" height="532" loading="lazy" alt="A lumpy vase with orange, cream, yellow and blue stripes"></figure>
+  <figure class="case"><figcaption>Wrap, inside<small>you stand in the middle</small></figcaption><img src="img/wrap.jpg" width="720" height="532" loading="lazy" alt="Raised clouds seen from inside a cylinder"></figure>
+  <figure class="case"><figcaption>Planet<small>the sky as a crust</small></figcaption><img src="img/planet.jpg" width="720" height="532" loading="lazy" alt="A blue globe with clouds standing up from its surface"></figure>
+  <figure class="case"><figcaption>Blobs<small>packed and melted</small></figcaption><img src="img/blobs.jpg" width="720" height="532" loading="lazy" alt="A glossy orange and pink blob with a trailing tail"></figure>
+  <figure class="case"><figcaption>Gears<small>lopsided, but they turn</small></figcaption><img src="img/gears.jpg" width="720" height="532" loading="lazy" alt="Three pairs of thin, uneven gears"></figure>
+  </div>
+</section>
+<section class="two">
+  <div><h2>Different sky, different shapes</h2><p>Long clouds make long, awkward gears that lurch. Rounder shapes make gears that roll. These two came from other pictures.</p><p>Any form can be saved as an STL file.</p></div>
+  <div class="pair"><figure class="case"><img src="img/wb-gears.jpg" width="720" height="532" loading="lazy" alt="A round blue gear and a round yellow gear touching"></figure><figure class="case"><img src="img/wb-blobs.jpg" width="720" height="532" loading="lazy" alt="Round orange and pink balls melted together"></figure></div>
+</section>
+<section class="two">
+  <div><h2>Run by a horse</h2><p>Behind the forms is Panoshine, a moonshine still that keeps them turning. The horse runs the still, and the still runs the horse. He licks the label off, so the machine has to write it again.</p><p>Tap the horse to hurry him up.</p><a class="btn" href="panoshine/">Meet the horse</a></div>
+  <div class="still"><video src="img/panoshine-horse.mp4" poster="img/panoshine-horse.jpg" width="900" height="648" autoplay muted loop playsinline aria-label="A blue horse runs in a wheel with its tongue out, beside an orange jug being labelled by two arms"></video></div>
+</section>
+<footer><span>PanoForms, a work in progress by smacadams. The machine was made in <a href="../#junction">DobblePlopper</a>.</span><a href="../">All experiments</a></footer>
+</main></body></html>
