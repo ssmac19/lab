@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PanoForms: heads</title>
-<meta name="description" content="Sixteen silhouettes fed to PanoForms, and what it built from them.">
+<meta name="description" content="Sixteen heads, and the shape that rolls against each one. Guess who.">
 <link rel="icon" href="https://media.smacadams.com/brand/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css">
 <style>
@@ -18,22 +18,29 @@ h1{font-weight:900;font-size:1.5rem;letter-spacing:-.02em}h1 small{color:var(--d
 #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 #grid button{padding:0;border:0;background:none;cursor:zoom-in}
 img{display:block;width:100%;aspect-ratio:1.4;object-fit:cover}
-#grid button:hover img,#grid button:focus-visible img{outline:3px solid var(--mint);outline-offset:-3px}
+#grid button{perspective:900px}.card{display:grid;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,1.35,.5,1)}.card img{grid-area:1/1;backface-visibility:hidden}.card .back{transform:rotateY(180deg)}.on .card{transform:rotateY(180deg)}
+@media(hover:hover){#grid button:hover .card,#grid button:focus-visible .card{transform:rotateY(180deg)}}
+.solo .card{transform:none!important}.solo .back{visibility:hidden}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+#grid button:hover,#grid button:focus-visible{outline:3px solid var(--mint);outline-offset:-3px}
 #big{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--black);padding:.7rem var(--edge) max(1rem,env(safe-area-inset-bottom))}
 #bar{position:sticky;top:0;display:flex;gap:6px;padding-bottom:.7rem;z-index:1}#bar .b{background:var(--black)}#bar .b:first-child{margin-right:auto}.arrow{width:48px;padding:0;font-size:1.5rem}
-#all{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#all figure{margin:0}#all figure:first-child{grid-area:span 2/span 2}#all figcaption{padding:.3rem 0 .5rem;font-weight:700}
-@media(max-width:719px){#grid{grid-template-columns:1fr 1fr}#all{grid-template-columns:1fr 1fr}#all figure:first-child{grid-area:auto/span 2}#forms{flex-wrap:nowrap;overflow-x:auto;margin-right:calc(var(--edge)*-1);scrollbar-width:none}}
+#all{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.duo{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px}#all figure{margin:0}#all figure:nth-child(4){order:9}#all figure:first-child{grid-column:1/-1}#all figure:first-child img{max-height:62vh;object-fit:contain;background:#efe6d2}#all figcaption{padding:.3rem 0 .5rem;font-weight:700}
+@media(max-width:719px){#grid{grid-template-columns:1fr 1fr}#all{grid-template-columns:1fr}#forms{flex-wrap:nowrap;overflow-x:auto;margin-right:calc(var(--edge)*-1);scrollbar-width:none}}
 [hidden]{display:none!important}
+/* the way out: one place back, one X, and the empty black */
+.site{position:sticky;top:0;z-index:6;background:var(--black)}.site .here{border:0;text-decoration:none;color:var(--white);font-weight:900;font-size:1.15rem;min-height:44px}.site .here:hover{color:var(--mint)}
+.x{display:inline-grid!important;place-items:center;width:48px;min-height:48px!important;background:var(--white);color:var(--black)!important;font-size:1.7rem;font-weight:900;line-height:1}.x:hover{background:var(--mint)}
 </style>
 </head>
 <body>
 <div id="page">
 <header class="site">
-  <a class="name" href="https://smacadams.com/">STEVEMACADAMS</a>
-  <nav aria-label="Site"><a href="https://smacadams.com/werk/">WERK</a><a class="here" href="../../#about-panoforms">←&nbsp;<span class="long">WEB EXPERIMENTS</span><span class="short">EXPERIMENTS</span></a><a href="https://robotsketchbook.smacadams.com/">SKETCHBOOK</a></nav>
+  <a class="here" href="../../#about-panoforms">←&nbsp;PanoForms</a>
+  <a class="x" href="../../#about-panoforms" aria-label="Close, back to PanoForms">×</a>
 </header>
 <main id="wall">
-  <div class="top"><h1>PanoForms <small>16 silhouettes in</small></h1><div id="forms" role="group" aria-label="Form"></div></div>
+  <div class="top"><h1>i know u, <small>ur the other me</small></h1><div id="forms" role="group" aria-label="Form"></div><button class="b" id="mix">Shuffle</button></div>
   <div id="grid"></div>
 </main>
 </div>
@@ -47,13 +54,21 @@ const FORMS=[['paper','Paper'],['terr','Stacked'],['blobs','Blobs'],['gears','Ge
 const src=(n,f)=>'h'+String(n+1).padStart(2,'0')+'-'+f+'.webp';let form='paper',at=-1;
 const pic=(n,f,alt)=>{const i=new Image();i.loading='lazy';i.src=src(n,f);i.alt=alt;return i};
 for(const [f,name] of FORMS){const b=document.createElement('button');b.className='b';b.textContent=name;b.onclick=()=>{form=f;wall()};b.dataset.f=f;$('forms').append(b)}
-for(let n=0;n<N;n++){const b=document.createElement('button');b.append(pic(n,'paper',''));b.onclick=()=>open(n);$('grid').append(b)}
-function wall(){for(const b of $('forms').children)b.setAttribute('aria-pressed',b.dataset.f===form);const name=FORMS.find(f=>f[0]===form)[1];[...$('grid').children].forEach((b,n)=>{b.firstChild.src=src(n,form);b.setAttribute('aria-label',`Head ${n+1}, ${name}. Show every form`)})}
-function open(n){at=(n+N)%N;$('all').replaceChildren(...FORMS.map(([f,name])=>{const g=document.createElement('figure'),c=document.createElement('figcaption');c.textContent=name;g.append(pic(at,f,`Head ${at+1}, ${name}`),c);return g}));const was=$('big').hidden;$('big').hidden=false;$('page').inert=true;document.documentElement.style.overflow='hidden';if(was)$('close').focus()}
-function shut(){$('big').hidden=true;$('page').inert=false;document.documentElement.style.overflow='';$('grid').children[at].focus()}
-$('close').onclick=shut;$('prev').onclick=()=>open(at-1);$('next').onclick=()=>open(at+1);
-addEventListener('keydown',e=>{if($('big').hidden)return;if(e.key==='Escape')shut();if(e.key==='ArrowLeft')open(at-1);if(e.key==='ArrowRight')open(at+1)});
-wall();
+// The wall is a guessing game. Every tile is a pair: a head, and the other me = the shape that rolls against it (m01-paper.webp ..., made by panoforms/heads/mates.mjs).
+// All but GIVEN of them lie with the odd side up, in a new order each time. Hover flips one over; on a touch screen the first tap flips, the next one opens it.
+const GIVEN=2,other=(n,f)=>'m'+src(n,f).slice(1),face=(f,n)=>FORMS.find(x=>x[0]===f)[1];let order=[],told=new Set(),touch=false;
+const mixed=()=>{const a=[...Array(N).keys()];for(let i=N-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+addEventListener('pointerdown',e=>{touch=e.pointerType==='touch'},true);
+function deal(){order=mixed();told=new Set(mixed().slice(0,GIVEN));$('grid').replaceChildren(...order.map(n=>{const b=document.createElement('button'),c=document.createElement('span');c.className='card';const a=pic(n,'paper',''),z=pic(n,'paper','');z.className='back';c.append(a,z);b.append(c);b.dataset.n=n;b.onclick=()=>{if(touch&&form!=='gears'&&!b.classList.contains('on')){b.classList.add('on');return}open(n)};return b}));wall()}
+function wall(){for(const b of $('forms').children)b.setAttribute('aria-pressed',b.dataset.f===form);const name=face(form),solo=form==='gears';$('grid').classList.toggle('solo',solo);[...$('grid').children].forEach((b,i)=>{const n=order[i],[a,z]=b.firstChild.children,head=solo||told.has(n);b.classList.remove('on');a.src=head?src(n,form):other(n,form);z.src=head&&!solo?other(n,form):src(n,form);b.setAttribute('aria-label',`Pair ${i+1}, ${name}. Show every form`)})}
+function open(n){at=(n+N)%N;const two=f=>{const s=document.createElement('span');s.className='duo';s.append(pic(at,f,`Head ${at+1}, ${face(f)}`));if(f!=='gears')s.append(Object.assign(new Image(),{loading:'lazy',src:other(at,f),alt:`The other me, ${face(f)}`}));return s};$('all').replaceChildren(...FORMS.map(([f,name])=>{const g=document.createElement('figure'),c=document.createElement('figcaption');c.textContent=name;g.append(two(f),c);return g}));const was=$('big').hidden;$('big').hidden=false;$('page').inert=true;document.documentElement.style.overflow='hidden';if(was)$('close').focus()}
+function shut(){$('big').hidden=true;$('page').inert=false;document.documentElement.style.overflow='';$('grid').querySelector(`[data-n="${at}"]`).focus({preventScroll:true})}
+$('close').onclick=shut;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('mix').onclick=deal;const step=d=>open(order[(order.indexOf(at)+d+N)%N]);
+addEventListener('keydown',e=>{if($('big').hidden)return;if(e.key==='Escape'){e.preventDefault();shut()}if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+deal();
+// a click on the empty black, or Escape, goes back to where you came from
+addEventListener('click',e=>{if(e.target.closest('button,a,figure,img,video,input,h1,h2,p,.t,#pic>*')||String(getSelection()))return;if(!$('big').hidden)shut();else location.href=document.querySelector('.x').href});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&$('big').hidden)location.href=document.querySelector('.x').href});
 </script>
 </body>
 </html>
