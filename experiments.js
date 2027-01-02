@@ -79,5 +79,6 @@ window.EXPERIMENTS = [
     url: 'tear-wall/',
     thumb: 'tear-wall/thumb.png' },
   // Steve, 2027-01-02: "highest tier exposure"
+  { id: 'woogie-crowd', title: 'Woogie crowd', version: 'v03', isNew: true, url: 'woogiebears/crowd/', thumb: 'woogiebears/crowd/thumb.jpg' },
   { id: 'woogiebears', title: 'Woogiebears', version: 'v02.1', isNew: true, url: 'woogiebears/', thumb: 'woogiebears/thumb.jpg' },
 ];
