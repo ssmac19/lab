@@ -175,6 +175,7 @@ function panel(first) {
   if (t.how.length) { const o = el('ol'); t.how.forEach(h => o.append(el('li', '', h))); words.append(el('h4', '', 'How it works'), o); }
   if (t.under) { const f = el('figure', 'under'), e = media(t.under); shape(e, t.under, r => e.style.aspectRatio = r); f.append(e, el('figcaption', '', t.note)); words.append(f); }
   if (t.gives.length) words.append(el('h4', '', 'Saves as'), el('div', '', t.gives.join(', ')));
+  if (t.thanks) { const [name, href, rest] = t.thanks, a = el('a', '', name), d = el('div', 'thanks', 'Thanks to '); a.href = href; a.target = '_blank'; a.rel = 'noopener'; d.append(a, rest); words.append(el('h4', '', 'Thanks'), d); }
   if (t.more.length) p.append(more(t));
   if (t.docs) { const d = el('section', 'docs'), o = el('ol'), m = more({ name: t.name, more: t.docs.pics }); m.classList.add('little'); t.docs.how.forEach(h => o.append(el('li', '', h))); d.append(el('h4', '', 'How to use it'), o, m); p.append(d); }
   return p;
