@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Woogiebears v02.1</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#b9b394;color:#2b2818;font:600 14px system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0}
+button,select,input{min-width:0;min-height:var(--hit);font:inherit;color:inherit;cursor:pointer;margin:0}
+button,select{flex:auto;border-radius:8px;border:1px solid #777053;background:#d6d0b2;box-shadow:inset 0 2px #eee9d1,0 2px #71694f;padding:3px 6px;font-size:12px}
+button:hover,select:hover{background:#e7e1c4}
+button:active,button[aria-pressed=true]{background:#99451e;color:#fff6da;border-color:#642e14;box-shadow:inset 0 2px 4px #57240699,0 1px #efe6c0;transform:translateY(1px)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:44px;background:transparent;touch-action:none;cursor:pointer;--fill:linear-gradient(90deg,#99451e var(--at,50%),#8d8668 var(--at,50%))}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--fill);box-shadow:inset 0 2px 3px #3d371f88}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-10px;border-radius:50%;background:#99451e;border:3px solid #efe8cb;box-shadow:0 2px 5px #2b281888}
+input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:var(--fill)}
+input[type=range]::-moz-range-thumb{width:27px;height:27px;border-radius:50%;background:#99451e;border:3px solid #efe8cb}
+input::-webkit-inner-spin-button{appearance:none}
+[hidden]{display:none!important}
+:root{--edge:max(8px,env(safe-area-inset-bottom));--base:calc(var(--edge) + 64px);--hit:34px}
+nav,aside,#wake,#hint{position:fixed;background:#b9b394;border:1px solid #605941;border-radius:17px;box-shadow:inset 1px 2px #dfdabf,inset -2px -3px #898264,0 5px 14px #231a103d}
+button,input,label{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button{padding:1px 3px;line-height:1.1}
+:focus-visible{outline:2px solid #38220d;outline-offset:1px}
+nav{bottom:var(--edge);left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(9,1fr);width:min(598px,calc(100% - 8px));padding:4px 3px 6px;gap:1px}
+nav button{height:44px;font-size:clamp(10px,2.6vw,12px);padding:0}
+svg{display:block;width:23px;height:23px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#wake{bottom:var(--edge);right:max(12px,env(safe-area-inset-right));width:46px;height:46px;border-radius:50%}
+#hint{top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);text-align:center;font-size:13px;padding:8px 12px;pointer-events:none}
+aside{width:350px;padding:10px;display:grid;gap:7px;left:max(12px,env(safe-area-inset-left));top:12px}
+aside:is(.Eyes,.Colour,.Light,.Follow){left:auto;right:max(12px,env(safe-area-inset-right))}
+aside:is(.Fuzz,.Groom,.Colour,.Light){top:calc(50% - 32px);transform:translateY(-50%)}
+aside:is(.Follow,.View){top:auto;bottom:var(--base)}
+.row,.grid,#variants,.field{display:grid;gap:5px;grid-auto-flow:column;grid-auto-columns:1fr}
+.grid,#variants{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
+#variants,.Fuzz .grid,.Colour .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#coat button{font-size:17px;font-weight:800;height:41px}
+#lights button{font-size:11px;min-height:34px}
+#lights,#views{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
+#lights{grid-template-columns:repeat(3,minmax(0,1fr))}
+#views button{min-height:42px}
+#turn{width:100%}
+.grid>*{height:39px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.grid b{font:700 12px monospace}
+.grid label{position:relative;border-radius:8px;background:#a59e80;box-shadow:inset 0 2px 3px #554a36}
+.grid i{width:76%;height:40%;border-radius:5px;border:1px solid #49422e}
+input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+label:focus-within{outline:2px solid}
+.field{grid-template-columns:56px 40px minmax(0,1fr) 40px;align-items:center}
+.field button{font-size:21px;touch-action:none;height:39px}
+input[type=number]{width:100%;border-radius:8px;border:1px solid #746949;background:#eee9d1;text-align:center;font-size:16px;user-select:text;-webkit-user-select:text}
+#grad{display:grid;gap:5px;grid-template-columns:repeat(3,1fr)}
+#ramp{position:relative;height:46px;border-radius:10px;border:1px solid #49422e;background:var(--ramp);touch-action:none;cursor:copy;box-shadow:inset 0 2px 3px #0005}
+#ramp button{position:absolute;left:calc(16px + (100% - 32px)*var(--x));top:5px;width:22px;height:34px;min-height:0;margin-left:-11px;padding:0;border-radius:8px;border:3px solid #efe8cb;background:var(--c);box-shadow:0 0 0 1px #2b2818,0 2px 5px #0008;transform:none;touch-action:none;cursor:grab}
+#ramp button.on{border-color:#99451e;box-shadow:0 0 0 2px #fff6da,0 2px 5px #0008;z-index:1}
+#ramp button.off{opacity:.25}
+#stop{display:grid;gap:5px;grid-template-columns:1fr 64px 1fr;align-items:center}
+#stop label{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;height:36px;font-size:12px;border-radius:8px;background:#a59e80;box-shadow:inset 0 2px 3px #554a36}
+#stop i{width:38px;height:20px;border-radius:5px;border:1px solid #49422e}
+button:disabled{opacity:.4}
+output{text-align:center;font:12px monospace}
+@media(max-width:760px) and (orientation:portrait){
+ body aside[class]{top:auto;left:50%;right:auto;bottom:var(--base);transform:translateX(-50%);width:min(410px,calc(100% - 12px))}
+}
+@media(max-height:830px){
+ aside{padding:6px 7px 8px;gap:4px;--hit:30px}
+ .grid{gap:3px 4px}
+ .grid>*{height:clamp(29px,4.6dvh,34px)}
+ .grid b{font-size:11px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ body aside[class]{top:calc((100% - var(--base))/2);bottom:auto;transform:translateY(-50%);width:min(330px,45vw)}
+}
+@media(pointer:coarse) and (min-height:780px){
+ aside{--hit:40px;gap:7px;padding:10px}
+ .grid{gap:5px}.grid>*{height:42px}#lights button{min-height:40px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ body aside.View[class]{width:min(500px,66vw)}
+ #views{grid-template-columns:repeat(8,minmax(0,1fr))}#views button{min-height:38px}
+}
+@media(prefers-reduced-motion:no-preference){
+ aside,nav,#wake{transition:opacity .2s,translate .2s,visibility .2s}
+ .away{translate:0 5px}
+}
+.away{opacity:0;visibility:hidden;pointer-events:none}
+</style>
+<div id="stage"></div>
+<nav aria-label="Controls"></nav>
+<button id="wake" aria-label="Show controls" class="away"></button>
+<aside class="away">
+<div class="row" id="coat"></div>
+<div id="variants"></div>
+<div id="grad"></div><div id="ramp"></div><div id="stop"></div>
+<div class="row" id="lights"></div>
+<div class="row" id="backs" aria-label="Backdrop"></div>
+<input type="range" id="turn" min="-180" max="180" step="1" value="0" aria-label="Turn the place" title="Turn the place around him" hidden>
+<div class="row" id="looks"></div>
+<div class="row" id="feels"></div>
+<div class="row" id="poses" aria-label="Pose"></div>
+<div class="row" id="views" aria-label="Framing"></div>
+<div class="row" id="quality" aria-label="Quality"></div>
+<div class="row" id="actions"><button id="save">Save picture</button><button id="reset">Start over</button></div>
+<div class="row" id="tune"><button>Fine tune the camera</button></div>
+<output id="stats"></output>
+<div class="grid"></div>
+<div class="field"></div>
+</aside>
+<div id="hint" hidden></div>
+<script type="module" src="./woogie_panel.js"></script>
+</html>

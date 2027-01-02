@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 94,
+"mb": 100,
 "files": [
 "./",
 "bevelhell/",
@@ -194,6 +194,13 @@ window.OFFLINE = {
 "gallery/media/tw-lime.mp4",
 "gallery/media/tw-night.jpg",
 "gallery/media/tw-night.mp4",
+"gallery/media/woogie-big.jpg",
+"gallery/media/woogie-big.mp4",
+"gallery/media/woogie-crawl.webp",
+"gallery/media/woogie-macro.webp",
+"gallery/media/woogie-tile.jpg",
+"gallery/media/woogie-tile.mp4",
+"gallery/media/woogie-ui.webp",
 "gallery/site.css",
 "gearguys-swap/",
 "gearguys-swap/studio-tex.js",
@@ -332,7 +339,19 @@ window.OFFLINE = {
 "tooth-booth/",
 "tooth-booth/share-v02.jpg",
 "tooth-booth/thumb-v02.mp4",
-"tooth-booth/thumb.jpg"
+"tooth-booth/thumb.jpg",
+"woogiebears/",
+"woogiebears/env/misty_pines_1k.hdr",
+"woogiebears/look/variations.js",
+"woogiebears/thumb.jpg",
+"woogiebears/vendor/three.module.min.js",
+"woogiebears/woogie_env.js",
+"woogiebears/woogie_eyes.js",
+"woogiebears/woogie_fur.js",
+"woogiebears/woogie_panel.js",
+"woogiebears/woogie_presets.js",
+"woogiebears/woogie_rig.js",
+"woogiebears/woogie_stage.js"
 ],
 "cdn": [
 "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/+esm",
