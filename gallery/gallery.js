@@ -172,6 +172,7 @@ function panel(first) {
   if (t.big || t.thumb) { const e = media(t.big || t.thumb, t.own); if (!first.set) { top.classList.add('fit'); shape(e, t.big || t.thumb, r => top.style.setProperty('--r', r)); } show.append(e); } else show.append(el('p', 'none', 'No picture yet'));
   const h3 = el('h3', '', t.mode ? first.group : t.name); if (version(t)) h3.append(' ', el('small', '', version(t)));
   words.append(h3, el('p', 'blurb', t.mode ? first.say : t.say));
+  if (t.kin) { const k = el('p', 'kin'); t.kin.split(/\[(.+?)\]\((.+?)\)/).forEach((s, i, all) => { if (i % 3 === 0) k.append(s); else if (i % 3 === 1) { const a = el('a', '', s), h = all[i + 1]; a.href = h; if (/^#about-/.test(h)) a.onclick = e => { e.preventDefault(); api.show(h.slice(7)); history.replaceState(null, '', h); }; else if (/^http/.test(h)) { a.target = '_blank'; a.rel = 'noopener'; } k.append(a); } }); words.append(k); }      // what it came from, or what it became
   if (all.length > 1) {      // a family: a picture of each one, before anything else, so none is missed
     const s = el('div', 'fam'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', first.group); s.style.setProperty('--n', all.length);
     for (const k of all) { const b = btn(null, () => { pick = k; history.replaceState(null, '', '#about-' + k.id); p.querySelectorAll('video').forEach(v => watch.unobserve(v)); const q = panel(first); p.replaceWith(q); q.querySelector('.fam [aria-pressed=true]').focus({ preventScroll: true }); }); b.append(media(k.thumb, k.own), el('span', '', k.mode || k.name)); b.setAttribute('aria-pressed', k === t); s.append(b); }
@@ -203,7 +204,7 @@ function reveal() { const e = page.querySelector('.tool[aria-expanded=true]'); i
 addEventListener('keydown', e => { if (e.key === 'Escape' && open && on) { const id = open.id; go(null); page.querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true }); } });
 let last = 0, on = false, at = 0;
 addEventListener('resize', () => { if (on && innerWidth !== last && !page.querySelector('.show iframe')) { last = innerWidth; draw(); } });
-return {
+const api = {
   full: Full,
   name: id => by[id]?.name,
   // id = the panel to open, '' = just the wall
@@ -211,4 +212,5 @@ return {
   // a tool is on screen: stop the clips and anything playing in the panel. Called before the page is hidden, so the place is kept.
   hide() { Full.off(); if (!on) return; on = false; at = scrollY; watch.disconnect(); page.replaceChildren(); }
 };
+return api;
 })();
