@@ -6,41 +6,49 @@
 <title>DOH PAQ</title>
 <style>html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #050705; }
 .dp-studio{--ink:#e9ede8;--st-btn:#ffffff17;--st-field:#141813;--st-line:#ffffff26;--hot:#c93f63;--st-slide:#ff86a5;color:#e9ede8;font:14px/1.35 system-ui,sans-serif}
-.dp-studio .st{color:inherit}</style>
+.dp-studio .st{color:inherit}
+@font-face{font-family:Nunito;src:url(../gallery/Nunito.ttf);font-weight:200 1000}
+/* Studio's panel in the same flat toon style as the dough controls (v03) */
+.dp-studio{--dough:#00c400;--on:#050705;--shine:#f3fff0;--off:#20261f;--st-btn:var(--off);--st-field:var(--off);--st-line:transparent;--st-slide:var(--dough);font:800 14px/1.3 Nunito,"Arial Rounded MT Bold",system-ui,sans-serif}
+.dp-studio .st button{border-radius:14px;font-weight:900;min-height:38px}
+.dp-studio .st button.hot{background:var(--dough);color:var(--on)}
+.dp-studio .st button:active{transform:scale(.94)}
+.dp-studio .st summary{font-weight:900;font-size:17px;color:var(--dough)}
+.dp-studio .st :is(select,input[type=text],input[type=number]){border:0;border-radius:11px;font-weight:800}
+.dp-studio .st input[type=color]{appearance:none;height:28px;border-radius:11px;overflow:hidden}.dp-studio input[type=color]::-webkit-color-swatch-wrapper{padding:0}.dp-studio input[type=color]::-webkit-color-swatch{border:0;border-radius:11px}
+.dp-studio input[type=range]{appearance:none;height:26px;background:none;margin:0;cursor:pointer}
+.dp-studio input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:9px;background:#343c33}.dp-studio input[type=range]::-moz-range-track{height:12px;border-radius:9px;background:#343c33}
+.dp-studio input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-5px;border:0;border-radius:50%;background:radial-gradient(circle at 33% 30%,var(--shine) 0 3px,transparent 3.6px) var(--dough)}.dp-studio input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:var(--dough)}
+.dp-studio :focus-visible{outline:3px solid #fff;outline-offset:2px}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script src="studio-tex.js"></script><script>/* RaZuM extras stay off public pages (licence not checked) */ if (location.protocol === "file:") document.write('<script src="studio-razum.js"><\/script>')</script><script src="studio.js"></script>
 </head>
 <body>
 <!-- doughpack v16 with the drawing handed to Studio (see the module script at the end). Keep studio.js and studio-tex.js beside this file. -->
-<div class="doughpack" data-title='DOH PAQ' data-version='studio v02' data-controls="on" data-config='{}'>
+<div class="doughpack" data-title='DOH PAQ' data-version='v03' data-controls="on" data-config='{}'>
 <style>
   /* The look. Change these here; anything you delete falls back to its default. */
   .doughpack {
     --dp-height: 100dvh;             /* how tall the embed is */
     /* text */
-    --dp-font: system-ui, sans-serif;
-    --dp-size: 14px;
+    --dp-font: Nunito, "Arial Rounded MT Bold", system-ui, sans-serif;
+    --dp-size: 15px;
     --dp-text: #e9ede8;
     --dp-dim: #98a097;               /* version, notes */
     --dp-title-font: Nunito, "Arial Rounded MT Bold", "Arial Black", system-ui, sans-serif;
-    --dp-title-size: 26px;
-    --dp-title: #00c400;
+    --dp-title-size: 40px;
     --dp-version-size: 12px;
     /* panel */
     --dp-panel: #050705;
-    --dp-panel-width: 264px;
-    --dp-line: #2c322b;
-    --dp-field: #141813;             /* the word box */
+    --dp-panel-width: 288px;
+    --dp-line: transparent;
+    --dp-field: #20261f;             /* the word box */
     /* buttons */
-    --dp-button: transparent;
-    --dp-button-text: #e9ede8;
+    --dp-button: #20261f;
     --dp-button-line: #4a5248;
-    --dp-button-hover: #e9ede8;
-    --dp-button-on: #e9ede8;         /* the picked one */
-    --dp-button-on-text: #050705;
-    --dp-button-weight: 400;
-    --dp-button-height: 36px;
-    --dp-radius: 7px;
+    --dp-button-weight: 900;
+    --dp-button-height: 46px;
+    --dp-radius: 17px;
     /* sliders and ticks: add --dp-accent to stop them following the dough colour */
   }
 </style>
@@ -73,17 +81,42 @@
   input[type=color] { width: 52px; height: 30px; padding: 0; border: 1px solid var(--edge); border-radius: 6px; background: none; }
   input[type=text] { font: inherit; font-size: 16px; width: 100%; height: 40px; padding: 0 10px; color: var(--text); background: var(--dp-field, #141813); border: 1px solid var(--edge); border-radius: var(--dp-radius, 7px); }
   .note, #artNote { color: var(--dim); font-size: 13px; margin-top: 7px; }
-  #menu { position: absolute; right: 12px; bottom: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2; min-height: 44px; padding: 0 16px; background: var(--ink); }
+  #menu { position: absolute !important; right: 12px; bottom: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 2; min-height: 44px; padding: 0 16px; background: var(--ink); }
   #panel { margin-bottom: 68px; }
   label.row input[type=number] { font: inherit; font-size: 16px; width: 64px; height: 28px; padding: 0 4px; text-align: right; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 5px; appearance: textfield; -moz-appearance: textfield; }
   label.row input[type=number]:hover { border-color: var(--edge); }
   label.row input[type=number]::-webkit-inner-spin-button { display: none; }
+  /* flat toon (v03): the controls are made of the same dough, one flat colour and one shine line */
+  #app { font-weight: 800; }
+  #panel { scrollbar-width: thin; scrollbar-color: #343c33 transparent; }
+  #looks button, #modes button { padding: 0 2px 0 6px; }
+  button { position: relative; border: 0; color: var(--dough); transition: transform .09s; }
+  button:hover { background: #2e362d; }
+  button:active { transform: scale(.94, .9); }
+  button[aria-pressed=true], #shuffle, #svg, #png, #pick, #menu { background: var(--dough); color: var(--on); }
+  button[aria-pressed=true]::before, #shuffle::before, #svg::before, #png::before, #pick::before, #menu::before { content: ""; position: absolute; left: 5px; top: 5px; width: 12px; height: 11px; border: solid transparent; border-width: 3px 0 0 3px; border-top-color: var(--shine); border-left-color: var(--shine); border-radius: 12px 0 0 0; pointer-events: none; }
+  label.row input[type=range] { appearance: none; height: 28px; background: none; cursor: pointer; }
+  label.row input[type=range]::-webkit-slider-runnable-track { height: 14px; border-radius: 9px; background: linear-gradient(90deg, var(--dough) calc(13px + (100% - 26px) * var(--p, 0)), #343c33 0); }
+  label.row input[type=range]::-moz-range-track { height: 14px; border-radius: 9px; background: #343c33; }
+  label.row input[type=range]::-moz-range-progress { height: 14px; border-radius: 9px; background: var(--dough); }
+  label.row input[type=range]::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -6px; border: 3px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 34% 31%, var(--shine) 0 3px, transparent 3.6px) var(--dough); }
+  label.row input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 3px solid var(--ink); border-radius: 50%; background: var(--dough); }
+  label.row input[type=number] { border: 0; border-radius: 10px; font-weight: 900; color: var(--dough); }
+  input[type=text] { border: 0; height: 48px; padding: 0 14px; border-radius: 17px; font-weight: 800; }
+  input[type=checkbox] { appearance: none; width: 50px; height: 28px; border-radius: 16px; background: #343c33; cursor: pointer; position: relative; }
+  input[type=checkbox]::after { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: #98a097; transition: left .12s; }
+  input[type=checkbox]:checked { background: var(--dough); }
+  input[type=checkbox]:checked::after { left: 26px; background: var(--on); }
+  input[type=color] { appearance: none; width: 50px; height: 34px; border: 0; border-radius: 13px; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 3px #343c33; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color]::-webkit-color-swatch { border: 0; } input[type=color]::-moz-color-swatch { border: 0; }
+  :focus-visible { outline: 3px solid #fff; }
+  @media (prefers-reduced-motion: reduce) { button, input::after { transition: none !important; } }
   [hidden] { display: none !important; }
   .quiet.bare #menu { min-height: 28px; width: 28px; padding: 0; border-radius: 50%; font-size: 0; opacity: .3; }      /* controls="off": a faint dot brings them back */
   .quiet.bare #menu:hover, .quiet.bare #menu:focus-visible { opacity: 1; }
   #panel.studio > :not(#tabs):not(#looks):not(slot), #panel:not(.studio) > slot { display: none !important; }
   #copyOn, #copyOff, #note { display: none !important; }
-  #app:not(.toon) :is(label:has(#hi), label:has(#color), #bgRow, label:has(#clear)) { display: none !important; }      /* in 3D, Studio does colour */
+  #app:not(.toon) :is(label:has(#hi), label:has(#color), #shineRow, #bgRow, label:has(#clear)) { display: none !important; }      /* in 3D, Studio does colour */
   .toon #tabs { display: none !important; }
   #app.narrow { flex-direction: column; }
   .narrow:not(.bare) #stage { flex: none; height: 58%; }
@@ -93,7 +126,7 @@
 <div id="stage"><canvas id="c" aria-label="Soft shapes packed in a frame. Drag to push them around."></canvas></div>
 <button id="menu" aria-controls="panel" aria-expanded="true">Close</button>
 <div id="panel">
-  <div class="pair" id="looks"><button data-look="3d">3D</button><button data-look="toon">Classic toon</button></div>
+  <div class="pair" id="looks"><button data-look="white">White</button><button data-look="green">Green</button><button data-look="3d">3D</button></div>
   <div class="pair" id="tabs"><button data-tab="dough">Dough</button><button data-tab="studio">Studio</button></div>
   <slot name="studio"></slot>
   <header><h2 id="title"></h2><p id="version"></p></header>
@@ -120,7 +153,8 @@
   <label class="inline">Pusher ball <input type="checkbox" id="pusher"></label>
   <label class="row" id="ballRow">Ball size <input type="number" inputmode="decimal"><input type="range" id="ball" min="25" max="140"></label>
   <label class="inline">Highlights <input type="checkbox" id="hi"></label>
-  <label class="inline">Colour <input type="color" id="color"></label>
+  <label class="inline">Dough <input type="color" id="color"></label>
+  <label class="inline" id="shineRow">Shine <input type="color" id="shine"></label>
   <label class="inline" id="bgRow">Background <input type="color" id="bg"></label>
   <label class="inline">Transparent background <input type="checkbox" id="clear"></label>
   <div class="pair" id="frames">
@@ -157,10 +191,11 @@ root.append(host.querySelector('template').content.cloneNode(true));
 
 const $ = id => root.getElementById(id), app = $('app');
 const S = { mode: 'letters', text: 'DOH PAQ', words: 'DOH PAQ, PUD TUG, BLUM QIN, PUD TUGGER', swell: 95, soft: 100, count: 13, repeat: 1,
-            seam: 4, memory: 25, form: 50, bg: '#050705', clear: false, idle: 60, pusher: false, ball: 70, hi: true, color: '#00c400', frame: 'wide', paused: false, seed: 7 };
+            seam: 4, memory: 25, form: 50, bg: '#050705', clear: false, idle: 60, pusher: false, ball: 70, hi: true, color: '#ffffff', shine: '#000000', frame: 'wide', paused: false, seed: 7 };
 const START = { ...S };
 try { Object.assign(S, JSON.parse(host.dataset.config || '{}')); } catch (e) { console.warn('doughpack: data-config is not valid JSON, using the defaults', e); }
-const WHITE = '#f3fff0';
+const lum = c => { const v = parseInt(c.slice(1), 16); return ((v >> 16) * .299 + (v >> 8 & 255) * .587 + (v & 255) * .114) / 255; };
+const ballInk = () => Math.abs(lum(S.shine) - lum(S.bg)) > .25 ? S.shine : lum(S.bg) < .5 ? '#ff4b33' : '#111111';
 const NARROW = () => host.clientWidth <= 720;
 if (NARROW() && host.clientHeight > host.clientWidth && S.frame === 'wide') S.frame = 'tall';      // a wide frame is tiny on a phone
 const LITE = NARROW() || matchMedia('(pointer: coarse)').matches;       // phones and tablets: fewer outline points
@@ -1045,12 +1080,12 @@ function paint(g) {
   for (const s of cr) { g.beginPath(); poly(g, s.dark); g.fill(); }
   g.globalCompositeOperation = 'source-over';
   if (S.hi) {
-    g.fillStyle = WHITE; g.beginPath();
+    g.fillStyle = S.shine; g.beginPath();
     for (const b of bodies) for (const r of b.rings) for (const P of highlightsOf(r, Math.sqrt(b.area))) poly(g, P);
     for (const s of cr) if (s.light) poly(g, s.light);
     g.fill();
   }
-  if (ball.r) { g.fillStyle = WHITE; g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill(); }
+  if (ball.r) { g.fillStyle = ballInk(); g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill(); }
 }
 function draw() {
   if (host.paint3d) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); normals(); host.paint3d({ bodies, outline, W, H, view, ball }); return; }
@@ -1132,7 +1167,7 @@ ${S.clear ? (dark.length ? `<mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0
 <g id="shapes"${S.clear && dark.length ? ' mask="url(#cut)"' : ''} fill="${S.color}" fill-rule="evenodd">
 ${shapes.join('\n')}
 </g>
-${dark.length && !S.clear ? `<g id="creases" fill="${S.bg}">\n${dark.join('\n')}\n</g>\n` : ''}${S.hi ? `<g id="highlights" fill="${WHITE}">\n${light.join('\n')}\n</g>\n` : ''}${ball.r ? `<circle id="pusher" cx="${ball.x.toFixed(1)}" cy="${ball.y.toFixed(1)}" r="${ball.r.toFixed(1)}" fill="${WHITE}"/>\n` : ''}</svg>`;
+${dark.length && !S.clear ? `<g id="creases" fill="${S.bg}">\n${dark.join('\n')}\n</g>\n` : ''}${S.hi ? `<g id="highlights" fill="${S.shine}">\n${light.join('\n')}\n</g>\n` : ''}${ball.r ? `<circle id="pusher" cx="${ball.x.toFixed(1)}" cy="${ball.y.toFixed(1)}" r="${ball.r.toFixed(1)}" fill="${ballInk()}"/>\n` : ''}</svg>`;
 }
 const slug = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 function save(blob, ext) {
@@ -1147,10 +1182,14 @@ $('png').onclick = () => { if (good && crossed()) guard(); const c = document.cr
 const TITLE = host.dataset.title || 'DOH PAQ', VERSION = host.dataset.version || '';
 $('title').textContent = TITLE; $('version').textContent = VERSION; $('version').hidden = !VERSION;
 const list = () => S.words.split(',').map(w => w.trim().slice(0, 28)).filter(Boolean);
+const fillBars = () => root.querySelectorAll('input[type=range]').forEach(e => e.style.setProperty('--p', (e.value - e.min) / (e.max - e.min)));
+root.addEventListener('input', fillBars);
 function sync() {
   for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball']) { const e = $(id); e.value = S[id]; const q = e.parentElement.querySelector('[type=number]'); if (q !== root.activeElement || !q.value) q.value = S[id]; }
-  $('pusher').checked = S.pusher; $('ballRow').hidden = !S.pusher; $('hi').checked = S.hi; $('color').value = S.color; $('bg').value = S.bg; $('clear').checked = S.clear; $('bgRow').hidden = S.clear; $('stage').classList.toggle('clear', S.clear); if ($('text').value !== S.words) $('text').value = S.words; $('word').hidden = S.mode !== 'letters'; $('word').disabled = list().length < 2;
-  app.style.setProperty('--dough', S.color);
+  $('pusher').checked = S.pusher; $('ballRow').hidden = !S.pusher; $('hi').checked = S.hi; $('color').value = S.color; $('shine').value = S.shine; $('shineRow').hidden = !S.hi; $('bg').value = S.bg; $('clear').checked = S.clear; $('bgRow').hidden = S.clear; $('stage').classList.toggle('clear', S.clear); if ($('text').value !== S.words) $('text').value = S.words; $('word').hidden = S.mode !== 'letters'; $('word').disabled = list().length < 2;
+  const ui = lum(S.color) < .22 ? '#ffffff' : S.color, flip = ui !== S.color;      // a dark dough would be lost on the dark panel: then the controls are white
+  for (const e of [app, host]) { e.style.setProperty('--dough', ui); e.style.setProperty('--shine', flip || Math.abs(lum(S.shine) - lum(ui)) < .12 ? '#050705' : S.shine); e.style.setProperty('--on', lum(ui) > .3 ? '#050705' : '#ffffff'); }
+  fillBars();
   for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === S.mode);
   for (const b of $('frames').children) b.setAttribute('aria-pressed', b.dataset.frame === S.frame);
   $('artRow').hidden = S.mode !== 'art'; root.querySelector('[data-frame=fit]').hidden = S.mode !== 'art';
@@ -1161,7 +1200,8 @@ function sync() {
 const REMAKE = new Set(['count', 'repeat']);
 for (const id of ['swell', 'soft', 'count', 'repeat', 'seam', 'memory', 'form', 'idle', 'ball']) $(id).oninput = e => { S[id] = +e.target.value; sync(); REMAKE.has(id) ? remake() : wake(); };
 $('pusher').onchange = e => { S.pusher = e.target.checked; sync(); wake(); };
-$('hi').onchange = e => { S.hi = e.target.checked; wake(); };
+$('hi').onchange = e => { S.hi = e.target.checked; sync(); wake(); };
+$('shine').oninput = e => { S.shine = e.target.value; sync(); wake(); };
 $('color').oninput = e => { S.color = e.target.value; sync(); wake(); };
 $('bg').oninput = e => { S.bg = e.target.value; dirty = true; };
 $('clear').onchange = e => { S.clear = e.target.checked; sync(); dirty = true; };
@@ -1362,16 +1402,17 @@ for (const b of tabs.children) b.onclick = () => show(b.dataset.tab === 'studio'
 const pngFlat = root.getElementById('png').onclick;
 root.getElementById('png').onclick = () => { if (toon) return pngFlat(); const w = sw, h = sh, pr = renderer.getPixelRatio(), k = Math.min(4, 3200 / Math.max(w, h)); renderer.setPixelRatio(k); renderer.setSize(w, h, false); renderer.render(scene, cam); gl.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'doh-paq.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); need = 3; };
 window.__dohpaq = { studio, scene, cam, renderer, groups, puff, get last() { return last; } };
-// ---------------- look: 3D | Classic toon (the original flat drawing, which the dough script above still knows how to do) ----------------
+// ---------------- look: White (white dough, black shine lines, opens first: Steve, 2027-01-02) | Green (the classic flat one) | 3D ----------------
 const looks = root.getElementById('looks'), app = root.getElementById('app'), svgB = root.getElementById('svg');
-function setLook(t) {
-  toon = t; host.paint3d = t ? null : paint3d; host.unproject = t ? null : unproject3d; gl.style.display = t ? 'none' : ''; app.classList.toggle('toon', t); if (t) show(false);
-  svgB.textContent = t ? 'Save SVG' : 'Save flat SVG'; for (const b of looks.children) b.setAttribute('aria-pressed', (b.dataset.look === 'toon') === t);
+const LOOKS = { white: { color: '#ffffff', shine: '#000000', bg: '#050705' }, green: { color: '#00c400', shine: '#f3fff0', bg: '#050705' } };
+function setLook(k, paint = true) {
+  const t = k !== '3d'; toon = t; host.paint3d = t ? null : paint3d; host.unproject = t ? null : unproject3d; gl.style.display = t ? 'none' : ''; app.classList.toggle('toon', t); show(!t);
+  if (paint && LOOKS[k]) Object.assign(D.S, LOOKS[k], { hi: true }); svgB.textContent = t ? 'Save SVG' : 'Save flat SVG'; for (const b of looks.children) b.setAttribute('aria-pressed', b.dataset.look === k);
   need = 3; D.sync(); D.draw();
 }
-for (const b of looks.children) b.onclick = () => { const t = b.dataset.look === 'toon'; if (t === toon) return; setLook(t); if (!t) show(true); };
+for (const b of looks.children) b.onclick = () => setLook(b.dataset.look);
 
-setLook(false);
+setLook('white', false);
 </script>
 </body>
 </html>

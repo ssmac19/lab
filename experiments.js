@@ -57,7 +57,7 @@ window.EXPERIMENTS = [
   { id: 'studio', title: 'Studio', version: 'v02.1', isNew: true,
     url: 'studio/',
     thumb: 'studio/thumb.jpg' },
-  { id: 'dohpaq', title: 'DOH PAQ', version: 'v02.1', isNew: true,
+  { id: 'dohpaq', title: 'DOH PAQ', version: 'v03', isNew: true,
     url: 'dohpaq/',
     thumb: 'dohpaq/thumb.jpg' },
   { id: 'gearguys-swap', title: 'Gear Guys Swap', version: 'v02', isNew: true,
