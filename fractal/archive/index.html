@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fractal gallery v02</title>
+<!-- Gallery = favourites, Archive = everything, Slots = which fractal goes where (app, Werk, thumb, Web Experiments). Filling a slot publishes nothing. Engine: fractal_kit_v01.js, list: archive_v01.js.
+     On the public site visitors see only the pictures: no comments, slots or editing (MINE). ?visitor shows that view here. -->
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#fff;font:14px/1.35 system-ui,sans-serif}
+body{display:grid;grid-template:auto auto 1fr / 1fr 372px;height:100dvh;overflow:hidden}
+button,.file{background:#000;color:#fff;border:1px solid #444;border-radius:5px;padding:0 12px;height:38px;line-height:36px;font:inherit;cursor:pointer;white-space:nowrap;flex:none}button{line-height:1}
+button.on{background:#fff;color:#000}button:hover,.file:hover{border-color:#fff}button:disabled{opacity:.4}:focus-visible{outline:2px solid #6fd6ff;outline-offset:1px}
+header{grid-column:1/3;display:flex;gap:6px;padding:8px;overflow-x:auto;scrollbar-width:none}header i{flex:1}#toSlots{display:none}header a{color:#fff;line-height:38px;padding:0 8px;flex:none}
+#bar{grid-column:1/3;display:none;gap:6px;align-items:center;padding:8px;background:#6fd6ff;color:#000}#bar.on{display:flex}#bar span{flex:1;min-width:0}
+main,aside{overflow:auto;padding:0 8px 24px;min-height:0;scrollbar-color:#444 #000}aside{border-left:1px solid #222}
+#tags{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}#tags button{height:32px;padding:0 10px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 8px}
+.t{position:relative;cursor:pointer;aspect-ratio:1;border-radius:5px;background:#000;overflow:hidden;border:1px solid transparent;padding:0;height:auto;width:100%;display:block}.t:hover{border-color:#444}.t canvas,.t img{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}
+.card{display:flex;flex-direction:column;gap:4px;min-width:0}.card .n{display:flex;gap:6px;align-items:baseline}.card .n span{flex:1;min-width:0}.card .n button{height:28px;width:32px;padding:0;border-color:transparent;font-size:17px}.card .n button.on{background:none;color:#3dff8a}.card textarea,#nn{width:100%;background:#000;color:#fff;border:1px solid #444;border-radius:5px;padding:6px 8px;font:16px/1.3 system-ui;resize:vertical;min-height:58px}.card textarea:focus,#nn:focus{border-color:#fff}
+.from{color:#aaa;text-underline-offset:3px}a.from:hover{color:#fff}#grid h2{grid-column:1/-1;padding:18px 0 4px;font-size:17px}#grid h2 span{color:#aaa;font-weight:400;margin-left:8px}body.visitor .mine{display:none!important}body.visitor{grid-template-columns:1fr}body.visitor header,body.visitor #bar{grid-column:1}body.visitor aside{display:none}
+.t b{position:absolute;left:6px;top:4px;font-weight:400;color:#3dff8a}#none{color:#aaa;padding:30px 0}
+h2{font-size:15px;font-weight:600;margin:0;flex:1}.gh{display:flex;align-items:center;gap:6px;padding:12px 0 6px}.gh button{width:32px;height:32px;padding:0}.gh span{color:#aaa}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.row .t{border:1px dashed #555;color:#888}.row .t.full{border:1px solid #222}.row .t.pick,.t.over{border:2px solid #6fd6ff}.row .t u{position:absolute;inset:0;display:grid;place-items:center;text-decoration:none}
+main.over{outline:2px solid #6fd6ff;outline-offset:-3px}
+#big{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:5}#big.on{display:flex}#pic{flex:1;min-height:0;position:relative}#pic canvas,#pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.f{display:flex;gap:6px;padding:0 8px 8px;align-items:center;overflow-x:auto;scrollbar-width:none;flex:none}#bt{flex-wrap:wrap}#nt{width:130px;height:32px;background:#000;color:#fff;border:1px solid #444;border-radius:5px;padding:0 8px;font:16px system-ui}#bt button{height:32px;padding:0 10px}#bn{color:#aaa;margin-left:auto;white-space:nowrap;padding-left:8px}
+#say{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:#fff;color:#000;padding:8px 14px;border-radius:5px;z-index:9;display:none;max-width:90vw}
+@media(max-width:820px){body{grid-template-columns:1fr}header,#bar{grid-column:1}#toSlots{display:block}aside{display:none;border:0}body.slots aside{display:block}body.slots main{display:none}#grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+</style></head><body>
+<header><button id="fav">Gallery</button><button id="all">Archive</button><button id="toSlots" class="mine">Slots</button><i></i><button id="notes" class="mine">Copy all comments</button><button id="undo" class="mine">Undo</button><button id="paste" class="mine">Paste</button><button id="load" class="mine">Load</button><button id="save" class="mine">Save</button><button id="list" class="mine">Copy slot list</button><a href="genres_v04.html" class="mine">Genre sheets</a><a href="../../#about-fractal" id="app" hidden>Web Experiments</a><input type="file" id="file" multiple hidden accept=".html,.json,.svg,.png,.jpg,.jpeg,.webp"></header>
+<div id="bar"><span id="bm"></span><button id="bo">Open</button><button id="bc">Clear</button><button id="bx">Done</button></div>
+<main id="main"><div id="tags"></div><div id="grid"></div><div id="none"></div></main>
+<aside id="side"></aside>
+<div id="big"><div id="pic"></div><div class="f mine"><textarea id="nn" placeholder="Comment" aria-label="Comment"></textarea></div><div class="f mine" id="bt"></div><div class="f"><button id="close">Close</button><button id="prev" aria-label="Previous">‹</button><button id="next" aria-label="Next">›</button><button id="bf" class="mine">In gallery</button><button id="bl">Copy link</button><button id="bs">SVG</button><button id="be" class="mine">Settings</button><button id="br" class="mine">Remove</button><a class="from" id="bo2"></a><span id="bn"></span></div></div>
+<div id="say" role="status"></div>
+<script src="fractal_kit_v01.js"></script>
+<script src="archive_v01.js"></script>
+<script>
+"use strict";
+const $ = i => document.getElementById(i), el = (t, p, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
+const MINE = !/(^|\.)(smacadams\.com|pages\.dev)$/.test(location.hostname) && !new URLSearchParams(location.search).has("visitor"); document.body.classList.toggle("visitor", !MINE); $("app").hidden = MINE;
+// where each one comes from, oldest first; the archive shows them newest first under these headings
+const SOURCES = { orange: ["Orange paper nine, from Houdini", "nineup_v02.html"], saved: ["Drawings saved 23 December", ""], app: ["App's first nine", "app"], number: ["Numbered, from the app", "app"], genres2: ["Genre sheets, second round", "genre"], genres3: ["Genre sheets, third round", "genre"], added: ["Added by hand", "genre"] };
+const KNOWN = new Map(ARCHIVE.map(a => [a.code, a])), fromOf = c => (KNOWN.get(c) || {}).from || "added";
+function home(code) {                              // the page that opens this very fractal, or "" when there is none to open
+  const f = fromOf(code), p = S.pics[code] ? null : K.parse(code), to = SOURCES[f][1]; if (!p) return "";
+  if (p.g === "sheet") { const t = (P, D) => ({ P, gro: { mode: ["branch", "sprout", "reach"][D], rate: 1 } }), tiles = K.firstNine.map(c => { const q = K.parse(c); return t(q.P, q.D); }); tiles[0] = t({ ...p.P, ...(p.ed.width ? { width: p.ed.width } : {}) }, p.D); return (MINE ? "index_v13.html" : "../") + "#" + btoa(JSON.stringify({ v: 12, sel: 0, one: true, playing: true, tiles })); }
+  if (!MINE) return ""; if (to !== "genre") return to; const P = K.GENRES[p.g]; if (!P.old) return "genres_v04.html?one=" + encodeURIComponent(code);
+  const g = { deco2: 0, alien2: 4 }[p.g], k = P.pick.indexOf(p.n); return g === undefined || k < 0 ? "" : `genres_v02.html#${g}.${P.pick.join("-")}.${p.D * 3 + k + 1}`;
+}
+const fromLink = c => { const h = home(c), t = SOURCES[fromOf(c)][0]; return el(h ? "a" : "span", { className: "from", textContent: t, ...(h ? { href: h, title: "Open it there" } : {}) }); };
+const PLACES = [["app", "App opens on", 9], ["werk", "Werk page", 4], ["thumb", "Thumb", 1], ["web", "Web Experiments", 6]];
+// ---- what is saved: items (code or picture, own tags, favourite) and slots ----
+function first() {
+  const items = [], add = (code, fav, ...tags) => items.push({ code, fav: !!fav, tags });
+  add("cath.4.1", 1, "moversngroovers"); add("cath.15.0", 1); add("cath.15.1", 1); add("cath.15.2", 1); add("alien2.12.2", 1, "black metal");
+  for (const a of ARCHIVE) if (!items.some(i => i.code === a.code)) items.push({ code: a.code, fav: false, tags: [] });
+  return { v: 1, items, slots: Object.fromEntries(PLACES.map(([k, , n]) => [k, k === "app" ? K.firstNine.slice() : Array(n).fill(null)])), pics: {}, gone: [] };
+}
+const KEY = "fractal-gallery-v02", OLD = "fractal-gallery-v01", INBOX = "fractal-gallery-inbox";
+function clean(s) {                                // anything loaded from a file or an older save goes through here
+  if (!s || !Array.isArray(s.items) || typeof s.slots !== "object" || !s.slots) return null; const pics = {}, str = v => typeof v === "string";
+  for (const [k, p] of Object.entries(s.pics || {})) if (/^pic\.\w+$/.test(k) && p && str(p.src) && /^data:image\/(svg\+xml|png|jpeg|webp);base64,/.test(p.src)) pics[k] = { src: p.src, name: String(p.name || "Picture").slice(0, 80) };
+  const ok = c => str(c) && (pics[c] || K.parse(c)), seen = new Set();
+  return { v: 1, pics, items: s.items.filter(i => i && ok(i.code) && !seen.has(i.code) && seen.add(i.code)).map(i => ({ code: i.code, fav: !!i.fav, tags: (Array.isArray(i.tags) ? i.tags : []).filter(str).map(t => t.slice(0, 40)), ...(str(i.note) && i.note ? { note: i.note.slice(0, 20000) } : {}) })), gone: (Array.isArray(s.gone) ? s.gone : []).filter(str), slots: Object.fromEntries(PLACES.map(([k, , n]) => [k, (Array.isArray(s.slots[k]) ? s.slots[k].slice(0, 30) : Array(n).fill(null)).map(c => ok(c) ? c : null)])) };
+}
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+let S = MINE ? clean(read(KEY)) || clean(read(OLD)) || first() : first();
+if (MINE) {                                        // anything new in the archive file joins what is saved here; comments already written on the other pages come along once
+  const have = new Set(S.items.map(i => i.code)); for (const a of ARCHIVE) if (!have.has(a.code) && !S.gone.includes(a.code)) S.items.push({ code: a.code, fav: false, tags: [] });
+  if (!localStorage.getItem(KEY)) { const say = (code, t) => { const i = S.items.find(i => i.code === code); if (i && t && typeof t === "string" && !(i.note || "").includes(t)) i.note = (i.note ? i.note + "\n" : "") + t; }, mark = m => m && typeof m === "object" ? [m.k || m.pick ? "[" + (m.k || m.pick) + "]" : "", m.t || m.text || ""].filter(Boolean).join(" ") : "";
+    for (const [c, m] of Object.entries(read("fractal-genres-v03") || {})) { const t = mark(m), p = K.parse(c); if (t && p && !S.items.some(i => i.code === c)) S.items.unshift({ code: c, fav: false, tags: [] }); say(c, t); }
+    const G2 = { "Art deco": "deco2", "Tech panels": "tech", Cathedral: "cath", Nature: "nature", Alien: "alien2" }; for (const [k, m] of Object.entries(read("fractal-genres-v02") || {})) { const x = /^(.+) (\d+) ([ABC])$/.exec(k), t = mark(m), c = x && G2[x[1]] && `${G2[x[1]]}.${x[2]}.${"ABC".indexOf(x[3])}`; if (c && t) { if (!S.items.some(i => i.code === c)) S.items.unshift({ code: c, fav: false, tags: [] }); say(c, t); } }
+    for (const [k, m] of Object.entries(read("fractal-guilloche-v01") || {})) { const x = /^Guilloché (\d+), ([^(]+?)(?: \((.+)\))?$/.exec(k), t = mark(m), D = x ? K.ROWS.indexOf(x[2]) : -1, c = D < 0 ? null : K.parse(`guil.${x[1]}.${D}` + (x[3] ? "~" + x[3].replace(/ /g, "&") : "")); if (c && t) { const code = K.code(c); if (!S.items.some(i => i.code === code)) S.items.unshift({ code, fav: false, tags: [] }); say(code, t); } }
+    for (const [k, m] of Object.entries(read("fractalreview-notes") || {})) { const n = k[0] === "o" ? "Orange " + k[1] : k[0] === "p" ? "App " + k[1] : "No. " + k.split(" ")[0], a = ARCHIVE.find(a => a.name === n); if (a) say(a.code, mark(m)); } } save(); }
+const waiting = {}, past = []; let view = "fav", on = new Set(), pick = null, big = null, hover = null;
+function save() { if (!MINE) return true; try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { return false; } }
+const write = (code, t) => { const i = item(code); if (!i) return; const was = i.note; if (t) i.note = t; else delete i.note; if (!save()) { i.note = was; say("No room left in this browser. That last bit isn't saved"); } };
+const undoTo = o => { const now = new Map(S.items.map(i => [i.code, i.note])); S = o; for (const i of S.items) if (now.has(i.code)) { const n = now.get(i.code); if (n) i.note = n; else delete i.note; } };
+function change(f) { const old = JSON.stringify(S); f(); if (!save()) { S = JSON.parse(old); say("No room left in this browser. Nothing was changed"); paint(); return false; } past.push(old); if (past.length > 40) past.shift(); paint(); return true; }
+const say = t => { $("say").textContent = t; $("say").style.display = "block"; clearTimeout(say.w); say.w = setTimeout(() => $("say").style.display = "none", 2600); };
+const nameOf = c => KNOWN.has(c) && KNOWN.get(c).name ? KNOWN.get(c).name : S.pics[c] ? S.pics[c].name : K.nameOf(K.parse(c)), item = c => S.items.find(i => i.code === c);
+const auto = c => { if (S.pics[c]) return ["picture"]; const p = K.parse(c), t = [{ orange: "orange paper", sheet: "app" }[p.g] || K.GENRES[p.g].name.toLowerCase().replace("first alien", "alien").replace("first deco", "art deco")]; if (!["sheet", "orange", "saved"].includes(p.g) && p.D === 0) t.push("bold"); if ((item(c) || {}).note && MINE) t.push("commented"); return t; }, tagsOf = i => [...new Set([...auto(i.code), ...i.tags])];
+function put(code, fav) { const i = item(code); if (i) { if (fav) i.fav = true; } else S.items.unshift({ code, fav: !!fav, tags: [] }); }
+// ---- pictures of the fractals: made once, a few at a time ----
+const made = new Map(), still = new Map(), todo = [];
+const fractal = c => { let q = made.get(c); if (!q) { q = K.make(c); made.set(c, q); if (made.size > 60) made.delete(made.keys().next().value); } return q; };
+function shape(code) { if (S.pics[code]) return el("img", { src: S.pics[code].src, alt: "" }); const cv = el("canvas", { width: 400, height: 400 }); cv.code = code; if (still.has(code)) cv.getContext("2d").drawImage(still.get(code), 0, 0); else seen.observe(cv); return cv; }
+const seen = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { seen.unobserve(e.target); todo.push(e.target); } if (todo.length) requestAnimationFrame(work); }, { rootMargin: "200px" });
+function work() { const end = performance.now() + 12; while (todo.length && performance.now() < end) { const cv = todo.shift(); if (!cv.isConnected) continue; if (!still.has(cv.code)) { const c = el("canvas", { width: 400, height: 400 }); K.draw(c.getContext("2d"), fractal(cv.code), 200, 200, 392, Infinity); still.set(cv.code, c); } cv.getContext("2d").drawImage(still.get(cv.code), 0, 0); } if (todo.length) requestAnimationFrame(work); }
+function restill(cv) { const c = cv.getContext("2d"); c.clearRect(0, 0, 400, 400); if (still.has(cv.code)) c.drawImage(still.get(cv.code), 0, 0); }
+// ---- the page ----
+function list() { return S.items.filter(i => (view === "all" || i.fav) && [...on].every(t => tagsOf(i).includes(t))); }
+function tile(code) { const b = el("button", { className: "t", draggable: true, title: nameOf(code) }, shape(code)); b.setAttribute("aria-label", nameOf(code)); b.ondragstart = e => { e.dataTransfer.setData("text/plain", code); e.dataTransfer.effectAllowed = "copyMove"; }; const cv = b.firstChild; if (cv.code) { b.onpointerenter = e => { if (e.pointerType === "mouse") hover = { cv, q: null, time: 0 }; }; b.onpointerleave = () => { if (hover && hover.cv === cv) { hover = null; restill(cv); } }; } return b; }
+function card(i) {
+  const b = tile(i.code), star = el("button", { textContent: i.fav ? "★" : "☆", className: "mine" + (i.fav ? " on" : ""), title: i.fav ? "In the gallery" : "Put in the gallery" }), t = el("textarea", { className: "mine", placeholder: "Comment", value: i.note || "" }); b.onclick = () => pick ? fill(pick, i.code) : open(i.code);
+  star.setAttribute("aria-label", star.title + ": " + nameOf(i.code)); star.setAttribute("aria-pressed", i.fav); star.onclick = () => change(() => { const x = item(i.code); x.fav = !x.fav; }); t.setAttribute("aria-label", "Comment on " + nameOf(i.code)); t.oninput = () => write(i.code, t.value);
+  return el("div", { className: "card" }, b, el("div", { className: "n" }, el("span", { textContent: nameOf(i.code) }), star), fromLink(i.code), t);
+}
+function paint() {
+  hover = null; const inSlots = document.body.classList.contains("slots"); $("fav").classList.toggle("on", view === "fav" && !inSlots); $("all").classList.toggle("on", view === "all" && !inSlots); $("toSlots").classList.toggle("on", document.body.classList.contains("slots")); $("undo").disabled = !past.length;
+  const count = new Map(); for (const i of S.items) if (view === "all" || i.fav) for (const t of tagsOf(i)) count.set(t, (count.get(t) || 0) + 1); for (const t of on) if (!count.has(t)) on.delete(t);
+  $("tags").replaceChildren(...[...count].sort((a, b) => b[1] - a[1]).map(([t, n]) => { const b = el("button", { textContent: `#${t} ${n}`, className: on.has(t) ? "on" : "" }); b.onclick = () => { on.has(t) ? on.delete(t) : on.add(t); paint(); }; return b; }));
+  const L = list(), cards = [], order = Object.keys(SOURCES), groups = view === "all" ? order.slice().reverse().map(f => [f, L.filter(i => fromOf(i.code) === f)]).filter(g => g[1].length) : [["", L]];
+  for (const [f, l] of groups) { if (f) cards.push(el("h2", {}, SOURCES[f][0], el("span", { textContent: l.length }))); for (const i of l) cards.push(card(i)); } $("grid").replaceChildren(...cards); $("none").textContent = L.length ? "" : "Nothing here with those tags.";
+  $("side").replaceChildren(...PLACES.map(([k, n]) => { const l = S.slots[k], less = el("button", { textContent: "−", disabled: l.length < 2 }), more = el("button", { textContent: "+", disabled: l.length > 29 }); less.setAttribute("aria-label", "One slot less, " + n); more.setAttribute("aria-label", "One slot more, " + n); less.onclick = () => { if (pick && pick[0] === k) pick = null; change(() => l.pop()); }; more.onclick = () => change(() => l.push(null));
+    return el("section", {}, el("div", { className: "gh" }, el("h2", { textContent: n }), el("span", { textContent: `${l.filter(Boolean).length} of ${l.length}` }), less, more), el("div", { className: "row" }, ...l.map((c, i) => { const b = c ? tile(c) : el("button", { className: "t" }, el("u", { textContent: i + 1 })); if (c) b.classList.add("full"); else b.setAttribute("aria-label", `${n}, slot ${i + 1}, empty`); if (pick && pick[0] === k && pick[1] === i) b.classList.add("pick");
+      b.onclick = () => { pick = pick && pick[0] === k && pick[1] === i ? null : [k, i]; if (pick && !c && innerWidth <= 820) document.body.classList.remove("slots"); paint(); }; if (c) { const d = b.ondragstart; b.ondragstart = e => { d(e); e.dataTransfer.setData("application/x-slot", k + ":" + i); }; }
+      b.ondragover = e => { e.preventDefault(); e.stopPropagation(); b.classList.add("over"); }; b.ondragleave = () => b.classList.remove("over"); b.ondrop = e => { e.preventDefault(); e.stopPropagation(); b.classList.remove("over"); $("main").classList.remove("over"); take(e.dataTransfer, [k, i]); }; return b; }))); }));
+  const p = pick && S.slots[pick[0]][pick[1]]; $("bar").classList.toggle("on", !!pick); if (pick) { $("bm").textContent = `${PLACES.find(x => x[0] === pick[0])[1]}, slot ${pick[1] + 1}: ${p ? nameOf(p) + ". Click another to swap it" : "click a fractal, or paste or load one"}`; $("bo").style.display = $("bc").style.display = p ? "" : "none"; }
+}
+function fill([k, i], code, from) { if (change(() => { const l = S.slots[k]; if (from) S.slots[from[0]][from[1]] = l[i]; l[i] = code; if (!item(code)) put(code); })) { pick = null; if (innerWidth <= 820) document.body.classList.add("slots"); paint(); } }
+// ---- things coming in: dragged, pasted or loaded; slot = [place, number] or null ----
+function codesIn(text) { const out = []; let t = String(text); try { t = decodeURIComponent(t); } catch {} for (const m of t.matchAll(/(?:^|[\s=,"'])([a-z0-9]+\.[\w.-]+\.\d(?:~[\w=.&-]+)?)/g)) { const c = K.parse(m[1]); if (c) out.push(K.code(c)); } return [...new Set(out)]; }
+function bring(codes, slot) { if (!codes.length) return; const n = codes.length, pics = () => { for (const c of codes) if (waiting[c]) S.pics[c] = waiting[c]; }; let ok;
+  if (slot) { ok = change(() => { pics(); const l = S.slots[slot[0]]; let i = slot[1]; for (const c of codes) { if (!item(c)) put(c); while (n > 1 && i > slot[1] && i < l.length && l[i]) i++; if (i < l.length) l[i++] = c; } }); pick = null; paint(); } else ok = change(() => { pics(); codes.forEach(c => put(c, view === "fav")); });
+  if (ok) say(n > 1 ? `${n} fractals added` : nameOf(codes[0]) + " added"); }
+async function files(list, slot) { const codes = [], bad = []; for (const k in waiting) delete waiting[k]; for (const f of list) { try {
+    if (/\.json$/i.test(f.name)) { const s = clean(JSON.parse(await f.text())); if (!s) throw 0; change(() => { S = s; }); say("Gallery loaded. Undo brings the old one back"); continue; }
+    if (/\.html?$/i.test(f.name)) { const d = new DOMParser().parseFromString(await f.text(), "text/html").getElementById("data"), got = JSON.parse(d.textContent).items.filter(i => i && i.P).map(i => K.sheetCode(i.P, (i.gro || {}).mode)).filter(K.parse); if (!got.length) throw 0; codes.push(...got); continue; }
+    if (/^image\/(svg\+xml|png|jpeg|webp)$/.test(f.type)) codes.push(await picture(f)); else throw 0;
+  } catch { bad.push(f.name); } }
+  bring([...new Set(codes)], slot); if (bad.length) say("Can't read " + bad.join(", ")); }
+async function picture(f) { let src = await new Promise((r, x) => { const a = new FileReader(); a.onload = () => r(a.result); a.onerror = x; a.readAsDataURL(f); });
+  const i = await new Promise((r, x) => { const i = new Image(); i.onload = () => r(i); i.onerror = x; i.src = src; }); if (f.type !== "image/svg+xml" || src.length > 900000) { const s = Math.min(1, 1000 / Math.max(i.naturalWidth || 1000, i.naturalHeight || 1000)), c = el("canvas", { width: Math.round((i.naturalWidth || 1000) * s), height: Math.round((i.naturalHeight || 1000) * s) }), x = c.getContext("2d"); if (f.type === "image/svg+xml") { x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); } x.drawImage(i, 0, 0, c.width, c.height); src = c.toDataURL("image/webp", .85); }
+  const id = "pic." + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); waiting[id] = { src, name: (f.name || "Picture").replace(/\.\w+$/, "") }; return id; }
+function take(d, slot) { if (!MINE) return; const from = d.getData("application/x-slot"), t = d.getData("text/plain"); if (d.files && d.files.length) return files([...d.files], slot);
+  if (from && slot) { const [k, i] = from.split(":"); if (S.slots[k] && S.slots[k][i] && !(k === slot[0] && +i === slot[1])) fill(slot, S.slots[k][i], [k, +i]); return; } if (from) return;
+  if (S.pics[t] || item(t)) { if (slot) fill(slot, t); return; } const c = codesIn(d.getData("text/uri-list") || t); c.length ? bring(c, slot) : say("No fractal in that"); }
+// ---- one fractal, large ----
+let bt = 0;
+function open(c) { big = c; bt = Infinity; $("big").classList.add("on"); const pic = S.pics[c]; $("pic").replaceChildren(pic ? el("img", { src: pic.src, alt: pic.name }) : el("canvas", {})); if (!pic) bt = K.upOf(fractal(c)); detail(); }
+function shut() { big = null; $("big").classList.remove("on"); paint(); }
+$("nn").oninput = () => { if (!item(big)) { put(big); save(); } write(big, $("nn").value); };
+function detail() { const i = item(big), c = S.pics[big] ? null : K.parse(big); $("bn").textContent = nameOf(big); $("nn").value = (i && i.note) || ""; { const a = fromLink(big); a.id = "bo2"; $("bo2").replaceWith(a); } $("bf").classList.toggle("on", !!(i && i.fav)); $("bl").style.display = $("bs").style.display = c ? "" : "none"; $("be").style.display = c && !K.GENRES[c.g].old ? "" : "none"; $("br").style.display = i ? "" : "none";
+  const own = [...new Set(["moversngroovers", "bold", ...S.items.flatMap(i => i.tags)])], a = auto(big), input = el("input", { id: "nt", placeholder: "New tag", maxLength: 40 }); input.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") { const t = input.value.trim().replace(/^#/, ""); if (t) toggle(t, true); } if (e.key === "Escape") input.blur(); };
+  $("bt").replaceChildren(...own.filter(t => !a.includes(t)).map(t => { const b = el("button", { textContent: "#" + t, className: i && i.tags.includes(t) ? "on" : "" }); b.onclick = () => toggle(t); return b; }), input); }
+function toggle(t, add) { change(() => { if (!item(big)) put(big); const i = item(big); if (!i.tags.includes(t)) i.tags.push(t); else if (!add) i.tags = i.tags.filter(x => x !== t); }); detail(); }
+const step = d => { const o = Object.keys(SOURCES), l = (view === "all" ? list().map((i, k) => [i, k]).sort((a, b) => o.indexOf(fromOf(b[0].code)) - o.indexOf(fromOf(a[0].code)) || a[1] - b[1]).map(a => a[0]) : list()).map(i => i.code), i = l.indexOf(big); if (l.length) open(l[(i + d + l.length) % l.length]); };
+const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { const a = el("textarea", { value: t }); document.body.append(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok; } }, here = location.href.split(/[?#]/)[0], down = (text, type, name) => { const a = el("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
+$("close").onclick = shut; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("bf").onclick = () => { change(() => { if (!item(big)) put(big); const i = item(big); i.fav = !i.fav; }); detail(); };
+$("bl").onclick = async () => say(await copy(here + "?one=" + encodeURIComponent(big)) ? "Link copied" : "Copy failed"); $("bs").onclick = () => down(K.svg(fractal(big)), "image/svg+xml", "fractal_" + big.slice(0, 60).replace(/[^\w.=-]+/g, "_") + ".svg"); $("be").onclick = () => location.href = "genres_v04.html?one=" + encodeURIComponent(big);
+$("br").onclick = () => { const c = big; shut(); if (change(() => { S.items = S.items.filter(i => i.code !== c); if (KNOWN.has(c)) S.gone.push(c); for (const l of Object.values(S.slots)) l.forEach((x, i) => { if (x === c) l[i] = null; }); delete S.pics[c]; })) say("Removed. Undo brings it back"); };
+// ---- top row ----
+const see = v => { view = v; on.clear(); document.body.classList.remove("slots"); paint(); }; $("fav").onclick = () => see("fav"); $("all").onclick = () => see("all"); $("toSlots").onclick = () => { document.body.classList.toggle("slots"); paint(); };
+$("undo").onclick = () => { if (past.length) { undoTo(JSON.parse(past.pop())); save(); pick = null; paint(); } }; $("load").onclick = () => $("file").click(); $("file").onchange = e => { files([...e.target.files], pick); e.target.value = ""; };
+$("save").onclick = () => down(JSON.stringify(S), "application/json", "fractal_gallery.json");
+const comments = () => S.items.filter(i => i.note).map(i => `${nameOf(i.code)}  (${SOURCES[fromOf(i.code)][0]}, ${i.code.length < 80 ? i.code : "app"}${i.fav ? ", in gallery" : ""}${i.tags.length ? ", #" + i.tags.join(" #") : ""})\n${i.note}`).join("\n\n");
+$("notes").onclick = async () => { const t = comments(); say(!t ? "No comments yet" : await copy(t) ? "Comments copied" : "Copy failed"); };
+const slotList = () => PLACES.map(([k, n]) => `${n}\n` + S.slots[k].map((c, i) => `${i + 1}. ${c ? nameOf(c) + (S.pics[c] ? " (picture)" : "  " + c) : "empty"}`).join("\n")).join("\n\n"); $("list").onclick = async () => say(await copy(slotList()) ? "Slot list copied" : "Copy failed");
+const pasted = t => { const c = codesIn(t); c.length ? bring(c, pick) : say("No fractal link in what you copied"); }; $("paste").onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return say("Press Ctrl+V to paste"); } pasted(t); };
+$("bx").onclick = () => { pick = null; paint(); }; $("bc").onclick = () => { const [k, i] = pick; pick = null; change(() => S.slots[k][i] = null); }; $("bo").onclick = () => open(S.slots[pick[0]][pick[1]]);
+addEventListener("paste", e => { if (!MINE || /INPUT|TEXTAREA/.test(e.target.tagName)) return; e.preventDefault(); const f = [...e.clipboardData.files]; f.length ? files(f, pick) : pasted(e.clipboardData.getData("text/plain")); });
+addEventListener("dragover", e => e.preventDefault()); addEventListener("drop", e => e.preventDefault()); $("main").ondragover = e => { e.preventDefault(); $("main").classList.add("over"); }; $("main").ondragleave = e => { if (!$("main").contains(e.relatedTarget)) $("main").classList.remove("over"); }; $("main").ondrop = e => { e.preventDefault(); $("main").classList.remove("over"); take(e.dataTransfer, null); }; addEventListener("dragend", () => document.querySelectorAll(".over").forEach(x => x.classList.remove("over")));
+addEventListener("keydown", e => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (big) { if (e.key === "Escape") shut(); if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); } else if (e.key === "Escape" && pick) { pick = null; paint(); } });
+function inbox() { if (!MINE) return; let l = []; try { l = JSON.parse(localStorage.getItem(INBOX) || "[]"); localStorage.removeItem(INBOX); } catch {} l = (Array.isArray(l) ? l : []).filter(c => typeof c === "string" && K.parse(c)); if (l.length) { change(() => l.forEach(c => put(c, true))); say(l.length > 1 ? `${l.length} added from the genre sheets` : nameOf(l[0]) + " added from the genre sheets"); } }
+addEventListener("storage", e => { if (e.key === INBOX && e.newValue) inbox(); else if (MINE && e.key === KEY && e.newValue) { try { S = clean(JSON.parse(e.newValue)) || S; paint(); } catch {} } });
+let was = 0; function frame(now) { const dt = Math.min(.1, (now - was) / 1000); was = now; const run = (q, t) => K.tick([q], t, dt, performance.now() + 7);
+  if (big && !S.pics[big]) { const cv = $("pic").firstChild, r = $("pic").getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * d), h = Math.round(r.height * d), q = fractal(big); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } bt = run(q, bt); const c = cv.getContext("2d"); c.clearRect(0, 0, w, h); K.draw(c, q, w / 2, h / 2, Math.min(w, h) * .98, bt); }
+  else if (hover && !big) { const q = hover.q || (hover.q = fractal(hover.cv.code)); hover.time = run(q, hover.time); const c = hover.cv.getContext("2d"); c.clearRect(0, 0, 400, 400); K.draw(c, q, 200, 200, 392, hover.time); } requestAnimationFrame(frame); }
+paint(); inbox(); { const c = K.parse(new URLSearchParams(location.search).get("one") || ""); if (c) open(K.code(c)); } requestAnimationFrame(frame);
+</script></body></html>
