@@ -30,6 +30,10 @@ button:focus-visible{outline:3px solid #ffb703;outline-offset:1px}
 #exitfs{position:fixed;right:12px;top:10px;display:none;background:var(--hot);color:#fff;box-shadow:0 2px 10px #0003;z-index:5}
 body.fs .top,body.fs .bot{display:none}
 body.fs #exitfs{display:block}
+#art{position:fixed;left:12px;bottom:68px;width:330px;max-width:calc(100vw - 24px);background:#fffffff2;border-radius:16px;padding:12px;box-shadow:0 4px 24px #0002;z-index:4;font-size:14px}
+#art .row{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}#art .row>button,#art select{flex:1;background:#2b162012;border:0;border-radius:10px;min-height:42px;padding:0 10px;font:inherit;font-weight:600;color:var(--ink)}#art label{flex:1;display:flex;flex-direction:column;gap:3px}
+#art .seg{display:flex;background:#2b162012;border-radius:10px}#art .seg button{border-radius:10px;padding:0 12px}#artnote.bad{color:#b3261e}body.fs #art,body.clean #art{display:none}body.drop #gl{outline:4px dashed var(--hot);outline-offset:-10px}
+@media (max-width:700px){#art{bottom:112px;left:8px;width:auto;right:8px;max-width:none}}
 @media (max-width:1300px){body.panel #hint{display:none}}
 #panel{position:fixed;right:12px;top:64px;bottom:68px;width:322px;display:none;background:#fffffff2;border-radius:16px;padding:10px;box-shadow:0 4px 24px #0002}
 #panel .st{height:100%}
@@ -44,12 +48,12 @@ body.clean .top,body.clean .bot,body.clean #ver{color:var(--title,var(--ink));di
 </head>
 <body>
 <body>
-<canvas id="gl" aria-label="Two heart gears rolling. Drag the pink one's edge to reshape it."></canvas>
+<canvas id="gl" aria-label="Two heart gears rolling. Drag the left one's edge to reshape it."></canvas>
 <div class="top">
  <h1>Gear Guys</h1>
  <div class="grp" id="looks"></div>
  <div class="grp">
-  <button id="heart" title="Click again for the next heart">Heart</button><button id="shuffle">Shuffle</button><button id="reset">Undo shape</button>
+  <button id="heart" title="Click again for the next heart">Heart</button><button id="shuffle">Shuffle</button><button id="reset">Undo shape</button><button id="fresh" title="Back to how the page first opens. Saved looks and your drawings stay.">Start over</button>
  </div>
  <div class="grp" id="ratios">
   <button data-k="1" class="on">1:1</button><button data-k="2">1:2</button><button data-k="3">1:3</button>
@@ -57,11 +61,18 @@ body.clean .top,body.clean .bot,body.clean #ver{color:var(--title,var(--ink));di
 </div>
 <div class="bot">
  <span id="stat">rolls cleanly</span>
- <span id="hint">Scroll to zoom into the seam. Drag the pink edge to reshape. H hides everything.</span>
- <div class="grp"><i id="peel" title="Flashes when the skin lets go: where a peel sound would hit"></i><button id="play">Pause</button><button id="tilt">Tilt</button><button id="sliders" class="on">Studio</button><button id="fs">Full screen</button></div>
+ <span id="hint">Scroll to zoom into the seam. Drag the left one's edge to reshape. H hides everything.</span>
+ <div class="grp"><i id="peel" title="Flashes when the skin lets go: where a peel sound would hit"></i><button id="play">Pause</button><button id="tilt">Tilt</button><button id="artb">Face art</button><button id="sliders" class="on">Studio</button><button id="fs">Full screen</button></div>
 </div>
 <div id="panel"></div>
-<div id="ver">gearguys v08</div>
+<div id="art" hidden>
+ <div class="row"><b>Face art for</b><span class="seg" id="artwho"><button data-w="0" class="on">Left</button><button data-w="1">Right</button><button data-w="2">Both</button></span></div>
+ <div class="row"><button id="geteye">Get eye template</button><button id="getmouth">Get mouth template</button></div>
+ <div class="row"><button id="artload">Load a PSD…</button><button id="artoff">Starter art</button><input id="artfile" type="file" accept=".psd" multiple hidden></div>
+ <div class="row"><label>Hold eyes <select id="holde"></select></label><label>Hold mouth <select id="holdm"></select></label></div>
+ <div id="artnote">Draw over a template, then drop the PSD on a guy. On a PC in Chrome it updates each time you save.</div>
+</div>
+<div id="ver">v09</div>
 <button id="exitfs">Exit full screen</button>
 
 <script src="studio-tex.js"></script>
@@ -75,6 +86,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import * as FK from './facekit_v02.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const N = 720, TAU = Math.PI * 2;
@@ -156,11 +168,12 @@ const BASE = {
   colA: '#f0587f', colB: '#ffb422',
   tips: .35, thick: .2, round: .3, dome: .1, lift: 0, cut: 0, halo: 0, haloTint: 0, bubbles: 0,
   press: .035, bulge: .5, soft: .34, melt: .5, tack: .14, strands: .3, snap: .3, memory: .9,
-  face: 'Drawn', faceCol: '#1d1014', raise: 1, faceSize: 1, faceX: 0, faceY: 0, faceTurn: 0, eyeSize: 1, eyeGap: 1, eyeHigh: 0, smile: 1, mouthWide: 1, mouthThick: 1, nose: 1, cheeks: 0, cheekCol: '#ff9fb8', facePicA: '', facePicB: '',
+  face: 'Froggy', faceCol: '#1d1014', raise: 1, faceSize: 1, faceX: 0, faceY: 0, faceTurn: 0, eyeSize: 1, eyeGap: 1, eyeHigh: 0, smile: 1, mouthWide: 1, mouthThick: 1, nose: 1, mouthSize: 1, faceLit: .85, faceDepth: 1, edgeRoom: .07, faceMelt: 1, mouthHigh: 0, cheeks: 0, cheekCol: '#ff9fb8', facePicA: '', facePicB: '',
   zoom: 0, angle: 42, blur: .3, look: 0, speed: .5,
 };
 const PAPERY = { press: 0, bulge: 0, tack: 0, melt: 0, dome: 0, skin: 0, pores: 0, lumps: 0, sheen: 0, rough: 1, thick: .0045, round: .008, raise: 0 };
 const PRESETS = {
+  Froggy: { colA: '#5fe8a0', colB: '#b070f5', floor: '#3d5556' },
   Putty: {},
   Valentine: { ...PAPERY, colA: '#ff3661', colB: '#ffbb06', tips: .08, lift: .068, cut: 1, halo: 1, faceCol: '#202021', tex: 'Paper', texSize: 2.2, texCol: 2.2, texBump: .8, fibre: .7, fibreSize: 2.85,
     floor: '#44162b', floorTex: 'Paper', floorSize: 2.75, floorCol: 5, floorBump: .4, floorFibre: .22, tone: 'None', expo: .9, sky: 'Plain room', fill: .5, sun: 2.1, sunCol: '#fffaf4', sunDir: 248, sunHigh: 52, sunSoft: 9, shade: .85, vig: .5, grain: .01, ao: .4 },
@@ -172,16 +185,16 @@ const PRESETS = {
     floor: '#e9dcc6', floorTex: 'Gesso', floorSize: 2, floorCol: .15, floorBump: .5, sky: 'Big window', fill: .6, sun: 2.4, shade: .7 },
 };
 const SECTIONS = {
-  Colour: [['colA', 'Pink'], ['colB', 'Yellow']],
+  Colour: [['colA', 'Left'], ['colB', 'Right']],
   Surface: true, Texture: true, Print: true,
-  Face: [['face', 'Face', ['Drawn', 'My picture', 'None']], ['faceCol', 'Colour'], ['faceSize', 'Size', .3, 1.8], ['raise', 'Raised', 0, 1.5], ['smile', 'Smile', -1.2, 1.8], ['mouthWide', 'Mouth width', .2, 2], ['mouthThick', 'Mouth thick', .3, 2.5], ['eyeSize', 'Eye size', .3, 2.5], ['eyeGap', 'Eye spacing', .3, 1.8], ['eyeHigh', 'Eye height', -.25, .3], ['nose', 'Nose', 0, 3], ['cheeks', 'Cheeks', 0, 1], ['cheekCol', 'Cheek colour'],
-    ['faceX', 'Left / right', -.6, .6], ['faceY', 'Up / down', -.6, .6], ['faceTurn', 'Turn', -180, 180], ['facePicA', 'Pink picture', 'pic'], ['facePicB', 'Yellow picture', 'pic']],
+  Face: [['face', 'Face', ['Froggy', 'Drawn', 'My picture', 'None']], ['faceCol', 'Colour'], ['faceSize', 'Size', .3, 1.8], ['mouthSize', 'Mouth size', 0, 1.8], ['mouthHigh', 'Mouth height', -.3, .3], ['faceMelt', 'Melt into skin', 0, 1], ['faceLit', 'Light on face', 0, 1], ['faceDepth', 'Bumps', 0, 2.5], ['edgeRoom', 'Room at the edge', 0, .25], ['raise', 'Raised', 0, 1.5], ['smile', 'Smile', -1.2, 1.8], ['mouthWide', 'Mouth width', .2, 2], ['mouthThick', 'Mouth thick', .3, 2.5], ['eyeSize', 'Eye size', .3, 2.5], ['eyeGap', 'Eye spacing', .3, 1.8], ['eyeHigh', 'Eye height', -.25, .3], ['nose', 'Nose', 0, 3], ['cheeks', 'Cheeks', 0, 1], ['cheekCol', 'Cheek colour'],
+    ['faceX', 'Left / right', -.6, .6], ['faceY', 'Up / down', -.6, .6], ['faceTurn', 'Turn', -180, 180], ['facePicA', 'Left picture', 'pic'], ['facePicB', 'Right picture', 'pic']],
   Body: [['tips', 'Soften points', 0, 1], ['thick', 'Thickness', .003, .35], ['round', 'Round edge', .005, .45], ['dome', 'Puff', 0, .35], ['lift', 'Off the floor', 0, .2], ['cut', 'Scissor edge', 0, 3], ['halo', 'Under-shadow', 0, 1.5], ['haloTint', 'Shadow tint', 0, 1], ['bubbles', 'Bubbles', 0, 60]],
   Squish: [['press', 'Press', 0, .09], ['bulge', 'Bulge', 0, 1.5], ['soft', 'Squash depth', .12, .7], ['melt', 'Melt (no spikes)', 0, 1], ['tack', 'Stick', 0, .6], ['strands', 'Uneven peel', 0, 1], ['snap', 'Snap back', .05, 1], ['memory', 'Slow recover', .05, 3]],
   Light: true, Floor: true, Finish: true,
   Camera: [['zoom', 'Zoom', 0, 1], ['angle', 'Close angle', 20, 89.9], ['blur', 'Blur', 0, 1.5], ['look', 'Press to peel', 0, 1], ['speed', 'Speed', 0, 1.5]],
 };
-const SWATCHES = [{ colA: '#f0587f', colB: '#ffb422', floor: '#f6cdbd' }, { colA: '#ff5c82', colB: '#e8203a', floor: '#4a2440' }, { colA: '#ff3661', colB: '#ffbb06', floor: '#44162b' }, { colA: '#e8203a', colB: '#ffb3c6', floor: '#efe0cc' }, { colA: '#c59bff', colB: '#ff8fb1', floor: '#2e3c55' }, { colA: '#ffffff', colB: '#e8203a', floor: '#a3243a' }];
+const SWATCHES = [{ colA: '#5fe8a0', colB: '#b070f5', floor: '#3d5556' }, { colA: '#f0587f', colB: '#ffb422', floor: '#f6cdbd' }, { colA: '#ff5c82', colB: '#e8203a', floor: '#4a2440' }, { colA: '#ff3661', colB: '#ffbb06', floor: '#44162b' }, { colA: '#e8203a', colB: '#ffb3c6', floor: '#efe0cc' }, { colA: '#c59bff', colB: '#ff8fb1', floor: '#2e3c55' }, { colA: '#ffffff', colB: '#e8203a', floor: '#a3243a' }];
 
 // ---------------- scene ----------------
 const canvas = $('gl');
@@ -217,13 +230,22 @@ const HEARTS = [['Classic', () => heart()], ['Chubby', () => heart(1.18, .9, 0, 
 let r = heart(); const undo = [];
 const shapeKeys = new Set(['thick', 'round', 'dome', 'press', 'soft', 'cut', 'halo', 'bubbles']), faceKeys = new Set(SECTIONS.Face.map(q => q[0]));
 
-const ST = Studio.open({ id: 'gearguys', THREE, RGBELoader, RoomEnvironment, renderer, scene, base: BASE, presets: PRESETS, sections: SECTIONS, keep: ['zoom', 'angle', 'look', 'speed'], open: ['Colour', 'Surface', 'Squish', 'Light'], swatches: SWATCHES, importOld: 'gearguys-looks', mount: $('panel'),
+let ST; ST = Studio.open({ id: 'gearguys', importOld: 'gearguys-looks', THREE, RGBELoader, RoomEnvironment, renderer, scene, base: BASE, presets: PRESETS, sections: SECTIONS, keep: ['zoom', 'angle', 'look', 'speed'], open: ['Colour', 'Surface', 'Squish', 'Light'], swatches: SWATCHES, mount: $('panel'),
   onChange(keys) {
+    if (mend()) return;
     if (keys.includes('tips')) remesh();
     if (keys.some(q => shapeKeys.has(q))) dirty = true; else if (A && keys.some(q => faceKeys.has(q))) { makeFace(A); makeFace(B); }
     finish(); tabs();
   } });
 const P = ST.P;
+// Fall-backs: a setting that is missing, broken or far out of range goes back to a safe value, whether it came from a slider, a saved look or an opened file
+function mend() {
+  const p = ST?.P; if (!p) return false; const bad = {};
+  for (const [name, def] of Object.entries(SECTIONS)) for (const [key, , lo, hi] of def === true ? Studio.ROWS[name] : def) { const v = p[key], base = BASE[key] ?? Studio.BASE[key];
+    if (typeof lo === 'number') { const all = Object.values(PRESETS).map(q => q[key]).filter(Number.isFinite), a = Math.min(lo, base, ...all), b = Math.max(hi, base, ...all); if (!Number.isFinite(v)) bad[key] = base; else if (v < a || v > b) bad[key] = clamp(v, a, b); }
+    else if (lo === undefined) { if (!/^#[0-9a-f]{6}$/i.test(v)) bad[key] = base; } else if (Array.isArray(lo) && !lo.includes(v)) bad[key] = base; }
+  const ks = Object.keys(bad); if (!ks.length) return false; Object.assign(p, bad); ks.forEach((q, i) => i < ks.length - 1 || ST.set(q, bad[q], true)); return ks;
+}
 function finish() { // the settings that belong to this page's own passes
   film.uniforms.vig.value = P.vig; film.uniforms.grain.value = P.grain; ao.enabled = P.ao > 0 && P.flat < 1; ao.blendIntensity = P.ao; pDrv.position.z = pPar.position.z = P.lift;
   for (const b of [A, B]) b?.halo.colour();
@@ -232,7 +254,7 @@ function finish() { // the settings that belong to this page's own passes
 function tabs() { $('looks').innerHTML = ''; for (const n in PRESETS) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', n === ST.current); b.onclick = () => ST.use(n); $('looks').append(b); } }
 
 function soften(src) { const w = Math.round(P.tips * 34), a = Float64Array.from(src); if (w) for (let pass = 0; pass < 2; pass++) { const s = Float64Array.from(a); let v = 0; for (let i = -w; i <= w; i++) v += s[(i + N) % N]; for (let i = 0; i < N; i++) { a[i] = v / (2 * w + 1); v += s[(i + w + 1) % N] - s[(i - w + N) % N]; } } return a; }
-function remesh() { rr = soften(r); g = solve(rr, k); dirty = true; }
+function remesh() { rr = soften(r); g = solve(rr, k); findSpots(); dirty = true; }
 function frameView() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); cam.aspect = w / h; }
 
 // small inward wobble, like it was cut with scissors
@@ -252,13 +274,167 @@ class Halo {
     put(n * RINGS, 0, 0, top); this.p.needsUpdate = this.c.needsUpdate = true; }
 }
 
-// ---------------- face: drawn from sliders, or your own picture ----------------
+// ================= FROGGY: the face, and how it reacts =================
+// The eyes are Froggy's own (KEYS, lids, curve, tube and track are copied from lab/froggy/index.html), painted to canvases instead of SVG.
+// v02: that painting is now only the starter art. It fills the same layers as a PSD template, and facekit_v02.js shows either one.
+const Frog = (() => {
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), DARK = '#0b1216', MINT = '#7ff8b2', LAV = '#b97ff7';
+// o moves the lids: -1 wide open, 0 heavy, .5 heavier, 1 clamped.
+const KEYS = [
+  [-1, [[-42,-16,13],[-27,-39,19],[2,-46,21],[29,-39,19],[48,-15,13]], [[-41,10,10],[-25,31,13],[2,38,14],[28,31,13],[46,10,10]], 0, 12],
+  [0, [[-41,-10,19],[-24,-26,31],[4,-32,35],[31,-24,31],[48,-6,20]], [[-39,16,13],[-21,29,18],[4,33,19],[28,27,18],[44,14,14]], 0, 16],
+  [.5, [[-41,-3,20],[-24,-16,33],[5,-20,38],[32,-11,33],[49,5,21]], [[-38,20,13],[-21,31,18],[4,34,19],[28,29,18],[44,19,14]], 9, 16],
+  [1, [[-41,4,20],[-24,-6,34],[5,-9,40],[32,-2,34],[49,11,21]], [[-38,13,14],[-21,19,21],[4,21,23],[28,19,21],[44,13,15]], 12, 16]];
+function lids(o) {
+  o = clamp(o, -1.15, 1.1); let i = 0; while (i < 2 && o > KEYS[i + 1][0]) i++;
+  const a = KEYS[i], b = KEYS[i + 1], t = (o - a[0]) / (b[0] - a[0]), m = (p, q) => p.map((v, j) => v.map((c, n) => mix(c, q[j][n], t)));
+  const drop = 3 * clamp(1 - Math.abs(o - .25) / .75);      // bold: bigger pupil, bottom lid a touch lower at rest
+  return { hood: m(a[1], b[1]), low: m(a[2], b[2]).map(([x, y, w]) => [x, y + drop, w]), y: mix(a[3], b[3], t) + drop, r: mix(a[4], b[4], t) * 1.19 };
+}
+function curve(P, n = 6) {
+  const Q = [P[0], ...P, P[P.length - 1]], out = [];
+  for (let i = 1; i < Q.length - 2; i++) for (let j = 0; j < n; j++) { const u = j / n, [a, b, c, d] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]]; out.push(b.map((_, x) => .5 * (2 * b[x] + (c[x] - a[x]) * u + (2 * a[x] - 5 * b[x] + 4 * c[x] - d[x]) * u * u + (3 * b[x] - a[x] - 3 * c[x] + d[x]) * u * u * u))); }
+  out.push(P[P.length - 1]); return out;
+}
+const N1 = v => v.toFixed(1);
+function tube(C, dy = 0, thick = 1, slide = 0) {      // a roll of skin along a curve, round at both ends
+  const A = [], B = [], e = C.length - 1;
+  C.forEach(([x, y, w], i) => { const a = C[Math.max(0, i - 1)], b = C[Math.min(e, i + 1)], q = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / q, ny = (b[0] - a[0]) / q, h = Math.max(.5, w * thick / 2); y += dy + w * slide; A.push(N1(x + nx * h) + ' ' + N1(y + ny * h)); B.push(N1(x - nx * h) + ' ' + N1(y - ny * h)); });
+  B.reverse(); const r0 = N1(Math.max(.5, C[0][2] * thick / 2)), r1 = N1(Math.max(.5, C[e][2] * thick / 2));
+  return `M${A.join('L')}A${r1} ${r1} 0 0 0 ${B[0]}L${B.join('L')}A${r0} ${r0} 0 0 0 ${A[0]}Z`;
+}
+const snapE = t => 1 - (1 - t) ** 4, slamE = t => t ** 3, slowE = t => t * t * (3 - 2 * t);
+function track(ms, K) { let v = K[0][1]; for (let i = 1; i < K.length; i++) { const [t, to, ease] = K[i], from = K[i - 1]; if (ms < from[0]) break; const u = clamp((ms - from[0]) / Math.max(1, t - from[0])); v = mix(from[1], to, (ease || slowE)(u)); } return v; }
+// lids take the colour of the body they sit on: [skin, roll, shade under the roll, shine]
+const SHADES = { '#5fe8a0': ['#5fe8a0', '#49cf8a', '#1f8f5e', '#dcffec'] }; // skin has to be the exact body colour to melt in
+const shades = c => SHADES[c] ||= (() => { const q = (t, l) => '#' + new THREE.Color(c).lerp(new THREE.Color(t), l).getHexString(); return [c, q('#000000', .2), q('#000000', .68), q('#ffffff', .72)]; })();
+return { clamp, DARK, LAV, lids, curve, tube, track, snapE, shades };
+})();
+// Every number eases toward the current expression. oL/oR = lids, look = where the eyes go (-1 to 1), up = eye lifted, big = pupil,
+// pop = eyes swell, blush, sweat, jaw = gums apart. mouth is not a number: it names the lips drawing to show
+const REST = { oL: 0, oR: .5, lookX: -.65, lookY: 0, upL: 0, upR: 0, big: 1, pop: 0, blush: 0, sweat: 0, jaw: 0 };
+const GIVES = { // the one doing the poking
+  smirk: { mouth: 'smirk', jaw: .1, oL: .5, oR: .05, lookX: .9 },
+  wink: { mouth: 'grin', jaw: .4, oL: .05, oR: 1.05, lookX: .3 },
+  innocent: { mouth: 'shut', oL: -.35, oR: -.25, lookX: .9, lookY: .9, upL: 6, upR: 6 },
+  smooth: { mouth: 'smirk', jaw: .1, oL: .62, oR: .62, lookX: .9 },
+  cheeky: { mouth: 'grin', jaw: .6, oL: 1.05, oR: 1.05, upL: 5, upR: 5, blush: .7 },
+  concentrate: { mouth: 'small', jaw: .2, oL: .35, oR: .65, lookX: 0, lookY: -.8, sweat: 1 },
+};
+const GETS = { // just after the 'oh!'
+  shy: { mouth: 'shut', oL: .2, oR: .55, lookX: -1, lookY: -.8, blush: 1 },
+  flutter: { mouth: 'smirk', jaw: .1, oL: 1.05, oR: 1.05, upL: 5, upR: 5, blush: 1 },
+  sideEye: { mouth: 'shut', oL: .5, oR: .68, lookX: 1, blush: .6 },
+  smitten: { mouth: 'grin', jaw: .6, oL: -.6, oR: -.5, lookX: 0, big: 1.3, blush: 1 },
+  scandal: { mouth: 'oh', jaw: .8, oL: -1, oR: -.9, lookX: 1, big: .8, blush: .7, sweat: 1 },
+  comeOn: { mouth: 'small', jaw: .35, oL: 1.05, oR: .25, lookX: .6, blush: .7 },
+};
+const OH = { mouth: 'oh', jaw: 1, oL: -1.1, oR: -1.1, lookX: 0, lookY: .3, upL: 13, upR: 13, big: .85, pop: 1, blush: .5 };
+// ---------------- starter art: Froggy's eyes and a toothless mouth, drawn into the same layers as the PSD templates ----------------
+const EYE_U = 6, EYE_Y = [0, 1, 3, 9, 12]; // 6 template pixels to one Froggy unit; how low the pupil sits in each lid pose
+const MOUTH = { // after Steve's worms: no lips, a wide low cut in the skin, one corner different from the other, a short crease under it. cut = open shape, line = closed
+  shut: { line: [[-80, -16], [-46, -23], [-6, -20], [36, -14], [66, -19], [79, -31]], crease: [[-30, 3], [-4, 6], [22, 4]] },
+  smirk: { line: [[-66, -8], [-32, -8], [6, -12], [44, -18], [70, -29], [81, -41]], crease: [[-22, 12], [4, 12], [28, 5]] },
+  small: { cut: [[-64, -22], [-20, -30], [34, -35], [64, -30], [68, -18], [40, -8], [-10, -3], [-52, 6], [-70, -4]], crease: [[-26, 17], [0, 15], [22, 10]] },
+  oh: { cut: [[-68, -24], [-30, -40], [24, -42], [64, -32], [78, -8], [66, 24], [32, 40], [-18, 43], [-58, 32], [-80, 4]], crease: [[-32, 60], [-4, 63], [24, 59]] },
+  grin: { cut: [[-92, -28], [-44, -30], [14, -30], [60, -34], [84, -46], [96, -42], [92, -22], [66, -1], [14, 10], [-50, 11], [-88, 4], [-98, -12]], crease: [[-34, 27], [0, 29], [34, 24]] } };
+const loop = P => { const d = new Path2D(), n = P.length, m = i => [(P[i % n][0] + P[(i + 1) % n][0]) / 2, (P[i % n][1] + P[(i + 1) % n][1]) / 2]; d.moveTo(...m(n - 1)); for (let i = 0; i < n; i++) d.quadraticCurveTo(...P[i], ...m(i)); d.closePath(); return d; };
+const wire = P => new Path2D('M' + Frog.curve(P.map(q => [...q, 0])).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'));
+function starter(kind, colour, scale = .5) {
+  const K = FK.KINDS[kind], w = K.w * scale, h = K.h * scale, art = { kind, w, h, layers: {}, height: {}, rough: {}, normal: {} }, F = Frog, [skin, roll, under, shine] = F.shades(colour);
+  const on = (name, f, into = art.layers) => { const c = FK.sheet(w, h), x = c.getContext('2d'); x.setTransform(scale * EYE_U, 0, 0, scale * EYE_U, w / 2, h / 2); x.lineCap = x.lineJoin = 'round'; f(x); into[name] = c; }, H = (n, f) => on(n, f, art.height);
+  const fill = (x, c, d) => { x.fillStyle = c; x.fill(d); }, oval = (x, y, a, b) => { const d = new Path2D(); d.ellipse(x, y, a, b, 0, 0, TAU); return d; }, grey = v => { v = Math.round(v); return `rgb(${v},${v},${v})`; };
+  const blob = (x, cx, cy, a, b, stops) => { x.save(); x.translate(cx, cy); x.scale(a, b); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); stops.forEach(([t, v]) => g.addColorStop(t, v)); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, TAU); x.fill(); x.restore(); };
+  const gap = (T, B) => new Path2D('M' + T.concat([...B].reverse()).map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') + 'Z'), puff = (x, C, lo = 105, hi = 235) => { for (let i = 0; i < 12; i++) { const t = i / 11; fill(x, grey(mix(lo, hi, Math.sqrt(1 - (1 - t) ** 2))), new Path2D(F.tube(C, 0, 1 - t * .92))); } };
+  const rolls = (x, list) => { for (const C of list) { const d = new Path2D(F.tube(C)); fill(x, under, new Path2D(F.tube(C, 6.3))); fill(x, roll, d); x.save(); x.clip(d); fill(x, skin, new Path2D(F.tube(C, -6.3))); x.restore(); } }, hole = (x, d) => { x.globalCompositeOperation = 'destination-out'; fill(x, '#000', d); x.globalCompositeOperation = 'source-over'; };
+  if (kind === 'eye') {
+    on('white', x => fill(x, '#fbf8ff', oval(0, 0, 66, 60))); H('white', x => blob(x, 0, 0, 70, 64, [[0, grey(215)], [.5, grey(195)], [1, grey(90)]]));
+    on('pupil', x => fill(x, F.DARK, oval(0, 0, 18, 18)));
+    on('shine', () => {});
+    K.poses.forEach((p, i) => { const L = F.lids([-1, -.4, .1, .6, 1.05][i]), T = F.curve(L.hood), B = F.curve(L.low), shut = p === 'shut';
+      on('lids_' + p, x => { fill(x, skin, oval(1, -2, 72, 68)); if (!shut) hole(x, gap(T, B)); rolls(x, [B, T]); for (const C of [B, T]) fill(x, shine, new Path2D(F.tube(C.slice(8, 17), 0, .13, -.27))); });
+      H('lids_' + p, x => { blob(x, 1, -2, 72, 68, [[0, grey(225)], [.45, grey(212)], [.8, grey(160)], [1, grey(128)]]); if (!shut) hole(x, gap(T, B)); puff(x, B, 120); puff(x, T, 120, 250); }); });
+    on('blush', x => blob(x, 38, 62, 26, 15, [[0, '#ff5f93cc'], [.7, '#ff5f9399'], [1, '#ff5f9300']]));
+    on('sweat', x => { const d = new Path2D('M50 -66Q64 -36 50 -32Q36 -36 50 -66Z'); x.strokeStyle = F.DARK; x.lineWidth = 5; x.stroke(d); fill(x, '#8fd8ff', d); });
+  } else {
+    // gums and sockets are drawn where they sit in a wide-open mouth; closing slides them together
+    const top = [[-49, -21, 9, 8.5], [-18, -25, 11, 10], [14, -26, 10, 9.5], [46, -22, 8.5, 9]], low = [[-36, 23, 9, 7.5], [-3, 26, 11, 8.5], [32, 22, 8.5, 7.5]], GUM = '#f4708f', DEEP = '#c33d63', HI = '#ffb3c4';
+    const arch = (s, a) => { const d = new Path2D(); d.moveTo(-95, 85 * s); d.lineTo(-95, 16 * s); const e = s < 0 ? -11 : 15; for (const [x, y, rx] of a) d.quadraticCurveTo(x - rx * 1.45, e + (s < 0 ? -9 : 5), x - rx * .9, e + (s < 0 ? -4 : 3)), d.quadraticCurveTo(x, e + (s < 0 ? 5 : -5), x + rx * .9, e + (s < 0 ? -4 : 3)); d.lineTo(95, 16 * s); d.lineTo(95, 85 * s); d.closePath(); return d; };
+    on('inside', x => { fill(x, '#3a0a22', oval(0, 0, 110, 84)); blob(x, 0, 6, 46, 34, [[0, '#14030c'], [1, '#14030c00']]); });
+    on('tongue', x => { fill(x, DEEP, oval(0, 44, 42, 25)); fill(x, '#e8587c', oval(0, 46, 39, 23)); x.strokeStyle = DEEP; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, 30); x.lineTo(0, 46); x.stroke(); }); H('tongue', x => blob(x, 0, 46, 44, 27, [[0, grey(215)], [.7, grey(180)], [1, grey(90)]]));
+    for (const [n, s, a] of [['top', -1, top], ['bottom', 1, low]]) {
+      const d = arch(s, a); on('gum_' + n, x => { fill(x, GUM, d); x.save(); x.clip(d); x.strokeStyle = DEEP; x.lineWidth = 5; x.stroke(d); x.restore(); });
+      H('gum_' + n, x => { x.save(); x.clip(d); x.fillStyle = grey(150); x.fillRect(-100, -90, 200, 180); for (let i = 0; i < 10; i++) { x.strokeStyle = grey(mix(150, 60, (i / 9) ** 2)); x.lineWidth = 14 - i * 1.4; x.stroke(d); } for (const [cx, cy, rx, ry] of a) blob(x, cx, cy, rx * 1.55, ry * 1.5, [[0, grey(240)], [.66, grey(235)], [1, 'rgba(150,150,150,0)']]); x.restore(); });
+      on('sockets_' + n, x => { for (const [cx, cy, rx, ry] of a) { fill(x, HI, oval(cx, cy - 1, rx * 1.16, ry * 1.14)); fill(x, DEEP, oval(cx, cy, rx, ry)); fill(x, '#5a0f2c', oval(cx, cy + 1, rx * .78, ry * .76)); fill(x, '#2c0617', oval(cx, cy + 2, rx * .5, ry * .48)); } });
+      H('sockets_' + n, x => { for (const [cx, cy, rx, ry] of a) blob(x, cx, cy, rx * 1.18, ry * 1.16, [[0, grey(10)], [.45, grey(30)], [.8, grey(190)], [1, grey(238)]]); }); }
+    for (const p of K.poses) { const { cut, line, crease } = MOUTH[p], d = cut ? loop(cut) : wire(line), f = wire(crease), dark = '#' + new THREE.Color(skin).multiplyScalar(.2).getHexString(), mid = '#' + new THREE.Color(skin).multiplyScalar(.5).getHexString(), line_ = (x, q, c, w) => { x.strokeStyle = c; x.lineWidth = w; x.stroke(q); };
+      on('lips_' + p, x => { line_(x, d, skin, 46); line_(x, f, skin, 26); if (cut) { line_(x, d, mid, 5); hole(x, d); line_(x, d, dark, 2.6); } else line_(x, d, dark, 5.5); line_(x, f, mid, 3.5); }); // everything in the body's own hue melts into the skin
+      H('lips_' + p, x => { const roll = (q, w, hi) => { for (let i = 0; i < 14; i++) { const t = i / 13; line_(x, q, grey(mix(128, hi, Math.sin(t * Math.PI / 2) ** 2)), mix(w, 6, t)); } }; roll(f, 26, 165); line_(x, f, grey(95), 3.5); roll(d, 46, 215); line_(x, d, grey(70), cut ? 4 : 6); }); }
+  }
+  return art;
+}
+const guide = (kind, w, h) => { const c = FK.sheet(w, h), x = c.getContext('2d'); x.strokeStyle = '#00b7ff'; x.lineWidth = 3; x.setLineDash([14, 12]); x.beginPath(); kind === 'eye' ? x.arc(w / 2, h / 2, 440, 0, TAU) : x.roundRect(90, 70, w - 180, h - 140, 200); x.stroke(); x.fillStyle = '#0090cc'; x.font = '600 24px sans-serif'; x.textAlign = 'center';
+  x.fillText(kind === 'eye' ? 'One eye. Keep inside the line. The lids need a see-through hole, closed all round.' : 'Keep inside the line. The lips need a see-through hole. Gums and sockets: draw them as in a wide-open mouth.', w / 2, h - 22); return c; };
+
+// ---------------- one guy's face: numbers ease, drawings swap ----------------
+const own = [{}, {}], hold = { eye: '', mouth: '' }, ART_PX = innerWidth > 700 ? [768, 1152] : [512, 768]; // own[guy] = { eye, mouth } textures made from Steve's PSDs
+class Face {
+  constructor(key) { this.key = key; this.mats = [0, 1, 2].map(() => FK.patchMaterial(THREE)); this.sets = {};
+    this.v = { ...REST }; this.to = { ...REST }; this.mouth = 'shut'; this.speed = 12; this.blink = 2000 + Math.random() * 3000; this.jolt = 0; this.vj = 0; this.sq = 0; this.vs = 0; }
+  set({ mouth = 'shut', ...e }, speed = 12) { this.to = { ...REST, ...e }; this.speed = speed; if (mouth !== this.mouth) { this.mouth = mouth; this.vs += mouth === 'oh' ? 5 : 2.5; } } // a new drawing lands with a small stretch
+  art() { // starter art wears the body's colour, so it is redrawn when that changes
+    const col = P[this.key]; if (this.col === col) return; clearTimeout(this.wait); const make = () => { this.col = P[this.key]; for (const [i, q] of ['eye', 'mouth'].entries()) { this.sets[q]?.dispose(); this.sets[q] = FK.buildSet(THREE, starter(q, this.col), ART_PX[i]); } }; this.col ? this.wait = setTimeout(make, 120) : make(); }
+  step(dt, who) {
+    this.art(); const q = 1 - Math.exp(-dt * this.speed), v = this.v, F = Frog; for (const k in REST) v[k] += (this.to[k] - v[k]) * q;
+    for (let i = 0, h = dt / 4; i < 4; i++) { this.vj += (-900 * this.jolt - 14 * this.vj) * h; this.jolt += this.vj * h; this.vs += (-700 * this.sq - 16 * this.vs) * h; this.sq += this.vs * h; } // the eyes bob when it is hit
+    this.blink -= dt * 1000; if (this.blink < -520) this.blink = 2500 + Math.random() * 4500;
+    const eye = own[who].eye || this.sets.eye, mouth = own[who].mouth || this.sets.mouth;
+    for (const s of [-1, 1]) { const t = -this.blink - (s > 0 ? 45 : 0), b = F.track(t, [[0, 0], [90, 1], [150, 1], [420, 0]]), o0 = s < 0 ? v.oL : v.oR, o = o0 + Math.max(0, 1.05 - o0) * b, i = o < -.7 ? 0 : o < -.12 ? 1 : o < .36 ? 2 : o < .86 ? 3 : 4, pose = hold.eye || FK.KINDS.eye.poses[i], m = this.mats[s < 0 ? 0 : 1], U = m.userData.U, z = 1 + .11 * v.pop, j = FK.KINDS.eye.poses.indexOf(pose);
+      FK.setLayers(m, eye, 'lids_' + pose, FK.eyeRows(pose, { x: s * 72 * v.lookX / 1024, y: (EYE_Y[j] * 6 - 60 * v.lookY) / 1024, big: [.72, .9, 1.05, 1.05, 1.05][j] * v.big, blush: F.clamp(v.blush), sweat: F.clamp(v.sweat) }));
+      U.fkMove.value.set(0, (this.jolt * 5 - (s < 0 ? v.upL : v.upR) * 3) / 1024, z, z); }
+    const m = this.mats[2], p = hold.mouth || this.mouth; FK.setLayers(m, mouth, 'lips_' + p, FK.mouthRows(p, hold.mouth ? { oh: 1, grin: .5, small: .3 }[p] || 0 : F.clamp(v.jaw))); m.userData.U.fkMove.value.set(0, 0, 1 - this.sq * .5, 1 + this.sq);
+    for (const a of this.mats) { a.userData.U.fkLit.value = P.flat > .5 ? 0 : P.faceLit; a.userData.U.fkDepth.value = P.faceDepth; a.userData.U.fkMelt.value = P.faceMelt; a.userData.U.fkSkin.value.set(P[this.key]).convertLinearToSRGB(); }
+  }
+}
+// where the three patches sit, in face units: x, y, width, height
+const patches = () => { // the eyes nearly touch and don't match; the mouth sits right under them. Spacing follows the sizes, so no slider mix can pile the parts up
+  const e = clamp(P.eyeSize, .55, 1.8), m = clamp(P.mouthSize, .5, 1.7), g = clamp(P.eyeGap, .95, 1.7) * e, w = clamp(P.mouthWide, .6, 1.5), y = .19 + P.eyeHigh; return [[-.335 * g, y + .01, .84 * e, .84 * e], [.345 * g, y - .01, .92 * e, .92 * e], [0, y - .32 * e - .215 * m + clamp(P.mouthHigh, -.3, .08), 1.34 * m * w, .893 * m]]; };
+const live = [new Face('colA'), new Face('colB')];
+
+// Twice a turn a point lands in the other one's cleft. From Gear Guys Valentine, without the words and the second bump.
+const SLOW_IN = .15, SLOW_AT = .15; // how much the turn slows coming in, and at the spot (0 = not at all; it never stops)
+const deck = list => { let d = [], was; return () => { if (!d.length) { d = [...list].sort(() => Math.random() - .5); if (d.length > 1 && d[d.length - 1] === was) d.unshift(d.pop()); } return was = d.pop(); }; };
+const nextGive = deck(Object.values(GIVES)), nextGet = deck(Object.values(GETS)), nextIdle = deck([{}, {}, { lookX: .8 }, { oL: .55, oR: .7 }, { lookX: 0, lookY: .7, oL: -.2 }]);
+let spots = [Math.PI / 2, -Math.PI / 2], later = [], turnPace = 1, pokes = 0; const near01 = [1, 1];
+function findSpots() { // the point and the cleft: where a heart has them, or the longest and shortest reach of any other shape
+  const pick = (mid, sign) => { let best = -1, bv = -9, gBest = 0, gv = -9; for (let i = 0; i < N; i++) { const v = rr[i] * sign; if (v > gv) { gv = v; gBest = i; } if (Math.abs(wrapA(i / N * TAU - mid)) < .6 && v > bv) { bv = v; best = i; } } return (Math.abs(wrapA(best / N * TAU - mid)) < .58 ? best : gBest) / N * TAU; };
+  spots = [-pick(Math.PI * 1.5, 1), -pick(Math.PI / 2, -1)]; }
+const after = (t, f) => later.push([t, f]);
+const faceTurn = who => P.faceTurn * TAU / 360 + (who && k === 1 ? Math.PI : 0); // one to one, the right heart starts upside down, so its face turns to put the eyes up in the lobes
+function toward(who, th) { const a = (who ? Math.PI + phiAt(g, th) : -th) - faceTurn(who); return { lookX: Math.cos(a), lookY: Math.sin(a) }; }
+function poke(who) { // who = the one with the point: 0 left, 1 right
+  const other = 1 - who; pokes++; later = []; live[who].set(nextGive(), 14); live[other].set(OH, 40); live[who].vj += 130; live[other].vj -= 330;
+  after(.5, () => live[other].set(nextGet(), 9)); after(2.5, () => live[who].set(nextIdle(), 5)); after(3.2, () => live[other].set(nextIdle(), 5));
+}
+function flirt(dt) {
+  for (const q of later) q[0] -= dt; const due = later.filter(q => q[0] <= 0); later = later.filter(q => q[0] > 0); due.forEach(q => q[1]());
+  let slow = 1; spots.forEach((s, i) => { const d = wrapA(theta - s), on = playing && !drag; if (near01[i] < 0 && d >= 0 && d < 1 && on) poke(i); near01[i] = d;
+    slow = Math.min(slow, d < 0 ? 1 - SLOW_IN * Math.exp(-((d + .3) ** 2) / .03) : 1 - SLOW_AT * Math.exp(-(d ** 2) / .012));
+    if (on && d < -.05 && d > -.55 && !live[i].ready) { live[i].ready = 1; live[i].set({ oL: .4, oR: .55, ...toward(i, s) }, 6); live[1 - i].set({ mouth: 'small', jaw: .2, oL: -.15, oR: .1, ...toward(1 - i, s) }, 6); } if (d > .5) live[i].ready = 0; }); // both look at the place where they are about to meet
+  turnPace += (slow - turnPace) * (1 - Math.exp(-dt * 12)); if (P.face === 'Froggy') live.forEach((f, i) => f.step(dt, i));
+}
+
+// ---------------- face: Froggy, drawn from sliders, or your own picture ----------------
 const sph = new THREE.SphereGeometry(1, 40, 24), picLoader = new THREE.TextureLoader(), pics = {};
 function makeFace(b) {
   const F = b.face, one = b.key === 'colA', pic = one ? P.facePicA : P.facePicB, R0 = b.R0;
   for (const o of [...F.children]) { F.remove(o); if (o.geometry !== sph) o.geometry.dispose(); if (o.material.userData.own) o.material.dispose(); }
   F.scale.setScalar(R0); F.visible = P.face !== 'None';
-  const spin = P.faceTurn * TAU / 360, cs = Math.cos(spin) * P.faceSize, sn = Math.sin(spin) * P.faceSize, at = (x, y) => [x * cs - y * sn + P.faceX, x * sn + y * cs + P.faceY], z = (x, y) => b.surf(x * R0, y * R0) / R0 + .003, own = m => { m.userData.own = 1; return m; };
+  const frog = P.face === 'Froggy', spin = frog ? faceTurn(one ? 0 : 1) : P.faceTurn * TAU / 360, fit = frog ? b.room(spin) : { x: 0, y: 0, s: 1 }, size = (frog ? Math.max(.6, P.faceSize) : P.faceSize) * fit.s, cs = Math.cos(spin) * size, sn = Math.sin(spin) * size, at = (x, y) => [x * cs - y * sn + P.faceX + fit.x, x * sn + y * cs + P.faceY + fit.y], z = (x, y) => b.surf(x * R0, y * R0) / R0 + .003, own = m => { m.userData.own = 1; return m; };
+  if (frog) { // three stiff patches: two eyes and a mouth. The skin squashes around them
+    live[one ? 0 : 1].mats.forEach((mat, q) => { const [x0, y0, w, h] = patches()[q]; if (!w) return; const geo = new THREE.PlaneGeometry(w, h, 10, 8), p = geo.attributes.position, m = new THREE.Mesh(geo, mat); if (q === 0) { const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); } // the left eye is the same drawing, mirrored
+      for (let i = 0; i < p.count; i++) { const [x, y] = at(p.getX(i) + x0, p.getY(i) + y0); p.setXYZ(i, x, y, z(x, y) + .004); } geo.computeVertexNormals(); m.userData.noAO = true; m.renderOrder = 2 - (q === 2); m.frustumCulled = false; b.anchor(m, Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i)]), 1); m.userData.ride.stiff = .88; F.add(m); }); return;
+  }
   if (P.face === 'My picture' && pic) {
     const t = pics[pic] ||= picLoader.load(pic, () => makeFace(b)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const w = t.image?.width || 1, h = t.image?.height || 1;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * Math.min(1, w / h), 1.2 * Math.min(1, h / w), 24, 24), own(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }))), p = m.geometry.attributes.position; m.userData.noAO = true;
@@ -304,6 +480,7 @@ $('ratios').addEventListener('click', e => { const b = e.target.closest('button'
 $('heart').onclick = () => { const [n, f] = HEARTS[heartNo++ % 4]; $('heart').textContent = 'Heart: ' + n; setShape(f()); };
 $('shuffle').onclick = () => { seed = (seed * 7919 + 13) % 1000003; setShape(randomShape(rng(seed))); };
 $('reset').onclick = () => { if (!undo.length) return; r = undo.pop(); remesh(); };
+$('fresh').onclick = () => { const b = $('fresh'); if (b.dataset.sure) return location.reload(); b.dataset.sure = 1; b.textContent = 'Sure?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Start over'; }, 3000); }; // unsaved settings never outlive a reload, so a reload is the baseline
 $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
 $('tilt').onclick = () => { tilt = !tilt; $('tilt').classList.toggle('on', tilt); };
 function enterFs() { document.body.classList.add('fs'); document.documentElement.requestFullscreen?.().catch(() => {}); }
@@ -415,11 +592,27 @@ class Body {
     const q = this.R0, o = this.off ||= [0, 0, 0];
     for (const m of this.face.children) { const a = m.userData.ride; if (!a) continue;
       if (a.pos) { this.bend(a.i[0], a.d[0], a.z[0], o); m.position.set(a.pos.x + o[0] / q, a.pos.y + o[1] / q, a.pos.z + o[2] / q); continue; }
+      if (a.stiff) { // move as one piece, with only a little of the local squash left in
+        const t = m.geometry.attributes.position, X = t.array, n = a.i.length, O = a.o ||= new Float32Array(n * 3); let x = 0, y = 0; for (let j = 0; j < n; j++) { this.bend(a.i[j], a.d[j], a.z[j], o); x += O[j * 3] = o[0]; y += O[j * 3 + 1] = o[1]; O[j * 3 + 2] = o[2]; } x *= a.stiff / n; y *= a.stiff / n; const f = 1 - a.stiff;
+        for (let j = 0; j < n * 3; j += 3) { X[j] = a.rest[j] + (x + O[j] * f) / q; X[j + 1] = a.rest[j + 1] + (y + O[j + 1] * f) / q; X[j + 2] = a.rest[j + 2] + O[j + 2] / q; } t.needsUpdate = true; continue; }
       const t = m.geometry.attributes.position, X = t.array; for (let j = 0; j < a.i.length; j++) { this.bend(a.i[j], a.d[j], a.z[j], o); for (let k = j * a.step; k < (j + 1) * a.step; k++) { X[k * 3] = a.rest[k * 3] + o[0] / q; X[k * 3 + 1] = a.rest[k * 3 + 1] + o[1] / q; X[k * 3 + 2] = a.rest[k * 3 + 2] + o[2] / q; } } t.needsUpdate = true; }
   }
   anchor(m, pts, step) { // pts in face units
     const q = this.R0, a = { i: [], d: [], z: [], step }; for (const [x, y] of pts) { const d = Math.hypot(x, y) || 1e-6; let bd = -9, i = 0; for (let c = 0; c < this.n; c += 2) { const v = (this.c[c] * x + this.s[c] * y) / d; if (v > bd) { bd = v; i = c; } } a.i.push(i); a.d.push(d * q); a.z.push(this.surf(x * q, y * q)); }
     if (step) a.rest = Float32Array.from(m.geometry.attributes.position.array); else a.pos = m.position.clone(); m.userData.ride = a;
+  }
+  // the face buffer: slide and shrink the whole face until both eyes and the mouth are clear of the edge
+  room(spin) {
+    const q = this.R0, n = this.n, G = 44, D = this.sd ||= new Float32Array(G * G), bin = new Float32Array(360); let ext = 0;
+    for (let i = 0; i < n; i++) { const a = Math.floor((Math.atan2(this.s[i], this.c[i]) / TAU + 1) * 360) % 360, v = this.R[i] / q; bin[a] = bin[a] ? Math.min(bin[a], v) : v; ext = Math.max(ext, v); } for (let t = 0; t < 2; t++) for (let a = 0; a < 360; a++) bin[a] ||= bin[(a + 359) % 360];
+    const px = [], py = [], h = 2 * ext / (G - 1), cs = Math.cos(spin), sn = Math.sin(spin); for (let a = 0; a < 360; a++) { px.push(Math.cos((a + .5) / 360 * TAU) * bin[a]); py.push(Math.sin((a + .5) / 360 * TAU) * bin[a]); }
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const x = i * h - ext, y = j * h - ext; let m = 9; for (let p = 0; p < px.length; p++) { const u = px[p] - x, v = py[p] - y, e = u * u + v * v; if (e < m) m = e; } D[j * G + i] = Math.sqrt(m) * (Math.hypot(x, y) < bin[Math.floor((Math.atan2(y, x) / TAU + 1) * 360) % 360] ? 1 : -1); }
+    const sd = (x, y) => { const u = clamp((x + ext) / h, 0, G - 1.01), v = clamp((y + ext) / h, 0, G - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * G + i; return (D[k] * (1 - a) + D[k + 1] * a) * (1 - b) + (D[k + G] * (1 - a) + D[k + G + 1] * a) * b; };
+    const S = Math.max(.6, P.faceSize), L = patches(), discs = [[L[0][0], L[0][1], L[0][2] * .36], [L[1][0], L[1][1], L[1][2] * .36]], mw = L[2][2]; if (mw) for (const s of [-1, 0, 1]) discs.push([s * mw * .22, L[2][1], L[2][3] * (s ? .24 : .3)]);
+    for (const d of discs) { const [x, y] = d; d[0] = (x * cs - y * sn) * S; d[1] = (x * sn + y * cs) * S; d[2] *= S; }
+    const cap = this.key === 'colB' && k > 1 ? 1.9 : 1.1, size = (x, y) => { for (let s = cap; s > .5; s -= .04) { let ok = 1; for (const d of discs) if (sd(x + d[0] * s, y + d[1] * s) < d[2] * s + P.edgeRoom) { ok = 0; break; } if (ok) return s; } return .5 - .2 * Math.max(0, discs.reduce((q, d) => Math.max(q, d[2] * .5 - sd(x + d[0] * .5, y + d[1] * .5)), 0)); };
+    let bx = 0, by = 0, bs = .5, best = -9; for (const [st, r] of [[.07, .63], [.014, .07]]) { const ox = bx, oy = by; for (let x = -r; x <= r + 1e-6; x += st) for (let y = -r; y <= r + 1e-6; y += st) { const s = size(P.faceX + ox + x, P.faceY + oy + y), v = s - .22 * Math.hypot(ox + x, oy + y); if (v > best) { best = v; bs = s; bx = ox + x; by = oy + y; } } }
+    const f = this.fit, e = (drag || settle > 0) && f ? .3 : 1; return this.fit = { x: f ? mix(f.x, bx, e) : bx, y: f ? mix(f.y, by, e) : by, s: f ? mix(f.s, bs, e) : bs };
   }
   blur(a, b, w) { // two box passes
     const n = this.n, t = this.tmp, q = 1 / (2 * w + 1);
@@ -467,7 +660,7 @@ class Body {
   }
 }
 
-let stuck = null, grip = null, popT = 0, seamX = 1, peelX = 1, peelY = 0; // seamX = where they press, peelX/Y = where the skin is letting go
+let settle = 0, stuck = null, grip = null, popT = 0, seamX = 1, peelX = 1, peelY = 0; // seamX = where they press, peelX/Y = where the skin is letting go
 const holdNoise = (() => { const q = rng(29), v = Array.from({ length: 48 }, q), o = new Float32Array(N); for (let i = 0; i < N; i++) { const f = i / N * 48, a = Math.floor(f), t = f - a, u = t * t * (3 - 2 * t); o[i] = mix(v[a], v[(a + 1) % 48], u); } return o; })();
 
 function rebuild() {
@@ -536,27 +729,53 @@ function puttyCam(dt) {
   ST.aim(camF, clamp(view * 2.2, 1.1, 5));
 }
 
+// ---------------- face art: templates out, PSDs in ----------------
+let artWho = 0; const artNote = (t, bad) => { $('artnote').textContent = t; $('artnote').className = bad ? 'bad' : ''; }, WHO = ['the left one', 'the right one', 'both'];
+const shelf = f => new Promise((ok, no) => { const q = indexedDB.open('gearguys-face-art', 1); q.onupgradeneeded = () => q.result.createObjectStore('psd'); q.onerror = () => no(q.error); q.onsuccess = () => { const t = q.result.transaction('psd', 'readwrite'), r = f(t.objectStore('psd')); t.oncomplete = () => { q.result.close(); ok(r?.result); }; t.onerror = () => no(t.error); }; }); // keeps your PSDs in this browser between visits
+async function takeArt(buffer, name, who = artWho, keep = true) {
+  try { const art = await FK.readArt(buffer), px = ART_PX[art.kind === 'eye' ? 0 : 1]; let warn = [];
+    for (const w of who === 2 ? [0, 1] : [who]) { const set = FK.buildSet(THREE, art, px); own[w][art.kind]?.dispose(); own[w][art.kind] = set; warn = set.warn; if (keep) await shelf(s => s.put({ buffer, name }, w + art.kind)).catch(() => {}); }
+    if (art.other.length) warn.push('not used: ' + art.other.slice(0, 4).join(', ')); artNote(`${name}: ${art.kind} on ${WHO[who]}.` + (warn.length ? ' Check: ' + warn.join('; ') + '.' : ''), warn.length); return { kind: art.kind, warn, layers: Object.keys(art.layers) };
+  } catch (e) { artNote(`${name} didn't open: ${e.message}.`, true); return { error: e.message }; }
+}
+const watching = new Map(); // a file picked or dropped in desktop Chrome can be looked at again, so saving in Photoshop updates the page
+function watchFile(h, file, who) { watching.set(h.name + who, { h, who, t: file.lastModified }); }
+setInterval(async () => { if (document.hidden && !watching.size) return; for (const w of watching.values()) { if (w.busy) continue; w.busy = 1; try { const f = await w.h.getFile(); if (f.lastModified !== w.t && f.size) { w.t = f.lastModified; await takeArt(await f.arrayBuffer(), f.name, w.who); } } catch { /* still being saved: look again next time */ } w.busy = 0; } }, 1000);
+const unwatch = () => watching.clear();
+async function template(kind) { const name = `gearguys_${['left', 'right', 'both'][artWho]}_${kind}.psd`; artNote('Making the template…'); try { const col = P[artWho === 1 ? 'colB' : 'colA'], art = starter(kind, col, 1), b = await FK.writeTemplate(art, guide(kind, art.w, art.h)), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); artNote(`Saved ${name}. Draw over it, keep the layer names, then load it here.`); } catch (e) { artNote("The template didn't save: " + e.message, true); } }
+$('artb').onclick = () => { $('art').hidden = !$('art').hidden; $('artb').classList.toggle('on', !$('art').hidden); };
+$('artwho').onclick = e => { if (!e.target.dataset.w) return; artWho = +e.target.dataset.w; for (const b of $('artwho').children) b.classList.toggle('on', b === e.target); };
+$('geteye').onclick = () => template('eye'); $('getmouth').onclick = () => template('mouth');
+$('artload').onclick = async () => { if (!window.showOpenFilePicker) return $('artfile').click(); let hs; try { hs = await showOpenFilePicker({ multiple: true, types: [{ description: 'Photoshop file', accept: { 'image/vnd.adobe.photoshop': ['.psd'] } }] }); } catch { return; } for (const h of hs) { const f = await h.getFile(); await takeArt(await f.arrayBuffer(), f.name); watchFile(h, f, artWho); } };
+$('artfile').onchange = async e => { for (const f of [...e.target.files]) await takeArt(await f.arrayBuffer(), f.name); e.target.value = ''; };
+$('artoff').onclick = async () => { unwatch(); for (const w of artWho === 2 ? [0, 1] : [artWho]) for (const q of ['eye', 'mouth']) { own[w][q]?.dispose(); delete own[w][q]; await shelf(s => s.delete(w + q)).catch(() => {}); } artNote(`Starter art is back on ${WHO[artWho]}. Your PSD files are untouched.`); };
+for (const [id, q] of [['holde', 'eye'], ['holdm', 'mouth']]) { $(id).innerHTML = '<option value="">live</option>' + FK.KINDS[q].poses.map(p => `<option>${p}</option>`).join(''); $(id).onchange = e => hold[q] = e.target.value; }
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', async e => { document.body.classList.remove('drop'); const items = [...e.dataTransfer.items].filter(i => i.kind === 'file' && /\.psd$/i.test(i.getAsFile()?.name || '')); if (!items.length) return; e.preventDefault(); const mid = new THREE.Vector3(seamX, 0, 0); pDrv.parent.localToWorld(mid).project(cam); const who = e.clientX < (mid.x + 1) / 2 * innerWidth ? 0 : 1;
+  const got = items.map(i => [i.getAsFile(), i.getAsFileSystemHandle?.()]); for (const [f, hp] of got) { await takeArt(await f.arrayBuffer(), f.name, who); const h = await hp?.catch?.(() => null); if (h) watchFile(h, f, who); } $('art').hidden = false; $('artb').classList.add('on'); });
+(async () => { for (const w of [0, 1]) for (const q of ['eye', 'mouth']) { const v = await shelf(s => s.get(w + q)).catch(() => null); if (v) await takeArt(v.buffer, v.name, w, false); } })();
+
 // ---------------- loop ----------------
 if (innerWidth > 700) document.body.classList.add('panel'); else $('sliders').classList.remove('on');
-remesh(); tabs(); finish(); frameView();
+mend(); remesh(); tabs(); finish(); frameView();
 let last = performance.now(), n0 = last, frames = 0, slow = 0;
 function pace(now) { // frame rate next to the version number; two slow seconds in a row lowers the resolution a step
   frames++; if (now - n0 < 1000) return; const gap = now - last > 250, fps = Math.round(frames * 1000 / (now - n0)); n0 = now; frames = 0; if (gap || document.hidden) return;
-  const pr = renderer.getPixelRatio(); $('ver').textContent = `gearguys v08 · ${fps} fps`;
+  const pr = renderer.getPixelRatio(); $('ver').textContent = `v09 · ${fps} fps`;
   slow = fps < 40 && fps > 5 ? slow + 1 : 0; if (slow > 1 && pr > .7) { slow = 0; renderer.setPixelRatio(pr * .8); composer.setPixelRatio(pr * .8); frameView(); }
 }
 function frame(dt) {
-  if (shaped) { shaped = false; remesh(); } if (dirty) rebuild();
+  if (shaped) { shaped = false; remesh(); } if (dirty) { rebuild(); if (drag) settle = 24; } else if (settle > 0 && P.face === 'Froggy') { settle--; makeFace(A); makeFace(B); } // after a drag the face finishes sliding clear of the edge
   const ph = -phiAt(g, theta), a = P.sunDir * TAU / 360, away = .16 * P.haloTint; pDrv.rotation.z = hDrv.rotation.z = theta; pPar.rotation.z = hPar.rotation.z = ph;
   hDrv.position.set(-Math.cos(a) * away, Math.sin(a) * away, 0); hPar.position.set(g.a - Math.cos(a) * away, Math.sin(a) * away, 0); // a coloured pool falls away from the light
-  contact(dt); puttyCam(dt); composer.render();
+  flirt(dt); contact(dt); puttyCam(dt); composer.render();
 }
 renderer.setAnimationLoop(now => {
   const dt = clamp((now - last) / 1000, 0, .05); pace(now); last = now;
-  if (playing && !drag) theta += dt * P.speed * (1 - .8 * zoomNow);
+  if (playing && !drag) theta += dt * P.speed * turnPace * (1 - .8 * zoomNow);
   film.uniforms.t.value = now * .001 % 100; frame(dt);
 });
-window.__gg = { composer, ST, P, frame, contact, puttyCam, renderer, scene, cam, get theta() { return theta; }, set theta(v) { theta = v; }, set playing(v) { playing = v; }, get A() { return A; }, get B() { return B; }, get g() { return g; } };
+window.__gg = { mend, SECTIONS, BASE, get rr() { return rr; }, setShape, live, takeArt, watchFile, starter, FK, hold, rebuildFaces: () => { makeFace(A); makeFace(B); }, setR(f) { for (let i = 0; i < N; i++) r[i] = f(i / N * TAU, r[i]); remesh(); }, poke, flirt, GIVES, GETS, OH, get pokes() { return pokes; }, get spots() { return spots; }, get pace() { return turnPace; }, composer, ST, P, frame, contact, puttyCam, renderer, scene, cam, get theta() { return theta; }, set theta(v) { theta = v; }, set playing(v) { playing = v; }, get A() { return A; }, get B() { return B; }, get g() { return g; } };
 </script>
 </body>
 </html>

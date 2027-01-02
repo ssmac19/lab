@@ -36,7 +36,7 @@ window.EXPERIMENTS = [
   { id: 'makerlines', title: 'Rumplepuss', version: 'v17', icon: 'makerlines/img/favicon-puss.png', isNew: true,
     url: 'makerlines/',
     thumb: 'makerlines/img/thumb-logo.svg' },
-  { id: 'gearguys', title: 'Gear Guys', version: 'v08', isNew: true,
+  { id: 'gearguys', title: 'Gear Guys', version: 'v09', isNew: true,
     url: 'gearguys/',
     thumb: 'gearguys/thumb.jpg' },
   { id: 'panoforms', title: 'PanoForms (WIP)', version: 'v14', isNew: true,

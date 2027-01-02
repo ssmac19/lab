@@ -68,7 +68,7 @@ Steps:
 2. Commit with a summary like `McRib v19: slower heal`.
 3. Push: Steve uses GitHub Desktop, or `git push` works too.
 
-**Bump `version` in `experiments.js` with every publish.** Gear Guys v07+ also needs its `studio.js` and `studio-tex.js` beside it.
+**Bump `version` in `experiments.js` with every publish.** Gear Guys v07+ also needs its `studio.js` and `studio-tex.js` beside it, and v09+ its `facekit_vNN.js`.
 
 ## Offline copy
 `/offline.html` saves the whole gallery on a phone or tablet (service worker `sw.js`, used only by devices that pressed Save; online they still get the newest files). **After adding or updating an experiment run `python tools/make_offline_list.py`**, which rebuilds `offline-list.js`. Test it with the server really stopped: Chrome's offline switch doesn't reach the worker.
