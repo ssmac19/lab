@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PanoForms machines</title>
+<!-- Made from dobbleploppings/index.html: same machines and clips, PanoForms' own set, and every tile flips. traces/ = everywhere a machine goes, as a negative (ffmpeg negate + lagfun decay 1 over the clip, last frame). -->
+<meta name="description" content="The machines built for PanoForms in DobblePlopper, and what each one leaves behind.">
+<link rel="icon" href="https://media.smacadams.com/brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../dobbleploppings/site.css">
+<style>
+.site{gap:.8rem}.site nav{align-items:center}.site a{display:inline-flex;align-items:center;min-height:44px}.site .here{border:0;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.3em}
+#wall{padding:.7rem var(--edge) 4rem}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.2rem;margin-bottom:.9rem}
+h1{font-weight:900;font-size:1.5rem;letter-spacing:-.02em}
+#tags{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.b{min-height:44px;padding:0 .9rem;background:none;border:2px solid #555;color:var(--white);font-weight:900;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.b:hover{border-color:var(--white)}.b[aria-pressed=true]{background:var(--white);border-color:var(--white);color:var(--black)}
+.b.open{background:var(--mint);border-color:var(--mint);color:var(--black)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 8px}
+.t{min-width:0;padding:0;background:none;border:0;text-align:left;line-height:1.2;align-self:start}
+.ink,.run{background:#f6f4eb}
+.t .ink,.t .run{display:grid;aspect-ratio:1;width:100%;overflow:hidden}
+.ink{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}.ink img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;padding:9%}
+.ink.n2{grid-template-rows:repeat(2,minmax(0,1fr))}.n2 img{padding:5%}.ink.n8{grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr))}.n8 img{padding:14%}
+video{display:block;width:100%;height:100%;min-height:0;min-width:0;object-fit:contain}
+.t:hover .ink,.t:hover .run{outline:3px solid var(--mint);outline-offset:-3px}
+.t b{display:block;padding-top:.35rem;font-weight:900}.t small{display:block;color:var(--dim);font-size:.82rem;padding-top:.1rem}
+#big{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;background:var(--black)}
+#pic{flex:1;min-height:0;display:flex;background:#f6f4eb;touch-action:pan-y pinch-zoom}
+#pic>*{flex:1 1 0;min-width:0;min-height:0;height:100%}#pic .ink img{padding:6%}#pic .n8 img{padding:12%}#pic .run{padding:12px}
+.foot{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .6rem;padding:.6rem var(--edge) max(.6rem,env(safe-area-inset-bottom))}
+.words{flex:1 1 20rem;line-height:1.3}.words h2{font-weight:900;font-size:1.25rem;letter-spacing:-.02em}.words h2 small{color:var(--dim);font-size:.75em}.words span{color:var(--dim)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}.arrow{width:48px;padding:0;font-size:1.5rem}#swap{display:none}
+@media(max-width:719px){
+ #grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+ .words{flex-basis:100%;min-height:4.6em}.btns{width:100%}.btns .b{flex:1 1 auto}
+ #swap{display:inline-flex}.two>.run{display:none}.two.mach>.run{display:block}.two.mach>.ink{display:none}
+}
+.face{position:relative;display:block}.t .ink,.t .run{aspect-ratio:4/3}
+.back{position:absolute;inset:0;opacity:0;transition:opacity .15s}.t:hover .back,.t:focus-visible .back{opacity:1}
+.ink.neg{background:#0a0c14}.ink.neg img{padding:0!important}
+@media(prefers-reduced-motion:reduce){.back{transition:none}}
+</style>
+</head>
+<body>
+<div id="page">
+<header class="site">
+  <a class="name" href="https://smacadams.com/">STEVEMACADAMS</a>
+  <nav aria-label="Site"><a href="https://smacadams.com/werk/">WERK</a><a class="here" href="../../#about-panoforms">←&nbsp;PANOFORMS</a><a href="https://robotsketchbook.smacadams.com/">SKETCHBOOK</a></nav>
+</header>
+<main id="wall">
+  <div class="top"><h1>PanoForms machines</h1></div>
+  <div id="grid"></div>
+</main>
+</div>
+<div id="big" role="dialog" aria-modal="true" aria-labelledby="name" hidden>
+  <div id="pic"></div>
+  <div class="foot"><div class="words"><h2 id="name"></h2><p id="say"></p></div>
+  <div class="btns"><button class="b" id="close">Close</button><button class="b arrow" id="prev" aria-label="Previous">‹</button><button class="b arrow" id="next" aria-label="Next">›</button><button class="b" id="swap">See the machine</button><a class="b open" id="open">Open in DobblePlopper</a></div></div>
+</div>
+<script src="../../dobbleploppings/machines.js"></script>
+<script>
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,find=id=>MACHINES.find(m=>m.id===id)
+const PANO=['panobot','atomic','14a','14b','14c','14f','14g','14h','15a','15b','15c','15d'].map(find)   // what shows, in this order
+let now=null,from=null
+const list=()=>PANO
+function ink(m,lazy){const d=el('span','ink n'+m.ink);for(let i=1;i<=m.ink;i++){const g=el('img');if(lazy)g.loading='lazy';g.draggable=false;g.src='../../dobbleploppings/media/'+m.id+(m.ink>1?'-'+i:'')+'.svg';g.alt='Ink drawn by '+m.name+(m.ink>1?', '+i+' of '+m.ink:'');d.append(g)}return d}
+const neg=m=>{const d=el('span','ink neg'),g=el('img');g.loading='lazy';g.draggable=false;g.src='traces/'+m.id+'.webp';g.alt='Everywhere '+m.name+' goes';d.append(g);return d},made=m=>m.ink?ink(m):neg(m)
+function run(m){const d=el('span','run'),v=el('video');Object.assign(v,{muted:true,loop:true,playsInline:true,preload:'none'});v.dataset.src='../../dobbleploppings/media/'+m.id;v.setAttribute('aria-label',m.name+', running');d.append(v);return d}
+const play=v=>{v.poster=v.dataset.src+'.webp';if(calm&&v.closest('#grid'))return;if(!v.src)v.src=v.dataset.src+'.mp4';v.play().catch(()=>{})}
+// A clip on the wall is fetched when it is seen, and stops when it leaves or the big view covers it.
+const seen=new Set(),look=new IntersectionObserver(es=>es.forEach(({target:v,isIntersecting:on})=>{seen[on?'add':'delete'](v);on&&!now?play(v):v.pause()}),{threshold:.1})
+function wall(){
+  look.disconnect();seen.clear();$('grid').replaceChildren(...list().map(m=>{const t=el('button','t');t.dataset.id=m.id;const r=run(m),p=m.ink>1?ink(m,true):neg(m),f=el('span','face'),first=m.ink>1?p:r,back=first===r?p:r;back.classList.add('back');f.append(first,back);if(back===r){t.onpointerenter=t.onfocus=()=>{if(!now)play(r.firstChild)};t.onpointerleave=t.onblur=()=>r.firstChild.pause()}t.append(f,el('b','',m.name),el('small','',m.small));t.onclick=()=>{from=m.id;history.pushState({big:1},'','#'+m.id);route()};if(first===r)look.observe(r.firstChild);return t}))
+}
+const swapTo=on=>{$('pic').classList.toggle('mach',on);$('swap').textContent=on?'See what it leaves':'See the machine'}
+function route(){                                  // the address decides what is open
+  const m=PANO.find(x=>x.id===location.hash.slice(1)),was=now;now=m||null
+  $('big').hidden=!m;$('page').inert=!!m;document.documentElement.style.overflow=m?'hidden':'';document.body.classList.toggle('open',!!m)
+  document.title=(m?m.name+' — ':'')+'PanoForms machines'
+  const old=$('pic').querySelector('video');if(old){old.pause();old.removeAttribute('src');old.load()}
+  $('pic').replaceChildren()
+  if(!m){seen.forEach(play);if(was){const t=document.querySelector('[data-id="'+was.id+'"]')||document.querySelector('[data-id="'+from+'"]');t?.focus({preventScroll:true});t?.scrollIntoView({block:'nearest'})}return}
+  seen.forEach(v=>v.pause())
+  const r=run(m);$('pic').append(made(m),r);$('pic').className='two';swapTo(false);play(r.firstChild)
+  $('name').replaceChildren(m.name+' ',...(m.tag?[el('small','',m.tag)]:[]));$('say').replaceChildren(m.say+' ',...(m.ink?[]:[el('span','','No ink. The dark picture is everywhere it goes.')]));$('open').href='../../dobbleploppings/open.html?m='+m.id
+  if(!was)$('close').focus({preventScroll:true})
+}
+function step(d){const L=PANO,m=L[(L.indexOf(now)+d+L.length)%L.length];history.replaceState(history.state,'','#'+m.id);route()}
+const shut=()=>history.back()
+$('close').onclick=shut;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('swap').onclick=()=>swapTo(!$('pic').classList.contains('mach'))
+addEventListener('popstate',route)
+addEventListener('keydown',e=>{if(!now||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape')shut();if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);if(e.key==='Tab'){const f=[...$('big').querySelectorAll('button,a')].filter(b=>b.offsetWidth),i=f.indexOf(document.activeElement);if(e.shiftKey?i<=0:i===f.length-1){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}})
+// one finger: across = previous or next, a tap on a phone = the other picture
+let p0=null;$('pic').addEventListener('touchstart',e=>{p0=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true})
+$('pic').addEventListener('touchend',e=>{if(!p0||(visualViewport?.scale||1)>1.05)return;const t=e.changedTouches[0],x=t.clientX-p0[0],y=t.clientY-p0[1];p0=null;if(Math.abs(x)>45&&Math.abs(x)>1.5*Math.abs(y))step(x<0?1:-1)})
+$('pic').onclick=()=>{if(innerWidth<720)$('swap').click()}
+wall()
+// Opened straight at a machine: put the wall behind it, so Back closes it here too.
+if(PANO.find(x=>x.id===location.hash.slice(1))&&!history.state?.big){const h=location.hash;history.replaceState(null,'',location.pathname+location.search);history.pushState({big:1},'',h)}
+route()
+</script>
+</body>
+</html>

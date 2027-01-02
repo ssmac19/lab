@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 141,
+"mb": 142,
 "files": [
 "./",
 "bevelhell/",
@@ -570,6 +570,18 @@ window.OFFLINE = {
 "panoforms/img/wb-gears.jpg",
 "panoforms/img/wrap.jpg",
 "panoforms/machine-handoff/machine.html",
+"panoforms/machines/",
+"panoforms/machines/traces/14a.webp",
+"panoforms/machines/traces/14b.webp",
+"panoforms/machines/traces/14c.webp",
+"panoforms/machines/traces/14f.webp",
+"panoforms/machines/traces/14g.webp",
+"panoforms/machines/traces/14h.webp",
+"panoforms/machines/traces/15a.webp",
+"panoforms/machines/traces/15b.webp",
+"panoforms/machines/traces/15c.webp",
+"panoforms/machines/traces/15d.webp",
+"panoforms/machines/traces/atomic.webp",
 "panoforms/thumb-v10.jpg",
 "panoforms/thumb.png",
 "pr0ggiz/",
