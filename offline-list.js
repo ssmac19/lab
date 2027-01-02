@@ -1,6 +1,6 @@
 // Made by E:/webExperiments/lab/tools/make_offline_list.py. Run it again after changing experiments.
 window.OFFLINE = {
-"mb": 145,
+"mb": 141,
 "files": [
 "./",
 "bevelhell/",
@@ -275,8 +275,6 @@ window.OFFLINE = {
 "gallery/media/panoforms-heads.webp",
 "gallery/media/panoforms-thumb.webp",
 "gallery/media/panoforms-ui.webp",
-"gallery/media/panoshine-horse.jpg",
-"gallery/media/panoshine-horse.mp4",
 "gallery/media/pr0ggiz-hero.webp",
 "gallery/media/pr0ggiz-thumb.webp",
 "gallery/media/pr0ggiz-ui.webp",
@@ -564,8 +562,6 @@ window.OFFLINE = {
 "panoforms/img/height.jpg",
 "panoforms/img/lathe.jpg",
 "panoforms/img/panorama.jpg",
-"panoforms/img/panoshine-horse.jpg",
-"panoforms/img/panoshine-horse.mp4",
 "panoforms/img/planet.jpg",
 "panoforms/img/share.jpg",
 "panoforms/img/slabs.jpg",
@@ -574,7 +570,6 @@ window.OFFLINE = {
 "panoforms/img/wb-gears.jpg",
 "panoforms/img/wrap.jpg",
 "panoforms/machine-handoff/machine.html",
-"panoforms/panoshine/",
 "panoforms/thumb-v10.jpg",
 "panoforms/thumb.png",
 "pr0ggiz/",
