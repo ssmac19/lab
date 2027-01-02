@@ -161,7 +161,7 @@ uniform int uStep,uRowsD;
 uniform mat4 uView,uProj; uniform float uPx; uniform vec3 uEye;          // main view
 uniform vec3 uLR,uLU,uLD,uCen; uniform float uRb,uTexel,uLMul; // light view
 uniform float uThick,uTaper,uUnder,uBand,uBand0,uBand1,uBandS,uCVar,uGrey;
-uniform vec3 uCRoot,uCTip,uCBand; uniform sampler2D uGrad; uniform vec4 uGradS;
+uniform vec3 uCRoot,uCTip,uCBand,uWetC; uniform sampler2D uGrad; uniform vec4 uGradS; uniform vec3 uDye;   // uWetC: what soaking does to the colour. uDye: how much goop colours wet hair, skin takes its coat's colour from this far up the hair (0 = plain skin), how dark that skin is
 centroid out vec3 vW,vT,vCol; centroid out float vA,vX; flat out uint vId; flat out float vGloss;
 vec3 pt(int id,int k){ return texelFetch(uPts,ivec2((id%PER_ROW)*NP+clamp(k,0,NP-1),id/PER_ROW),0).xyz; }
 void curve(int id,float x,out vec3 P,out vec3 T){ int i=min(int(x),NP-2); float f=x-float(i); vec3 a=pt(id,i-1),b=pt(id,i),c=pt(id,i+1),d=pt(id,i+2);
@@ -207,7 +207,9 @@ void main(){
   if(r3<uGrey) c=mix(c,vec3(.70,.58,.43),.7);
   if(und) c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),.12)*1.06;
   // soaked from below: darker, shinier
-  float wet=jt(bodyU(A.xy),3).w*smoothstep(1.,.15,P.y/gS); c*=mix(vec3(1.),vec3(.36,.37,.35),wet); vGloss*=1.+2.2*wet;
+  float wet=jt(bodyU(A.xy),3).w*(1.-smoothstep(.15,1.,P.y/gS));
+  if(uDye.x>0.&&wet>0.){ vec3 pg=vec3(texelFetch(uJoints,ivec2(1,2+4*gB),0).w,texelFetch(uJoints,ivec2(2,2+4*gB),0).w,texelFetch(uJoints,ivec2(3,2+4*gB),0).w); c=mix(c,pg*(.45+.55*t),wet*uDye.x*step(.001,pg.r+pg.g+pg.b)); }
+  c*=mix(vec3(1.),uWetC,wet); vGloss*=1.+2.2*wet;
   vCol=clamp(c,.002,.96);
 #endif
 }`;
@@ -225,9 +227,10 @@ void main(){
 }`;
 
 const BODY_VS = COMMON + /* glsl */`
-in vec3 position; uniform mat4 uView,uProj; uniform vec3 uLR,uLU,uLD,uCen; uniform float uRb,uInflate; uniform vec3 uCRoot;
+in vec3 position; uniform mat4 uView,uProj; uniform vec3 uLR,uLU,uLD,uCen; uniform float uRb,uInflate; uniform vec3 uCRoot,uDye; uniform sampler2D uGrad;
 centroid out vec3 vW,vT,vCol; centroid out float vA,vX; flat out uint vId; flat out float vGloss;
 void main(){ gB=gl_InstanceID; gS=jt(0.,1).w>0.?0.:jt(0.,0).w; vec3 P,N,T,B; surface(vec2(mix(-uR,uL+uR,position.x),position.y*6.2831853),P,N,T,B); P=(P+N*uInflate)*gS; vW=P; vT=N; vA=1.; vId=0u; vGloss=0.; vCol=uCRoot;
+  if(uDye.y>0.){ int coat=int(jt(0.,2).w+.5); float along=texelFetch(uGrad,ivec2(0,coat),0).a; vCol=texelFetch(uGrad,ivec2(int(mix(uDye.y,position.x,along)*255.),coat),0).rgb*uDye.z; }
 #ifdef SHAPE
   vCol=coatAt(vec2(position.x*uL,position.y*6.2831853),0.)*uCRoot;
 #endif
@@ -389,7 +392,7 @@ export class WoogieFur {
       uRowsB: v(this.rows), uEyeT: v(this.eTex), uTrim: v(.9), uEyeP: v(Array.from({ length: 2 * bodies }, () => new THREE.Vector4(0, 0, 0, 0))), uEyeD: v(Array.from({ length: 2 * bodies }, V4)), uBreath: v(0), uTime: v(0), uWind: v(0), uView: v(new THREE.Matrix4()), uProj: v(new THREE.Matrix4()), uPx: v(.001), uEye: v(V3()), uCen: v(V3()), uRb: v(2), uTexel: v(.004), uMap: v(lightMap), uLMul: v(1),
       uLR: v(V3()), uLU: v(V3()), uLD: v(V3()), uD0: v(V4()), uD1: v(V4()), uSeed: v(0), uProxy: v(null), uS0: v(null), uS1: v(null),
       uLDir: v([V3(), V3(), V3(), V3()]), uLCol: v([V3(), V3(), V3(), V3()]), uLRt: v([V3(), V3(), V3(), V3()]), uLUp: v([V3(), V3(), V3(), V3()]),
-      uCRoot: v(V3()), uCTip: v(V3()), uCBand: v(V3()), uGrad: v(this.gTex), uGradS: v(new THREE.Vector4()), uPaper: v(V3()), uBlack: v(0), uPool: v(.16), uEnv: v(null), uEnvS: v(new THREE.Vector4(0, 0, .55, 0)), uNew: v(null), uOld: v(null), uMix: v(1), uRes: v(new THREE.Vector2()), uExp: v(1), uSoft: v(0), uFish: v(0), uFishC: v(new THREE.Vector2(.5, .5)), uGrain: v(.009),
+      uCRoot: v(V3()), uCTip: v(V3()), uCBand: v(V3()), uGrad: v(this.gTex), uGradS: v(new THREE.Vector4()), uPaper: v(V3()), uBlack: v(0), uPool: v(.16), uEnv: v(null), uEnvS: v(new THREE.Vector4(0, 0, .55, 0)), uNew: v(null), uOld: v(null), uMix: v(1), uRes: v(new THREE.Vector2()), uExp: v(1), uSoft: v(0), uFish: v(0), uFishC: v(new THREE.Vector2(.5, .5)), uGrain: v(.009), uWetC: v(new THREE.Vector3(.36, .37, .35)), uDye: v(new THREE.Vector3(0, 0, .4)),
     };
     for (const k of ['Len','LenVar','Under','UnderLen','Head','Tail','Clump','Fine','Splay','Curl','CurlF','Frizz','Stand','Comb','Swirl','Messy','Droop','Loft','Fly','Thick','Taper','Band','Band0','Band1','BandS','CVar','Grey','Shine','Rough','Glow','Shadow']) U['u' + k] = v(0);
     const mat = (vs, fs, extra = {}, own = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: sub(vs), fragmentShader: sub(fs), uniforms: { ...U, ...shape?.uniforms, ...own }, ...extra, defines: { NB: bodies, ...(shape ? { SHAPE: 1 } : {}), ...extra.defines } });
@@ -472,6 +475,8 @@ export class WoogieFur {
 
   // one body of a crowd, ready made: P = NJ points evenly along the body, F = a sideways direction at each, G = how the fur lags (or null), all at size 1.
   // Call for every body, then crowdDone(length, world box)
+  // dye(b, [r,g,b]) after it: which goop he is soaked in (needs uDye.x)
+  dye(b, c) { const D = this.jTex.image.data, o = (b * 4 + 2) * NJ * 4; for (let i = 0; i < 3; i++) D[o + (i + 1) * 4 + 3] = c[i]; }
   // boom: seconds since it popped (0 = alive). coat: which colour ramp. wet: how soaked at each point (or null)
   setBody(b, P, F, G, size, boom = 0, coat = b, wet = null) {
     const D = this.jTex.image.data, N = NJ, o = b * 4 * N * 4; let tx = 0, ty = 1, tz = 0;
@@ -521,7 +526,7 @@ export class WoogieFur {
     let H = Math.min(this.max, Math.round(this.s.hairs * lod)); const B = this.bodies;
     if (this.crowd) { const n = Math.max(2, 2 * Math.floor(H / PER_ROW / B / 2)); if (n !== U.uRowsB.value) this.dirty = true; U.uRowsB.value = this.rowsM.value = n; this.rowsL.value = n / 2; H = n * B * PER_ROW; }   // hairs is the whole crowd's
     this.hairGeo.instanceCount = this.drawn = H; U.uThick.value = this.s.thickness * Math.pow(lod, -.65); this.hairGeoL.instanceCount = Math.ceil(H / this.lightThin); U.uLMul.value = this.lightThin;
-    { const D = this.eTex.image.data, X = this.extra?.u; for (let i = 0; i < 2 * B; i++) { const o = i * 28, put = (k, v, w) => { D[o + k*4] = v.x; D[o + k*4 + 1] = v.y; D[o + k*4 + 2] = v.z; D[o + k*4 + 3] = w; }; put(0, U.uEyeP.value[i], U.uEyeP.value[i].w); put(1, U.uEyeD.value[i], 0); if (X) { put(2, X.uEX.value[i], X.uLid.value[i]); put(3, X.uEY.value[i], 0); put(4, X.uLX.value[i], 0); put(5, X.uLY.value[i], 0); put(6, X.uLZ.value[i], 0); } } this.eTex.needsUpdate = true; }
+    { const D = this.eTex.image.data, X = this.extra?.u; for (let i = 0; i < 2 * B; i++) { const o = i * 28, put = (k, v, w) => { D[o + k*4] = v.x; D[o + k*4 + 1] = v.y; D[o + k*4 + 2] = v.z; D[o + k*4 + 3] = w; }; put(0, U.uEyeP.value[i], U.uEyeP.value[i].w); put(1, U.uEyeD.value[i], 0); if (X) { put(2, X.uEX.value[i], X.uLid.value[i]); const c = X.uLidC?.value[i]; put(3, X.uEY.value[i], c ? 1 : 0); put(4, X.uLX.value[i], c ? c.x : 0); put(5, X.uLY.value[i], c ? c.y : 0); put(6, X.uLZ.value[i], c ? c.z : 0); } } this.eTex.needsUpdate = true; }
     if (H > (this.baked || 0)) this.dirty = true; if (this.dirty) { this._bake(); this.baked = H; }
     camera.updateMatrixWorld(); r.setClearColor(0x000000, 0); U.uPaper.value.set(...this.light.paper); U.uExp.value = this.light.exposure; U.uRes.value.copy(sz);
     const e = camera.matrixWorld.elements, rt = new THREE.Vector3(e[0], e[1], e[2]), upv = new THREE.Vector3(e[4], e[5], e[6]), eye = new THREE.Vector3(e[12], e[13], e[14]);

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><script src="../../way-back.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><title>Woogie crowd v03</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><script src="../../way-back.js"></script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><title>Woogie crowd v04</title>
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;font:13px system-ui,sans-serif;color:#2c2818;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #s{position:fixed;inset:0}
@@ -6,8 +6,9 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 #bar{bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px;padding:9px;align-items:center}
 #bar button,#n{height:52px;min-width:52px;box-sizing:border-box;border:1px solid #605941;border-radius:13px;background:#d6d0b0;color:inherit;font:600 14px system-ui,sans-serif;box-shadow:inset 1px 2px #efeacf,inset -1px -2px #a39d7e;cursor:pointer;touch-action:manipulation}
 #bar button:active,#bar button.held{translate:0 1px;box-shadow:inset 1px 2px 4px #6b6549}
+#bar .two{line-height:1.15;touch-action:manipulation}#bar .two small{display:block;font:500 11px system-ui,sans-serif;opacity:.72}
 #bar button.stop{background:#c3bc9c;color:#6a6346;box-shadow:none}
-#bar .act{width:96px;padding:0 6px;touch-action:none}#bar #more:not(.stop){background:#e3a765;box-shadow:inset 1px 2px #f5cd9b,inset -1px -2px #ad7337}
+#bar .act{width:88px;padding:0 6px;touch-action:none}#bar #more:not(.stop){background:#e3a765;box-shadow:inset 1px 2px #f5cd9b,inset -1px -2px #ad7337}
 #n{width:54px;padding:0;text-align:center;background:#ece7cc;user-select:text;-webkit-user-select:text;appearance:textfield;font-size:20px}#n::-webkit-inner-spin-button{display:none}
 /* twenty little heads, with a slider on top of them */
 #row{position:relative;display:flex;height:52px;align-items:center}#row i{width:17px;height:52px;position:relative}
@@ -16,15 +17,16 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavi
 #range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;touch-action:none}#row:focus-within{outline:2px solid #9c3f17;outline-offset:1px;border-radius:8px}
 #bar :focus-visible{outline:2px solid #9c3f17;outline-offset:1px}
 #bar.no{animation:no .3s}@keyframes no{25%{margin-left:-7px}75%{margin-left:7px}}@media(prefers-reduced-motion:reduce){#bar.no{animation:none}}
-@media(max-width:780px){#bar{flex-wrap:wrap;justify-content:center;width:min(370px,calc(100vw - 20px));box-sizing:border-box;gap:7px;padding:8px}#row{order:-1;flex:1 0 100%}#row i{flex:1 1 0;width:0;min-width:0}#bar .act{width:auto;flex:1}#bar button,#n{min-width:46px}#n{width:50px}}
-@media(max-width:780px) and (max-height:460px){#bar{width:min(660px,calc(100vw - 20px));flex-wrap:nowrap}#row{order:0;flex:3 1 0}}
+@media(max-width:1040px){#row i{width:12px}}
+@media(max-width:780px){#bar{flex-wrap:wrap;justify-content:center;width:min(370px,calc(100vw - 20px));box-sizing:border-box;gap:7px;padding:8px}#row{order:-1;flex:1 0 100%}#row i{flex:1 1 0;width:0;min-width:0}#bar .act{width:auto;flex:1 1 108px}#bar .two{order:3;flex:1 1 80px;padding:0 2px}#view,#full{order:4}#bar button,#n{min-width:46px}#n{width:50px}}
+@media(max-width:780px) and (max-height:460px){#bar{width:min(760px,calc(100vw - 20px));flex-wrap:nowrap;gap:5px}#row{order:0;flex:3 1 0}#bar .two{order:0}#bar .act,#bar .two{padding:0 2px;font-size:12px;flex:1 1 0}#n{width:44px}}
 #hint{top:max(12px,env(safe-area-inset-top));padding:10px 16px;font-size:15px;width:max-content;max-width:calc(100% - 50px);text-align:center;pointer-events:none}
 .away #bar,.away #hint,#hint.gone{opacity:0}.away #bar{pointer-events:none}
 #sorry{z-index:5;position:fixed;inset:0;margin:auto;width:max-content;height:max-content;max-width:calc(100% - 60px);padding:18px 20px;background:#b9b394;border:1px solid #605941;border-radius:17px;text-align:center;font-size:15px}#sorry[hidden]{display:none}body:not(.up) #bar{visibility:hidden}#sorry button{display:block;margin:14px auto 0;min-height:48px;padding:0 22px;border:1px solid #605941;border-radius:12px;background:#d6d0b0;color:inherit;font:inherit;box-shadow:inset 1px 2px #efeacf,inset -1px -2px #a39d7e}
 </style>
 <div id="sorry" role="alert" hidden><span></span><button onclick="try{sessionStorage.removeItem(boot.key)}catch(e){}location.reload()">Try again</button></div>
 <div id="s"></div><div id="hint" role="status">Loading</div>
-<div id="bar"><button id="less" class="act">Pop one</button><div id="row"><input id="range" type="range" min="1" max="20" step="1" aria-label="How many woogies"></div><input id="n" type="number" min="1" max="20" inputmode="numeric" aria-label="How many woogies"><button id="more" class="act">Drop one</button><button id="view">Low</button><button id="full" aria-label="Full screen" title="Full screen">&#x26F6;&#xFE0E;</button></div>
+<div id="bar"><button id="less" class="act">Pop one</button><div id="row"><input id="range" type="range" min="1" max="20" step="1" aria-label="How many woogies"></div><input id="n" type="number" min="1" max="20" inputmode="numeric" aria-label="How many woogies"><button id="more" class="act">Drop one</button><button id="fur" class="act two"></button><button id="pal" class="act two"></button><button id="view">Low</button><button id="full" aria-label="Full screen" title="Full screen">&#x26F6;&#xFE0E;</button></div>
 <script>
 // A file that did not arrive leaves a black page without an error. So: load again by itself twice, then say so and offer a button
 var boot = { key: 'woogie.boot', done: function () { boot.ok = true; clearTimeout(boot.t); document.body.classList.add('up'); document.getElementById('sorry').hidden = true; try { sessionStorage.removeItem(boot.key); } catch (e) {} },
@@ -34,7 +36,8 @@ boot.t = setTimeout(function () { if (!boot.ok) boot.say('Still loading. This ta
 </script>
 <script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
 <script type="module" onerror="boot.miss()">
-import { Crowd, MAX } from './crowd.js';
+import { Crowd, MAX } from './crowd.js?v=04';
+import { PALETTES, FURS } from './looks.js?v=04';
 const $ = q => document.querySelector(q), hint = (t, ms = 5000) => { $('#hint').textContent = t; $('#hint').classList.remove('gone'); clearTimeout(hint.t); hint.t = setTimeout(() => $('#hint').classList.add('gone'), ms); };
 let n = 12; try { const k = +localStorage['woogiecrowd.n']; if (k >= 1 && k <= MAX) n = Math.round(k); } catch {}
 let c; try { c = window.C = new Crowd($('#s'), { count: n }); } catch (e) { console.error(e); boot.ok = true; clearTimeout(boot.t); hint('', 0); boot.say('This browser could not draw the fur.'); }
@@ -51,6 +54,9 @@ if (c) {
   const hold = (b, f, stop) => { let t; const end = () => { clearTimeout(t); b.classList.remove('held'); }, go = ms => { if (!f()) { end(); return stop(); } t = setTimeout(() => go(190), ms); };
     b.onpointerdown = e => { if (e.button) return; end(); b.classList.add('held'); try { b.setPointerCapture(e.pointerId); } catch {} go(420); }; for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, end); addEventListener('blur', end); b.onclick = e => { if (!e.detail && !f()) stop(); }; b.oncontextmenu = e => e.preventDefault(); };
   hold($('#more'), () => c.drop(), full); hold($('#less'), () => c.popOne(), last);
+  // coat and colours: a tap goes to the next one, and it is remembered
+  for (const [id, label, all, set, now] of [['fur', 'Coat', Object.keys(FURS), v => c.setFur(v), () => c.furName], ['pal', 'Colours', Object.keys(PALETTES), v => c.setPalette(v), () => c.palName]]) { const b = $('#' + id), say = () => { b.innerHTML = `<small>${label}</small>${now()}`; }; try { const v = localStorage['woogiecrowd.' + id]; if (all.includes(v) && v !== now()) set(v); } catch {} say();
+    b.onclick = () => { set(all[(all.indexOf(now()) + 1) % all.length]); say(); try { localStorage['woogiecrowd.' + id] = now(); } catch {} }; }
   $('#view').onclick = e => { const hi = c.view === 'High'; c.setView(hi ? 'Low' : 'High'); e.target.textContent = hi ? 'High' : 'Low'; };
   $('#full').onclick = () => { const d = document, r = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d); const f = r.requestFullscreen || r.webkitRequestFullscreen; if (!f) return hint('For full screen on iPhone: Share, then Add to Home Screen'); Promise.resolve(f.call(r)).catch(() => hint('This window does not allow full screen')); };
   hint('Tap a woogie to pop it. Tap the mat to toss the apple.', 9000); let t; const wake = () => { document.body.classList.remove('away'); clearTimeout(t); t = setTimeout(() => { if (!$('#bar').matches(':focus-within,:hover')) document.body.classList.add('away'); }, 4500); }; for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, wake); wake();

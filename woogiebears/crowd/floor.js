@@ -1,7 +1,7 @@
 // floor.js : a black self-healing cutting mat (grid, numbers, pebbled vinyl, old healed cuts) and the goop that lands on it.
 // Goop is a picture painted over the mat: colour x amount, amount. Splats and smears are stamped into it, and it slowly dries.
 import * as THREE from 'three';
-import { LIGHTING } from './woogie_fur.js';
+import { LIGHTING } from './woogie_fur.js?v=04';
 
 export const HX = 9, HZ = 6.75;   // half the mat
 const rnd = (() => { let x = 7; return () => (x = (x * 16807) % 2147483647) / 2147483647; })();
@@ -37,7 +37,7 @@ in vec3 vW; out vec4 o; uniform sampler2D tMat,tPeb,tGoo; uniform float uSoft,uP
 void main(){ sd=uint(gl_FragCoord.x)*1597u+uint(gl_FragCoord.y)*51749u+uSeed*9277u; rnd(); float r=length(vW.xz); vec2 uv=vW.xz/uHalf*.5+.5; vec3 V=normalize(uEye-vW);
   // rounded corner of the mat, then the dark table
   vec2 e=abs(vW.xz)-uHalf+.35; float edge=length(max(e,0.))+min(max(e.x,e.y),0.)-.35, aa=fwidth(edge)+.004, mat=1.-smoothstep(-aa,aa,edge), bev=smoothstep(-.06,0.,edge)*mat;
-  vec4 m=texture(tMat,uv); vec3 pb=texture(tPeb,vW.xz*1.7).xyz; vec4 g=mat*texture(tGoo,uv); float T=g.a; vec3 gc=g.rgb/max(T,1e-3);
+  vec4 m=texture(tMat,uv); vec3 pb=texture(tPeb,vW.xz*1.7).xyz; vec4 g=mat*texture(tGoo,uv); float T=g.a; vec3 gc=g.rgb/max(T,1e-3); { float hi=max(gc.r,max(gc.g,gc.b)),sa=(hi-min(gc.r,min(gc.g,gc.b)))/max(hi,1e-4); gc=max(vec3(0.),hi-(hi-gc)*clamp(.86/max(sa,.05),1.,2.6)); }   // two goops that meet stay colourful instead of going grey
   vec2 tx=vec2(.004)/uHalf*.5; float cut=(m.g-.502)*2.; vec2 cs=vec2(texture(tMat,uv+vec2(tx.x,0.)).g-texture(tMat,uv-vec2(tx.x,0.)).g,texture(tMat,uv+vec2(0.,tx.y)).g-texture(tMat,uv-vec2(0.,tx.y)).g);
   float thick=smoothstep(.12,.42,T), film=smoothstep(.01,.10,T); vec2 gs=vec2(texture(tGoo,uv+vec2(uGooPx.x,0.)).a-texture(tGoo,uv-vec2(uGooPx.x,0.)).a,texture(tGoo,uv+vec2(0.,uGooPx.y)).a-texture(tGoo,uv-vec2(0.,uGooPx.y)).a);
   vec2 sl=((pb.xy-.502)*-.9*(1.-.85*thick)*(1.-.3*film)-cs*1.3*(1.-thick))*mat; vec3 N=normalize(vec3(-sl.x-gs.x*2.2,1.,-sl.y-gs.y*2.2)); N=normalize(N+vec3(sign(vW.x)*step(0.,e.x),0.,sign(vW.z)*step(0.,e.y))*bev*.8);
@@ -55,7 +55,8 @@ const STAMP_FS = `precision highp float; in vec2 vP; in vec4 vB; in vec2 vC; out
 float h(float x){ return fract(sin(x*127.1+vC.y*31.7)*43758.5); } float n(float x){ float i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(h(i),h(i+1.),f); }
 void main(){ float a; if(vC.x<.5){ float an=atan(vP.y,vP.x),lo=.5+.22*sin(an*3.+vC.y)+.16*sin(an*5.+vC.y*2.3)+.12*sin(an*8.+vC.y*4.1),r=length(vP)/(.6+.38*lo); a=1.-smoothstep(.15,1.,r); }
   else { float w=abs(vP.y); a=(1.-smoothstep(.55,1.,w))*(1.-smoothstep(.5,1.,abs(vP.x)))*(.25+.75*smoothstep(.3,.75,n(vP.y*13.)))*(.6+.4*n(vP.y*31.+7.)); }
-  a*=vB.a; o=vec4(vB.rgb*a,a); }`;
+  // 2: a brush that runs dry. Less goop = fewer streaks, not a thinner mix, so colours lie next to each other
+  if(vC.x>1.5){ float e=mix(.62,.06,vB.a); a=smoothstep(e,e+.16,a)*(.30+.58*vB.a); } else a*=vB.a; o=vec4(vB.rgb*a,a); }`;
 const DRY_FS = `precision highp float; uniform float uKeep; out vec4 o; void main(){ o=vec4(0.,0.,0.,1.-uKeep); }`;
 // drops in the air
 const DROP_VS = `precision highp float; in vec3 position; uniform mat4 uView,uProj; uniform vec4 uD[40]; uniform vec3 uDC[40]; uniform vec3 uLR,uLU,uLD,uCen; uniform float uRb; centroid out vec3 vW,vT,vCol; centroid out float vA,vX; flat out uint vId; flat out float vGloss;
@@ -81,6 +82,7 @@ export class Floor {
   }
   _cell(x, z) { const i = Math.floor((x / HX * .5 + .5) * GX), j = Math.floor((z / HZ * .5 + .5) * GZ); return i < 0 || j < 0 || i >= GX || j >= GZ ? -1 : j * GX + i; }
   at(x, z) { const k = this._cell(x, z); return k < 0 ? 0 : this.grid[k]; }
+  wipe() { const r = this.r, old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.setClearColor(0, 0); r.clear(); r.setRenderTarget(old); this.grid.fill(0); this.stamps.length = this.soon.length = 0; }
   // cut: take goop away instead
   put(x, z, sx, sz, turn, col, amount, kind = 0, cut = false) {
     this.stamps.push({ x, z, sx, sz, turn, col, amount, kind, cut, seed: Math.random() * 50 }); const R = Math.max(sx, sz) * .75, s = HX * 2 / GX;

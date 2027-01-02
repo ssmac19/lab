@@ -1,13 +1,13 @@
 // woogie_eyes.js : two balls drawn as flat toon circles, after the eyes on Steve's toon apple.
 // The outline wobbles like Houdini's Mountain SOP. Fur is combed away from them in woogie_fur.js (uEyeP, uEyeD).
 import * as THREE from 'three';
-import { COMMON, LAYER_FS } from './woogie_fur.js';
+import { COMMON, LAYER_FS } from './woogie_fur.js?v=04';
 
 export const EYE_DEFAULTS = {
   eyes: 1, eyeSize: .17, eyeSpacing: 30, eyeHeight: 20, eyeSink: .1, eyeMismatch: 0, fringe: .1,
   wobble: .06, wobbleSize: 1.5, wobbleSpeed: .6,
   pupil: .74, pupilTall: 1.1, glint: .36, glint2: .17, glintTurn: 0, outline: 0,
-  look: .75, crossEye: 0, blink: 11, eyeWhite: '#ffffff', eyePupil: '#000000',
+  look: .75, crossEye: 0, blink: 11, swing: 0, eyeWhite: '#ffffff', eyePupil: '#000000',
 };
 const NOISE = /* glsl */`
 float vh(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -16,11 +16,11 @@ float mountain(vec3 p){ return vn(p)*.82+vn(p*1.9+5.)*.18; }`;
 const VS = COMMON + NOISE + /* glsl */`
 in vec3 position; uniform mat4 uView,uProj; uniform vec3 uLR,uLU,uLD,uCen; uniform float uRb;
 uniform float uWob,uWobSize,uWobT;
-centroid out vec3 vW,vT,vCol; centroid out float vA,vX; flat out uint vId; flat out float vGloss; centroid out vec3 vN; flat out vec3 vLX,vLY,vLZ; flat out float vLid;
-void main(){ int i=gl_InstanceID; gB=i/2; gS=jt(0.,0).w; vec4 eP=EYE(0,i),eX=EYE(2,i); vec3 C=eP.xyz,X=eX.xyz,Y=EYE(3,i).xyz,Z=EYE(1,i).xyz; float lid=vLid=eX.w; vLX=EYE(4,i).xyz; vLY=EYE(5,i).xyz; vLZ=EYE(6,i).xyz;
+centroid out vec3 vW,vT,vCol; centroid out float vA,vX; flat out uint vId; flat out float vGloss; centroid out vec3 vN; flat out vec3 vLX,vLY,vLZ; flat out float vLid; flat out vec4 vLidC; centroid out float vUp;
+void main(){ int i=gl_InstanceID; gB=i/2; gS=jt(0.,0).w; vec4 eP=EYE(0,i),eX=EYE(2,i); vec3 C=eP.xyz,X=eX.xyz,Y=EYE(3,i).xyz,Z=EYE(1,i).xyz; float lid=vLid=eX.w; vLidC=vec4(EYE(4,i).w,EYE(5,i).w,EYE(6,i).w,EYE(3,i).w); if(vLidC.a>.5) lid=0.; vLX=EYE(4,i).xyz; vLY=EYE(5,i).xyz; vLZ=EYE(6,i).xyz;
   float m=1.+uWob*mountain(position*uWobSize+vec3(float(i)*7.3,0.,uWobT));
   vec3 q=position*m; q.y=q.y*mix(1.,.09,lid)+lid*-.12*(1.-q.x*q.x);
-  vN=X*position.x+Y*position.y+Z*position.z; vW=C+eP.w*(X*q.x+Y*q.y+Z*q.z*mix(1.,.9,lid)); vW*=gS;
+  vN=X*position.x+Y*position.y+Z*position.z; vUp=position.y; vW=C+eP.w*(X*q.x+Y*q.y+Z*q.z*mix(1.,.9,lid)); vW*=gS;
   vT=vN; vA=1.; vId=uint(i); vGloss=0.; vCol=vec3(0.);
 #ifdef LIGHT
   vec3 k=vW-uCen; vX=-dot(k,uLD); gl_Position=vec4(dot(k,uLR)/uRb,dot(k,uLU)/uRb,0.,1.);
@@ -31,13 +31,13 @@ void main(){ int i=gl_InstanceID; gB=i/2; gS=jt(0.,0).w; vec4 eP=EYE(0,i),eX=EYE
 // flat ink: alpha carries plain white, which skips the lighting and the film look
 const FS = `precision highp float; precision highp int;` + NOISE + /* glsl */`
 centroid in vec3 vW,vT,vCol; centroid in float vA,vX; flat in uint vId; flat in float vGloss; centroid in vec3 vN;
-flat in vec3 vLX,vLY,vLZ; flat in float vLid; uniform vec3 uWhite,uPupilC,uEye; uniform float uPupil,uTall,uGl,uGl2,uGlT,uOut,uWob,uWobSize,uWobT; out vec4 o;
+flat in vec3 vLX,vLY,vLZ; flat in float vLid; flat in vec4 vLidC; centroid in float vUp; uniform vec3 uWhite,uPupilC,uEye; uniform float uPupil,uTall,uGl,uGl2,uGlT,uOut,uWob,uWobSize,uWobT; out vec4 o;
 void main(){ int i=int(vId); vec3 n=normalize(vN); vec2 p=vec2(dot(n,vLX),dot(n,vLY)); float z=dot(n,vLZ); if(z<0.) p=normalize(p+1e-6)*(2.-length(p));
   float w=1.+uWob*.8*mountain(vec3(normalize(p+1e-5)*uWobSize*.8,uWobT*1.2+float(i)*3.+9.));
   vec2 k=p/(uPupil*w*vec2(1.,uTall)); float c=cos(uGlT),s=sin(uGlT); vec2 g=mat2(c,s,-s,c)*k; 
   bool pup=dot(k,k)<1.; bool hi=length((g-vec2(.34,.43))*vec2(1.,1.06))<uGl*w||length(g-vec2(-.34,-.14))<uGl2*w;
   float rim=sqrt(max(0.,1.-pow(dot(n,normalize(uEye-vW)),2.)));
-  vec3 col=pup?(hi?vec3(1.):uPupilC):uWhite; if(rim>1.-uOut*.5) col=uPupilC; if(vLid>.7) col=uPupilC;
+  vec3 col=pup?(hi?vec3(1.):uPupilC):uWhite; if(rim>1.-uOut*.5) col=uPupilC; if(vLidC.a>.5){ if(vLid>.001){ float hi=mix(1.1,-.28,vLid), lo=mix(-1.1,-.34,vLid); if(vUp>hi||vUp<lo) col=vLidC.rgb; if(abs(vUp-hi)<.055) col=vLidC.rgb*.25; } } else if(vLid>.7) col=uPupilC;
   float a=min(col.r,min(col.g,col.b)); o=vec4(pow(col-a,vec3(2.2))*1.8,a); }`;
 
 export class Eyes {
@@ -62,7 +62,10 @@ export class Eyes {
     const s = this.s, u = this.u, fur = this.fur, D = Math.PI / 180; if (!s.eyes) return 0;
     this.t += dt; u.uWobT.value += dt * s.wobbleSpeed; const ease = this.first ? 1 : 1 - Math.exp(-dt * 7);
     const P = new THREE.Vector3(...rig.tip), T = new THREE.Vector3(...rig.aim), cd = cam.position.clone().sub(P).setY(0).normalize(); if (!rig.s.follow) cd.set(.3, 0, 1).normalize();
-    const k = .22 + .38 * (1 - Math.max(0, T.dot(cd))); this.F.lerp(T.clone().multiplyScalar(1 - k).addScaledVector(cd, k).normalize(), ease).normalize();
+    const k = .22 + .38 * (1 - Math.max(0, T.dot(cd))), W = T.clone();
+    // swing (crowd): turn the face toward the lens by an angle that fades out again when he walks away. The mix below it flips over when the two point opposite ways
+    if (s.swing) { const a = Math.atan2(T.z * cd.x - T.x * cd.z, T.x * cd.x + T.z * cd.z); W.applyAxisAngle(this.up0 ||= new THREE.Vector3(0, 1, 0), s.swing * Math.sin(a)); } else W.multiplyScalar(1 - k).addScaledVector(cd, k).normalize();
+    this.F.lerp(W, ease).normalize();
     const F = this.F, up = new THREE.Vector3(0, 1, 0).addScaledVector(this.up, .2); up.addScaledVector(F, -F.dot(up)).normalize(); this.up.copy(up); const X = new THREE.Vector3().crossVectors(up, F);
     const fs = fur.s, head = fs.radius * .88, coat = fs.length * (1 + fs.headFluff) * (.3 + .3 * fs.stand / (1 + fs.droop)); let live = s.wobble * s.wobbleSpeed > 0 ? 1 : 0;
     if (s.blink > 0 && this.t > this.next) { this.b0 = this.t; this.next = this.t + 60 / s.blink * (.4 + 1.2 * Math.random()); if (Math.random() < .2) this.next = this.t + .32; }
