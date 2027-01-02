@@ -151,6 +151,20 @@ function pieces(t, p, top, show, words) {
   all.forEach((k, i) => { const b = btn('', () => { pick = k; history.replaceState(null, '', '#about-' + k.id); choose(k); }); b.dataset.id = k.id; b.append(media(k.clip), el('span', '', i + 1 + '. ' + k.name)); wall.append(b); });
   show.replaceChildren(wall); show.classList.add('all'); words.append(info); choose(all.find(k => k === pick) || all[0]);
 }
+// The thanked person's own video, small and silent, played by Vimeo. Stays out of sight until Vimeo says it is ready, so a blocked or removed video leaves only the link.
+function theirs(name, id, from, to) {      // from, to = seconds: only that stretch, over and over
+  const f = el('iframe', 'theirs'); f.title = 'Video by ' + name; f.allow = 'autoplay'; f.loading = 'lazy'; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.src = `https://player.vimeo.com/video/${id}?dnt=1&muted=1&loop=1&title=0&byline=0&portrait=0&controls=0` + (calm ? '' : '&autoplay=1');
+  const say = (method, value) => f.contentWindow?.postMessage(JSON.stringify({ method, value }), 'https://player.vimeo.com');
+  addEventListener('message', function hear(e) {
+    if (!f.isConnected) return removeEventListener('message', hear);
+    if (e.source !== f.contentWindow || e.origin !== 'https://player.vimeo.com') return;
+    let d = e.data; if (typeof d === 'string') try { d = JSON.parse(d); } catch (x) { return; }
+    if (d.event === 'ready') { f.classList.add('ready'); if (to) { say('setCurrentTime', from); say('addEventListener', 'timeupdate'); } }
+    if (/^(timeupdate|playProgress)$/.test(d.event) && (d.data.seconds >= to || d.data.seconds < from - 1)) say('setCurrentTime', from);
+  });
+  return f;
+}
 function panel(first) {
   const all = set(first), t = all.includes(pick) ? pick : first;
   const p = el('article', 'panel'), x = btn('\u00d7', () => go(null), 'x'); x.setAttribute('aria-label', 'Close'); p.append(x);
@@ -171,11 +185,11 @@ function panel(first) {
     const f = el('iframe'), was = show.getBoundingClientRect().top; f.src = url[toy.id]; f.title = toy.name; f.allow = 'fullscreen; clipboard-write'; show.replaceChildren(f); p.classList.add('playing'); e.target.remove(); const bar = playbar(toy.name, version(toy), show); top.before(bar); fitBox(show, f, toy.box, toy.scrolls);
     scrollBy({ top: show.getBoundingClientRect().top - Math.max(was, bar.offsetHeight + 8), behavior: 'instant' });      // the box stays where it was, with its strip in sight
   }));
-  const a = el('a', 'plain', 'Launch ' + toy.name); a.href = '#' + toy.id; links.append(a); if (t.about) { const m = el('a', 'plain', 'More about ' + t.name); m.href = t.about; links.append(m); } if (t.archive) { const m = el('a', 'plain', 'Archive'); m.href = t.archive; links.append(m); } for (const id of t.also || []) if (by[id]) { const m = el('a', 'plain', 'See ' + by[id].name); m.href = '#about-' + id; links.append(m); } words.append(links);
+  const a = el('a', 'plain', 'Launch ' + toy.name); a.href = '#' + toy.id; links.append(a); if (t.about) { const m = el('a', 'plain', 'More about ' + t.name); m.href = t.about; links.append(m); } if (t.archive) { const m = el('a', 'plain', t.archiveName || 'Archive'); m.href = t.archive; links.append(m); } for (const id of t.also || []) if (by[id]) { const m = el('a', 'plain', 'See ' + by[id].name); m.href = '#about-' + id; links.append(m); } words.append(links);
   if (t.how.length) { const o = el('ol'); t.how.forEach(h => o.append(el('li', '', h))); words.append(el('h4', '', 'How it works'), o); }
   if (t.under) { const f = el('figure', 'under'), e = media(t.under); shape(e, t.under, r => e.style.aspectRatio = r); f.append(e, el('figcaption', '', t.note)); words.append(f); }
   if (t.gives.length) words.append(el('h4', '', 'Saves as'), el('div', '', t.gives.join(', ')));
-  if (t.thanks) { const [name, href, rest] = t.thanks, a = el('a', '', name), d = el('div', 'thanks', 'Thanks to '); a.href = href; a.target = '_blank'; a.rel = 'noopener'; d.append(a, rest); words.append(el('h4', '', 'Thanks'), d); }
+  if (t.thanks) { const [name, href, rest, ...clip] = t.thanks, a = el('a', '', name), d = el('div', 'thanks', 'Thanks to '); a.href = href; a.target = '_blank'; a.rel = 'noopener'; d.append(a, rest); words.append(el('h4', '', 'Thanks'), d); if (clip.length) d.after(theirs(name, ...clip)); }
   if (t.more.length) p.append(more(t));
   if (t.docs) { const d = el('section', 'docs'), o = el('ol'), m = more({ name: t.name, more: t.docs.pics }); m.classList.add('little'); t.docs.how.forEach(h => o.append(el('li', '', h))); d.append(el('h4', '', 'How to use it'), o, m); p.append(d); }
   return p;
@@ -187,7 +201,7 @@ function reveal() { const e = page.querySelector('.tool[aria-expanded=true]'); i
 
 addEventListener('keydown', e => { if (e.key === 'Escape' && open && on) { const id = open.id; go(null); page.querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true }); } });
 let last = 0, on = false, at = 0;
-addEventListener('resize', () => { if (on && innerWidth !== last && !page.querySelector('iframe')) { last = innerWidth; draw(); } });
+addEventListener('resize', () => { if (on && innerWidth !== last && !page.querySelector('.show iframe')) { last = innerWidth; draw(); } });
 return {
   full: Full,
   name: id => by[id]?.name,

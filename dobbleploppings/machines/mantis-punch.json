@@ -1,0 +1,5 @@
+{
+ "format":"DobblePlopper-1","width":680,"height":480,
+ "nodes":[{"type":"Mantis","x":160,"y":305,"speed":30,"amp":90},{"type":"Ball","x":340,"y":305},{"type":"Slider","x":600,"y":305,"pen":true}],
+ "links":[[0,1],[1,2]]
+}

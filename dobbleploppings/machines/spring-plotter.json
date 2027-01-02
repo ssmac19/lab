@@ -1,0 +1,52 @@
+{
+  "format": "DobblePlopper-1",
+  "width": 560,
+  "height": 575,
+  "nodes": [
+    {
+      "x": 178,
+      "y": 253,
+      "type": "Motor",
+      "wave": "Rotation"
+    },
+    {
+      "x": 236,
+      "y": 191,
+      "type": "Hinge"
+    },
+    {
+      "x": 390,
+      "y": 253,
+      "type": "Slider"
+    },
+    {
+      "x": 308,
+      "y": 339,
+      "type": "Spring",
+      "pen": true
+    },
+    {
+      "x": 364,
+      "y": 400,
+      "type": "Ball"
+    }
+  ],
+  "links": [
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      3
+    ],
+    [
+      3,
+      4
+    ]
+  ]
+}

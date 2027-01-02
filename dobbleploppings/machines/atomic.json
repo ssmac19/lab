@@ -1,0 +1,184 @@
+{
+  "format": "DobblePlopper-1",
+  "name": "14 - Panoforms • Atomic Relief Works",
+  "hint": "Counter-rotating cranks lift the slabs. Each turn fires the spring hammer which indexes the camera clutch.",
+  "width": 1160,
+  "height": 670,
+  "nodes": [
+    {
+      "x": 381,
+      "y": 355,
+      "type": "Motor",
+      "speed": 16,
+      "wave": "Rotation",
+      "pen": false
+    },
+    {
+      "x": 441,
+      "y": 355,
+      "type": "Hinge",
+      "pen": false
+    },
+    {
+      "x": 689,
+      "y": 355,
+      "type": "Motor",
+      "speed": -23,
+      "wave": "Rotation",
+      "pen": false
+    },
+    {
+      "x": 653,
+      "y": 355,
+      "type": "Hinge",
+      "pen": false
+    },
+    {
+      "x": 535,
+      "y": 147,
+      "type": "Hinge",
+      "pen": false
+    },
+    {
+      "x": 911.3,
+      "y": 317.4,
+      "type": "Motor",
+      "wave": "Release",
+      "amp": 74,
+      "speed": 30,
+      "pen": false
+    },
+    {
+      "x": 1066.7,
+      "y": 317.4,
+      "type": "Ball",
+      "pen": false
+    },
+    {
+      "x": 837.3,
+      "y": 317.4,
+      "type": "Spring",
+      "pen": false
+    },
+    {
+      "x": 804,
+      "y": 202.7,
+      "type": "Fixed",
+      "pen": false
+    },
+    {
+      "x": 160,
+      "y": 355,
+      "type": "Slider"
+    },
+    {
+      "x": 835,
+      "y": 520,
+      "type": "Motor",
+      "wave": "Step",
+      "speed": 48,
+      "amp": 90
+    },
+    {
+      "x": 835,
+      "y": 449,
+      "type": "Ball"
+    },
+    {
+      "x": 560,
+      "y": 520,
+      "type": "Slider"
+    }
+  ],
+  "links": [
+    [
+      0,
+      1
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      1,
+      4
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      5,
+      7
+    ],
+    [
+      8,
+      7
+    ],
+    [
+      1,
+      9
+    ],
+    [
+      10,
+      11
+    ],
+    [
+      11,
+      12
+    ]
+  ],
+  "shapes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+      "style": "coil",
+      "pts": [
+        [
+          0,
+          0
+        ],
+        [
+          0.33,
+          0
+        ],
+        [
+          0.67,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "count": 9,
+      "amp": 0.085,
+      "phase": 0
+    }
+  ],
+  "wires": [
+    [
+      0,
+      2,
+      -1
+    ],
+    [
+      0,
+      5,
+      1
+    ],
+    [
+      5,
+      10,
+      1
+    ]
+  ]
+}

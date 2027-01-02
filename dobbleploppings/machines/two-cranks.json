@@ -1,0 +1,56 @@
+{
+  "format": "DobblePlopper-1",
+  "width": 720,
+  "height": 540,
+  "nodes": [
+    {
+      "x": 206,
+      "y": 300,
+      "type": "Motor",
+      "speed": 16,
+      "wave": "Rotation"
+    },
+    {
+      "x": 266,
+      "y": 300,
+      "type": "Hinge"
+    },
+    {
+      "x": 514,
+      "y": 300,
+      "type": "Motor",
+      "speed": -23,
+      "wave": "Rotation"
+    },
+    {
+      "x": 454,
+      "y": 300,
+      "type": "Hinge"
+    },
+    {
+      "x": 360,
+      "y": 92,
+      "type": "Hinge",
+      "pen": true
+    }
+  ],
+  "links": [
+    [
+      0,
+      1
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      1,
+      4
+    ],
+    [
+      3,
+      4
+    ]
+  ],
+  "shapes": []
+}

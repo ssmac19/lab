@@ -39,6 +39,7 @@ section.tier { padding-top: 1.4rem; }
 .go .plain { background: none; color: var(--mint); }
 .words h4 { margin: 1rem 0 .3rem; color: var(--dim); font-size: 1rem; }
 .thanks { line-height: 1.4; max-width: 48ch; } .thanks a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.theirs { display: block; width: 224px; height: 126px; margin: 0 0 -126px; border: 0; opacity: 0; pointer-events: none; } .theirs.ready { margin: 12px 0 0; opacity: 1; pointer-events: auto; }
 .words ol { padding-left: 1.2rem; line-height: 1.4; } .words li { margin-bottom: .2rem; }
 
 @media (max-width: 719px) {

@@ -26,6 +26,8 @@ For anything beyond this folder, such as experiment sources, R2/busket, Cloudfla
 - **Drawing canvases must be kid-proof:** `touch-action:none`, `overscroll-behavior:none`, no text selection or long-press menu, and a full screen mode with an obvious exit. Details: `C:\Users\steve\.claude\notes\web.md`.
 
 ## Publishing a new version ("publish")
+**After copying any tool page here, run `node check-way-back.js fix`.** Each tool page starts with one line that loads `way-back.js`: opened by its own address, the tool moves into the gallery's bar (All, landing page, and "← Werk" or "← Sketchbook" if they came from there). Source files don't have that line. Steve, 2027-01-02: everything gets back to where it came from, or to the landing page.
+
 Versions live in each experiment's **source folder** as numbered files. Only the newest gets copied here, and the URL never changes.
 
 | Gallery id | lab folder | Source (copy the newest over `index.html`) |
@@ -33,6 +35,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | fractal | `fractal/` | `E:\webExperiments\fractalmakerthingfromhoudinitest\index_vNN.html` |
 | (fractal archive) | `fractal/archive/` | No card of its own: the Archive button on Fractals (`archive` in `gallery-data.js`). Source `E:\webExperiments\fractalmakerthingfromhoudinitest\gallery_v02.html` + kit + list, copied by `tools/publish_archive.py` there |
 | (fractal-solo) | `fractal-solo/` | No card since 2027-01-01: part of Fractal Sheet v12. The folder only forwards old links to `fractal/?one`; `#fractal-solo` is in `moved` in `index.html`. Keep both, Werk links to them |
+| (dobbleploppings) | `dobbleploppings/` | No card of its own: the "Gallery of machines" button on DobblePlopper (`archive` + `archiveName` in `gallery-data.js`). Source `E:\webExperiments\dobbleploppings`, copied by `node tools/publish.mjs <this folder>` there. Never add Body relay |
 | tear-wall | `tear-wall/` | `E:\webExperiments\mutantball\tear-wall_vNN_*.html` |
 | tear-wall-screen | `tear-wall-screen/` | `E:\webExperiments\mutantball\tear-wall-screen_vNN.html` |
 | mcrib | `mcrib/` | `E:\webExperiments\mutantball\goo-hobby_vNN.html` (up to v19.1: `mcrib_vNN.html`) |

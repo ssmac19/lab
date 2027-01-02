@@ -1,0 +1,83 @@
+{
+  "format": "DobblePlopper-1",
+  "width": 720,
+  "height": 540,
+  "nodes": [
+    {
+      "x": 245,
+      "y": 310,
+      "type": "Motor",
+      "wave": "Release",
+      "amp": 74,
+      "speed": 24
+    },
+    {
+      "x": 395,
+      "y": 310,
+      "type": "Hinge"
+    },
+    {
+      "x": 630,
+      "y": 310,
+      "type": "Slider",
+      "pen": true
+    },
+    {
+      "x": 145,
+      "y": 310,
+      "type": "Spring"
+    },
+    {
+      "x": 100,
+      "y": 155,
+      "type": "Fixed"
+    }
+  ],
+  "links": [
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      0,
+      3
+    ],
+    [
+      4,
+      3
+    ]
+  ],
+  "shapes": [
+    null,
+    null,
+    null,
+    {
+      "style": "coil",
+      "pts": [
+        [
+          0,
+          0
+        ],
+        [
+          0.33,
+          0
+        ],
+        [
+          0.67,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "count": 9,
+      "amp": 0.085,
+      "phase": 0
+    }
+  ]
+}

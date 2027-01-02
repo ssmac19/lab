@@ -10,7 +10,7 @@
 <meta property="og:title" content="web experiments — smacadams">
 <meta property="og:image" content="https://media.smacadams.com/brand/og.png">
 <link rel="stylesheet" href="gallery/site.css">
-<link rel="stylesheet" href="gallery/gallery.css?v=21">
+<link rel="stylesheet" href="gallery/gallery.css?v=22">
 <style>
   /* ---------- one experiment (#id) ---------- */
   #view{z-index:10;font:400 16px system-ui,sans-serif;position:fixed;inset:0;display:none;flex-direction:column;background:#111}
@@ -19,6 +19,7 @@
   #bar button,#bar a{flex:none;height:34px;min-width:34px;padding:0 11px;border:2px solid #111;border-radius:10px;background:#fff;
     font:800 13px system-ui;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center;white-space:nowrap}
   #bar button:hover,#bar a:hover{background:#111;color:#fff}
+  #bar [hidden]{display:none}
   #bar .short{display:none}
   #title{flex:1;min-width:0;font:900 15px/1.1 system-ui;letter-spacing:-.02em;display:flex;align-items:baseline;white-space:nowrap;padding:0 4px}
   #title span{overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -28,6 +29,7 @@
   @media (max-width:520px){
     #bar{gap:4px;padding-left:4px;padding-right:4px}
     #bar button,#bar a{padding:0 8px;font-size:12px}
+    #bar #from:not([hidden]) ~ #prev,#bar #from:not([hidden]) ~ #next{display:none}      /* room for the name; All has the rest */
     #bar .wide{display:none} #bar .short{display:inline}           /* "smacadams.com" and "Hide" words drop on phones; icons stay */
   }
   /* bar hidden: a small tab hangs from the top edge */
@@ -50,6 +52,7 @@
 
 <div id="view">
   <nav id="bar">
+    <a id="from" hidden></a>
     <button id="back" title="All experiments">&#9638; All</button>
     <div id="title"></div>
     <button id="prev" title="Previous (newer)" aria-label="Previous">&#8249;</button>
@@ -67,8 +70,8 @@
 <!-- Fresh copy of the list on every visit, so new experiments show right after a push. -->
 <script>document.write('<script src="experiments.js?t=' + Date.now() + '"><\/script>');</script>
 <script src="paint/set.js?v=19"></script>
-<script src="gallery/gallery-data.js?v=20"></script>
-<script src="gallery/gallery.js?v=21"></script>
+<script src="gallery/gallery-data.js?v=22"></script>
+<script src="gallery/gallery.js?v=22"></script>
 <script>
 (() => {
   // Shell: you shouldn't need to touch this. Add experiments in experiments.js.
@@ -83,6 +86,21 @@
   let cur = -1;
   history.scrollRestoration = 'manual';      // the gallery finds the place again by itself
   const put = (u) => { frame.remove(); if (u) frame.src = u; else frame.removeAttribute('src'); stage.prepend(frame); };      // a fresh frame adds no step to the history, so one Back leaves a tool
+  // ---- where they came from: shown first in the bar. From nowhere: the landing page link at the end of the bar is the way out. ----
+  const keep = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} };
+  const origin = (u) => { try { return new URL(u).origin; } catch (e) { return ''; } };
+  if (document.referrer && origin(document.referrer) !== location.origin) keep('wx.from', document.referrer);
+  const PLACES = [[/^https:\/\/((www|work)\.)?smacadams\.com$|:8445$/, 'Werk', 'https://smacadams.com/werk/#lab'], [/^https:\/\/robotsketchbook\.smacadams\.com$/, 'Sketchbook', 'https://robotsketchbook.smacadams.com/']];
+  const place = PLACES.find((p) => p[0].test(origin(keep('wx.from'))));
+  if (place) { const a = $('from'); a.textContent = '\u2190 ' + place[1]; a.href = place[2]; a.hidden = false; }
+  // a tool opened by its own address (way-back.js sends it here as #at): find its id, keep what was after the address
+  let extra = null;
+  if (location.hash === '#at') {
+    const [path, rest] = JSON.parse(keep('wx.at') || '["",""]'), e = list.find((x) => x.url === path); keep('wx.at', null);
+    if (!e && path) { keep('wx.alone', path); location.replace(path + rest); return; }
+    if (e && rest) extra = [e.id, rest];
+    history.replaceState(null, '', e ? '#' + e.id : location.pathname);
+  }
   // ids that moved into another tool: [its id, what to add to its address]. Old links keep working.
   const moved = { 'fractal-solo': ['fractal', '?one'] };
   const show = (id) => {
@@ -94,7 +112,7 @@
     body.classList.toggle('open', !!e);
     tabIcon.href = e?.icon || homeIcon;
     if (!e) { if (frame.hasAttribute('src')) put(); document.title = 'web experiments — smacadams'; Gallery.show(id.startsWith('about-') ? id.slice(6) : ''); return; }  // stop heavy pages
-    const u = e.url + (m ? m[1] : ''); if (frame.getAttribute('src') !== u) put(u);
+    const u = e.url + (m ? m[1] : extra?.[0] === e.id ? extra[1] : ''); if (frame.getAttribute('src') !== u) put(u);
     $('title').innerHTML = `<span>${nameOf(e)}</span>${e.version ? `<small>${e.version}</small>` : ''}`;
     document.title = `${nameOf(e)} — web experiments`;
   };

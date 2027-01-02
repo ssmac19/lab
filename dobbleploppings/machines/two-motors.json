@@ -1,0 +1,85 @@
+{
+  "format": "DobblePlopper-1",
+  "width": 480,
+  "height": 480,
+  "nodes": [
+    {
+      "x": 47,
+      "y": 232,
+      "type": "Fixed"
+    },
+    {
+      "x": 433,
+      "y": 232,
+      "type": "Fixed"
+    },
+    {
+      "x": 160,
+      "y": 115,
+      "type": "Motor",
+      "speed": 12,
+      "wave": "Rotation"
+    },
+    {
+      "x": 214,
+      "y": 115,
+      "type": "Hinge"
+    },
+    {
+      "x": 320,
+      "y": 365,
+      "type": "Motor",
+      "speed": -19,
+      "wave": "Rotation"
+    },
+    {
+      "x": 266,
+      "y": 365,
+      "type": "Hinge"
+    }
+  ],
+  "links": [
+    [
+      0,
+      1
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      4,
+      5
+    ]
+  ],
+  "shapes": [
+    {
+      "pts": [
+        [
+          0,
+          0
+        ],
+        [
+          0.3,
+          -0.3,
+          3
+        ],
+        [
+          0.7,
+          0.3,
+          5
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "style": "coil",
+      "count": 17,
+      "amp": 0.054,
+      "phase": 0
+    },
+    null,
+    null
+  ]
+}

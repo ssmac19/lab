@@ -1,0 +1,31 @@
+/* Colours, font and top bar for the gallery and projects pages. Values follow Werk's own tokens. */
+@font-face { font-family: "NunitoSite"; src: url("Nunito.ttf") format("truetype"); font-weight: 200 1000; font-display: swap; }
+:root {
+  --black: #000; --white: #fff; --dim: #9a9a9a; --hold: #1d1d1d;
+  --tile: #ff453a; --mint: #7bf1a8; --robot: #00b4e4; --hot: #ffd23f;
+  --font-round: "NunitoSite", "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --edge: 1.25rem; --ease: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--black); scrollbar-gutter: stable; } html:has(body.open) { scrollbar-gutter: auto; }
+body { min-height: 100dvh; color: var(--white); font-family: var(--font-round); font-weight: 700; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.site { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: max(.2rem, env(safe-area-inset-top)) var(--edge) .2rem; background: var(--black); border-bottom: 2px solid var(--white); font-weight: 900; font-size: 1.1rem; line-height: 1.6; white-space: nowrap; }
+.site a { color: var(--dim); text-decoration: none; }
+.site a:hover, .site .name { color: var(--white); }
+.site .name { letter-spacing: -.03em; }
+.site nav { display: flex; gap: 1.25rem; }
+.site .here { color: var(--white); border-bottom: 2px solid var(--white); }
+.site .short { display: none; }
+@media (max-width: 719px) {
+  :root { --edge: .8rem; }
+  .site { font-size: .95rem; }
+  .site .name, .site .long { display: none; }
+  .site .short { display: inline; }
+  .site nav { flex: 1; justify-content: space-between; gap: .5rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
