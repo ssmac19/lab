@@ -31,6 +31,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | Gallery id | lab folder | Source (copy the newest over `index.html`) |
 |---|---|---|
 | fractal | `fractal/` | `E:\webExperiments\fractalmakerthingfromhoudinitest\index_vNN.html` |
+| (fractal archive) | `fractal/archive/` | No card of its own: the Archive button on Fractals (`archive` in `gallery-data.js`). Source `E:\webExperiments\fractalmakerthingfromhoudinitest\gallery_v02.html` + kit + list, copied by `tools/publish_archive.py` there |
 | (fractal-solo) | `fractal-solo/` | No card since 2027-01-01: part of Fractal Sheet v12. The folder only forwards old links to `fractal/?one`; `#fractal-solo` is in `moved` in `index.html`. Keep both, Werk links to them |
 | tear-wall | `tear-wall/` | `E:\webExperiments\mutantball\tear-wall_vNN_*.html` |
 | tear-wall-screen | `tear-wall-screen/` | `E:\webExperiments\mutantball\tear-wall-screen_vNN.html` |
