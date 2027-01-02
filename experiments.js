@@ -53,7 +53,7 @@ window.EXPERIMENTS = [
     thumb: 'gearvalentine/thumb-v05.jpg' },
   { id: 'super-cape', title: 'Concept Preview Station', version: 'v10',
     url: 'super-cape/',
-    thumb: 'super-cape/thumb-v06.jpg' },
+    thumb: 'gallery/media/station-roll.jpg' },
   { id: 'studio', title: 'Studio', version: 'v02.1', isNew: true,
     url: 'studio/',
     thumb: 'studio/thumb.jpg' },

@@ -42,7 +42,7 @@ Versions live in each experiment's **source folder** as numbered files. Only the
 | htop2d | `htop2d/` | `E:\webExperiments\htop2d\htop2d_vNN.html` |
 | makerlines | `makerlines/` | `E:\webExperiments\makerlines\makerlines_vNN.html` |
 | gearguys | `gearguys/` | `E:\webExperiments\gearguys web\gearguys_vNN.html` (Houdini side: `E:\Houdini_labs\gearguys`, read HANDOFF.md) |
-| super-cape | `super-cape/` | `E:\webExperiments\super cape\super-cape_vNN.html`, plus `flykit.js` beside it |
+| super-cape | `super-cape/` | `E:\webExperiments\super cape\super-cape_vNN.html`, plus `flykit.js` beside it **Locked: only `node "E:/webExperiments/super cape/lock/build.mjs"` writes here, never copy the plain page in.** |
 | studio | `studio/` | `E:\webExperiments\studio\studio_demo.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`: licence not checked) |
 | dohpaq | `dohpaq/` | `E:\webExperiments\doughpack\dohpaq-studio\dohpaq_studio_vNN.html` → `index.html`, plus `studio.js`, `studio-tex.js` (never `studio-razum.js`) |
 | panoforms | `panoforms/` | `E:\webExperiments\panoforms\panoforms_vNN.html` → `index.html`, **plus** `machine-handoff/machine.html` copied to the same path (the Panobot machine in About, built in `E:\dobbleplopper`) (WIP, unreviewed; idea from `E:\Houdini_labs\gearguys\HANDOFF.md` §4) |

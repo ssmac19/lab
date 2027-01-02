@@ -1,440 +1,75 @@
-<!doctype html><html lang=en><meta charset=utf-8><script src="../way-back.js"></script><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Wasp • Concept Preview Station v10</title>
-<style>
-*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#86c7da;color:white;overflow:hidden;overscroll-behavior:none;font:600 14px system-ui;text-shadow:0 1px 6px #1325469c}
-#sky{position:fixed;inset:-9%;background:url(wasp-sky.webp) center/cover;will-change:transform}
-canvas{position:fixed;inset:0}
-</style><div id=sky></div>
-<script src=three.min.js></script><script src=jets08.js></script><script src=suits09.js></script>
-<script>
-const T=THREE,$=id=>document.getElementById(id),pi=Math.PI,R=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(31,1,.1,400),ship=new T.Group(),root=new T.Group()
-document.body.append(R.domElement);root.add(ship);scene.add(root)
-let w,h
-onresize=()=>{w=innerWidth;h=innerHeight;R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()};onresize()
-scene.add(new T.HemisphereLight(0xd9ecff,0xb1a5ca,1.38))
-function key(c,x,y,z,i){let l=new T.DirectionalLight(c,i);l.position.set(x,y,z);scene.add(l)}
-key(0xffe2bd,-6,6,3,2.35);key(0xb0dfff,2,2,-4,1.22);key(0xffeddd,5,1,2,.6)
-function pose(a,b,r){cam.position.set(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)).multiplyScalar(r);cam.lookAt(0,0,0);cam.updateMatrixWorld()}
-const G=900, THRUST=140, DRAG=0.0005, STALL=260, SINK=90, VMAX=1400;
-const TURN_SLOW=1.4, TURN_FAST=5, DEADZONE=36; // rad/s at zero and full speed; px around the flier where steering stops
-// the cape catch: while falling, flick the cursor below the flier then above it and the cape grabs air.
-// upward kick = fall speed * PUMP_GAIN + PUMP_BOOST (capped at PUMP_MAX), so a short dive then a catch gains height: that's the pump
-const PUMP_GAIN=0.9, PUMP_BOOST=220, PUMP_MAX=900, TAKEOFF=560; // TAKEOFF: kick when you pull up from the ground
-const STALL_NOSE=0.45;   // when stalled the nose sags to this angle (rad) below level
-const STALL_DIVE=0.3;    // share of a dive's speed gain while fully stalled (the cape is parachuting)
-const clamp=(v,a,b)=>v<a?a:v>b?b:v, ang=a=>Math.atan2(Math.sin(a),Math.cos(a));
-let bank=0,W=w,H=h,joy=true,aim={},stick={on:false},f={}
-const groundY=()=>H-45
-function startFlight(){
- Object.assign(f,{x:w*.35,y:h*.42,th:.2,v:420,face:1,vx:0,vy:0,armed:true,cool:0,puff:0})
- stick.on=false
-}
-startFlight()
-function step(h){
-  if(joy){const w=stick.on&&stick.moved>8; aim.x=f.x+(w?stick.x*5:f.face*200); aim.y=f.y+(w?stick.y*5:0)} // let go: glide straight on
-  const lift=f.lift=clamp(f.v/STALL,0,1);
-  const gy=groundY(), dx=aim.x-f.x, dy=Math.min(aim.y,gy)-f.y; // a cursor in the dirt counts as ground level
-  const grounded=f.y>=gy;
-  if((grounded||lift<.5)&&Math.abs(dx)>80&&Math.sign(dx)!==(Math.cos(f.th)>=0?1:-1)){ // slow or grounded: turn round to face the cursor
-    f.th=ang(Math.PI-f.th); f.face=Math.sign(dx); if(grounded)f.v*=.6;
+<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="../way-back.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Concept Preview Station</title>
+<!-- The lock. Made by E:\webExperiments\super cape\lock\build.mjs; the station itself is scrambled in station.bin. -->
+<style class="lock">
+@font-face{font-family:NunitoLock;src:url(../gallery/Nunito.ttf);font-weight:200 1000}
+:root{--w:min(8.8vw,15.5dvh);--h:min(calc(var(--w)*1.75),15.2dvh);--g:calc(var(--w)*.1);--d:calc(var(--w)*.17)}
+@media(max-aspect-ratio:3/4){:root{--h:min(calc(var(--w)*2.9),14.5dvh);--d:calc(var(--w)*.3)}button{font-size:calc(var(--w)*.72)!important}button.back{font-size:calc(var(--w)*.55)!important}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+body{font:900 16px NunitoLock,system-ui,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5dvh;padding:1.5dvh 0}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#say{width:calc(var(--w)*10 + var(--g)*9);height:min(19dvh,calc(var(--w)*2.4));display:flex;align-items:center;justify-content:center;border-radius:calc(var(--w)*.22);background:#151515;color:#ffd34e;overflow:hidden;white-space:pre;line-height:1}
+#say b{font-size:min(15dvh,calc(var(--w)*1.9),calc(var(--w)*13/var(--n,1)))}
+#say b:not(:empty)::after,#say.empty::after{content:"";display:inline-block;width:.1em;height:.72em;margin-left:.08em;background:currentColor;animation:blink 1s steps(2) infinite}
+#say.empty{font-size:min(6dvh,calc(var(--w)*.75));color:#9a9a9a}
+#say.no{background:#ff4b33;color:#000}#say.yes{background:#7cf5a5;color:#000}
+#keys{display:grid;gap:calc(var(--g) + var(--d)) 0;padding-bottom:var(--d)}
+.row{display:flex;justify-content:center;gap:var(--g)}
+button{appearance:none;width:var(--w);height:var(--h);padding:0;border:0;border-radius:calc(var(--w)*.2);background:#f3ead8;color:#111;font:inherit;font-size:calc(var(--w)*.58);line-height:1;cursor:pointer;touch-action:manipulation;
+  box-shadow:inset 0 calc(var(--w)*-.07) 0 #d9cdb4,inset 0 calc(var(--w)*.04) 0 #fffaf0,0 var(--d) 0 #9c8f76;transition:transform .05s,box-shadow .05s}
+button.wide{width:calc(var(--w)*3.2);font-size:calc(var(--w)*.46)}
+button.back{width:calc(var(--w)*2 + var(--g));font-size:calc(var(--w)*.4);background:#8b93a1;box-shadow:inset 0 calc(var(--w)*-.07) 0 #737b89,inset 0 calc(var(--w)*.04) 0 #a9b0bc,0 var(--d) 0 #4b525e}
+button.go{width:calc(var(--w)*6.7 + var(--g));background:#ff4b33;box-shadow:inset 0 calc(var(--w)*-.07) 0 #db3520,inset 0 calc(var(--w)*.04) 0 #ff8271,0 var(--d) 0 #8e1f10}
+button.caps{display:flex;align-items:center;justify-content:center;gap:.35em;background:#8b93a1;box-shadow:inset 0 calc(var(--w)*-.07) 0 #737b89,inset 0 calc(var(--w)*.04) 0 #a9b0bc,0 var(--d) 0 #4b525e}
+button.caps::before{content:"";width:.42em;height:.42em;border-radius:50%;background:#7cf5a5;box-shadow:0 0 .4em #7cf5a5}
+button.down,button:active{transform:translateY(calc(var(--d)*.85));box-shadow:inset 0 calc(var(--w)*-.03) 0 #0003,inset 0 calc(var(--w)*.03) 0 #fff6,0 calc(var(--d)*.15) 0 #000}
+button:focus-visible{outline:calc(var(--w)*.06) solid #ffd34e;outline-offset:2px}
+.no-go{animation:shake .35s}
+@keyframes blink{50%{opacity:0}}@keyframes shake{20%,60%{transform:translateX(-1.6vw)}40%,80%{transform:translateX(1.6vw)}}
+@media(prefers-reduced-motion:reduce){.no-go,#say b::after,#say::after{animation:none!important}button{transition:none}}
+</style></head><body>
+<main id="lock"><h1>Concept Preview Station is locked. Type the password.</h1><div id="say" class="empty" role="status" aria-live="polite">PASSWORD</div><div id="keys"></div></main>
+<script class="lock">(() => {
+  const say = document.getElementById('say'), keys = document.getElementById('keys'), lock = document.getElementById('lock'), by = {}, off = new AbortController(), on = { signal: off.signal }, MOST = 12;
+  let word = '', busy = false, wrong = 0;
+  const box = fetch('station.bin').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }); box.catch(() => {});
+  function show(text, cls) { say.className = cls || (word ? '' : 'empty'); if (!cls && !word) { say.textContent = 'PASSWORD'; return; } const b = document.createElement('b'); b.textContent = text ?? word; b.style.setProperty('--n', Math.max(7, (text ?? word).length * 1)); say.replaceChildren(b); }
+  function press(k) {
+    if (busy) return; clearTimeout(wrong);
+    if (k === 'ENTER') return word && open();
+    if (k === 'BACK') word = word.slice(0, -1); else if (k !== 'CAPS' && word.length < MOST) word += k;
+    show();
   }
-  // the catch: cursor dips below the flier (arms it), then comes back above while falling
-  const above=aim.y<f.y-30; if(aim.y>f.y+15)f.armed=true;
-  f.cool-=h; f.puff=Math.max(0,f.puff-h*2.5);
-  if(above&&f.cool<=0&&(grounded?aim.y<f.y-60:f.armed&&f.vy>30)){catchAir(grounded);f.armed=false}
-  if(Math.hypot(dx,dy)>DEADZONE){
-    const turn=(TURN_SLOW+(TURN_FAST-TURN_SLOW)*clamp(f.v/700,0,1))*(1-f.puff)*h*(.55+.045*aircraft.stats[1]); // no steering mid-catch: let the pop carry
-    f.th+=clamp(ang(Math.atan2(dy,dx)-f.th),-turn,turn);
+  async function open() {
+    busy = true; let html;
+    try {
+      const all = new Uint8Array(await box), pass = await crypto.subtle.importKey('raw', new TextEncoder().encode(word), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: all.slice(0, 16), iterations: 600000 }, pass, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      html = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(16, 28) }, key, all.slice(28)));
+    } catch (e) {
+      busy = false; const lost = !(e instanceof DOMException); word = ''; show(lost ? 'RELOAD ME' : 'NOPE', 'no'); lock.classList.remove('no-go'); void lock.offsetWidth; lock.classList.add('no-go'); wrong = setTimeout(show, 1100); return;
+    }
+    show(word, 'yes'); await new Promise(r => setTimeout(r, 450)); start(html);
   }
-  const cs=Math.cos(f.th); if(cs>.2)f.face=1; else if(cs<-.2)f.face=-1;
-  if(lift<1) f.th+=clamp(ang((cs>=0?STALL_NOSE:Math.PI-STALL_NOSE)-f.th)*3,-2.5,2.5)*(1-lift)*h; // stalled: nose falls on the side it leans
-  f.th=ang(f.th);
-  const sn=Math.sin(f.th), pull=sn>0?G*sn*(STALL_DIVE+(1-STALL_DIVE)*lift):G*sn; // dive builds speed, climb bleeds it
-  f.v=clamp(f.v+(pull+(grounded?0:THRUST)-DRAG*f.v*f.v)*h,0,VMAX);
-  f.vx=Math.cos(f.th)*f.v; f.vy=sn*f.v+SINK*(1-lift);
-  f.x+=f.vx*h*(turbo?1.65:1)/aircraft.size; f.y+=f.vy*h;
-  if(f.y>=gy){f.y=gy;f.vy=0;if(sn>0)f.th=f.face>0?0:Math.PI;f.v*=Math.exp(-2.5*h);if(!stick.on&&f.cool<=0)catchAir(true)} // recover on release
-   // stays in view however hard you mash
-
-  if(f.y<46){f.y=46;f.vy=Math.max(f.vy,0)}
-  const margin=32*aircraft.size
-  if(f.x<-margin)f.x=W+margin
-  if(f.x>W+margin)f.x=-margin
-}
-function catchAir(ground){
-  const up=ground?TAKEOFF:clamp(f.vy*PUMP_GAIN+PUMP_BOOST,PUMP_BOOST,PUMP_MAX);
-  const vx=ground?f.face*Math.max(Math.abs(f.vx),150):f.vx*.7;
-  f.th=Math.atan2(-up,vx); f.v=Math.hypot(vx,up); f.cool=.3; f.puff=1;
-}
-function joystick(dt,d){
- W=w;H=h
- stick.on=!!d&&!d.look
- $('stick').hidden=!stick.on
- if(stick.on){
-  let dx=d.u-d.a,dy=d.v-d.b,l=Math.hypot(dx,dy),k=Math.min(1,60/(l||1))
-  d.a+=dx*(1-k);d.b+=dy*(1-k)
-  stick.x=dx*k;stick.y=dy*k;stick.moved=d.move?60:0
-  $('stick').style.left=d.a+'px';$('stick').style.top=d.b+'px'
-  $('knob').style.transform='translate('+stick.x+'px,'+stick.y+'px)'
- }
- for(let left=dt;left>0;left-=1/120)step(Math.min(left,1/120))
-}
-
-</script>
-<style>
-#hud,#exit,#stick,#meter{position:fixed;z-index:3}#hud{inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(5vh,env(safe-area-inset-top)) 5vw max(4vh,env(safe-area-inset-bottom));background:linear-gradient(#08234496,transparent 30%,transparent 72%,#091837a6)}
-#hud>*{align-self:flex-start}h1{font:italic 1000 clamp(38px,6vw,80px)/.96 Arial,sans-serif;letter-spacing:-.07em;margin:6px 0;text-shadow:0 3px 16px #12194140}small{font:700 11px monospace;letter-spacing:.13em}em{color:#ffcf4e;font-style:inherit}#hud nav{display:flex;align-self:center;gap:6px;pointer-events:auto}button{cursor:pointer;font:bold 13px system-ui;color:white;background:#0a1c38de;border:1px solid #ffffff46;padding:13px 18px;border-radius:30px}
-button:active,.home #fly{background:#ffcf4e;color:#091939}
-#exit{left:50%;top:max(9px,env(safe-area-inset-top));transform:translateX(-50%);opacity:.29;font-size:11px;padding:10px 15px}
-#meter{top:0;height:5px;left:0;background:#ffc440}
-#stick{pointer-events:none;border:2px solid #fff9;background:#172f541f;width:120px;height:120px;border-radius:50%;transform:translate(-50%,-50%)}#knob{position:absolute;left:40px;top:40px;width:36px;height:36px;background:#ffcc53bd;border:2px solid #fff;border-radius:50%}
-[hidden]{display:none!important}#hud #hint{position:absolute;bottom:calc(4vh + 62px);align-self:center;text-shadow:0 1px 6px #124;letter-spacing:0;font:600 12px system-ui}
-@media(max-width:540px){button{padding:12px 13px}}@media(max-height:480px){#hint{display:none}h1{font-size:32px}button{padding:9px 15px}}
-#data{position:absolute;bottom:calc(4vh + 68px);width:min(90vw,420px);align-self:center;display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}
-#data div{display:grid;grid-template-columns:68px 1fr 19px;font:700 11px monospace;align-items:center;text-transform:uppercase;text-shadow:none}
-#data b{text-align:right;color:#fff}#data i{height:6px;background:linear-gradient(90deg,#ffcf4e var(--score),#ffffff36 var(--score));mask:repeating-linear-gradient(to right,#000 0 8%,transparent 8% 10%)}
-#ability{pointer-events:auto;text-align:left;padding:8px 0;border:none;border-radius:0;background:none;color:#ffda69;max-width:80vw;overflow-wrap:anywhere}
-#hud.spec{background:linear-gradient(#071f3dd9,transparent 32%,transparent 58%,#071c38ed 82%)}
-#hud.spec #hint{display:none}
-#feature{grid-column:1/-1;text-align:center;font-size:13px;font-weight:650;margin-bottom:6px}
-#hud nav{justify-content:center;max-width:98vw;flex-wrap:wrap}
-#hud button{white-space:nowrap}
-@media(max-width:480px){#hud nav{gap:4px}nav button{padding:13px 10px;font-size:12px}}
-@media(max-width:355px){nav button{padding:12px 7px;font-size:11px}#data{gap:5px 10px}}
-@media(max-aspect-ratio:1/1) and (max-height:655px){#hud{padding-top:12px}#data{bottom:83px;gap:6px 16px}h1{font-size:30px}}
-@media(min-aspect-ratio:1/1){#hud.spec{background:linear-gradient(90deg,#081f3fe6,transparent 44%),linear-gradient(transparent 75%,#051c38b0)}
-#data{align-self:flex-start;top:36%;bottom:auto;width:min(29vw,280px);grid-template-columns:1fr;gap:10px}#feature{text-align:left;max-width:100%}#ability{max-width:30vw}}
-@media(min-aspect-ratio:1/1) and (max-height:510px){#data{gap:4px;top:39%}#feature{font-size:11px;margin:0}#hud{padding:10px 3vw}#hud.spec h1{font-size:24px}#ability{padding:4px 0}#data div{font-size:10px}}
-#choose{position:absolute;right:4vw;top:max(5vh,env(safe-area-inset-top));pointer-events:auto;display:flex;align-items:center;gap:4px;padding:3px;border-radius:40px;background:#092044aa}
-#choose button{display:grid;place-items:center;padding:0;background:none;width:35px;height:36px;border:0}
-#choose b{height:22px;width:22px;border:1px solid #ffffff63;border-radius:50%;background:var(--color)}
-#choose button[aria-pressed=true] b{outline:2px solid white;outline-offset:2px}
-#hud:not(.home) #choose,#hud:not(.home) #next{display:none}
-#next{pointer-events:auto;vertical-align:middle;background:#0a224477;border:1px solid #fff7;width:36px;height:36px;padding:0;margin-left:12px;line-height:24px;font-size:25px}
-#hud.home h1{font-size:clamp(33px,7vw,70px)}
-#hud.home small{letter-spacing:.06em}
-@media(max-width:420px){#hud.home h1{font-size:29px}#hud.home small{font-size:10px}#choose{right:3vw}#next{margin-left:6px}#choose button{width:32px}}
-@media(max-width:355px){#choose{top:calc(5vh + 85px);right:auto;left:5vw}}
-@media(max-height:480px){#hud.home h1{font-size:28px}#choose{top:10px}}
-#switch{position:absolute;right:4vw;top:calc(max(5vh,env(safe-area-inset-top)) + 48px);pointer-events:auto;padding:9px 14px;font-size:12px}
-#hud:not(.home) #switch{display:none}
-@media(max-width:355px){#switch{top:calc(5vh + 86px)}}
-@media(max-height:480px){#switch{top:56px}}
-/* v10 controls: one size (44 px), one shape, 14 px text or bigger, a ring on whatever has the keyboard */
-button,#hud button,nav button{min-height:44px;font:700 15px/1 system-ui;padding:0 18px;border:2px solid #ffffff5c;border-radius:10px;background:#0a1c38;color:#fff;text-shadow:none}
-#hud button:hover{border-color:#fff}#hud button:active,#hud.home #fly{background:#ffcf4e;border-color:#ffcf4e;color:#091939}
-button:focus-visible,#hud button:focus-visible{outline:3px solid #ffcf4e;outline-offset:3px}
-#hud nav{gap:8px}#hud.home small,small{font:700 15px system-ui;letter-spacing:0}#motto{font-size:16px}#hud #hint{font-size:15px;bottom:calc(4vh + 62px)}
-#hud #choose{background:none;padding:0;gap:0;border-radius:0}#hud #choose button{width:44px;padding:0;border:0;background:none}#choose b{width:28px;height:28px;border:2px solid #fff}#choose button[aria-pressed=true] b{outline:3px solid #ffcf4e;outline-offset:2px}
-#hud #next{width:44px;height:44px;padding:0 0 3px;font-size:26px;letter-spacing:0;font-style:normal}#hud #switch{top:calc(max(5vh,env(safe-area-inset-top)) + 54px)}
-#hud #ability{min-height:44px;border:0;background:none;padding:0;color:#ffda69}#data div{font:700 14px system-ui;text-transform:none;grid-template-columns:78px 1fr 24px}#feature{font-size:15px}
-#exit{min-height:44px;font-size:14px;opacity:.75}
-@media(max-width:540px){#hud nav{display:grid;grid-template-columns:repeat(5,1fr);width:92vw;gap:6px}#hud nav button{padding:0 2px;font-size:14px;white-space:normal}}
-@media(max-width:355px){#hud #choose{top:calc(5vh + 100px);left:4vw}#hud #switch{top:calc(5vh + 100px)}}
-@media(max-height:480px){#hud #choose{top:8px}#hud #switch{top:56px}}
-</style>
-<div id=hud><div><small id=role></small><h1><span id=name></span><em>.</em><button id=next aria-label="Next aircraft">›</button></h1><span id=motto></span><br><button id=ability hidden>＋ Invent a power</button></div><div id=choose><button aria-label="Blue" style="--color:#1757f4"><b></b></button><button aria-label="Orange" style="--color:#fa6015"><b></b></button><button aria-label="Charcoal" style="--color:#282937"><b></b></button></div><button id=switch>Show suits</button><section id=data hidden><span id=feature></span></section><span id=hint>Drag to turn. Pinch or scroll to zoom.</span><nav><button id=view>View</button><button id=roll>Stunts</button><button id=boost>Turbo</button><button id=spec>Specs</button><button id=fly>Fly</button></nav></div>
-<button id=exit hidden>Hold to exit</button><div id=meter></div><div id=stick hidden><div id=knob></div></div>
-<script>
-const c=R.domElement,clock=new T.Clock(),flames=[],glows=[],points=new Map()
-const tex=document.createElement('canvas');tex.width=tex.height=128
-let context=tex.getContext('2d'),gr=context.createRadialGradient(64,64,0,64,64,64)
-for(let [r,k] of [[0,1],[.12,.83],[.3,.29],[.6,.07],[1,0]])gr.addColorStop(r,'rgba(255,255,255,'+k+')')
-context.fillStyle=gr;context.fillRect(0,0,128,128)
-let halo=new T.CanvasTexture(tex)
-function glow(x,y,z,r,color){
- let g=new T.Sprite(new T.SpriteMaterial({map:halo,color,blending:T.AdditiveBlending,transparent:true,depthWrite:false}))
- g.position.set(x,y,z);g.scale.setScalar(r);ship.add(g);glows.push(g)}
-for(let s of [-1,1]){
- glow(1.28*s,-.045,1.47,1.03,0xff930d);glow(4.39*s,-.01,-.74,.54,0xffb128)
- glow(1.23*s,0,-3.65,1.78,0xff7a19)
- let flame=new T.Mesh(new T.CylinderGeometry(.018,.28,1,16,1,true),new T.ShaderMaterial({
- transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
- vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'varying vec2 v;void main(){float q=1.-v.y;gl_FragColor=vec4(mix(vec3(.12,.43,1.),vec3(1.,.6,.17),pow(q,5.)),q*q*.88);}' }))
- flame.rotation.x=-pi/2;flame.position.x=1.23*s;flames.push(flame);ship.add(flame)
-}
-let boost=0,t=0,turbo=0,stunt=0,sequence=0,mode=0,view=0,drag=null,exitAt=0,cameraA=.73,cameraB=.42,zoom=1,az=0,el=0,tx=0,ty=0,relax=0,heading=0,charge=0,burst=0
-const presets=[[.73,.42],[2.69,.24],[1.51,.15],[.03,1.41],[-.64,.27]]
-let speeds=[0,0,0,0,0]
-function shell(show){try{if(parent!==window)for(let id of ['bar','tab']){let b=parent.document.getElementById(id);if(b)show?b.style.removeProperty('display'):b.style.setProperty('display','none','important')}}catch{}}
-let page='home', nextTrick=0, sign=1, duration=1.65, featureTime=0, power=''
-const traits=['Speed','Agility','Armor','Firepower','Stealth','Range']
-const fleet=[
- {name:'Wasp',role:'Interceptor',motto:'First in. First out.',stats:[9,10,5,7,6,6],size:1,scale:1,tip:[4.39,-.01,-.74],details:['Twin fins  /  Steady at speed','Light hull  /  Quick takeoff','Short wings  /  Tight turns','Twin afterburners  /  Burst acceleration']},
- {name:'Raptor',role:'Heavy strike',motto:'Overwhelming force.',stats:[7,6,9,10,5,8],size:1.32,scale:.832,tip:[5.67,.04,-.09],details:['Reinforced hull  /  Heavy armor','Wide wings  /  Heavy lift','Split flaps  /  Controlled banks','Twin turbines  /  Full-load boost']},
- {name:'Phantom',role:'Stealth recon',motto:'Never seen. Always there.',stats:[10,8,6,8,10,9],size:1.17,scale:.812,tip:[4.86,.17,-1.64],details:['Long nose  /  Precision sensors','Low profile  /  Stealth flight','Swept wings  /  High-speed turns','Slipstream drive  /  Top speed']}
-]
-fleet.push(
- {name:'Wasp',role:'Agility suit',motto:'First in. First out.',stats:[9,10,5,7,6,6],size:.64,scale:1,details:['Shoulder fins  /  Instant turns','Flex boots  /  Quick launches','Wing vanes  /  Snap rolls','Rocket fist  /  Sprint mode']},
- {name:'Raptor',role:'Power suit',motto:'Overwhelming force.',stats:[7,6,9,10,5,8],size:.84,scale:1,details:['Arm turbines  /  Heavy lift','Layered plates  /  Impact armor','Thrust control  /  Power rolls','Twin boosters  /  Vertical launch']},
- {name:'Phantom',role:'Scout suit',motto:'Never seen. Always there.',stats:[10,8,6,8,10,9],size:.72,scale:1,details:['Swept blades  /  Silent glide','Dark visor  /  Night vision','Split vanes  /  Fast reversals','Heel jets  /  Silent dash']},
- {name:'Santa',role:'Christmas bonus',motto:'One night. Every roof.',stats:[9,9,7,1,10,10],size:.81,scale:1,details:['Gift tanks  /  All-night range','Fur lining  /  Arctic flight','Snow boots  /  Rooftop spins','North Pole express  /  Sleigh speed']}
-)
-let kind=0,paint=0,jet,aircraft,suited=false,lean=0
-function exhaust(i){
- const j=jet.userData.jets[i]
- return ship.worldToLocal(j.node.localToWorld(j.pos.clone()))
-}
-function loadJet(index,livery){
- kind=index;paint=livery;aircraft=fleet[kind]
- if(jet){ship.remove(jet);let mats=new Set()
- jet.traverse(child=>{if(child.geometry)child.geometry.dispose();if(child.material)mats.add(child.material)})
- mats.forEach(m=>m.dispose())}
- suited=kind>=3;lean=0;stunt=turbo=boost=0;view=0
- jet=suited?buildSuit(T,kind,paint):buildJet(T,kind,paint);ship.add(jet);ship.scale.setScalar(aircraft.scale)
- $('switch').textContent=suited?'Show jets':'Show suits'
- $('choose').hidden=kind===6
- $('next').setAttribute('aria-label',suited?'Next suit':'Next aircraft')
- for(let i=0;i<2;i++){
- const s=i?1:-1
- glows[3*i].visible=glows[3*i+1].visible=!suited
- if(!suited){
- const [x,y,z]=aircraft.tip
- glows[3*i+1].position.set(x*s,y,z)
- glows[3*i+2].position.set(1.23*s,0,-3.65)
- }
- }
- $('name').textContent=aircraft.name.toUpperCase()
- $('role').textContent='0'+(kind+1)+'  /  '+aircraft.role
- $('motto').textContent=aircraft.motto
- document.title=aircraft.name+' • Concept Preview Station v10'
- $('choose').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(paint===i)))
- $('data').querySelectorAll('div').forEach(el=>el.remove())
- for(const [i,value] of aircraft.stats.entries()){
- const row=document.createElement('div')
- row.innerHTML=traits[i]+'<i style="--score:'+value*10+'%"></i><b>'+value+'</b>'
- $('data').append(row)
- }
- power=''
- power=powers[kind]||''
- showPower()
-}
-$('choose').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>loadJet(kind,i))
-$('next').onclick=()=>{let k=suited?3+(kind-2)%4:(kind+1)%3;loadJet(k,k%3)}
-$('switch').onclick=()=>loadJet(suited?kind%3:kind+3,paint)
-const powers={}
-loadJet(0,0)
-function showPower(){$('ability').textContent=power?'✦ '+power+'  ✎':'＋ Invent a power'}
-showPower()
-$('ability').onclick=()=>{
- const name=prompt('What can your '+aircraft.name+' do?',power)
- if(name===null)return
- power=name.trim().slice(0,48);showPower()
- powers[kind]=power
-}
-function trick(which,dir=1){
- if(stunt>.15&&mode)return
- if(which<0)which=(sequence+1+Math.floor(Math.random()*3))%4
- sequence=which;sign=dir;duration=which===2?2.35:1.68;stunt=duration
- nextTrick=t+duration+3.5
- if(!mode){$('hint').hidden=false;$('hint').textContent=['Corkscrew','Barrel roll','Loop','Knife edge'][which]}
-}
-function selectMode(m){
- mode=m;drag=null;points.clear();shell(!m);$('hud').hidden=!!m;$('exit').hidden=!m;$('stick').hidden=true
- exitAt=0;az=el=tx=ty=stunt=charge=turbo=burst=0;zoom=1;speeds.fill(0);startFlight()
- $('exit').textContent=m===3?'Tap to shuffle · Hold to exit':m===4?'Swipe to stunt · Hold to exit':'Hold to exit'
- if(m===2){f.x=w/2;f.y=h/2;heading=0}
- nextTrick=t+3.8;bank=0;menu('home')
-}
-const ids=['view','roll','boost','spec','fly']
-const menus={
- home:['View','Stunts','Turbo','Specs','Fly','Drag to turn. Pinch or scroll to zoom.'],
- fly:['Joystick','Trace','Cruise','Stunts','Back','Cruise flies itself. Swipe in Stunts.'],
- stunts:['Roll','Loop','Knife edge','Shuffle','Back','Pick a move.'],
- specs:['Idle','Turbo','Stunt','View','Back','']
-}
-function menu(name){
- page=name;$('hud').classList.toggle('home',name==='home')
- const rows=menus[page]
- ids.forEach((id,i)=>$(id).textContent=rows[i])
- $('hint').textContent=rows[5];$('hint').hidden=false
- $('hud').classList.toggle('spec',page==='specs')
- $('data').hidden=$('ability').hidden=page!=='specs'
- if(page==='specs'){view=0;featureTime=t;stunt=turbo=0}
-}
-function changeView(){view=(view+1)%presets.length;az=el=tx=ty=0;zoom=1;$('hint').hidden=true}
-ids.forEach((id,i)=>$(id).onclick=()=>{
- if(page==='home')return [changeView,()=>menu('stunts'),()=>turbo=2.4,()=>menu('specs'),()=>menu('fly')][i]()
- if(i===4){stunt=turbo=0;return menu('home')}
- if(page==='fly')return selectMode(i+1)
- if(page==='stunts')return trick([1,2,3,-1][i])
- if(i===0){stunt=turbo=0;featureTime=t}
- if(i===1){stunt=0;turbo=2.4;view=1}
- if(i===2){turbo=0;trick(-1)}
- if(i===3)changeView()
-})
-$('exit').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);exitAt=performance.now();$('exit').style.opacity=1}
-function cancelExit(){exitAt=0;$('exit').style.opacity=''}
-$('exit').onpointercancel=$('exit').onpointerup=cancelExit
-$('exit').onpointermove=e=>{if(e.clientY>85||Math.abs(e.clientX-w/2)>78)cancelExit()}
-onpagehide=()=>shell(true);onkeydown=e=>{if(e.key==='Escape'){selectMode(0)}}
-oncontextmenu=e=>e.preventDefault()
-function point(e){return {x:e.clientX,y:e.clientY}}
-c.onpointerdown=e=>{
- c.setPointerCapture(e.pointerId)
- if(drag&&!drag.tap&&(mode===1||mode===2))return
- points.set(e.pointerId,point(e))
- if(page!=='fly')$('hint').hidden=true
- const {x,y}=point(e)
- drag={id:e.pointerId,a:x,b:y,u:x,v:y,move:false,at:t,hero:Math.hypot(x-f.x,y-f.y)<55,pan:e.button===2||e.shiftKey}
- burst=0
-}
-c.onpointermove=e=>{
- if(!drag||!points.has(e.pointerId))return
- let old=points.get(e.pointerId),{x,y}=point(e),dx=x-old.x,dy=y-old.y
- points.set(e.pointerId,{x,y})
- let d=drag;d.u=x;d.v=y
- if(Math.hypot(x-d.a,y-d.b)>7)d.move=true
- if(mode===1||mode===2||mode===4)return
- let other=[...points].find(([id])=>id!==e.pointerId)?.[1]
- if(other||d.pan){
- tx+=dx/w*(other?.5:1);ty+=dy/h*(other?.5:1)
- if(other)zoom=clamp(zoom*Math.hypot(old.x-other.x,old.y-other.y)/Math.max(1,Math.hypot(x-other.x,y-other.y)),.45,1.9)
- }else{az-=dx*.009;el=clamp(el+dy*.008,-1.6,1.5)}
-}
-c.onpointerup=e=>{
- if(!points.delete(e.pointerId)||!drag)return
- let d=drag
- if(points.size)return
- if(mode===1&&!d.move&&t-d.at<.3&&f.cool<=0)catchAir(f.y>=groundY())
- if(mode===2&&!d.move&&Math.hypot(e.clientX-d.a,e.clientY-d.b)>7)d.move=true
- if(mode===2&&!d.move){
- if(d.hero&&t-d.at>.24){turbo=1.8;burst=.78}
- else if(t-d.at<=.24){d.move=true;d.tap=true;drag=d;return}}
- if(mode===2&&d.move){
-  d.u=e.clientX;d.v=e.clientY;trace(0)
- }
- if(mode===3&&!d.move&&points.size===0)trick(-1)
- if(mode===4){
- let dx=d.u-d.a,dy=d.v-d.b
- if(!d.move)trick(-1)
- else if(Math.abs(dx)>Math.abs(dy))trick(1,Math.sign(dx))
- else trick(dy<0?2:0)
- }
- drag=null;relax=t+.2
-}
-c.onpointercancel=onblur=()=>{points.clear();drag=null;cancelExit()}
-c.onwheel=e=>{zoom=clamp(zoom*Math.exp(e.deltaY*.001),.45,1.9);relax=t+.65}
-function trace(dt){
- let d=drag
- if(d?.move){
- let dx=d.u-f.x,dy=d.v-f.y,l=Math.hypot(dx,dy)
- if(l>1)heading=Math.atan2(dy,dx)
- let k=d.tap?Math.min(1,dt*Math.max(19,1100/(l||1))):1
- f.x+=dx*k;f.y+=dy*k;if(d.tap&&k===1)drag=null
- }else if(d&&t-d.at>.24){
- if(d.hero)charge=clamp((t-d.at)*.87,0,1)
- else{d.angle??=Math.atan2(d.v-f.y,d.u-f.x);heading=d.angle;burst=.035}
- }
- if(burst>0){burst-=dt;let speed=(turbo?950:340)*aircraft.stats[0]/9
- f.x=(f.x+Math.cos(heading)*speed*dt+w)%w;f.y=(f.y+Math.sin(heading)*speed*dt+h)%h}
-}
-
-// Engine ribbons stay in the flight plane. Break the strip when the aircraft wraps.
-const ribbons=[-1,1].map(side=>{
- let geo=new T.BufferGeometry(),data=new Float32Array(150*6*3)
- geo.setAttribute('position',new T.BufferAttribute(data,3).setUsage(T.DynamicDrawUsage))
- const m=new T.Mesh(geo,new T.MeshBasicMaterial({transparent:true,opacity:.42,color:0xe8ffff,side:T.DoubleSide,depthWrite:false}))
- m.frustumCulled=false;scene.add(m)
- return {m,data,geo,side,path:[]}
-})
-function contrails(active){
- for(let {data,m,geo,side,path} of ribbons){
- m.visible=active
- if(!active){path.length=0;continue}
- let pos=ship.localToWorld(suited?exhaust(side===1?1:0):new T.Vector3(side*1.23,0,-3.8))
- pos.z=-4
- if(!path.length||pos.distanceTo(path.at(-1).pos)>.08)path.push({pos,time:t})
- while(path.length>150||path.length&&t-path[0].time>.85)path.shift()
- let o=0
- for(let i=1;i<path.length;i++){
- let a=path[i-1],b=path[i],dx=b.pos.x-a.pos.x,dy=b.pos.y-a.pos.y,l=Math.hypot(dx,dy)
- if(l<.01||l>5.8)continue
- function add(k,z){let r=z*(.16+boost*.13)*Math.max(0,1-(t-k.time)/.85);data[o++]=k.pos.x-r*dy/l;data[o++]=k.pos.y+r*dx/l;data[o++]=-4}
- add(a,1);add(a,-1);add(b,1);add(b,1);add(b,-1);add(a,-1)
- }
- geo.setDrawRange(0,o/3);geo.attributes.position.needsUpdate=true
- }
-}
-function frame(){
- let dt=Math.min(clock.getDelta(),.05);t+=dt;let a=1-Math.exp(-dt*4.8)
- charge=0;turbo=Math.max(0,turbo-dt);stunt=Math.max(0,stunt-dt)
- boost=Math.min(1,turbo*2);let progress=1-stunt/duration,q=2*pi*progress*progress*(3-2*progress)
- if(exitAt&&performance.now()-exitAt>950){cancelExit();selectMode(0)}
- const flying=mode===1||mode===2
- if(mode===2&&!drag){f.x=clamp(f.x,0,w);f.y=clamp(f.y,0,h)}
- let vals=[az,el,zoom-1,tx,ty]
- for(let i=0;i<vals.length;i++){speeds[i]=drag||t<relax?0:speeds[i]+(-55*vals[i]-10*speeds[i])*dt;vals[i]+=speeds[i]*dt}
- ;[az,el,zoom,tx,ty]=vals;zoom++
- let [A,B]=presets[view]
- if(suited&&view===0&&!mode){A=.44;B=.067}
- if(mode===3&&t>=nextTrick&&!drag)trick(-1)
- if(mode===4){A=2.38;B=.32}
- if(mode===3){A=1.5+1.34*Math.sin(t*.32);B=.39+.26*Math.sin(t*.44)}
- cameraA+=ang(A-cameraA)*a;cameraB+=(B-cameraB)*a
- let aspect=w/h,dist=Math.max(16.9,19.6/aspect)*zoom*(1+.14*boost)
- let specs=page==='specs'
- if(specs){
- const text=aircraft.details[turbo?3:stunt?2:Math.floor((t-featureTime)/3)%3]
- if($('feature').textContent!==text)$('feature').textContent=text
- dist=Math.max(16.8,(h<656?20.3:18.8)/aspect,aspect>=1?27/aspect:0)*zoom*(1+.15*boost)
- }
- let arc=Math.sin(q/2)**2
- if(suited){
- const target=mode?1:Math.max(boost,Math.min(1,arc*4))
- lean+= (target-lean)*(1-Math.exp(-dt*8))
- if(flying)lean=1
- jet.userData.pose(t,lean,boost,arc)
- // Reserve space for the header, legend and bottom controls on compact browsers.
- let reserve=specs?323:238
- let fit=aspect>=1?Math.max(20.5,14.6*h/Math.max(140,h-107)):15.2*h/Math.max(154,h-reserve)
- let upright=Math.max(19,fit,12.5/aspect,specs&&aspect>=1?18/aspect:0)*zoom
- dist=dist*lean+upright*(1-lean)
- }
- if(!specs&&stunt)dist*=1+arc*.28
- if(flying){
- if(mode===1){joystick(dt,drag);heading=f.th}else trace(dt)
- dist=Math.max(34,Math.min(129,16*h/(110*Math.sqrt(aircraft.size))))
- pose(0,0,dist)
- let scale=dist*2*Math.tan(15.5*pi/180)/h
- root.position.set((f.x-w/2)*scale,(h/2-f.y)*scale,0)
- root.rotation.set(0,0,-heading)
- bank+=((Math.cos(heading)<0?pi:0)-bank)*Math.min(1,10*dt)
- ship.rotation.set(0,pi/2,bank+.47+Math.sin(t*2)*.09,'YZX')
- }else{
- pose(cameraA+az+.065*Math.sin(t*.48),clamp(cameraB+el+.029*Math.sin(t*.67),-1.53,1.53),dist)
- cam.translateX(-tx*dist*.555*aspect);cam.translateY(ty*dist*.555)
- if(specs){if(aspect>=1)cam.translateX(-.145*dist*.555*aspect);else cam.translateY((suited?-.055:.017)*dist*.555)}
- if(suited&&aspect>=1)cam.translateY(-.042*dist*.555)
- root.position.set(0,.12*Math.sin(t*1.9),0);root.rotation.set(0,0,0)
- if(!specs&&stunt){
- if(sequence===2)root.position.add(new T.Vector3(0,1.75*(1-Math.cos(q)),1.75*Math.sin(q)))
- if(sequence===0)root.position.add(new T.Vector3(1.5*Math.sin(q),1.4*(1-Math.cos(q)),0))
- if(sequence===3)root.position.x=2.2*Math.sin(q)*arc
- }
- ship.rotation.set(-.04*Math.sin(t*1.4)-(sequence===2?q:0),sequence===0?.35*Math.sin(q):0,.082*Math.sin(t*1.28)+(sequence===1?sign*q:sequence===3?arc*pi*.5:sequence===0?-q:0),'YXZ')
- }
- $('meter').style.width=(exitAt?(performance.now()-exitAt)/9.5:charge*100)+'%'
- flames.forEach((m,i)=>{
- let len=(1.72+boost*5.7)*(1+.1*Math.sin(t*51))
- if(suited){
- let p=exhaust(i),axis=new T.Vector3(0,-Math.cos(lean*pi/2),-Math.sin(lean*pi/2))
- len*=.42+.36*lean
- m.scale.set(.64,len,.64)
- m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis)
- m.position.copy(p).addScaledVector(axis,len*.5)
- glows[3*i+2].position.copy(p);glows[3*i+2].scale.setScalar(1.06)
- }else{
- m.scale.set(1,len,1);m.rotation.set(-pi/2,0,0)
- m.position.set((i?1:-1)*1.23,0,-3.48-len*.5);glows[3*i+2].scale.setScalar(1.78)
- }
- })
- for(let m of glows)m.material.opacity=.87+.12*Math.sin(t*11)
- $('sky').style.transform='translate('+(-2.5*Math.sin(cameraA+az)+1.3*Math.sin(t*.4))+'%,'+(2*Math.sin(cameraB+el)+1.2*Math.sin(t*.76))+'%) scale('+(1+.1*boost)+') rotate('+(.9*Math.sin(t*.8))+'deg)'
- contrails(flying);R.render(scene,cam);requestAnimationFrame(frame)
-}
-menu('home');frame()
-</script></html>
-
-
+  // the station moves in here, in its own order: every script waits for the one before it
+  async function start(html) {
+    off.abort(); const page = new DOMParser().parseFromString(html, 'text/html'); document.querySelectorAll('.lock').forEach(e => e.remove()); document.body.replaceChildren(); document.title = page.title;
+    const view = page.querySelector('meta[name=viewport]'); if (view) document.querySelector('meta[name=viewport]').content = view.content;
+    for (const from of [page.head, page.body]) for (const n of [...from.childNodes]) {
+      if (/^(META|TITLE)$/.test(n.nodeName)) continue; const to = from === page.head ? document.head : document.body;
+      if (n.nodeName !== 'SCRIPT') { to.append(document.adoptNode(n)); continue; }
+      const s = document.createElement('script'); for (const a of n.attributes) s.setAttribute(a.name, a.value); s.textContent = n.textContent;
+      if (s.src) await new Promise(r => { s.onload = s.onerror = r; to.append(s); }); else to.append(s);
+    }
+  }
+  const down = b => b.classList.add('down'), up = b => b.classList.remove('down');
+  const key = (row, k, text, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text || k; if (cls) b.className = cls; if (k === 'BACK') b.setAttribute('aria-label', 'Delete'); by[k] = b; row.append(b);
+    b.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); down(b); press(k); }, on); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(t, () => up(b), on); b.addEventListener('click', e => { if (!e.detail) press(k); }, on); };
+  for (const r of ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<', '^>']) { const row = document.createElement('div'); row.className = 'row'; keys.append(row);
+    for (const c of r) c === '<' ? key(row, 'BACK', 'DEL', 'back') : c === '^' ? key(row, 'CAPS', 'CAPS', 'wide caps') : c === '>' ? key(row, 'ENTER', 'ENTER', 'go') : key(row, c); }
+  const name = e => e.key === 'Enter' ? 'ENTER' : e.key === 'Backspace' ? 'BACK' : e.key === 'CapsLock' ? 'CAPS' : /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : '';      // a real keyboard only types caps too
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = name(e); if (!k || (k === 'ENTER' && document.activeElement?.matches('button:focus-visible') && document.activeElement !== by.ENTER)) return; e.preventDefault(); down(by[k]); if (!e.repeat || k === 'BACK') press(k); }, on);
+  addEventListener('keyup', e => { const k = name(e); if (k) up(by[k]); }, on); addEventListener('blur', () => Object.values(by).forEach(up), on); window.focus();
+})();</script></body></html>
