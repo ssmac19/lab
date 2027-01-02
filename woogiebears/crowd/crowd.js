@@ -118,7 +118,7 @@ export class Crowd {
     const B = g.body, K = g.P.length, F = this.floor; if (!B || g.y > 0) return; B.last ||= g.P.map(p => [...p]); B.col ||= new THREE.Vector3();
     for (let k = 1; k < K - 1; k += 2) { const p = g.P[k], q = B.last[k], dx = p[0] - q[0], dz = p[1] - q[1], d = Math.hypot(dx, dz), here = F.at(p[0], p[1]);
       if (here > .3) { const w = Math.min(1, (here - .25) * .12); B.load[k] += (1 - B.load[k]) * w; for (const j of [k - 1, k, k + 1]) B.soak[j] += (1 - B.soak[j]) * w; const c = this._near(p); if (c) B.col.lerp(c, w * (B.col.lengthSq() ? .5 : 1 / w)); } for (const j of [k, k + 1]) B.soak[j] *= .9994; if (d < .05) continue;
-      const turn = Math.atan2(dz, dx), wide = .3 * g.size; if (here > .3) F.put(p[0], p[1], d * 1.4, wide, turn, B.col, .10, 1, true); if (B.load[k] > .03) { F.put(p[0] - dx / 2, p[1] - dz / 2, d * 1.1 + .03, wide, turn, B.col, .5 * B.load[k], 1); B.load[k] *= Math.exp(-d * .25); } B.last[k] = [...p]; }
+      const turn = Math.atan2(dz, dx), wide = .3 * g.size; if (here > .3) F.put(p[0], p[1], d * 1.4, wide, turn, B.col, .10, 1, true); if (B.load[k] > .03) { F.put(p[0] - dx / 2, p[1] - dz / 2, d * 1.1 + .03, wide, turn, B.col, .8 * B.load[k], 1); B.load[k] *= Math.exp(-d * .09); } B.last[k] = [...p]; }
   }
   _near(p) { let b = null, m = 9; for (const c of this.pools ||= []) { const d = Math.hypot(c.x - p[0], c.z - p[1]); if (d < m) { m = d; b = c.col; } } return b; }
   // what is left of one: fur in the air (the shader does that), eyes bouncing off
